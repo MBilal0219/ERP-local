@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EAS.PropertyERP.Api/EAS.PropertyERP.Api.csproj" />
+    <Project Path="src/EAS.PropertyERP.Core/EAS.PropertyERP.Core.csproj" />
+    <Project Path="src/EAS.PropertyERP.Infrastructure/EAS.PropertyERP.Infrastructure.csproj" />
+    <Project Path="src/EAS.PropertyERP.Modules/EAS.PropertyERP.Modules.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EAS.PropertyERP.IsolationTests/EAS.PropertyERP.IsolationTests.csproj" />
+    <Project Path="tests/EAS.PropertyERP.ScenarioTests/EAS.PropertyERP.ScenarioTests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,100 @@
+using EAS.PropertyERP.Core.Tenancy;
+
+namespace EAS.PropertyERP.Core.Auditing;
+
+public static class AuditActions
+{
+    public const string LoginSuccess = "auth.login.success";
+    public const string LoginFailure = "auth.login.failure";
+    public const string TenantSelected = "auth.tenant.selected";
+    public const string TenantSwitched = "auth.tenant.switched";
+    public const string Logout = "auth.logout";
+    public const string LogoutAll = "auth.logout_all";
+    public const string RefreshReuseDetected = "auth.refresh.reuse_detected";
+    public const string PasswordChanged = "auth.password.changed";
+    public const string PasswordResetRequested = "auth.password.reset_requested";
+    public const string PasswordReset = "auth.password.reset";
+    public const string InviteAccepted = "auth.invite.accepted";
+
+    // M03 — user & role management (tenant AuditLog)
+    public const string UserInvited = "user.invited";
+    public const string UserInviteResent = "user.invite.resent";
+    public const string UserRolesChanged = "user.roles.changed";
+    public const string UserDeactivated = "user.deactivated";
+    public const string UserReactivated = "user.reactivated";
+    public const string UserRemoved = "user.removed";
+    public const string RoleCreated = "role.created";
+    public const string RoleUpdated = "role.updated";
+    public const string RoleDeleted = "role.deleted";
+
+    // M04 — plazas & units (tenant AuditLog)
+    public const string PlazaCreated = "plaza.created";
+    public const string PlazaUpdated = "plaza.updated";
+    public const string PlazaDeleted = "plaza.deleted";
+    public const string UnitCreated = "unit.created";
+    public const string UnitUpdated = "unit.updated";
+    public const string UnitDeleted = "unit.deleted";
+
+    // M01 — platform (PlatformAuditLog)
+    public const string TenantCreated = "tenant.created";
+    public const string TenantUpdated = "tenant.updated";
+    public const string TenantSuspended = "tenant.suspended";
+    public const string TenantReactivated = "tenant.reactivated";
+    public const string TenantDeleted = "tenant.deleted";
+    public const string OrganizationCreated = "organization.created";
+    public const string OrganizationUpdated = "organization.updated";
+    public const string OrganizationDeleted = "organization.deleted";
+    public const string OwnerInviteResent = "tenant.owner.invite_resent";
+    public const string OwnerAccessReset = "tenant.owner.access_reset";
+    public const string PlatformAdminSeeded = "platform.admin.seeded";
+}
+
+/// <summary>Tenant-owned audit trail (RLS protected).</summary>
+public class AuditLog : ITenantOwned
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid? UserId { get; set; }
+    public Guid? ImpersonatorUserId { get; set; }
+    public string Action { get; set; } = default!;
+    public string? EntityType { get; set; }
+    public Guid? EntityId { get; set; }
+    public string? ChangesJson { get; set; }
+    public string? Ip { get; set; }
+    public string? UserAgent { get; set; }
+    public DateTimeOffset At { get; set; }
+}
+
+/// <summary>Global audit trail: super-admin actions and auth events not tied to a tenant (e.g. failed login).</summary>
+public class PlatformAuditLog
+{
+    public Guid Id { get; set; }
+    public Guid? TenantId { get; set; }
+    public Guid? UserId { get; set; }
+    public string Action { get; set; } = default!;
+    public string? EntityType { get; set; }
+    public Guid? EntityId { get; set; }
+    public string? ChangesJson { get; set; }
+    public string? Ip { get; set; }
+    public string? UserAgent { get; set; }
+    public DateTimeOffset At { get; set; }
+}
+
+public sealed record AuditEntry(
+    string Action,
+    Guid? TenantId,
+    Guid? UserId,
+    string? EntityType = null,
+    Guid? EntityId = null,
+    object? Changes = null,
+    Guid? SubjectTenantId = null);   // PlatformAuditLog only: which tenant a platform action concerns
+
+/// <summary>
+/// Writes AuditLog when TenantId is set (inside that tenant's context) or
+/// PlatformAuditLog when TenantId is null. Captures IP / User-Agent of the request.
+/// Never pass passwords, tokens or other secrets in Changes.
+/// </summary>
+public interface IAuditLogger
+{
+    Task WriteAsync(AuditEntry entry, CancellationToken ct = default);
+}
