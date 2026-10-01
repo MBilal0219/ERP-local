@@ -1,0 +1,137 @@
+# EAS Property ERP — Cursor Rules
+
+## Workflow (docs-first)
+- Before any task: read docs/PROJECT_STATUS.md, docs/ARCHITECTURE.md and the module spec in docs/modules/.
+- Implement only what the module spec says. If the spec is unclear or conflicts with existing code: stop and ask.
+- After any task: tick checkboxes in the module md, update module status + "Last updated" in PROJECT_STATUS.md,
+  log new decisions (date + reason). Never delete history; strike through superseded decisions.
+- Keep changes small and compiling; summarize changed files at the end.
+
+## Stack
+- Backend: ASP.NET Core Web API (.NET 10), EF Core 10 (writes), Dapper (reports), SQL Server + RLS, Hangfire, QuestPDF, FluentValidation.
+- No MediatR, no AutoMapper. Plain services; manual or Mapster mapping.
+- Frontend: Angular (standalone components, signals, reactive forms), spartan/ui + Tailwind, AG Grid, ngx-echarts.
+- Single site: Angular build in Api/wwwroot, API under /api.
+
+## Naming
+- "Organization" = customer company (platform master record). "Tenant" = that organization's isolated workspace (bubble);
+  every tenant belongs to one organization. A person renting a unit = "Renter"/"Lessee" in code. Never mix.
+- IDs: Guid via Guid.CreateVersion7(). Times: DateTimeOffset UTC.
+
+## Multitenancy (non-negotiable)
+- Tenant-owned entities implement ITenantOwned; named query filter "Tenant" is applied automatically — never remove it.
+- TenantId comes ONLY from the JWT "tid" claim via ITenantContext. Never from body, query, route or headers.
+- TenantId is stamped in SaveChanges; never set it manually; it is immutable after insert.
+- Composite FKs (TenantId, XId) -> (TenantId, Id) for every tenant-owned relationship.
+- Every migration adding a tenant table MUST add its RLS predicates in Infrastructure/Persistence/Rls/.
+- Dapper SQL must include "WHERE TenantId = @TenantId". RLS is the backstop, not the primary guard.
+- IgnoreQueryFilters only inside Modules/Platform.
+- No tenant context => fail closed (zero rows / reject writes). Never fall back to "all tenants".
+- Hangfire jobs take Guid tenantId as first parameter and set tenant context before any work; jobs are idempotent.
+- Cross-tenant access by id returns 404, not 403.
+
+## Authentication
+- Identity for users/passwords only (IdentityUserContext<AppUser, Guid>). Never use IdentityRole / AspNetRoles.
+- Access token: 15 min JWT in memory (Angular signal). Refresh token: rotating, hashed in DB, httpOnly Secure SameSite=Strict cookie scoped to /api/auth.
+- Never store tokens in localStorage/sessionStorage.
+- Password change/reset and logout-all bump AppUser.TokenVersion.
+- Generic auth error messages (never reveal whether an email exists). Audit every auth event.
+
+## Authorization
+- Check permissions, never role names: [HasPermission(Permissions.X.Y)].
+- Every tenant endpoint has [HasPermission] or explicit [AllowAnyTenantUser]. Default deny.
+- Tenant Owner implicitly has all permissions.
+- Permissions are not in the JWT; resolve via IPermissionService (cached, invalidated on change).
+- Platform endpoints (/api/platform/*) use the PlatformAdmin policy only; tenant tokens are rejected there and vice versa.
+- Frontend permission checks are UX only; the server is the authority.
+
+## Auditing
+- Every state-changing action writes AuditLog (tenant) or PlatformAuditLog (super admin) with before/after for updates.
+
+## Money & accounting (Phase 2+, do not violate in design)
+- C# decimal / SQL decimal(18,2). Never float/double for money.
+- Obligations -> Receipts -> Allocations; balances computed, never stored as editable fields.
+- Every financial event goes through PostingService; journal must balance; posted entries are immutable (reverse, never edit).
+- Ownership at unit level; Ownership, Possession, Occupancy are separate records with own dates; shares total 100%.
+
+## API conventions
+- Routes: /api/auth/*, /api/platform/*, tenant routes /api/*.
+- Errors: RFC 7807 ProblemDetails. Paged lists: { items, total, page, pageSize }.
+- Controllers thin; logic in services; FluentValidation for input.
+
+## UI & theme
+- Components from src/app/ui (spartan helm) only; follow the installed spartan/ui skills. No Angular Material / PrimeNG.
+- Colors ONLY via semantic tokens (bg-primary, text-muted-foreground, border-border, bg-success/10 ...). No hex, no raw teal-* classes in components.
+- Every screen must work in light and dark (.dark class on <html>, ThemeService).
+- Grids: shared AG Grid theme (CSS variables); server-side row model for lists > 100 rows.
+- Charts: ngx-echarts with eas-light / eas-dark themes from CSS variables.
+- Money: right-aligned, tabular-nums, money pipe (PKR default). Dates: dd-MMM-yyyy, Asia/Karachi.
+- Every list has loading (table-shaped skeleton: app-table-skeleton with the real column headers), empty and error states.
+  Status = text/icon + color, never color alone.
+- Data entry on routed pages only (…/new, …/:id/edit) — never in side drawers (sheets) or large dialogs.
+- Every module: list row actions (Open/Edit/Delete) and delete ONLY through ConfirmService.remove (confirm popup → API → toast).
+  The API decides whether a delete is allowed and returns a ProblemDetails reason (409) when dependants exist.
+- Master records referenced by other rows are soft-deleted (DeletedAt, excluded from lists, 404 by id); audit logs are never deletable.
+- Master data first: any value reused across records (floor, portion, category, role, organization …) is a master table with
+  its own screen and is selected from a dropdown in forms — never free text or a hard-coded list.
+- Master-record dropdowns use app-entity-select; add `creatable` when the record may be created from the form.
+
+## Security hygiene
+- No secrets in repo (JWT key, connection strings, SMTP): user-secrets locally, server config on Plesk.
+- HTTPS + HSTS in production. Rate limit /api/auth/*.
+
+## Secrets (mandatory)
+- Local dev: `dotnet user-secrets` only, for ConnectionStrings:Default, Jwt:SigningKey, Smtp:*, PlatformAdmin:*, DevSeed:*.
+- appsettings.json / appsettings.Development.json contain placeholders only, never real values.
+- Production (Plesk/IIS): server-only appsettings.Production.json that is NOT in git and NOT in the publish output
+  (excluded in the .csproj so Web Deploy never ships or overwrites it). See docs/DEPLOYMENT.md.
+- Startup validation (ValidateOnStart): the app refuses to start if Jwt:SigningKey is missing or < 32 bytes,
+  or if ConnectionStrings:Default is missing.
+- .gitignore: appsettings.Production.json, appsettings.*.local.json, *.pfx, dev-mailbox/, .env*.
+- gitleaks pre-commit hook (.gitleaks.toml; setup in docs/DEPLOYMENT.md).
+- Never print secret values in logs, reports, commits or chat output.
+
+## Database
+- Dev database EASPropertyERP_Dev, test database EASPropertyERP_Test, login eas_erp_dev_app (db_owner on those two only). Never use "sa".
+- Connection string only in user-secrets (dev) / server-only appsettings.Production.json (prod). Never in appsettings*.json, docs, reports or commits.
+- Schema via EF Core migrations (dotnet ef database update); RLS scripts run from a migration.
+- Isolation tests use EASPropertyERP_Test, created/reset by the test harness.
+
+## UI rules (mandatory)
+- Use ONLY spartan/ui components generated via the spartan CLI (helm into frontend/src/app/ui). Never hand-build a component
+  that spartan provides (button, input, label, card, form-field, alert, sonner, dropdown-menu, dialog, sheet, separator,
+  skeleton, ...). Generate missing ones with the CLI.
+- Use spartan sign-in block patterns for Login and sign-up patterns for Accept-Invite. No public registration page —
+  tenants are created by the super admin only.
+- Colors only through semantic tokens from docs/modules/00-app-shell-theme.md (teal theme). No hex values or raw
+  teal-*/slate-* classes in components. Light and dark must both work.
+
+## Frontend structure (mandatory)
+- One component per folder; standalone, OnPush, signals; separate .ts and .html files.
+- Pages (routed containers) inject services and handle submit/navigation. Components are presentational
+  (inputs/outputs only, no service injection except UI utilities).
+- Size limits: component .ts <= 150 lines, template <= 120 lines. Split anything bigger.
+- Structure:
+  frontend/src/app/
+    core/auth/          data-access/ (auth.api.ts, auth.store.ts, refresh-coordinator.ts)
+                        interceptors/ (auth.interceptor.ts)
+                        guards/ (auth.guard.ts, guest.guard.ts, platform.guard.ts)
+                        app-init.ts
+    core/theme/         theme.service.ts, theme-toggle/
+    core/layout/        auth-layout/
+    ui/                 spartan helm only (generated by CLI)
+    shared/components/  form-error-alert/, password-field/ (composed from spartan parts)
+    features/auth/
+      auth.routes.ts
+      pages/            login/, select-tenant/, forgot-password/, reset-password/, accept-invite/
+      components/       login-form/, tenant-picker/, set-password-form/, auth-card-header/
+
+## RTL (prepared, enabled later)
+- Use logical Tailwind utilities only: ms-/me-, ps-/pe-, start-/end-, text-start/text-end, border-s/e, rounded-s/e.
+  Never ml-/mr-/pl-/pr-/left-/right-/text-left/text-right in app components.
+- Directional icons (arrows, chevrons, log-out) get `rtl:rotate-180`.
+- Direction is owned by core/theme/direction.service.ts (dir on <html>); do not set dir elsewhere.
+
+## Repositories
+- api/ and frontend/ are separate git repos in one folder; docs/ + .cursorrules live in the root repo.
+- Frontend build output goes to api/src/EAS.PropertyERP.Api/wwwroot (git-ignored by the api repo).
