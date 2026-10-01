@@ -1,0 +1,13 @@
+# Workspace repo: docs + shared rules only.
+# api/ and frontend/ are SEPARATE git repositories living in this folder.
+/api/
+/frontend/
+/publish/
+
+.DS_Store
+Thumbs.db
+.idea/
+.vs/
+
+# Archives are never committed
+*.zip
