@@ -1,0 +1,14 @@
+@if (me(); as me) {
+  <app-shell
+    [groups]="groups()"
+    [side]="side()"
+    [userName]="me.user.fullName"
+    [userEmail]="me.user.email"
+    [tenant]="tenant()"
+    [tenants]="tenants()"
+    (switchTenant)="switchTenant($event)"
+    (signOut)="signOut($event)"
+  >
+    <router-outlet />
+  </app-shell>
+}

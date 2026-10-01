@@ -1,0 +1,53 @@
+<hlm-popover [state]="open() ? 'open' : 'closed'" (stateChanged)="onState($event)" align="start" sideOffset="4">
+  <button
+    hlmBtn
+    hlmPopoverTrigger
+    variant="outline"
+    type="button"
+    role="combobox"
+    class="w-full justify-between font-normal"
+    [class.border-destructive]="invalid()"
+    [id]="inputId()"
+    [attr.aria-invalid]="invalid()"
+    [disabled]="creating()"
+  >
+    <span class="truncate" [class.text-muted-foreground]="!selected()">{{ selected()?.label ?? placeholder() }}</span>
+    @if (creating()) {
+      <hlm-spinner />
+    } @else {
+      <ng-icon name="lucideChevronsUpDown" class="opacity-50" />
+    }
+  </button>
+
+  <hlm-popover-content *hlmPopoverPortal="let ctx" class="w-96 max-w-[90vw] gap-0 p-0">
+    <hlm-command [filter]="filter" [(search)]="search">
+      <hlm-command-input [placeholder]="searchPlaceholder()" />
+      <hlm-command-list>
+        <hlm-command-group>
+          @for (option of options(); track option.id) {
+            <button hlmCommandItem type="button" [value]="option.label" (selected)="pick(option)">
+              <span class="flex min-w-0 flex-col items-start">
+                <span class="truncate">{{ option.label }}</span>
+                @if (option.hint) {
+                  <span class="text-muted-foreground truncate text-xs">{{ option.hint }}</span>
+                }
+              </span>
+              @if (option.id === value()) {
+                <ng-icon name="lucideCheck" class="ms-auto" />
+              }
+            </button>
+          }
+          @if (canCreate()) {
+            <button hlmCommandItem type="button" class="text-primary" [value]="createValue" (selected)="requestCreate()">
+              <ng-icon name="lucidePlus" />
+              <span class="truncate">Create {{ noun() }} "{{ term() }}"</span>
+            </button>
+          }
+        </hlm-command-group>
+      </hlm-command-list>
+      <div *hlmCommandEmptyState hlmCommandEmpty>
+        {{ creatable() ? 'Type a name to create a new ' + noun() + '.' : 'No results.' }}
+      </div>
+    </hlm-command>
+  </hlm-popover-content>
+</hlm-popover>

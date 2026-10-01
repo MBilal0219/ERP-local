@@ -1,0 +1,46 @@
+<div hlmTableContainer class="border-border rounded-lg border">
+  <table hlmTable>
+    <thead hlmTHead>
+      <tr hlmTr>
+        <th hlmTh class="text-start">Module</th>
+        @for (action of actions(); track action) {
+          <th hlmTh class="text-center">{{ action }}</th>
+        }
+        <th hlmTh class="text-center">All</th>
+      </tr>
+    </thead>
+    <tbody hlmTBody>
+      @for (group of groups(); track group.module) {
+        <tr hlmTr>
+          <td hlmTd class="font-medium">{{ group.module }}</td>
+          @for (action of actions(); track action) {
+            <td hlmTd class="text-center">
+              @if (cell(group, action); as permission) {
+                <div class="flex justify-center" [title]="permission.description">
+                  <hlm-checkbox
+                    [aria-label]="group.module + ' ' + action"
+                    [checked]="selected().has(permission.code)"
+                    [disabled]="readonly()"
+                    (checkedChange)="toggle(permission.code, $event)"
+                  />
+                </div>
+              } @else {
+                <span class="text-muted-foreground" aria-hidden="true">—</span>
+              }
+            </td>
+          }
+          <td hlmTd class="text-center">
+            <div class="flex justify-center">
+              <hlm-checkbox
+                [aria-label]="'All ' + group.module + ' permissions'"
+                [checked]="rowState(group)"
+                [disabled]="readonly()"
+                (checkedChange)="toggleRow(group, $event)"
+              />
+            </div>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,3 @@
+<app-page-header title="Invite user" description="Add a person to this organization and choose their roles." />
+
+<app-invite-user-form [roles]="roles()" [pending]="pending()" [error]="error()" (submitted)="invite($event)" (cancelled)="back()" />

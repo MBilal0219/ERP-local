@@ -1,0 +1,22 @@
+<fieldset hlmFieldSet>
+  <legend hlmFieldLegend variant="label">Roles</legend>
+  <div hlmFieldGroup class="gap-3">
+    @for (role of roles(); track role.id) {
+      @if (!role.isOwnerRole) {
+        <div hlmField orientation="horizontal">
+          <hlm-checkbox
+            [inputId]="'role-' + role.id"
+            [checked]="selected().has(role.id)"
+            (checkedChange)="toggle(role.id, $event)"
+          />
+          <div hlmFieldContent>
+            <label hlmFieldLabel [for]="'role-' + role.id">{{ role.name }}</label>
+            @if (role.description) {
+              <p hlmFieldDescription>{{ role.description }}</p>
+            }
+          </div>
+        </div>
+      }
+    }
+  </div>
+</fieldset>

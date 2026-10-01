@@ -1,0 +1,31 @@
+<div hlmSidebarWrapper>
+  <hlm-sidebar variant="inset" collapsible="icon" [side]="side()" srOnlySheetTitle="Navigation">
+    <div hlmSidebarHeader>
+      <app-sidebar-org [platform]="platform()" [current]="tenant()" [options]="tenants()" [side]="side()" (switchTo)="switchTenant.emit($event)" />
+    </div>
+    <div hlmSidebarContent>
+      <app-sidebar-nav [groups]="groups()" (action)="menuAction.emit($event)" />
+    </div>
+    <div hlmSidebarFooter>
+      <app-sidebar-user [name]="userName()" [email]="userEmail()" [side]="side()" (signOut)="signOut.emit($event)" />
+    </div>
+    <button hlmSidebarRail aria-label="Toggle sidebar"></button>
+  </hlm-sidebar>
+
+  <main hlmSidebarInset class="min-w-0">
+    <header class="border-border flex h-14 shrink-0 items-center gap-2 border-b px-4">
+      <button hlmSidebarTrigger aria-label="Toggle navigation">
+        <ng-icon name="lucidePanelLeft" class="rtl:rotate-180" />
+      </button>
+      <hlm-separator orientation="vertical" class="me-1 h-4" />
+      <app-breadcrumbs class="min-w-0" />
+      <div class="ms-auto flex items-center gap-2">
+        <app-theme-toggle />
+      </div>
+    </header>
+
+    <div data-slot="page-content" class="flex flex-1 flex-col gap-6 p-4 sm:p-6">
+      <ng-content />
+    </div>
+  </main>
+</div>

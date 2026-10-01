@@ -1,0 +1,25 @@
+@if (actions().length > 0) {
+  <div class="flex h-full items-center justify-end">
+    <button
+      hlmBtn
+      variant="ghost"
+      size="icon-sm"
+      type="button"
+      aria-label="Row actions"
+      [hlmDropdownMenuTrigger]="menu"
+      align="end"
+      (click)="$event.stopPropagation()"
+    >
+      <ng-icon name="lucideEllipsis" />
+    </button>
+  </div>
+  <ng-template #menu>
+    <hlm-dropdown-menu class="w-48">
+      @for (action of actions(); track action.label) {
+        <button hlmDropdownMenuItem [variant]="action.destructive ? 'destructive' : 'default'" (triggered)="action.run()">
+          {{ action.label }}
+        </button>
+      }
+    </hlm-dropdown-menu>
+  </ng-template>
+}

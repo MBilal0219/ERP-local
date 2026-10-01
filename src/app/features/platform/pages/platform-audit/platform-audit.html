@@ -1,0 +1,16 @@
+<app-page-header title="Platform audit" description="Everything EAS staff did, plus sign-in events that belong to no tenant." />
+
+<app-data-grid
+  [rows]="result.data()?.items ?? null"
+  [columns]="columns"
+  [loading]="result.loading()"
+  [error]="result.error()"
+  emptyTitle="No platform events yet"
+  (retry)="reload()"
+/>
+
+@if (result.data(); as data) {
+  @if (data.total > 0) {
+    <app-pager [page]="page()" [pageSize]="pageSize" [total]="data.total" (pageChange)="goTo($event)" />
+  }
+}

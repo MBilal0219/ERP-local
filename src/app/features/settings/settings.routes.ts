@@ -1,0 +1,59 @@
+import { Routes } from '@angular/router';
+import { permissionGuard } from '../../core/permissions/permission.guard';
+import { Permissions } from '../../core/permissions/permissions';
+
+/** /app/settings/* — every route is permission-guarded for UX; the API re-checks every call. Forms are routed pages (no drawers). */
+export const SETTINGS_ROUTES: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'users' },
+  {
+    path: 'users',
+    canActivate: [permissionGuard(Permissions.Users.View)],
+    data: { breadcrumb: 'Users' },
+    children: [
+      {
+        path: '',
+        title: 'Users · EAS Property ERP',
+        loadComponent: () => import('./pages/users-list/users-list').then((m) => m.UsersListPage),
+      },
+      {
+        path: 'invite',
+        canActivate: [permissionGuard(Permissions.Users.Manage)],
+        data: { breadcrumb: 'Invite user' },
+        title: 'Invite user · EAS Property ERP',
+        loadComponent: () => import('./pages/user-invite/user-invite').then((m) => m.UserInvitePage),
+      },
+      {
+        path: ':id',
+        canActivate: [permissionGuard(Permissions.Users.Manage)],
+        data: { breadcrumb: 'Edit user' },
+        title: 'Edit user · EAS Property ERP',
+        loadComponent: () => import('./pages/user-edit/user-edit').then((m) => m.UserEditPage),
+      },
+    ],
+  },
+  {
+    path: 'roles',
+    canActivate: [permissionGuard(Permissions.Roles.View)],
+    data: { breadcrumb: 'Roles' },
+    children: [
+      {
+        path: '',
+        title: 'Roles · EAS Property ERP',
+        loadComponent: () => import('./pages/roles-list/roles-list').then((m) => m.RolesListPage),
+      },
+      {
+        path: ':id',
+        data: { breadcrumb: 'Role' },
+        title: 'Role · EAS Property ERP',
+        loadComponent: () => import('./pages/role-editor/role-editor').then((m) => m.RoleEditorPage),
+      },
+    ],
+  },
+  {
+    path: 'audit',
+    canActivate: [permissionGuard(Permissions.Audit.View)],
+    data: { breadcrumb: 'Audit log' },
+    title: 'Audit log · EAS Property ERP',
+    loadComponent: () => import('./pages/audit-log/audit-log').then((m) => m.AuditLogPage),
+  },
+];

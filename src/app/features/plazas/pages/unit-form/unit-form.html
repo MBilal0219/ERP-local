@@ -1,0 +1,81 @@
+<app-page-header [title]="isNew() ? 'New shop' : 'Edit shop'" [description]="plazaName() ? 'In ' + plazaName() : null" />
+
+<form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <app-form-error-alert [message]="error()" title="Could not save the shop" />
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Shop</h2>
+      <p hlmCardDescription>Number, floor and type. The number must be unique within the plaza.</p>
+    </div>
+    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+      <div hlmField>
+        <label hlmFieldLabel for="unit-no">Shop / unit number</label>
+        <input hlmInput id="unit-no" formControlName="unitNo" autocomplete="off" placeholder="e.g. G-01" />
+        <hlm-field-error validator="required">Enter the shop number.</hlm-field-error>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="unit-floor">Floor</label>
+        <input hlmInput id="unit-floor" formControlName="floor" autocomplete="off" placeholder="e.g. Ground" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="unit-type">Type</label>
+        <hlm-native-select selectId="unit-type" formControlName="type">
+          @for (type of types; track type) {
+            <option hlmNativeSelectOption [value]="type">{{ type }}</option>
+          }
+        </hlm-native-select>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="unit-area">Area (sq ft)</label>
+        <input hlmInput id="unit-area" type="number" min="0" formControlName="areaSqFt" />
+        <hlm-field-error validator="min">Cannot be negative.</hlm-field-error>
+      </div>
+    </div>
+  </section>
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Status &amp; money</h2>
+      <p hlmCardDescription>Is it available, rented or sold — and for how much (PKR).</p>
+    </div>
+    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+      <div hlmField>
+        <label hlmFieldLabel for="unit-status">Status</label>
+        <hlm-native-select selectId="unit-status" formControlName="status">
+          @for (status of statuses; track status) {
+            <option hlmNativeSelectOption [value]="status">{{ status }}</option>
+          }
+        </hlm-native-select>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="unit-occupant">Occupant <span class="text-muted-foreground font-normal">(renter or owner)</span></label>
+        <input hlmInput id="unit-occupant" formControlName="occupantName" autocomplete="off" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="unit-rent">Monthly rent</label>
+        <input hlmInput id="unit-rent" type="number" min="0" formControlName="monthlyRent" />
+        <hlm-field-error validator="min">Cannot be negative.</hlm-field-error>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="unit-price">Sale price</label>
+        <input hlmInput id="unit-price" type="number" min="0" formControlName="salePrice" />
+        <hlm-field-error validator="min">Cannot be negative.</hlm-field-error>
+      </div>
+      <div hlmField class="md:col-span-2">
+        <label hlmFieldLabel for="unit-notes">Notes</label>
+        <textarea hlmTextarea id="unit-notes" rows="3" formControlName="notes"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <button hlmBtn type="submit" [disabled]="pending()">
+      @if (pending()) {
+        <hlm-spinner />
+      }
+      {{ isNew() ? 'Add shop' : 'Save changes' }}
+    </button>
+    <button hlmBtn variant="outline" type="button" (click)="back()">Cancel</button>
+  </div>
+</form>

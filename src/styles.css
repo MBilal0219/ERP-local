@@ -1,0 +1,211 @@
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css';
+
+@import '@spartan-ng/brain/hlm-tailwind-preset.css';
+@import '@fontsource-variable/inter';
+
+/*
+ * EAS theme tokens (docs/modules/00-app-shell-theme.md §4).
+ * spartan's variable names are kept; the teal palette is mapped onto them.
+ * This file is the ONLY place where raw color values are allowed.
+ * Light = :root, dark = :root.dark (class toggled by ThemeService).
+ */
+:root {
+  color-scheme: light;
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --radius: 0.5rem;
+
+  --background: #ffffff;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+
+  --primary: #0f766e; /* teal-700 — white text passes WCAG AA */
+  --primary-foreground: #f0fdfa;
+  --secondary: #f0fdfa; /* teal-50 */
+  --secondary-foreground: #134e4a;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #ccfbf1; /* teal-100 */
+  --accent-foreground: #134e4a;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #14b8a6; /* teal-500 */
+
+  --success: #15803d;
+  --success-foreground: #ffffff;
+  --warning: #b45309;
+  --warning-foreground: #ffffff;
+  --info: #0369a1;
+  --info-foreground: #ffffff;
+
+  --sidebar: #f8fafc;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #0f766e;
+  --sidebar-primary-foreground: #f0fdfa;
+  --sidebar-accent: #ccfbf1;
+  --sidebar-accent-foreground: #134e4a;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #14b8a6;
+
+  --chart-1: #0d9488;
+  --chart-2: #f59e0b;
+  --chart-3: #6366f1;
+  --chart-4: #e11d48;
+  --chart-5: #0ea5e9;
+  --chart-6: #65a30d;
+}
+
+:root.dark {
+  color-scheme: dark;
+
+  --background: #020617;
+  --foreground: #f1f5f9;
+  --card: #0f172a;
+  --card-foreground: #f1f5f9;
+  --popover: #0f172a;
+  --popover-foreground: #f1f5f9;
+
+  --primary: #2dd4bf; /* teal-400 */
+  --primary-foreground: #042f2e;
+  --secondary: #134e4a;
+  --secondary-foreground: #ccfbf1;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --accent: #115e59;
+  --accent-foreground: #f0fdfa;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+
+  --border: #1e293b;
+  --input: #334155;
+  --ring: #2dd4bf;
+
+  --success: #22c55e;
+  --success-foreground: #052e16;
+  --warning: #f59e0b;
+  --warning-foreground: #451a03;
+  --info: #38bdf8;
+  --info-foreground: #082f49;
+
+  --sidebar: #0b1220;
+  --sidebar-foreground: #e2e8f0;
+  --sidebar-primary: #2dd4bf;
+  --sidebar-primary-foreground: #042f2e;
+  --sidebar-accent: #134e4a;
+  --sidebar-accent-foreground: #ccfbf1;
+  --sidebar-border: #1e293b;
+  --sidebar-ring: #2dd4bf;
+
+  --chart-1: #2dd4bf;
+  --chart-2: #fbbf24;
+  --chart-3: #818cf8;
+  --chart-4: #fb7185;
+  --chart-5: #38bdf8;
+  --chart-6: #a3e635;
+}
+
+/* EAS additions not covered by the spartan preset. */
+@theme inline {
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-chart-6: var(--chart-6);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    font-size: 14px; /* ERP density (M00 §2.6) */
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+}
+
+/* RTL: dates/codes/emails are LTR values — isolate them so the bidi algorithm doesn't reorder "29-Sep-2026 17:13". */
+@layer utilities {
+  .ag-rtl .bidi-ltr,
+  [dir='rtl'] .bidi-ltr {
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: right;
+  }
+}
+
+/* Full-page loader of index.html (shown before Angular boots; removed by core/layout/splash.ts). */
+#app-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  transition: opacity 0.25s ease;
+}
+#app-splash.app-splash-out {
+  opacity: 0;
+  pointer-events: none;
+}
+#app-splash-animation {
+  width: min(16rem, 60vw);
+  aspect-ratio: 3 / 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#app-splash-animation svg {
+  width: 100%;
+  height: 100%;
+}
+#app-splash-animation .ground {
+  fill: var(--border);
+}
+#app-splash-animation .b {
+  fill: var(--primary);
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: app-splash-rise 1.4s ease-in-out infinite;
+}
+#app-splash-animation .b1 { opacity: 0.45; animation-delay: 0s; }
+#app-splash-animation .b2 { opacity: 0.7; animation-delay: 0.12s; }
+#app-splash-animation .b3 { opacity: 1; animation-delay: 0.24s; }
+#app-splash-animation .b4 { opacity: 0.7; animation-delay: 0.36s; }
+#app-splash-animation .b5 { opacity: 0.45; animation-delay: 0.48s; }
+@keyframes app-splash-rise {
+  0%, 100% { transform: scaleY(0.25); }
+  45%, 60% { transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app-splash-animation .b { animation: none; }
+}
+
+/* Routed pages render as custom-element hosts (inline by default): make each page a flex column with the
+   shell's spacing so page-header, cards and grids are evenly spaced. */
+@layer components {
+  [data-slot='page-content'] > :not(router-outlet) {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    min-width: 0;
+  }
+}

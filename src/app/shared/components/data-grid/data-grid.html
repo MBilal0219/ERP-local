@@ -1,0 +1,26 @@
+@if (error(); as message) {
+  <app-empty-state icon="lucideCircleAlert" title="Could not load data" [description]="message">
+    <button hlmBtn variant="outline" type="button" (click)="retry.emit()">Try again</button>
+  </app-empty-state>
+} @else if (loading() && rows() === null) {
+  <app-table-skeleton [headers]="headers()" />
+} @else if ((rows() ?? []).length === 0) {
+  <app-empty-state [title]="emptyTitle()" [description]="emptyDescription()">
+    <ng-content select="[empty]" />
+  </app-empty-state>
+} @else {
+  <ag-grid-angular
+    class="w-full"
+    [theme]="theme"
+    [rowData]="rows()"
+    [columnDefs]="columns()"
+    [defaultColDef]="defaultColDef"
+    [getRowId]="rowId()"
+    [context]="context()"
+    [enableRtl]="rtl()"
+    [loading]="loading()"
+    domLayout="autoHeight"
+    [suppressCellFocus]="true"
+    (rowClicked)="onRowClicked($event)"
+  />
+}

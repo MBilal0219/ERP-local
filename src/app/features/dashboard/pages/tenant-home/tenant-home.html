@@ -1,0 +1,51 @@
+@if (me(); as me) {
+  <app-page-header [title]="'Welcome, ' + me.user.fullName" [description]="me.session.tenant?.name ?? null">
+    @if (me.isOwner) {
+      <app-status-badge variant="info" text="Owner" />
+    }
+  </app-page-header>
+
+  @if (hasAny()) {
+    @if (canPlazas()) {
+      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <app-stat-card label="Plazas" icon="lucideBuilding2" [value]="property()?.plazas ?? null" [loading]="loading()"
+          hint="Buildings you manage" link="/app/plazas" />
+        <app-stat-card label="Shops" icon="lucideStore" [value]="property()?.units ?? null" [loading]="loading()"
+          [hint]="(property()?.rented ?? 0) + ' rented · ' + (property()?.sold ?? 0) + ' sold'" link="/app/plazas" />
+        <app-stat-card label="Available shops" icon="lucideKeyRound" [value]="property()?.available ?? null" [loading]="loading()"
+          hint="Ready to rent or sell" link="/app/plazas" />
+        <app-stat-card label="Monthly rent" icon="lucideBanknote" [value]="rent()" [loading]="loading()" hint="From rented shops" />
+      </div>
+    }
+
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      @if (canUsers()) {
+        <app-stat-card label="Active users" icon="lucideUsers" [value]="stats().activeUsers ?? null" [loading]="loading()"
+          hint="People who can sign in" link="/app/settings/users" />
+        <app-stat-card label="Pending invitations" icon="lucideMailPlus" [value]="stats().invited ?? null" [loading]="loading()"
+          hint="Invited, not joined yet" link="/app/settings/users" />
+      }
+      @if (canRoles()) {
+        <app-stat-card label="Roles" icon="lucideShieldCheck" [value]="stats().roles ?? null" [loading]="loading()"
+          [hint]="(stats().customRoles ?? 0) + ' custom'" link="/app/settings/roles" />
+      }
+      @if (canAudit()) {
+        <app-stat-card label="Audit events" icon="lucideActivity" [value]="stats().auditTotal ?? null" [loading]="loading()"
+          hint="All time" link="/app/settings/audit" />
+      }
+    </div>
+
+    @if (canAudit()) {
+      <app-activity-list [rows]="activity()" link="/app/settings/audit" />
+    }
+  } @else {
+    <section hlmCard>
+      <div hlmCardHeader>
+        <h2 hlmCardTitle>You're in</h2>
+        <p hlmCardDescription>
+          Your role doesn't include any settings yet. Property, deals and accounting modules will appear here as they are enabled for you.
+        </p>
+      </div>
+    </section>
+  }
+}
