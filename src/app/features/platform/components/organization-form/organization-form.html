@@ -1,0 +1,73 @@
+<form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <app-form-error-alert [message]="error()" title="Could not save the organization" />
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Company</h2>
+      <p hlmCardDescription>How this customer is identified.</p>
+    </div>
+    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+      <div hlmField>
+        <label hlmFieldLabel for="org-name">Organization name</label>
+        <input hlmInput id="org-name" formControlName="name" autocomplete="off" />
+        <hlm-field-error validator="required">Enter the organization name.</hlm-field-error>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="org-legal">Legal name <span class="text-muted-foreground font-normal">(optional)</span></label>
+        <input hlmInput id="org-legal" formControlName="legalName" autocomplete="off" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="org-tax">Tax number (NTN) <span class="text-muted-foreground font-normal">(optional)</span></label>
+        <input hlmInput id="org-tax" formControlName="taxNumber" autocomplete="off" />
+      </div>
+    </div>
+  </section>
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Contact</h2>
+      <p hlmCardDescription>Who EAS talks to at this organization. All fields are optional.</p>
+    </div>
+    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+      <div hlmField>
+        <label hlmFieldLabel for="org-contact">Contact person</label>
+        <input hlmInput id="org-contact" formControlName="contactName" autocomplete="off" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="org-email">Email</label>
+        <input hlmInput id="org-email" type="email" formControlName="email" autocomplete="off" />
+        <hlm-field-error validator="email">Enter a valid email address.</hlm-field-error>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="org-phone">Phone</label>
+        <input hlmInput id="org-phone" formControlName="phone" autocomplete="off" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="org-city">City</label>
+        <input hlmInput id="org-city" formControlName="city" autocomplete="off" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="org-country">Country</label>
+        <input hlmInput id="org-country" formControlName="country" autocomplete="off" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="org-address">Address</label>
+        <input hlmInput id="org-address" formControlName="address" autocomplete="off" />
+      </div>
+      <div hlmField class="md:col-span-2">
+        <label hlmFieldLabel for="org-notes">Notes</label>
+        <textarea hlmTextarea id="org-notes" rows="3" formControlName="notes"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <button hlmBtn type="submit" [disabled]="pending()">
+      @if (pending()) {
+        <hlm-spinner />
+      }
+      {{ value() ? 'Save changes' : 'Create organization' }}
+    </button>
+    <button hlmBtn variant="outline" type="button" (click)="cancelled.emit()">Cancel</button>
+  </div>
+</form>

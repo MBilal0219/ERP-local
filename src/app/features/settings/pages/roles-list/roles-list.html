@@ -1,0 +1,15 @@
+<app-page-header title="Roles" description="Roles group permissions. The owner always has every permission.">
+  <a hlmBtn routerLink="/app/settings/roles/new" *hasPermission="Permissions.Roles.Manage">New role</a>
+</app-page-header>
+
+<app-data-grid
+  [rows]="roles.data()"
+  [columns]="columns"
+  [loading]="roles.loading()"
+  [error]="roles.error()"
+  [context]="gridContext"
+  [rowId]="rowId"
+  emptyTitle="No roles"
+  (retry)="reload()"
+  (rowClicked)="open($event)"
+/>

@@ -1,0 +1,34 @@
+# gitleaks configuration — blocks commits that contain secrets.
+# Setup: see docs/DEPLOYMENT.md §6 (pre-commit hook in .githooks/).
+title = "EAS Property ERP gitleaks config"
+
+[extend]
+useDefault = true
+
+# Connection strings with an inline password.
+[[rules]]
+id = "sql-connection-string-password"
+description = "SQL Server connection string with a password"
+regex = '''(?i)(password|pwd)\s*=\s*[^;"'\s]{6,}'''
+keywords = ["password", "pwd"]
+
+# JWT signing keys placed in config files.
+[[rules]]
+id = "jwt-signing-key"
+description = "JWT signing key in configuration"
+regex = '''(?i)"SigningKey"\s*:\s*"[^"]{16,}"'''
+keywords = ["signingkey"]
+
+# SMTP passwords placed in config files.
+[[rules]]
+id = "smtp-password"
+description = "SMTP password in configuration"
+regex = '''(?i)"Password"\s*:\s*"[^"]{4,}"'''
+keywords = ["password"]
+
+[allowlist]
+description = "Docs and tests may mention key names; test passwords are fake."
+paths = [
+  '''src/.*.spec.ts''',
+  '''docs/.*\.md''',
+]

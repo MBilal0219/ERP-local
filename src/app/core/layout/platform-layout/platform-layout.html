@@ -1,0 +1,13 @@
+@if (me(); as me) {
+  <app-shell
+    [groups]="groups"
+    [side]="side()"
+    [platform]="true"
+    [userName]="me.user.fullName"
+    [userEmail]="me.user.email"
+    (menuAction)="onAction($event)"
+    (signOut)="signOut($event)"
+  >
+    <router-outlet />
+  </app-shell>
+}

@@ -1,0 +1,28 @@
+<div
+  hlmTableContainer
+  [class]="bordered() ? 'border-border overflow-hidden rounded-lg border' : ''"
+  role="status"
+  aria-busy="true"
+  aria-label="Loading"
+>
+  <table hlmTable>
+    <thead hlmTHead class="bg-muted/50">
+      <tr hlmTr>
+        @for (header of headers(); track $index) {
+          <th hlmTh class="px-4">{{ header }}</th>
+        }
+      </tr>
+    </thead>
+    <tbody hlmTBody>
+      @for (row of rowList(); track row) {
+        <tr hlmTr>
+          @for (header of headers(); track $index) {
+            <td hlmTd class="px-4 py-3">
+              <div hlmSkeleton [class]="width(row, $index)"></div>
+            </td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

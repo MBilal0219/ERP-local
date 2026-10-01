@@ -1,0 +1,13 @@
+#!/bin/sh
+# Blocks the commit if gitleaks finds a secret in the staged changes.
+# Enable once per clone:  git config core.hooksPath .githooks
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed. Install it (winget install gitleaks / scoop install gitleaks) and retry." >&2
+  exit 1
+fi
+gitleaks protect --staged --config .gitleaks.toml --redact --verbose
+status=$?
+if [ $status -ne 0 ]; then
+  echo "pre-commit: possible secret detected — commit blocked. Move it to user-secrets / server config." >&2
+fi
+exit $status

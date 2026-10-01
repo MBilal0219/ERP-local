@@ -1,0 +1,43 @@
+/** Contracts of /api/auth (docs/modules/02-authentication.md §6). */
+
+export interface TokenResponse {
+  accessToken: string;
+  expiresAt: string;
+}
+
+export interface TenantOption {
+  id: string;
+  name: string;
+}
+
+export interface LoginResponse {
+  requiresTenantSelection: boolean;
+  accessToken: string | null;
+  expiresAt: string | null;
+  tenants: TenantOption[] | null;
+  preAuthToken: string | null;
+  preAuthExpiresAt: string | null;
+}
+
+export interface MeResponse {
+  user: { id: string; fullName: string; email: string };
+  session: { type: 'tenant' | 'platform'; tenant: { id: string; name: string } | null };
+  memberships: { tenantId: string; name: string }[];
+  permissions: string[];
+  isOwner: boolean;
+}
+
+export interface InviteInfo {
+  email: string;
+  tenantName: string;
+  existingUser: boolean;
+}
+
+/** Tenant choice after a multi-tenant login; lives only in memory. */
+export interface PendingSelection {
+  tenants: TenantOption[];
+  preAuthToken: string;
+  expiresAt: string;
+}
+
+export type LoginOutcome = 'signed-in' | 'select-tenant';

@@ -1,0 +1,68 @@
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { ColDef } from 'ag-grid-community';
+import { DataGrid } from '../../../../shared/components/data-grid/data-grid';
+import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import { Pager } from '../../../../shared/components/pager/pager';
+import { formatAppDate } from '../../../../shared/pipes/app-date.pipe';
+import { ResourceState } from '../../../../shared/util/resource-state';
+import { AuditFilters, AuditFilterValue } from '../../components/audit-filters/audit-filters';
+import { SettingsApi } from '../../data-access/settings.api';
+import { AuditRow, Paged, UserRow } from '../../data-access/settings.models';
+
+const PAGE_SIZE = 50;
+
+/** Settings → Audit log (M03 §8): newest first, filter by user / action / date, server-side paging. */
+@Component({
+  selector: 'app-audit-log-page',
+  imports: [DataGrid, PageHeader, Pager, AuditFilters],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './audit-log.html',
+})
+export class AuditLogPage implements OnInit {
+  private readonly api = inject(SettingsApi);
+
+  protected readonly pageSize = PAGE_SIZE;
+  protected readonly result = new ResourceState<Paged<AuditRow>>();
+  protected readonly rows = signal<AuditRow[] | null>(null);
+  protected readonly users = signal<UserRow[]>([]);
+  protected readonly filter = signal<AuditFilterValue>({ userId: null, action: null, from: null, to: null });
+  protected readonly page = signal(1);
+  protected readonly columns: ColDef<AuditRow>[] = [
+    { headerName: 'When', colId: 'at', maxWidth: 180, sortable: false, cellClass: 'bidi-ltr', valueGetter: ({ data }) => formatAppDate(data?.at, true) },
+    { headerName: 'User', colId: 'user', minWidth: 160, valueGetter: ({ data }) => data?.userName ?? data?.userEmail ?? 'System' },
+    { headerName: 'Action', field: 'action', minWidth: 190 },
+    { headerName: 'Entity', colId: 'entity', maxWidth: 160, valueGetter: ({ data }) => data?.entityType ?? '—' },
+    { headerName: 'IP', field: 'ip', maxWidth: 150 },
+    { headerName: 'Details', field: 'changesJson', minWidth: 260, tooltipField: 'changesJson' },
+  ];
+
+  ngOnInit(): void {
+    void this.reload();
+    void firstValueFrom(this.api.users()).then((r) => this.users.set(r.items), () => undefined);
+  }
+
+  protected apply(value: AuditFilterValue): void {
+    this.filter.set(value);
+    this.page.set(1);
+    void this.reload();
+  }
+
+  protected goTo(page: number): void {
+    this.page.set(page);
+    void this.reload();
+  }
+
+  protected async reload(): Promise<void> {
+    const f = this.filter();
+    await this.result.load(this.api.audit({
+      userId: f.userId,
+      action: f.action,
+      from: f.from ? new Date(`${f.from}T00:00:00+05:00`).toISOString() : null,   // whole days in Asia/Karachi
+      to: f.to ? new Date(new Date(`${f.to}T00:00:00+05:00`).getTime() + 86_400_000).toISOString() : null,
+      page: this.page(),
+      pageSize: PAGE_SIZE,
+    }));
+    this.rows.set(this.result.data()?.items ?? (this.result.error() ? null : []));
+  }
+}

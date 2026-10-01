@@ -1,0 +1,15 @@
+<app-page-header
+  [title]="isNew() ? 'New organization' : 'Edit ' + (organization()?.name ?? 'organization')"
+  [description]="isNew() ? 'A customer company. You can create its tenants afterwards.' : 'Update the company and contact details.'"
+/>
+
+@if (loadError(); as message) {
+  <app-form-error-alert title="Could not load the organization" [message]="message" />
+} @else if (isNew() || organization()) {
+  <app-organization-form [value]="organization()" [pending]="pending()" [error]="error()" (submitted)="save($event)" (cancelled)="cancel()" />
+} @else {
+  <div class="flex flex-col gap-4" role="status" aria-busy="true" aria-label="Loading organization">
+    <div hlmSkeleton class="h-48 w-full"></div>
+    <div hlmSkeleton class="h-64 w-full"></div>
+  </div>
+}

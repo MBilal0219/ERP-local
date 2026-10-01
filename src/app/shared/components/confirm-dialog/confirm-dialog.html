@@ -1,0 +1,10 @@
+<div hlmDialogHeader>
+  <h3 hlmDialogTitle>{{ options.title }}</h3>
+  <p hlmDialogDescription>{{ options.description }}</p>
+</div>
+<div hlmDialogFooter>
+  <button hlmBtn variant="outline" type="button" (click)="close(false)">{{ options.cancelLabel ?? 'Cancel' }}</button>
+  <button hlmBtn type="button" [variant]="options.destructive ? 'destructive' : 'default'" (click)="close(true)">
+    {{ options.confirmLabel ?? 'Confirm' }}
+  </button>
+</div>

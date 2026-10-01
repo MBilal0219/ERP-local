@@ -1,0 +1,54 @@
+<section hlmCard>
+  @if (loading()) {
+    <div hlmCardContent class="flex flex-col gap-4" aria-busy="true" aria-label="Loading invitation">
+      <div hlmSkeleton class="h-6 w-2/3"></div>
+      <div hlmSkeleton class="h-4 w-full"></div>
+      <div hlmSkeleton class="h-9 w-full"></div>
+      <div hlmSkeleton class="h-9 w-full"></div>
+    </div>
+  } @else if (loadError(); as message) {
+    <app-auth-card-header title="Invitation not available" />
+    <div hlmCardContent>
+      <app-form-error-alert title="Invalid invitation" [message]="message" />
+    </div>
+    <div hlmCardFooter>
+      <p class="text-muted-foreground text-sm">Ask your organization's administrator to send a new invitation.</p>
+    </div>
+  } @else if (invite(); as info) {
+    @if (info.existingUser) {
+      <app-auth-card-header
+        [title]="'Join ' + info.tenantName"
+        description="You already have an EAS account. Sign in with your password to accept."
+      />
+      <div hlmCardContent class="flex flex-col gap-4">
+        <app-form-error-alert [message]="error()" title="Could not accept" />
+        <app-login-form
+          [lockedEmail]="info.email"
+          [pending]="pending()"
+          [showForgotLink]="true"
+          submitLabel="Sign in and join"
+          (submitted)="acceptAsExistingUser($event)"
+        />
+      </div>
+    } @else {
+      <app-auth-card-header
+        [title]="'Join ' + info.tenantName"
+        description="Set your name and password to activate your account."
+      />
+      <div hlmCardContent class="flex flex-col gap-4">
+        <app-form-error-alert [message]="error()" title="Could not accept" />
+        <app-set-password-form
+          [askFullName]="true"
+          [email]="info.email"
+          [pending]="pending()"
+          submitLabel="Create account and join"
+          (submitted)="acceptAsNewUser($event)"
+        />
+      </div>
+    }
+  }
+
+  <div hlmCardFooter>
+    <a hlmBtn variant="link" routerLink="/login" class="px-0">Back to sign in</a>
+  </div>
+</section>

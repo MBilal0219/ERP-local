@@ -1,0 +1,47 @@
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { toast } from '@spartan-ng/brain/sonner';
+import { problemMessage } from '../../../../core/http/problem';
+import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import { InviteUserForm } from '../../components/invite-user-form/invite-user-form';
+import { SettingsApi } from '../../data-access/settings.api';
+import { InviteUser, Role } from '../../data-access/settings.models';
+
+/** /app/settings/users/invite — invite a user on its own page (no drawers). */
+@Component({
+  selector: 'app-user-invite-page',
+  imports: [PageHeader, InviteUserForm],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './user-invite.html',
+})
+export class UserInvitePage implements OnInit {
+  private readonly api = inject(SettingsApi);
+  private readonly router = inject(Router);
+
+  protected readonly roles = signal<Role[]>([]);
+  protected readonly pending = signal(false);
+  protected readonly error = signal<string | null>(null);
+
+  ngOnInit(): void {
+    void firstValueFrom(this.api.roles()).then((r) => this.roles.set(r), (e) => this.error.set(problemMessage(e)));
+  }
+
+  protected async invite(body: InviteUser): Promise<void> {
+    this.pending.set(true);
+    this.error.set(null);
+    try {
+      await firstValueFrom(this.api.invite(body));
+      toast.success(`Invitation sent to ${body.email}`);
+      await this.back();
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    } finally {
+      this.pending.set(false);
+    }
+  }
+
+  protected back(): Promise<boolean> {
+    return this.router.navigate(['/app/settings/users']);
+  }
+}

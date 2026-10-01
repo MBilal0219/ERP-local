@@ -1,0 +1,14 @@
+<app-page-header title="EAS Platform" description="Customer organizations at a glance. Counts only — never business records." />
+
+<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  <app-stat-card label="Tenants" icon="lucideBuilding2" [value]="stats()?.tenants ?? null" [loading]="loading()"
+    [hint]="(stats()?.active ?? 0) + ' active'" link="/platform/tenants" />
+  <app-stat-card label="Suspended" icon="lucideCircleSlash" [value]="stats()?.suspended ?? null" [loading]="loading()"
+    hint="Members cannot sign in" link="/platform/tenants" />
+  <app-stat-card label="Active users" icon="lucideUsers" [value]="stats()?.users ?? null" [loading]="loading()"
+    hint="Across all tenants" />
+  <app-stat-card label="Support renewals" icon="lucideCalendarClock" [value]="stats()?.supportExpiring ?? null" [loading]="loading()"
+    hint="Expired or due within 30 days" link="/platform/tenants" />
+</div>
+
+<app-activity-list title="Recent platform activity" contextLabel="Tenant" [rows]="activity()" link="/platform/audit" />
