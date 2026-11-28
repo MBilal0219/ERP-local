@@ -4,6 +4,7 @@
   </app-empty-state>
 } @else if (organization.data(); as o) {
   <app-page-header [title]="o.name" description="Customer organization — details and the tenants it owns.">
+    <app-live-pulse [at]="updatedAt()" />
     <a hlmBtn variant="outline" routerLink="/platform/organizations">Back</a>
     <a hlmBtn variant="outline" [routerLink]="['/platform/organizations', o.id, 'edit']">Edit</a>
     <button hlmBtn variant="destructive" type="button" (click)="remove(o)">Delete</button>

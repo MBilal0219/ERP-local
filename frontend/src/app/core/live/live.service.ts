@@ -9,9 +9,9 @@ const RETRY_MS = [0, 2_000, 5_000, 10_000, 30_000];
 const REFRESH_BEFORE_EXPIRY_S = 30;
 
 /**
- * Real-time updates (ERP module 01 §3): ONE SignalR connection per tenant session. Started when a tenant session
- * exists, stopped on logout, restarted on tenant switch. The server picks the group from the token — the client
- * never names a tenant. Pages use `on(topics)` (or `liveRefresh`) and re-fetch through the normal API.
+ * Real-time updates (ERP module 01 §3): ONE SignalR connection per session (tenant or platform). Started after
+ * sign-in, stopped on logout, restarted on tenant switch. The server picks the groups from the token — the client
+ * never names a tenant or user. Pages use `on(topics)` (or `liveRefresh`) and re-fetch through the normal API.
  * The SignalR client is loaded lazily (dynamic import) so it stays out of the initial bundle.
  */
 @Injectable({ providedIn: 'root' })
@@ -26,11 +26,12 @@ export class LiveService {
 
   readonly state = this._state.asReadonly();
 
-  /** "user:tenant" of the current tenant session; null = no connection wanted (logged out / platform). */
+  /** "user:tenant" or "user:platform" of the current session; null = no connection wanted (logged out). */
   private readonly target = computed(() => {
     const me = this.store.me();
-    const tenant = me?.session.type === 'tenant' ? me.session.tenant : null;
-    return me && tenant ? `${me.user.id}:${tenant.id}` : null;
+    if (!me) return null;
+    if (me.session.type === 'platform') return `${me.user.id}:platform`;
+    return me.session.tenant ? `${me.user.id}:${me.session.tenant.id}` : null;
   });
 
   constructor() {

@@ -13,6 +13,10 @@ import { PermissionService } from '../../../../core/permissions/permission.servi
 import { Permissions } from '../../../../core/permissions/permissions';
 import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
+import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
+import { ChangedElsewhere } from '../../../../shared/components/changed-elsewhere/changed-elsewhere';
+import { liveRefresh, touches } from '../../../../core/live/live-refresh';
+import { LiveTopics } from '../../../../core/live/live.models';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { PermissionMatrix } from '../../components/permission-matrix/permission-matrix';
 import { SettingsApi } from '../../data-access/settings.api';
@@ -23,7 +27,7 @@ import { PermissionGroup, Role } from '../../data-access/settings.models';
   selector: 'app-role-editor-page',
   imports: [
     ReactiveFormsModule, RouterLink, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports,
-    FormErrorAlert, PageHeader, PermissionMatrix,
+    ChangedElsewhere, FormErrorAlert, LivePulse, PageHeader, PermissionMatrix,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './role-editor.html',
@@ -41,6 +45,9 @@ export class RoleEditorPage {
   protected readonly role = signal<Role | null>(null);
   protected readonly catalog = signal<PermissionGroup[]>([]);
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
+  /** Permission codes as loaded; a different selection or a dirty form = unsaved edits. */
+  private readonly saved = signal<ReadonlySet<string>>(new Set());
+  protected readonly stale = signal(false);
   protected readonly loadError = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly pending = signal(false);
@@ -48,6 +55,11 @@ export class RoleEditorPage {
   protected readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
     description: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(300)] }),
+  });
+
+  /** Live: another screen changed this role → reload quietly, or only show a notice when there are unsaved edits. */
+  protected readonly updatedAt = liveRefresh([LiveTopics.roles], () => this.remoteChange(), {
+    when: (e) => !this.isNew() && touches(this.id)(e),
   });
 
   constructor() {
@@ -91,14 +103,28 @@ export class RoleEditorPage {
     if (deleted) await this.router.navigate(['/app/settings/roles']);
   }
 
+  protected reloadLatest(): Promise<void> {
+    return this.load(this.id());
+  }
+
+  private async remoteChange(): Promise<void> {
+    if (this.pending()) return;   // our own save: we are leaving the page
+    const sel = this.selected(), saved = this.saved();
+    const dirty = this.form.dirty || sel.size !== saved.size || [...sel].some((c) => !saved.has(c));
+    if (dirty) this.stale.set(true);
+    else await this.load(this.id());
+  }
+
   private async load(id: string): Promise<void> {
     this.loadError.set(null);
+    this.stale.set(false);
     try {
       this.catalog.set(await firstValueFrom(this.api.permissionCatalog()));
       const role = id === 'new' ? null : await firstValueFrom(this.api.role(id));
       this.role.set(role);
       this.form.reset({ name: role?.name ?? '', description: role?.description ?? '' });
       this.selected.set(new Set(role?.isOwnerRole ? this.catalog().flatMap((g) => g.permissions.map((p) => p.code)) : role?.permissions ?? []));
+      this.saved.set(this.selected());
     } catch (error) {
       this.loadError.set(problemMessage(error));
     }

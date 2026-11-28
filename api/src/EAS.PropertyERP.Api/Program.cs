@@ -87,7 +87,7 @@ builder.Services.AddScoped<IAuthorizationHandler, PermissionHandler>();
 builder.Services.AddHostedService<EndpointSecurityValidator>();   // default deny: refuses to start on an unprotected endpoint
 builder.Services.AddAuthRateLimits(config);
 builder.Services.AddOpenApi();
-// Real-time updates (ERP module 01 §3): tenant-scoped hub; services publish after commit through ILiveNotifier.
+// Real-time updates (ERP module 01 §3): tenant/user/platform groups; LiveChangesInterceptor publishes after every commit.
 builder.Services.AddSignalR(o => o.EnableDetailedErrors = env.IsDevelopment());
 builder.Services.AddSingleton<ILiveNotifier, LiveNotifier>();
 builder.Services.AddAntiforgery();   // used by the Hangfire dashboard for its POST actions

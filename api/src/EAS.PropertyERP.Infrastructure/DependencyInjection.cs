@@ -2,6 +2,7 @@ using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Security;
 using EAS.PropertyERP.Infrastructure.Access;
 using EAS.PropertyERP.Core.Common;
+using EAS.PropertyERP.Core.Live;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Auditing;
 using EAS.PropertyERP.Infrastructure.Email;
@@ -14,6 +15,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
@@ -49,11 +51,13 @@ public static class DependencyInjection
         services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
         services.AddScoped<ITenantContextSetter>(sp => sp.GetRequiredService<TenantContext>());
         services.AddScoped<TenantSessionContextInterceptor>();
+        services.TryAddSingleton<ILiveNotifier, NullLiveNotifier>();   // the API host replaces it with the SignalR notifier
+        services.AddScoped<LiveChangesInterceptor>();
         services.AddDbContext<AppDbContext>((sp, o) =>
         {
             o.UseSqlServer(sp.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString,
                 sql => sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName));
-            o.AddInterceptors(sp.GetRequiredService<TenantSessionContextInterceptor>());
+            o.AddInterceptors(sp.GetRequiredService<TenantSessionContextInterceptor>(), sp.GetRequiredService<LiveChangesInterceptor>());
         });
 
         // ---- Identity: users only (no roles), password + lockout policy (M02 §7) ----

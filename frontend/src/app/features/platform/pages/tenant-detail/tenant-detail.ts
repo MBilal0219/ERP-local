@@ -13,11 +13,14 @@ import { SuspendDialog } from '../../components/suspend-dialog/suspend-dialog';
 import { TenantFacts } from '../../components/tenant-facts/tenant-facts';
 import { PlatformApi } from '../../data-access/platform.api';
 import { TenantDetails } from '../../data-access/platform.models';
+import { liveRefresh } from '../../../../core/live/live-refresh';
+import { LiveTopics } from '../../../../core/live/live.models';
+import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 
 /** Tenant detail (counts only) + edit / delete / suspend / reactivate / owner invite / owner access reset (M01 §6). */
 @Component({
   selector: 'app-tenant-detail-page',
-  imports: [RouterLink, HlmButtonImports, HlmSkeletonImports, EmptyState, PageHeader, SuspendDialog, TenantFacts],
+  imports: [LivePulse, RouterLink, HlmButtonImports, HlmSkeletonImports, EmptyState, PageHeader, SuspendDialog, TenantFacts],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tenant-detail.html',
 })
@@ -29,6 +32,7 @@ export class TenantDetailPage {
   readonly id = input.required<string>();
 
   protected readonly tenant = new ResourceState<TenantDetails>();
+  protected readonly updatedAt = liveRefresh([LiveTopics.tenants], () => this.tenant.refresh(this.api.tenant(this.id())));
   protected readonly suspendOpen = signal(false);
   protected readonly busy = signal(false);
 

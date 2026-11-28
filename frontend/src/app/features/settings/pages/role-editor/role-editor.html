@@ -2,6 +2,7 @@
   [title]="isNew() ? 'New role' : (role()?.name ?? 'Role')"
   [description]="role()?.isOwnerRole ? 'The owner always has every permission, including future ones. This role cannot be edited.' : 'Choose what people with this role can do.'"
 >
+  <app-live-pulse [at]="updatedAt()" />
   <a hlmBtn variant="outline" routerLink="/app/settings/roles">Back to roles</a>
 </app-page-header>
 
@@ -10,6 +11,7 @@
 } @else {
   <form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="save()" novalidate>
     <app-form-error-alert [message]="error()" title="Could not save" />
+    <app-changed-elsewhere [show]="stale()" what="This role" (reload)="reloadLatest()" />
 
     <section hlmCard>
       <div hlmCardContent class="grid gap-5 md:grid-cols-2">

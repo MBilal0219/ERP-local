@@ -1,0 +1,150 @@
+using System.Text.RegularExpressions;
+using EAS.PropertyERP.Core.Access;
+using EAS.PropertyERP.Core.Auditing;
+using EAS.PropertyERP.Core.Live;
+using EAS.PropertyERP.Core.Properties;
+using EAS.PropertyERP.Core.Tenancy;
+using EAS.PropertyERP.Infrastructure.Identity;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+
+namespace EAS.PropertyERP.Infrastructure.Persistence.Interceptors;
+
+/// <summary>
+/// Which live topics a written row raises, and for whom. Tenant rows go to their tenant's group (plus
+/// dashboard.changed), account rows to the user's own group, platform rows to the platform group (plus its
+/// dashboard.changed). A tenant-owned table not listed here still raises "{kebab-type-name}.changed", so every
+/// new module is live from its first write. Ids only — receivers re-fetch through the API.
+/// </summary>
+public static partial class LiveChangeMap
+{
+    public static void Add(LiveChangeSet set, EntityEntry entry)
+    {
+        switch (entry.Entity)
+        {
+            case TenantMembership m:
+                set.Tenant(m.TenantId, LiveTopics.UsersChanged, m.UserId);
+                set.User(m.UserId, LiveTopics.MeChanged);
+                set.Platform(LiveTopics.TenantsChanged, m.TenantId);
+                break;
+            case UserRole ur:
+                set.Tenant(ur.TenantId, LiveTopics.UsersChanged, ur.UserId);
+                set.Tenant(ur.TenantId, LiveTopics.RolesChanged, ur.RoleId);
+                set.User(ur.UserId, LiveTopics.MeChanged);
+                break;
+            case Role r:
+                set.Tenant(r.TenantId, LiveTopics.RolesChanged, r.Id);
+                set.Tenant(r.TenantId, LiveTopics.PermissionsChanged);
+                set.Tenant(r.TenantId, LiveTopics.UsersChanged);   // the users list shows role names
+                set.Platform(LiveTopics.TenantsChanged, r.TenantId);
+                break;
+            case RolePermission rp:
+                set.Tenant(rp.TenantId, LiveTopics.RolesChanged, rp.RoleId);
+                set.Tenant(rp.TenantId, LiveTopics.PermissionsChanged);
+                break;
+            case UserInvite i:
+                set.Tenant(i.TenantId, LiveTopics.UsersChanged, i.UserId);
+                break;
+            case UserPlazaAccess a:
+                set.Tenant(a.TenantId, LiveTopics.PlazasChanged);
+                set.User(a.UserId, LiveTopics.MeChanged);
+                break;
+            case Plaza p:
+                set.Tenant(p.TenantId, LiveTopics.PlazasChanged, p.Id);
+                break;
+            case Unit u:
+                set.Tenant(u.TenantId, LiveTopics.PlazasChanged, u.PlazaId);
+                break;
+            case AuditLog a:
+                set.Tenant(a.TenantId, LiveTopics.AuditChanged, a.Id);
+                break;
+            case PlatformAuditLog a:
+                set.Platform(LiveTopics.AuditChanged, a.Id);
+                break;
+            case Tenant t:
+                set.Platform(LiveTopics.TenantsChanged, t.Id);
+                set.Platform(LiveTopics.OrganizationsChanged, t.OrganizationId);   // organizations show their tenants
+                set.Tenant(t.Id, LiveTopics.TenantChanged, t.Id);
+                break;
+            case Organization o:
+                set.Platform(LiveTopics.OrganizationsChanged, o.Id);
+                break;
+            case AuthSession s:
+                set.User(s.UserId, LiveTopics.SessionsChanged, s.Id);
+                break;
+            case AppUser u:
+                set.User(u.Id, LiveTopics.MeChanged);
+                break;
+            case RefreshToken or Permission:
+                break;   // token rotation (sessions.changed covers it) and the startup permission catalog sync
+            case ITenantOwned owned:
+                set.Tenant(owned.TenantId, $"{Kebab(entry.Metadata.ClrType.Name)}.changed", IdOf(entry));
+                break;
+        }
+    }
+
+    private static Guid? IdOf(EntityEntry entry) =>
+        entry.Metadata.FindProperty("Id") is { } id && entry.Property(id.Name).CurrentValue is Guid value ? value : null;
+
+    private static string Kebab(string name) => KebabBoundary().Replace(name, "-$1").ToLowerInvariant();
+
+    [GeneratedRegex("(?<!^)([A-Z])")]
+    private static partial Regex KebabBoundary();
+}
+
+/// <summary>Topics collected from one or more saves, de-duplicated, with the ids each one touched.</summary>
+public sealed class LiveChangeSet
+{
+    private enum Scope { Tenant, User, Platform }
+
+    private readonly Dictionary<(Scope Scope, Guid Key, string Topic), HashSet<Guid>> topics = [];
+
+    public bool IsEmpty => topics.Count == 0;
+
+    public void Tenant(Guid tenantId, string topic, Guid? id = null)
+    {
+        if (tenantId == Guid.Empty) return;
+        Add(Scope.Tenant, tenantId, topic, id);
+        Add(Scope.Tenant, tenantId, LiveTopics.DashboardChanged, null);
+    }
+
+    public void User(Guid userId, string topic, Guid? id = null)
+    {
+        if (userId != Guid.Empty) Add(Scope.User, userId, topic, id);
+    }
+
+    public void Platform(string topic, Guid? id = null)
+    {
+        Add(Scope.Platform, Guid.Empty, topic, id);
+        Add(Scope.Platform, Guid.Empty, LiveTopics.DashboardChanged, null);
+    }
+
+    public void Merge(LiveChangeSet other)
+    {
+        foreach (var (key, ids) in other.topics)
+        {
+            if (topics.TryGetValue(key, out var existing)) existing.UnionWith(ids);
+            else topics[key] = [.. ids];
+        }
+    }
+
+    /// <summary>Module topics first, dashboard.changed last, so a dashboard never re-reads before a list does.</summary>
+    public async Task PublishAsync(ILiveNotifier live)
+    {
+        foreach (var ((scope, key, topic), ids) in topics.OrderBy(t => t.Key.Topic == LiveTopics.DashboardChanged))
+        {
+            IReadOnlyList<Guid> list = [.. ids];
+            await (scope switch
+            {
+                Scope.Tenant => live.PublishAsync(key, topic, list),
+                Scope.User => live.PublishToUserAsync(key, topic, list),
+                _ => live.PublishToPlatformAsync(topic, list),
+            });
+        }
+    }
+
+    private void Add(Scope scope, Guid key, string topic, Guid? id)
+    {
+        if (!topics.TryGetValue((scope, key, topic), out var ids)) topics[(scope, key, topic)] = ids = [];
+        if (id is { } value && value != Guid.Empty) ids.Add(value);
+    }
+}

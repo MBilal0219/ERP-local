@@ -1,7 +1,6 @@
 using EAS.PropertyERP.Core.Access;
 using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Common;
-using EAS.PropertyERP.Core.Live;
 using EAS.PropertyERP.Core.Security;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Identity;
@@ -20,8 +19,7 @@ public sealed class UserManagementService(
     AuthStateCache authState,
     IPermissionService permissions,
     IAuditLogger audit,
-    IClock clock,
-    ILiveNotifier live)
+    IClock clock)
 {
     private Guid TenantId => tenant.TenantId ?? throw new TenantContextMissingException();
     private Guid ActorId => tenant.UserId ?? Guid.Empty;
@@ -74,7 +72,6 @@ public sealed class UserManagementService(
         await roles.ReplaceAsync(created.UserId, roleIds, ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.UserInvited, tenantId, ActorId, "User", created.UserId,
             new { email, roles = await roles.NamesAsync(roleIds, ct) }), ct);
-        await UsersChangedAsync(created.UserId, rolesToo: true, ct);
         return created.UserId;
     }
 
@@ -89,8 +86,7 @@ public sealed class UserManagementService(
         await roles.ReplaceAsync(userId, valid, ct);
         permissions.InvalidateUser(TenantId, userId);
         await audit.WriteAsync(new AuditEntry(AuditActions.UserRolesChanged, TenantId, ActorId, "User", userId,
-            new { before, after = await roles.NamesAsync(valid, ct) }), ct);
-        await UsersChangedAsync(userId, rolesToo: true, ct);   // roles list shows user counts
+            new { before, after = await roles.NamesAsync(valid, ct) }), ct);   // roles list shows user counts
     }
 
     public async Task DeactivateAsync(Guid userId, CancellationToken ct = default)
@@ -111,7 +107,6 @@ public sealed class UserManagementService(
         await sessions.RevokeAllForUserInTenantAsync(userId, TenantId, "membership_deactivated", ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.UserDeactivated, TenantId, ActorId, "User", userId,
             new { before, after = UserStatus.Deactivated }), ct);
-        await UsersChangedAsync(userId, rolesToo: false, ct);
     }
 
     /// <summary>
@@ -141,7 +136,6 @@ public sealed class UserManagementService(
         permissions.InvalidateUser(TenantId, userId);
         await sessions.RevokeAllForUserInTenantAsync(userId, TenantId, "membership_removed", ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.UserRemoved, TenantId, ActorId, "User", userId, new { email, roles = roleNames }), ct);
-        await UsersChangedAsync(userId, rolesToo: true, ct);
     }
 
     public async Task ReactivateAsync(Guid userId, CancellationToken ct = default)
@@ -160,7 +154,6 @@ public sealed class UserManagementService(
         permissions.InvalidateUser(TenantId, userId);
         await audit.WriteAsync(new AuditEntry(AuditActions.UserReactivated, TenantId, ActorId, "User", userId,
             new { before = UserStatus.Deactivated, after = UserStatus.Of(membership.IsActive, null) }), ct);
-        await UsersChangedAsync(userId, rolesToo: false, ct);
     }
 
     public async Task ResendInviteAsync(Guid userId, CancellationToken ct = default)
@@ -171,14 +164,6 @@ public sealed class UserManagementService(
         var email = await db.Users.Where(u => u.Id == userId).Select(u => u.Email!).FirstAsync(ct);
         await invites.CreateAsync(TenantId, email, null, ActorId, ct: ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.UserInviteResent, TenantId, ActorId, "User", userId), ct);
-        await UsersChangedAsync(userId, rolesToo: false, ct);
-    }
-
-    /// <summary>After commit: users list, the roles list when user counts changed, and the dashboard.</summary>
-    private async Task UsersChangedAsync(Guid userId, bool rolesToo, CancellationToken ct)
-    {
-        if (rolesToo) await live.PublishAsync(TenantId, LiveTopics.RolesChanged, null, ct);
-        await live.PublishWithDashboardAsync(TenantId, LiveTopics.UsersChanged, userId, ct);
     }
 
     private async Task<TenantMembership> MembershipAsync(Guid userId, CancellationToken ct) =>

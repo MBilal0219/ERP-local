@@ -9,13 +9,16 @@ import { ResourceState } from '../../../../shared/util/resource-state';
 import { AuditFilters, AuditFilterValue } from '../../components/audit-filters/audit-filters';
 import { SettingsApi } from '../../data-access/settings.api';
 import { AuditRow, Paged, UserRow } from '../../data-access/settings.models';
+import { liveRefresh } from '../../../../core/live/live-refresh';
+import { LiveTopics } from '../../../../core/live/live.models';
+import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 
 const PAGE_SIZE = 50;
 
 /** Settings → Audit log (M03 §8): newest first, filter by user / action / date, server-side paging. */
 @Component({
   selector: 'app-audit-log-page',
-  imports: [DataGrid, PageHeader, Pager, AuditFilters],
+  imports: [LivePulse, DataGrid, PageHeader, Pager, AuditFilters],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './audit-log.html',
 })
@@ -24,6 +27,7 @@ export class AuditLogPage implements OnInit {
 
   protected readonly pageSize = PAGE_SIZE;
   protected readonly result = new ResourceState<Paged<AuditRow>>();
+  protected readonly updatedAt = liveRefresh([LiveTopics.audit], () => this.reload(true));
   protected readonly rows = signal<AuditRow[] | null>(null);
   protected readonly users = signal<UserRow[]>([]);
   protected readonly filter = signal<AuditFilterValue>({ userId: null, action: null, from: null, to: null });
@@ -53,9 +57,10 @@ export class AuditLogPage implements OnInit {
     void this.reload();
   }
 
-  protected async reload(): Promise<void> {
+  /** quiet = live refresh: keep the rows on screen and swap them when the new page arrives. */
+  protected async reload(quiet = false): Promise<void> {
     const f = this.filter();
-    await this.result.load(this.api.audit({
+    await this.result[quiet ? 'refresh' : 'load'](this.api.audit({
       userId: f.userId,
       action: f.action,
       from: f.from ? new Date(`${f.from}T00:00:00+05:00`).toISOString() : null,   // whole days in Asia/Karachi

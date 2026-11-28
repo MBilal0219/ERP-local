@@ -1,4 +1,5 @@
-<app-page-header [title]="user()?.fullName ?? 'User'" description="Roles decide what this person can do. Changes apply on their next request.">
+<app-page-header [title]="user()?.fullName ?? 'User'" description="Roles decide what this person can do. Changes apply at once, on every screen they have open.">
+  <app-live-pulse [at]="updatedAt()" />
   @if (canRemove()) {
     <button hlmBtn variant="destructive" type="button" (click)="remove()">Delete user</button>
   }
@@ -8,6 +9,7 @@
   <app-form-error-alert title="Could not load the user" [message]="message" />
 } @else if (user(); as u) {
   <app-form-error-alert [message]="error()" title="Could not save" />
+  <app-changed-elsewhere [show]="stale()" what="This user" (reload)="reloadLatest()" />
 
   <section hlmCard>
     <div hlmCardHeader>

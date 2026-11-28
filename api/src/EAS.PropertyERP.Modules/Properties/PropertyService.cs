@@ -1,6 +1,5 @@
 using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Common;
-using EAS.PropertyERP.Core.Live;
 using EAS.PropertyERP.Core.Properties;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
@@ -12,7 +11,7 @@ namespace EAS.PropertyERP.Modules.Properties;
 /// M04 — plazas and their units (shops, offices, apartments) of the CURRENT tenant. Every query is scoped by the
 /// "Tenant" filter + RLS; ids of other tenants → 404. Deletes are soft; a plaza with units cannot be deleted.
 /// </summary>
-public sealed class PropertyService(AppDbContext db, ITenantContext tenant, IAuditLogger audit, IClock clock, ILiveNotifier live)
+public sealed class PropertyService(AppDbContext db, ITenantContext tenant, IAuditLogger audit, IClock clock)
 {
     private Guid TenantId => tenant.TenantId ?? throw new TenantContextMissingException();
     private Guid ActorId => tenant.UserId ?? Guid.Empty;
@@ -169,10 +168,9 @@ public sealed class PropertyService(AppDbContext db, ITenantContext tenant, IAud
     private static UnitItem Map(Unit u, string plazaName) =>
         new(u.Id, u.PlazaId, plazaName, u.UnitNo, u.Floor, u.Type, u.Status, u.AreaSqFt, u.MonthlyRent, u.SalePrice, u.OccupantName, u.Notes);
 
-    /// <summary>Every write audits after SaveChanges, then tells live clients (plazas list, plaza detail, dashboard).</summary>
+    /// <summary>Every write audits after SaveChanges; live clients hear about it from LiveChangesInterceptor.</summary>
     private async Task Audit(string action, string entity, Guid id, object changes, CancellationToken ct)
     {
         await audit.WriteAsync(new AuditEntry(action, TenantId, ActorId, entity, id, changes), ct);
-        await live.PublishWithDashboardAsync(TenantId, LiveTopics.PlazasChanged, id, ct);
     }
 }
