@@ -1,0 +1,60 @@
+<app-page-header title="Sessions" description="Devices signed in to your account. Sign out any you don't recognise.">
+  <app-live-pulse [at]="updatedAt()" />
+</app-page-header>
+
+<section hlmCard>
+  <div hlmCardHeader>
+    <h2 hlmCardTitle>Where you're signed in</h2>
+    <p hlmCardDescription>
+      @if (sessions.data(); as list) {
+        {{ list.length === 1 ? '1 active session' : list.length + ' active sessions' }}, this device first.
+      } @else {
+        Your active sessions, this device first.
+      }
+    </p>
+  </div>
+  <div hlmCardContent>
+    @if (sessions.error(); as message) {
+      <app-form-error-alert title="Could not load your sessions" [message]="message" />
+      <button hlmBtn variant="outline" class="mt-3" type="button" (click)="reload()">Try again</button>
+    } @else if (sessions.data(); as list) {
+      <ul class="divide-border border-border divide-y rounded-lg border">
+        @for (session of list; track session.id) {
+          <li>
+            <app-session-item [session]="session" [now]="now()" [busy]="revoking() === session.id || revokingOthers()"
+              (revoke)="revoke(session)" />
+          </li>
+        }
+      </ul>
+    } @else {
+      <ul class="border-border flex flex-col gap-4 rounded-lg border p-4" aria-busy="true">
+        @for (row of [1, 2]; track row) {
+          <li class="flex items-center gap-4">
+            <hlm-skeleton class="size-10 rounded-md" />
+            <div class="flex flex-1 flex-col gap-2">
+              <hlm-skeleton class="h-4 w-48" />
+              <hlm-skeleton class="h-3 w-72" />
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+</section>
+
+@if (others() > 0) {
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Sign out everywhere else</h2>
+      <p hlmCardDescription>Lost a phone or used a shared computer? End every session except this one.</p>
+    </div>
+    <div hlmCardContent>
+      <button hlmBtn variant="destructive" type="button" [disabled]="revokingOthers()" (click)="revokeOthers()">
+        @if (revokingOthers()) {
+          <hlm-spinner />
+        }
+        Sign out all other devices
+      </button>
+    </div>
+  </section>
+}

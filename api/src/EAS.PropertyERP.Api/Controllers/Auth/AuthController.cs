@@ -16,6 +16,7 @@ namespace EAS.PropertyERP.Api.Controllers.Auth;
 public sealed class AuthController(
     AuthService auth,
     SessionService sessions,
+    AccountSessionService accountSessions,
     PasswordService passwords,
     InviteService invites,
     ICurrentUser current,
@@ -80,6 +81,24 @@ public sealed class AuthController(
         AuthCookies.Clear(Response);
         return NoContent();
     }
+
+    /// <summary>M02 §6.5a: every device signed in to my account, the current one first.</summary>
+    [HttpGet("sessions")]
+    public Task<IReadOnlyList<AccountSession>> Sessions(CancellationToken ct) =>
+        accountSessions.ListAsync(current.RequireUserId(), current.RequireSessionId(), ct);
+
+    /// <summary>Signs one of my other devices out at once. 404 for the current device or a session that is not mine.</summary>
+    [HttpDelete("sessions/{id:guid}")]
+    public async Task<IActionResult> RevokeSession(Guid id, CancellationToken ct)
+    {
+        await accountSessions.RevokeAsync(current.RequireUserId(), current.RequireSessionId(), current.TenantId, id, ct);
+        return NoContent();
+    }
+
+    /// <summary>Signs out every other device; this one stays signed in.</summary>
+    [HttpPost("sessions/revoke-others")]
+    public async Task<RevokeOthersResponse> RevokeOtherSessions(CancellationToken ct) =>
+        new(await accountSessions.RevokeOthersAsync(current.RequireUserId(), current.RequireSessionId(), current.TenantId, ct));
 
     [HttpGet("me")]
     public Task<MeResult> Me(CancellationToken ct) => auth.GetMeAsync(current.RequireUserId(), current.RequireSessionId(), ct);

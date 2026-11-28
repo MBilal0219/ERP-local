@@ -209,8 +209,8 @@ At invite time the membership is created with `IsActive = false`; a new person g
 **Existing user** (`existingUser = true`, already has a password — decision Q6: must log in first):
 the page shows "Log in to join {tenant}" with the email prefilled. `POST /api/auth/invite/accept-existing { token, password }` → the password is verified exactly like login (lockout, uniform errors, audit) for the invited user → activate membership → log in to that tenant. This single call is the login, so it also works for a user whose only membership is the pending one.
 
-### 6.5a Deferred (decisions Q3, Q8)
-- "My sessions" list + revoke one device (`GET /api/auth/sessions`, `DELETE /api/auth/sessions/{id}`) — follow-up, cheap on top of `AuthSession`.
+### 6.5a My sessions (built 2026-11-28) and deferred items (decisions Q3, Q8)
+- [x] "My sessions" (`feature/account-sessions`, pattern from nexa-bee SES-4/5/6): `GET /api/auth/sessions` lists the caller's active sessions (device kind, browser, OS parsed from the stored user agent at read time, IP, local-network flag, organization or "EAS Platform", signed-in and last-active times), current first; `DELETE /api/auth/sessions/{id}` signs one OTHER device out (404 for the current one or anyone else's); `POST /api/auth/sessions/revoke-others` keeps only the current one. Audited as `auth.session.revoked` / `auth.sessions.revoked_others`. Revocation is immediate (per-request `sid` check) and announced on the live hub (`sessions.changed` to `user:{id}`), so the signed-out device leaves at once. UI: My account → Sessions (`/app/account/sessions`, `/platform/account/sessions`), opened from the user menu. Approximate city/country (nexa-bee uses a local GeoLite2 file) not built.
 - Profile edit (name/email). An email change must be re-verified by email before it takes effect.
 
 ### 6.6 Forgot / reset password

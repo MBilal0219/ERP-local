@@ -10,6 +10,8 @@ public static class AuditActions
     public const string TenantSwitched = "auth.tenant.switched";
     public const string Logout = "auth.logout";
     public const string LogoutAll = "auth.logout_all";
+    public const string SessionRevoked = "auth.session.revoked";
+    public const string SessionsRevokedOthers = "auth.sessions.revoked_others";
     public const string RefreshReuseDetected = "auth.refresh.reuse_detected";
     public const string PasswordChanged = "auth.password.changed";
     public const string PasswordResetRequested = "auth.password.reset_requested";

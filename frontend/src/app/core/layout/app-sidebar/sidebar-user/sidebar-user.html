@@ -24,6 +24,11 @@
           </div>
         </hlm-dropdown-menu-label>
         <hlm-dropdown-menu-separator />
+        <button hlmDropdownMenuItem (triggered)="openSessions()">
+          <ng-icon name="lucideUserCog" />
+          My account · sessions
+        </button>
+        <hlm-dropdown-menu-separator />
         <button hlmDropdownMenuItem (triggered)="signOut.emit(false)">
           <ng-icon name="lucideLogOut" class="rtl:rotate-180" />
           Sign out
