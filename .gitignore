@@ -1,7 +1,4 @@
-# Workspace repo: docs + shared rules only.
-# api/ and frontend/ are SEPARATE git repositories living in this folder.
-/api/
-/frontend/
+# Monorepo: docs/, api/ (.NET), frontend/ (Angular). Each subfolder has its own .gitignore.
 /publish/
 
 .DS_Store
