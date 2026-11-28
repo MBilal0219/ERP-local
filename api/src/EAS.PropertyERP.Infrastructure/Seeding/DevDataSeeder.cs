@@ -1,6 +1,5 @@
 using EAS.PropertyERP.Core.Access;
 using EAS.PropertyERP.Core.Common;
-using EAS.PropertyERP.Core.Properties;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Access;
 using EAS.PropertyERP.Infrastructure.Identity;
@@ -75,19 +74,21 @@ public sealed class DevDataSeeder(IServiceScopeFactory scopes, IConfiguration co
         await EnsureRolesAsync(tenantA.Id, ownerA.Id, both.Id, SystemRoles.Admin, ct);
         await EnsureRolesAsync(tenantB.Id, ownerB.Id, both.Id, SystemRoles.Viewer, ct);
 
-        // Demo tenant: owner + manager (Admin role) + viewer, with sample plazas and shops.
+        // Demo tenant (EAS ERP, brass works): owner + manager (Admin role) + viewer.
+        // The code stays "bilal-properties" so existing dev databases keep the same tenant; only the name changes.
         await EnsureUserAsync(users, o.DemoAdminEmail, "Super Admin", o.Password, platformAdmin: true);
         var demoOwner = await EnsureUserAsync(users, o.DemoOwnerEmail, "Bilal Yousaf", o.Password);
         var demoManager = await EnsureUserAsync(users, o.DemoManagerEmail, "Ali Raza", o.Password);
         var demoViewer = await EnsureUserAsync(users, o.DemoViewerEmail, "Sara Khan", o.Password);
-        var demo = await EnsureTenantAsync(db, "bilal-properties", "Bilal Properties", admin.Id, ct);
+        var demo = await EnsureTenantAsync(db, "bilal-properties", DemoName, admin.Id, ct);
+        await RenameDemoAsync(db, demo, ct);
         await EnsureMembershipAsync(db, demo.Id, demoOwner.Id, owner: true, ct);
         await EnsureMembershipAsync(db, demo.Id, demoManager.Id, owner: false, ct);
         await EnsureMembershipAsync(db, demo.Id, demoViewer.Id, owner: false, ct);
         await db.SaveChangesAsync(ct);
         await EnsureRolesAsync(demo.Id, demoOwner.Id, demoManager.Id, SystemRoles.Admin, ct);
         await EnsureRolesAsync(demo.Id, demoOwner.Id, demoViewer.Id, SystemRoles.Viewer, ct);
-        await EnsureDemoPropertiesAsync(demo.Id, demoOwner.Id, ct);
+        // Property features are parked (2026-11-28): no sample plazas/shops are seeded any more.
 
         var invitee = await users.FindByEmailAsync(o.InviteeEmail);
         var hasPendingInvite = invitee is not null && await db.UserInvites.AnyAsync(
@@ -115,39 +116,6 @@ public sealed class DevDataSeeder(IServiceScopeFactory scopes, IConfiguration co
         {
             if (!await db.UserRoles.AnyAsync(ur => ur.UserId == userId && ur.RoleId == role.Id, ct))
                 db.UserRoles.Add(new UserRole { UserId = userId, RoleId = role.Id });
-        }
-        await db.SaveChangesAsync(ct);
-    }
-
-    /// <summary>Sample plazas and shops for the demo tenant (only when it has none).</summary>
-    private async Task EnsureDemoPropertiesAsync(Guid tenantId, Guid userId, CancellationToken ct)
-    {
-        await using var scope = scopes.CreateAsyncScope();
-        scope.ServiceProvider.GetRequiredService<ITenantContextSetter>().SetTenant(tenantId, userId);
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        if (await db.Plazas.AnyAsync(ct)) return;
-
-        var now = DateTimeOffset.UtcNow;
-        string[] occupants = ["Khan Electronics", "Madina Cloth House", "Al-Noor Pharmacy", "City Mobile Zone", "Bismillah Jewellers", "Punjab Shoes"];
-        var plazas = new[]
-        {
-            new Plaza { Id = Uuid.New(), Name = "Bilal Trade Center", Code = "BTC", Address = "Main Boulevard, Gulberg III", City = "Lahore", Floors = 4, CreatedAt = now, CreatedByUserId = userId },
-            new Plaza { Id = Uuid.New(), Name = "City Heights Plaza", Code = "CHP", Address = "Satellite Town, Block B", City = "Rawalpindi", Floors = 3, CreatedAt = now, CreatedByUserId = userId },
-        };
-        db.Plazas.AddRange(plazas);
-        foreach (var (plaza, p) in plazas.Select((plaza, p) => (plaza, p)))
-        {
-            for (var i = 1; i <= 8; i++)
-            {
-                var status = i % 4 == 0 ? UnitStatus.Available : i % 7 == 0 ? UnitStatus.Sold : i % 5 == 0 ? UnitStatus.Reserved : UnitStatus.Rented;
-                db.Units.Add(new Unit
-                {
-                    Id = Uuid.New(), PlazaId = plaza.Id, UnitNo = $"{(i <= 4 ? "G" : "F")}-{i:00}", Floor = i <= 4 ? "Ground" : "First",
-                    Type = i == 8 ? UnitType.Office : UnitType.Shop, Status = status, AreaSqFt = 180 + i * 35,
-                    MonthlyRent = 45000 + i * 7500 + p * 5000, SalePrice = status == UnitStatus.Sold ? 12500000 : null,
-                    OccupantName = status is UnitStatus.Rented or UnitStatus.Sold ? occupants[(i + p) % occupants.Length] : null, CreatedAt = now,
-                });
-            }
         }
         await db.SaveChangesAsync(ct);
     }
@@ -180,6 +148,18 @@ public sealed class DevDataSeeder(IServiceScopeFactory scopes, IConfiguration co
             throw new InvalidOperationException("Dev seed user creation failed: " +
                                                 string.Join(" ", result.Errors.Select(e => e.Description)));
         return user;
+    }
+
+    private const string DemoName = "Bilal Brass Works";
+
+    /// <summary>Dev databases seeded before the ERP switch still call the demo tenant "Bilal Properties": rename it and its organization.</summary>
+    private static async Task RenameDemoAsync(AppDbContext db, Tenant demo, CancellationToken ct)
+    {
+        if (demo.Name == DemoName) return;
+        demo.Name = DemoName;
+        var organization = await db.Organizations.FirstOrDefaultAsync(o => o.Id == demo.OrganizationId, ct);
+        if (organization is not null && organization.Name == "Bilal Properties") organization.Name = DemoName;
+        await db.SaveChangesAsync(ct);
     }
 
     private static async Task<Tenant> EnsureTenantAsync(AppDbContext db, string code, string name, Guid createdBy, CancellationToken ct)

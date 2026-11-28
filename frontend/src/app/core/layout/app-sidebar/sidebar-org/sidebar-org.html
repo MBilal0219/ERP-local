@@ -1,12 +1,10 @@
 <ul hlmSidebarMenu>
   <li hlmSidebarMenuItem>
     <ng-template #brand>
-      <div class="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
-        <ng-icon [name]="platform() ? 'lucideShieldCheck' : 'lucideBuilding2'" />
-      </div>
+      <app-logo [size]="32" />
       <div class="grid flex-1 text-start text-sm leading-tight">
-        <span class="truncate font-semibold">{{ platform() ? 'EAS Platform' : (current()?.name ?? 'EAS Property ERP') }}</span>
-        <span class="text-muted-foreground truncate text-xs">{{ platform() ? 'Super admin' : 'EAS Property ERP' }}</span>
+        <span class="truncate font-semibold">{{ platform() ? 'EAS Platform' : (current()?.name ?? 'EAS ERP') }}</span>
+        <span class="text-muted-foreground truncate text-xs">{{ platform() ? 'Super admin' : 'EAS ERP' }}</span>
       </div>
     </ng-template>
 
@@ -20,7 +18,7 @@
           <hlm-dropdown-menu-label>Organizations</hlm-dropdown-menu-label>
           @for (option of options(); track option.tenantId) {
             <button hlmDropdownMenuItem [disabled]="option.tenantId === current()?.tenantId" (triggered)="switchTo.emit(option.tenantId)">
-              <ng-icon name="lucideBuilding2" />
+              <ng-icon name="lucideBriefcase" />
               <span class="truncate">{{ option.name }}</span>
               @if (option.tenantId === current()?.tenantId) {
                 <ng-icon name="lucideCheck" class="ms-auto" />

@@ -12,21 +12,21 @@ export const SETTINGS_ROUTES: Routes = [
     children: [
       {
         path: '',
-        title: 'Users · EAS Property ERP',
+        title: 'Users · EAS ERP',
         loadComponent: () => import('./pages/users-list/users-list').then((m) => m.UsersListPage),
       },
       {
         path: 'invite',
         canActivate: [permissionGuard(Permissions.Users.Manage)],
         data: { breadcrumb: 'Invite user' },
-        title: 'Invite user · EAS Property ERP',
+        title: 'Invite user · EAS ERP',
         loadComponent: () => import('./pages/user-invite/user-invite').then((m) => m.UserInvitePage),
       },
       {
         path: ':id',
         canActivate: [permissionGuard(Permissions.Users.Manage)],
         data: { breadcrumb: 'Edit user' },
-        title: 'Edit user · EAS Property ERP',
+        title: 'Edit user · EAS ERP',
         loadComponent: () => import('./pages/user-edit/user-edit').then((m) => m.UserEditPage),
       },
     ],
@@ -38,13 +38,13 @@ export const SETTINGS_ROUTES: Routes = [
     children: [
       {
         path: '',
-        title: 'Roles · EAS Property ERP',
+        title: 'Roles · EAS ERP',
         loadComponent: () => import('./pages/roles-list/roles-list').then((m) => m.RolesListPage),
       },
       {
         path: ':id',
         data: { breadcrumb: 'Role' },
-        title: 'Role · EAS Property ERP',
+        title: 'Role · EAS ERP',
         loadComponent: () => import('./pages/role-editor/role-editor').then((m) => m.RoleEditorPage),
       },
     ],
@@ -53,7 +53,7 @@ export const SETTINGS_ROUTES: Routes = [
     path: 'audit',
     canActivate: [permissionGuard(Permissions.Audit.View)],
     data: { breadcrumb: 'Audit log' },
-    title: 'Audit log · EAS Property ERP',
+    title: 'Audit log · EAS ERP',
     loadComponent: () => import('./pages/audit-log/audit-log').then((m) => m.AuditLogPage),
   },
 ];

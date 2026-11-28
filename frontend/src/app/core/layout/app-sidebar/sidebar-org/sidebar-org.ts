@@ -2,9 +2,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideBuilding2, lucideCheck, lucideChevronsUpDown, lucideShieldCheck } from '@ng-icons/lucide';
+import { lucideBriefcase, lucideCheck, lucideChevronsUpDown } from '@ng-icons/lucide';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmSidebarImports } from '@spartan-ng/helm/sidebar';
+import { AppLogo } from '../../../../shared/components/app-logo/app-logo';
 import { TenantChoice } from '../../menu.config';
 
 /**
@@ -13,8 +14,8 @@ import { TenantChoice } from '../../menu.config';
  */
 @Component({
   selector: 'app-sidebar-org',
-  imports: [NgTemplateOutlet, RouterLink, NgIcon, HlmDropdownMenuImports, HlmSidebarImports],
-  providers: [provideIcons({ lucideBuilding2, lucideShieldCheck, lucideChevronsUpDown, lucideCheck })],
+  imports: [NgTemplateOutlet, RouterLink, NgIcon, AppLogo, HlmDropdownMenuImports, HlmSidebarImports],
+  providers: [provideIcons({ lucideBriefcase, lucideChevronsUpDown, lucideCheck })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sidebar-org.html',
 })

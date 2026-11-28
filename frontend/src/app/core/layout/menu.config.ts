@@ -27,10 +27,6 @@ export const TENANT_MENU: MenuGroup[] = [
     items: [{ label: 'Dashboard', icon: 'lucideLayoutDashboard', route: '/app', exact: true }],
   },
   {
-    label: 'Property',
-    items: [{ label: 'Plazas & shops', icon: 'lucideBuilding2', route: '/app/plazas', permission: Permissions.Plazas.View }],
-  },
-  {
     label: 'Administration',
     items: [
       {

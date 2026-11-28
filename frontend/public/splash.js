@@ -1,5 +1,5 @@
 // Full-page loader animation (runs before Angular boots; external file so the CSP stays "script-src 'self'").
-// If public/splash/loader.json (a Lottie animation) exists, it replaces the built-in skyline and is re-tinted to the
+// If public/splash/loader.json (a Lottie animation) exists, it replaces the built-in logo animation and is re-tinted to the
 // app's --primary color: hue and saturation come from the theme, each shape keeps its own lightness. Greys stay grey.
 (function () {
   var host = document.getElementById('app-splash-animation');
