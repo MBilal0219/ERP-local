@@ -3,6 +3,7 @@ import { Router, RouterOutlet } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
 import { AuthStore } from '../../auth/data-access/auth.store';
 import { problemMessage } from '../../http/problem';
+import { LiveService } from '../../live/live.service';
 import { PermissionService } from '../../permissions/permission.service';
 import { DirectionService } from '../../theme/direction.service';
 import { filterMenu, MenuGroup, TENANT_MENU } from '../menu.config';
@@ -22,6 +23,7 @@ export class AppLayout {
   private readonly direction = inject(DirectionService);
 
   protected readonly me = this.store.me;
+  protected readonly liveState = inject(LiveService).state;
   protected readonly side = computed(() => (this.direction.dir() === 'rtl' ? 'right' : 'left'));
   protected readonly tenant = computed(() => {
     const t = this.store.session()?.tenant;

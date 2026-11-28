@@ -2,9 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } 
 import { firstValueFrom } from 'rxjs';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { AuthStore } from '../../../../core/auth/data-access/auth.store';
+import { liveRefresh } from '../../../../core/live/live-refresh';
+import { LiveTopics } from '../../../../core/live/live.models';
 import { PermissionService } from '../../../../core/permissions/permission.service';
 import { Permissions } from '../../../../core/permissions/permissions';
 import { ActivityList, ActivityRow } from '../../../../shared/components/activity-list/activity-list';
+import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { StatCard } from '../../../../shared/components/stat-card/stat-card';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
@@ -23,11 +26,12 @@ interface Stats {
 
 /**
  * Tenant dashboard: KPI cards + recent activity, each shown only when the session has the permission.
+ * Updates live: any `*.changed` event (incl. dashboard.changed) re-fetches the tiles quietly, with an "updated" pulse.
  * Property / deals / money widgets join here with the Phase 2 modules.
  */
 @Component({
   selector: 'app-tenant-home-page',
-  imports: [HlmCardImports, ActivityList, PageHeader, StatCard, StatusBadge],
+  imports: [HlmCardImports, ActivityList, LivePulse, PageHeader, StatCard, StatusBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tenant-home.html',
 })
@@ -48,10 +52,15 @@ export class TenantHomePage implements OnInit {
   protected readonly loading = signal(true);
   protected readonly stats = signal<Partial<Stats>>({});
   protected readonly activity = signal<ActivityRow[] | null>(null);
+  protected readonly updatedAt = liveRefresh([LiveTopics.anyChange], () => this.loadAll());
 
   async ngOnInit(): Promise<void> {
-    await Promise.all([this.loadUsers(), this.loadRoles(), this.loadAudit(), this.loadProperty()]);
+    await this.loadAll();
     this.loading.set(false);
+  }
+
+  private loadAll(): Promise<unknown> {
+    return Promise.all([this.loadUsers(), this.loadRoles(), this.loadAudit(), this.loadProperty()]);
   }
 
   private async loadProperty(): Promise<void> {

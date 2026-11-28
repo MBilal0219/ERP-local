@@ -2,12 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit } from '@a
 import { Router, RouterLink } from '@angular/router';
 import { ColDef } from 'ag-grid-community';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { liveRefresh } from '../../../../core/live/live-refresh';
+import { LiveTopics } from '../../../../core/live/live.models';
 import { HasPermissionDirective } from '../../../../core/permissions/has-permission.directive';
 import { PermissionService } from '../../../../core/permissions/permission.service';
 import { Permissions } from '../../../../core/permissions/permissions';
 import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
 import { ActionsCell, RowAction } from '../../../../shared/components/data-grid/cells/actions-cell';
 import { DataGrid } from '../../../../shared/components/data-grid/data-grid';
+import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { StatCard } from '../../../../shared/components/stat-card/stat-card';
 import { formatMoney } from '../../../../shared/pipes/money.pipe';
@@ -18,7 +21,7 @@ import { Plaza } from '../../data-access/plazas.models';
 /** Plazas (M04): the tenant's buildings with their shop counts. Create/edit on pages; delete with confirmation. */
 @Component({
   selector: 'app-plazas-list-page',
-  imports: [RouterLink, HlmButtonImports, HasPermissionDirective, DataGrid, PageHeader, StatCard],
+  imports: [RouterLink, HlmButtonImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader, StatCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './plazas-list.html',
 })
@@ -36,6 +39,7 @@ export class PlazasListPage implements OnInit {
     return { plazas: list.length, units: sum((p) => p.units), available: sum((p) => p.available), rent: formatMoney(sum((p) => p.monthlyRent)) };
   });
   protected readonly rowId = ({ data }: { data: Plaza }) => data.id;
+  protected readonly updatedAt = liveRefresh([LiveTopics.plazas], () => this.plazas.refresh(this.api.plazas()));
   protected readonly gridContext = { actionsFor: (p: Plaza) => this.actionsFor(p) };
   protected readonly columns: ColDef<Plaza>[] = [
     { headerName: 'Plaza', field: 'name', minWidth: 200 },

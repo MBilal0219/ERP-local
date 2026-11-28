@@ -1,5 +1,6 @@
 @if (me(); as me) {
   <app-page-header [title]="'Welcome, ' + me.user.fullName" [description]="me.session.tenant?.name ?? null">
+    <app-live-pulse [at]="updatedAt()" />
     @if (me.isOwner) {
       <app-status-badge variant="info" text="Owner" />
     }

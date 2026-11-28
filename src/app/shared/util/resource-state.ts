@@ -22,4 +22,18 @@ export class ResourceState<T> {
       this.loading.set(false);
     }
   }
+
+  /**
+   * Silent re-fetch for live updates: keeps the current rows on screen (no skeleton, no jump) and only swaps them
+   * when the new data arrives. A failed refresh keeps the old rows; it shows the error only when there is nothing to show.
+   */
+  async refresh(source: Observable<T>): Promise<void> {
+    if (this.data() === null) return this.load(source);
+    try {
+      this.data.set(await firstValueFrom(source));
+      this.error.set(null);
+    } catch {
+      // keep the rows we have; the next event or a manual reload tries again
+    }
+  }
 }

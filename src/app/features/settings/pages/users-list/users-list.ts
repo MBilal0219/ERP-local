@@ -4,6 +4,8 @@ import { firstValueFrom, map, Observable } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { AuthStore } from '../../../../core/auth/data-access/auth.store';
+import { liveRefresh } from '../../../../core/live/live-refresh';
+import { LiveTopics } from '../../../../core/live/live.models';
 import { problemMessage } from '../../../../core/http/problem';
 import { HasPermissionDirective } from '../../../../core/permissions/has-permission.directive';
 import { PermissionService } from '../../../../core/permissions/permission.service';
@@ -11,6 +13,7 @@ import { Permissions } from '../../../../core/permissions/permissions';
 import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
 import { RowAction } from '../../../../shared/components/data-grid/cells/actions-cell';
 import { DataGrid } from '../../../../shared/components/data-grid/data-grid';
+import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { ResourceState } from '../../../../shared/util/resource-state';
 import { SettingsApi } from '../../data-access/settings.api';
@@ -20,7 +23,7 @@ import { userColumns } from './users-columns';
 /** Settings → Users (M03 §8): list; invite and edit roles on their own pages; deactivate/reactivate, resend invite, delete. */
 @Component({
   selector: 'app-users-list-page',
-  imports: [RouterLink, HlmButtonImports, HasPermissionDirective, DataGrid, PageHeader],
+  imports: [RouterLink, HlmButtonImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './users-list.html',
 })
@@ -36,13 +39,18 @@ export class UsersListPage implements OnInit {
   protected readonly columns = computed(() => userColumns(this.canManage()));
   protected readonly gridContext = { actionsFor: (u: UserRow) => this.actionsFor(u) };
   protected readonly rowId = ({ data }: { data: UserRow }) => data.id;
+  protected readonly updatedAt = liveRefresh([LiveTopics.users], () => this.users.refresh(this.source()));
 
   ngOnInit(): void {
     void this.reload();
   }
 
   protected reload(): Promise<void> {
-    return this.users.load(this.api.users().pipe(map((page) => page.items)));
+    return this.users.load(this.source());
+  }
+
+  private source(): Observable<UserRow[]> {
+    return this.api.users().pipe(map((page) => page.items));
   }
 
   private actionsFor(user: UserRow): RowAction[] {
