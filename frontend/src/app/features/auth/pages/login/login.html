@@ -1,0 +1,15 @@
+<section hlmCard>
+  <app-auth-card-header title="Sign in" description="Welcome back. Sign in to continue to your organization." />
+
+  <div hlmCardContent class="flex flex-col gap-4">
+    <app-form-error-alert [message]="notice()" title="You were signed out" />
+    <app-form-error-alert [message]="error()" title="Sign-in failed" />
+    <app-login-form [pending]="pending()" (submitted)="signIn($event)" />
+  </div>
+
+  <div hlmCardFooter>
+    <p class="text-muted-foreground text-sm">
+      Accounts are created by your organization's administrator. Check your email for an invitation.
+    </p>
+  </div>
+</section>

@@ -1,0 +1,20 @@
+@if (crumbs().length > 0) {
+  <nav hlmBreadcrumb aria-label="Breadcrumb" class="min-w-0">
+    <ol hlmBreadcrumbList>
+      @for (crumb of crumbs(); track crumb.url; let last = $last) {
+        <li hlmBreadcrumbItem>
+          @if (last) {
+            <span hlmBreadcrumbPage>{{ crumb.label }}</span>
+          } @else {
+            <a hlmBreadcrumbLink [routerLink]="crumb.url">{{ crumb.label }}</a>
+          }
+        </li>
+        @if (!last) {
+          <li hlmBreadcrumbSeparator>
+            <ng-icon name="lucideChevronRight" class="rtl:rotate-180" />
+          </li>
+        }
+      }
+    </ol>
+  </nav>
+}

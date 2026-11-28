@@ -1,0 +1,54 @@
+<app-page-header
+  [title]="isNew() ? 'New plaza' : 'Edit ' + (plaza()?.name ?? 'plaza')"
+  [description]="isNew() ? 'Add a building. You can add its shops right after.' : 'Update the plaza details.'"
+/>
+
+<form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <app-form-error-alert [message]="error()" title="Could not save the plaza" />
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Plaza</h2>
+      <p hlmCardDescription>Name and location of the building.</p>
+    </div>
+    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+      <div hlmField>
+        <label hlmFieldLabel for="plaza-name">Plaza name</label>
+        <input hlmInput id="plaza-name" formControlName="name" autocomplete="off" />
+        <hlm-field-error validator="required">Enter the plaza name.</hlm-field-error>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="plaza-code">Short code <span class="text-muted-foreground font-normal">(optional)</span></label>
+        <input hlmInput id="plaza-code" formControlName="code" autocomplete="off" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="plaza-city">City</label>
+        <input hlmInput id="plaza-city" formControlName="city" autocomplete="off" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="plaza-floors">Floors</label>
+        <input hlmInput id="plaza-floors" type="number" min="1" formControlName="floors" />
+        <hlm-field-error validator="min">Must be at least 1.</hlm-field-error>
+        <hlm-field-error validator="max">Must be 200 or less.</hlm-field-error>
+      </div>
+      <div hlmField class="md:col-span-2">
+        <label hlmFieldLabel for="plaza-address">Address</label>
+        <input hlmInput id="plaza-address" formControlName="address" autocomplete="off" />
+      </div>
+      <div hlmField class="md:col-span-2">
+        <label hlmFieldLabel for="plaza-notes">Notes</label>
+        <textarea hlmTextarea id="plaza-notes" rows="3" formControlName="notes"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <button hlmBtn type="submit" [disabled]="pending()">
+      @if (pending()) {
+        <hlm-spinner />
+      }
+      {{ isNew() ? 'Create plaza' : 'Save changes' }}
+    </button>
+    <button hlmBtn variant="outline" type="button" (click)="cancel()">Cancel</button>
+  </div>
+</form>

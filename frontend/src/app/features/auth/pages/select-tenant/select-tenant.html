@@ -1,0 +1,15 @@
+<section hlmCard>
+  <app-auth-card-header
+    title="Choose an organization"
+    description="Your account belongs to more than one organization. Pick where you want to work now — you can switch later."
+  />
+
+  <div hlmCardContent class="flex flex-col gap-4">
+    <app-form-error-alert [message]="error()" title="Could not continue" />
+    <app-tenant-picker [tenants]="tenants()" [pending]="pending()" (picked)="choose($event)" />
+  </div>
+
+  <div hlmCardFooter>
+    <a hlmBtn variant="link" routerLink="/login" class="px-0">Use a different account</a>
+  </div>
+</section>

@@ -1,0 +1,18 @@
+<app-page-header title="Organizations" description="Customer companies. Each organization owns one or more tenants.">
+  <a hlmBtn routerLink="/platform/organizations/new">New organization</a>
+</app-page-header>
+
+<app-data-grid
+  [rows]="organizations.data()"
+  [columns]="columns"
+  [loading]="organizations.loading()"
+  [error]="organizations.error()"
+  [context]="gridContext"
+  [rowId]="rowId"
+  emptyTitle="No organizations yet"
+  emptyDescription="Add the first customer company, then create its tenant."
+  (retry)="reload()"
+  (rowClicked)="open($event)"
+>
+  <a empty hlmBtn routerLink="/platform/organizations/new">New organization</a>
+</app-data-grid>

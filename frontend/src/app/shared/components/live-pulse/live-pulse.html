@@ -1,0 +1,10 @@
+<span role="status" aria-live="polite" class="text-muted-foreground inline-flex items-center gap-1.5 text-xs transition-opacity duration-500"
+  [class.opacity-0]="!visible()">
+  @if (visible()) {
+    <span class="relative flex size-2" aria-hidden="true">
+      <span class="bg-success absolute inline-flex size-full animate-ping rounded-full opacity-60 motion-reduce:animate-none"></span>
+      <span class="bg-success relative inline-flex size-2 rounded-full"></span>
+    </span>
+    Updated just now
+  }
+</span>

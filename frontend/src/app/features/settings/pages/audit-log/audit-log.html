@@ -1,0 +1,19 @@
+<app-page-header title="Audit log" description="Every sign-in, user, role and settings change in this organization." />
+
+<app-audit-filters [users]="users()" [value]="filter()" (applied)="apply($event)" />
+
+<app-data-grid
+  [rows]="rows()"
+  [columns]="columns"
+  [loading]="result.loading()"
+  [error]="result.error()"
+  emptyTitle="No audit entries"
+  emptyDescription="Nothing matches these filters."
+  (retry)="reload()"
+/>
+
+@if (result.data(); as data) {
+  @if (data.total > 0) {
+    <app-pager [page]="page()" [pageSize]="pageSize" [total]="data.total" (pageChange)="goTo($event)" />
+  }
+}

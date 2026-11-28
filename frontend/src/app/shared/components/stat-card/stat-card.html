@@ -1,0 +1,23 @@
+<section hlmCard class="from-primary/5 to-card @container/card bg-gradient-to-t">
+  <div hlmCardHeader>
+    <p hlmCardDescription class="flex items-center gap-2">
+      <ng-icon [name]="icon()" class="text-primary" />
+      {{ label() }}
+    </p>
+    @if (loading()) {
+      <div hlmSkeleton class="h-8 w-16"></div>
+    } @else {
+      <h3 hlmCardTitle class="text-3xl font-semibold tabular-nums">{{ value() ?? '—' }}</h3>
+    }
+  </div>
+  @if (hint() || link()) {
+    <div hlmCardFooter class="text-muted-foreground justify-between gap-2 text-sm">
+      <span class="truncate">{{ hint() }}</span>
+      @if (link(); as url) {
+        <a [routerLink]="url" class="text-primary inline-flex shrink-0 items-center gap-1 underline-offset-4 hover:underline">
+          View <ng-icon name="lucideArrowRight" class="rtl:rotate-180" />
+        </a>
+      }
+    </div>
+  }
+</section>

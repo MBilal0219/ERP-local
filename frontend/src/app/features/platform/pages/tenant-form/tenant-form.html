@@ -1,0 +1,25 @@
+<app-page-header
+  [title]="isNew() ? 'New tenant' : 'Edit ' + (tenant()?.name ?? 'tenant')"
+  [description]="isNew() ? 'Creates the tenant with its system roles and emails the owner an invitation.' : 'Change the organization, name or plan limits.'"
+/>
+
+@if (loadError(); as message) {
+  <app-form-error-alert title="Could not load the form" [message]="message" />
+} @else if (isNew() || tenant()) {
+  <app-tenant-form
+    [organizations]="organizations()"
+    [(organizationId)]="organizationId"
+    [value]="tenant()"
+    [pending]="pending()"
+    [creatingOrganization]="creatingOrganization()"
+    [error]="error()"
+    (submitted)="save($event)"
+    (createOrganization)="createOrganization($event)"
+    (cancelled)="cancel()"
+  />
+} @else {
+  <div class="flex flex-col gap-4" role="status" aria-busy="true" aria-label="Loading tenant">
+    <div hlmSkeleton class="h-48 w-full"></div>
+    <div hlmSkeleton class="h-40 w-full"></div>
+  </div>
+}

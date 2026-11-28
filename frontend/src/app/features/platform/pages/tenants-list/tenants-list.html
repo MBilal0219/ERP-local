@@ -1,0 +1,18 @@
+<app-page-header title="Tenants" description="Workspaces of customer organizations. You manage their bubble — not their data.">
+  <a hlmBtn routerLink="/platform/tenants/new">New tenant</a>
+</app-page-header>
+
+<app-data-grid
+  [rows]="tenants.data()"
+  [columns]="columns"
+  [loading]="tenants.loading()"
+  [error]="tenants.error()"
+  [context]="gridContext"
+  [rowId]="rowId"
+  emptyTitle="No tenants yet"
+  emptyDescription="Create the first tenant for a customer organization."
+  (retry)="reload()"
+  (rowClicked)="open($event)"
+>
+  <a empty hlmBtn routerLink="/platform/tenants/new">New tenant</a>
+</app-data-grid>

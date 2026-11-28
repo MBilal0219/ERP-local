@@ -1,0 +1,55 @@
+<div class="grid gap-4 lg:grid-cols-3">
+  <section hlmCard>
+    <div hlmCardHeader>
+      <p hlmCardDescription>Status</p>
+      <div hlmCardTitle class="flex items-center gap-2"><app-status-badge [variant]="statusVariant()" [text]="tenant().status" /></div>
+    </div>
+    <div hlmCardContent class="text-muted-foreground flex flex-col gap-1 text-sm">
+      <span>
+        Organization:
+        <a class="text-primary font-medium underline-offset-4 hover:underline" [routerLink]="['/platform/organizations', tenant().organizationId]">
+          {{ tenant().organizationName ?? '—' }}
+        </a>
+      </span>
+      <span>Code: <span class="text-foreground font-medium">{{ tenant().code }}</span></span>
+      <span>Created: {{ tenant().createdAt | appDate }}</span>
+      @if (tenant().suspensionReason; as reason) {
+        <span>Reason: <span class="text-foreground">{{ reason }}</span></span>
+      }
+    </div>
+  </section>
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <p hlmCardDescription>Owner</p>
+      <div hlmCardTitle class="truncate">{{ tenant().owner?.fullName ?? '—' }}</div>
+    </div>
+    <div hlmCardContent class="text-muted-foreground flex flex-col items-start gap-2 text-sm">
+      <span class="truncate">{{ tenant().owner?.email }}</span>
+      @if (tenant().owner; as owner) {
+        <app-status-badge [variant]="ownerVariant()" [text]="owner.status" />
+      }
+    </div>
+  </section>
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <p hlmCardDescription>Limits</p>
+      <div hlmCardTitle>{{ tenant().maxUsers ?? 'Unlimited' }} users</div>
+    </div>
+    <div hlmCardContent class="text-muted-foreground text-sm">
+      Support until {{ tenant().supportExpiresOn ? (tenant().supportExpiresOn | appDate) : '—' }}
+    </div>
+  </section>
+</div>
+
+<div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+  @for (count of counts(); track count.label) {
+    <section hlmCard class="gap-1 py-4">
+      <div hlmCardContent class="flex flex-col gap-1">
+        <span class="text-muted-foreground text-xs">{{ count.label }}</span>
+        <span class="text-2xl font-semibold tabular-nums">{{ count.value }}</span>
+      </div>
+    </section>
+  }
+</div>

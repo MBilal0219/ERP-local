@@ -1,0 +1,36 @@
+<div class="grid gap-4 lg:grid-cols-2">
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Company</h2>
+      <p hlmCardDescription>Added {{ organization().createdAt | appDate }}</p>
+    </div>
+    <dl hlmCardContent class="grid gap-3 text-sm sm:grid-cols-[10rem_1fr]">
+      @for (row of company(); track row.label) {
+        <dt class="text-muted-foreground">{{ row.label }}</dt>
+        <dd class="font-medium break-words">{{ row.value ?? '—' }}</dd>
+      }
+    </dl>
+  </section>
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Contact</h2>
+      <p hlmCardDescription>Who EAS talks to at this organization.</p>
+    </div>
+    <dl hlmCardContent class="grid gap-3 text-sm sm:grid-cols-[10rem_1fr]">
+      @for (row of contact(); track row.label) {
+        <dt class="text-muted-foreground">{{ row.label }}</dt>
+        <dd class="font-medium break-words" [class.bidi-ltr]="row.ltr">{{ row.value ?? '—' }}</dd>
+      }
+    </dl>
+  </section>
+</div>
+
+@if (organization().notes; as notes) {
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Notes</h2>
+    </div>
+    <p hlmCardContent class="text-sm whitespace-pre-line">{{ notes }}</p>
+  </section>
+}

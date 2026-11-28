@@ -1,0 +1,16 @@
+<app-page-header title="Users" description="People who can sign in to this organization and their roles.">
+  <app-live-pulse [at]="updatedAt()" />
+  <a hlmBtn routerLink="/app/settings/users/invite" *hasPermission="Permissions.Users.Manage">Invite user</a>
+</app-page-header>
+
+<app-data-grid
+  [rows]="users.data()"
+  [columns]="columns()"
+  [loading]="users.loading()"
+  [error]="users.error()"
+  [context]="gridContext"
+  [rowId]="rowId"
+  emptyTitle="No users yet"
+  emptyDescription="Invite the people who work with you."
+  (retry)="reload()"
+/>

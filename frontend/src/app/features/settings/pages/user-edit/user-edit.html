@@ -1,0 +1,42 @@
+<app-page-header [title]="user()?.fullName ?? 'User'" description="Roles decide what this person can do. Changes apply on their next request.">
+  @if (canRemove()) {
+    <button hlmBtn variant="destructive" type="button" (click)="remove()">Delete user</button>
+  }
+</app-page-header>
+
+@if (loadError(); as message) {
+  <app-form-error-alert title="Could not load the user" [message]="message" />
+} @else if (user(); as u) {
+  <app-form-error-alert [message]="error()" title="Could not save" />
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle class="flex flex-wrap items-center gap-2">
+        {{ u.fullName }}
+        <app-status-badge [variant]="status().variant" [text]="status().text" />
+      </h2>
+      <p hlmCardDescription class="bidi-ltr">{{ u.email }}</p>
+    </div>
+    <div hlmCardContent>
+      @if (u.isOwner) {
+        <p class="text-muted-foreground text-sm">The owner always has every permission; their roles cannot be changed.</p>
+      } @else {
+        <app-role-checklist [roles]="roles()" [selected]="selected()" (selectedChange)="selected.set($event)" />
+      }
+    </div>
+  </section>
+
+  <div class="flex flex-wrap items-center gap-2">
+    @if (!u.isOwner) {
+      <button hlmBtn type="button" [disabled]="pending()" (click)="save()">
+        @if (pending()) {
+          <hlm-spinner />
+        }
+        Save roles
+      </button>
+    }
+    <button hlmBtn variant="outline" type="button" (click)="back()">{{ u.isOwner ? 'Back' : 'Cancel' }}</button>
+  </div>
+} @else {
+  <div hlmSkeleton class="h-56 w-full" role="status" aria-busy="true" aria-label="Loading user"></div>
+}

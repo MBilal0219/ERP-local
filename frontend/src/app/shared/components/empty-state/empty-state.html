@@ -1,0 +1,14 @@
+<div hlmEmpty>
+  <div hlmEmptyHeader>
+    <div hlmEmptyMedia variant="icon">
+      <ng-icon [name]="icon()" />
+    </div>
+    <div hlmEmptyTitle>{{ title() }}</div>
+    @if (description(); as text) {
+      <p hlmEmptyDescription>{{ text }}</p>
+    }
+  </div>
+  <div hlmEmptyContent>
+    <ng-content />
+  </div>
+</div>
