@@ -1,0 +1,88 @@
+using EAS.PropertyERP.Core.Access;
+using EAS.PropertyERP.Core.Auditing;
+using EAS.PropertyERP.Core.Properties;
+using EAS.PropertyERP.Core.Tenancy;
+using EAS.PropertyERP.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
+namespace EAS.PropertyERP.Infrastructure.Persistence;
+
+/// <summary>
+/// Users only from Identity (IdentityUserContext — no role tables).
+/// Tenant-owned entities get the named query filter "Tenant" automatically and
+/// are stamped/guarded in SaveChanges (M01 §4.3–4.4).
+/// </summary>
+public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenantContext)
+    : IdentityUserContext<AppUser, Guid>(options)
+{
+    public const string TenantFilter = "Tenant";
+
+    /// <summary>Referenced by the "Tenant" query filter. Guid.Empty when there is no tenant → zero rows (fail closed).</summary>
+    public Guid CurrentTenantId => tenantContext.TenantId ?? Guid.Empty;
+
+    public DbSet<Organization> Organizations => Set<Organization>();
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
+    public DbSet<AuthSession> AuthSessions => Set<AuthSession>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<UserInvite> UserInvites => Set<UserInvite>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<PlatformAuditLog> PlatformAuditLogs => Set<PlatformAuditLog>();
+    public DbSet<Permission> Permissions => Set<Permission>();
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+    public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<UserPlazaAccess> UserPlazaAccess => Set<UserPlazaAccess>();
+    public DbSet<Plaza> Plazas => Set<Plaza>();
+    public DbSet<Unit> Units => Set<Unit>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+        builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+        builder.ApplyTenantConventions(this);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        ApplyTenantRules();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        ApplyTenantRules();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void ApplyTenantRules()
+    {
+        // Inspect BEFORE change detection: TenantId is part of the (TenantId, Id) alternate key, and
+        // DetectChanges would otherwise fail with a generic EF error instead of our isolation error.
+        var autoDetect = ChangeTracker.AutoDetectChangesEnabled;
+        ChangeTracker.AutoDetectChangesEnabled = false;
+        try
+        {
+            foreach (var entry in ChangeTracker.Entries<ITenantOwned>())
+            {
+                if (entry.State == EntityState.Added)
+                {
+                    if (tenantContext.TenantId is not { } tenantId) throw new TenantContextMissingException();
+                    if (entry.Entity.TenantId != Guid.Empty && entry.Entity.TenantId != tenantId)
+                        throw new CrossTenantWriteException();
+                    entry.Entity.TenantId = tenantId;
+                }
+                else if (entry.State != EntityState.Detached &&
+                         entry.Property(e => e.TenantId).OriginalValue != entry.Entity.TenantId)
+                {
+                    throw new CrossTenantWriteException();   // TenantId is immutable after insert
+                }
+            }
+        }
+        finally
+        {
+            ChangeTracker.AutoDetectChangesEnabled = autoDetect;
+        }
+    }
+}

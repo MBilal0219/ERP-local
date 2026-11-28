@@ -1,0 +1,133 @@
+using EAS.PropertyERP.Api.Security;
+using EAS.PropertyERP.Core.Common;
+using EAS.PropertyERP.Core.Security;
+using EAS.PropertyERP.Infrastructure.Identity;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
+
+namespace EAS.PropertyERP.Api.Controllers.Auth;
+
+/// <summary>M02 §9. Thin: all rules live in the Infrastructure auth services.</summary>
+[ApiController]
+[Route("api/auth")]
+[EnableRateLimiting(RateLimits.AuthSession)]
+public sealed class AuthController(
+    AuthService auth,
+    SessionService sessions,
+    PasswordService passwords,
+    InviteService invites,
+    ICurrentUser current,
+    IOptions<AppOptions> app) : ControllerBase
+{
+    private RequestInfo Info => new(HttpContext.Connection.RemoteIpAddress?.ToString(), Request.Headers.UserAgent.ToString());
+
+    [HttpPost("login")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimits.AuthStrict)]
+    public async Task<LoginResponse> Login(LoginRequest body, CancellationToken ct)
+    {
+        var result = await auth.LoginAsync(body.Email.Trim(), body.Password, Info, ct);
+        if (result.RequiresTenantSelection)
+            return new LoginResponse(true, null, null, result.Tenants, result.PreAuth!.Token, result.PreAuth.ExpiresAt);
+
+        var tokens = Issue(result.Tokens!);
+        return new LoginResponse(false, tokens.AccessToken, tokens.ExpiresAt, null, null, null);
+    }
+
+    [HttpPost("select-tenant")]
+    [Authorize(Policy = AuthPolicies.PreAuth)]
+    [EnableRateLimiting(RateLimits.AuthStrict)]
+    public async Task<TokenResponse> SelectTenant(SelectTenantRequest body, CancellationToken ct) =>
+        Issue(await auth.SelectTenantAsync(current.RequireUserId(), current.TokenVersion ?? -1, body.TenantId, Info, ct));
+
+    [HttpPost("refresh")]
+    [AllowAnonymous]
+    public async Task<TokenResponse> Refresh(CancellationToken ct)
+    {
+        AuthCookies.EnsureSameOrigin(Request, app);
+        if (!Request.Cookies.TryGetValue(AuthCookies.RefreshCookie, out var raw) || string.IsNullOrEmpty(raw))
+            throw ProblemException.Unauthorized(AuthErrors.RefreshMissing, "Please log in.");
+
+        try
+        {
+            return Issue(await sessions.RefreshAsync(raw, ct));
+        }
+        catch (ProblemException ex) when (ex.Code != AuthErrors.RefreshRace)
+        {
+            AuthCookies.Clear(Response);   // dead session: drop the cookie; on a race keep it (another tab owns the new one)
+            throw;
+        }
+    }
+
+    [HttpPost("switch-tenant")]
+    public async Task<TokenResponse> SwitchTenant(SwitchTenantRequest body, CancellationToken ct) =>
+        Issue(await auth.SwitchTenantAsync(current.RequireUserId(), current.RequireSessionId(), body.TenantId, Info, ct));
+
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout(CancellationToken ct)
+    {
+        await auth.LogoutAsync(current.RequireUserId(), current.RequireSessionId(), current.TenantId, ct);
+        AuthCookies.Clear(Response);
+        return NoContent();
+    }
+
+    [HttpPost("logout-all")]
+    public async Task<IActionResult> LogoutAll(CancellationToken ct)
+    {
+        await auth.LogoutAllAsync(current.RequireUserId(), current.TenantId, ct);
+        AuthCookies.Clear(Response);
+        return NoContent();
+    }
+
+    [HttpGet("me")]
+    public Task<MeResult> Me(CancellationToken ct) => auth.GetMeAsync(current.RequireUserId(), current.RequireSessionId(), ct);
+
+    [HttpGet("invite/{token}")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimits.AuthStrict)]
+    public Task<InviteInfo> GetInvite(string token, CancellationToken ct) => invites.GetAsync(token, ct);
+
+    [HttpPost("invite/accept")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimits.AuthStrict)]
+    public async Task<TokenResponse> AcceptInvite(AcceptInviteRequest body, CancellationToken ct) =>
+        Issue(await invites.AcceptNewUserAsync(body.Token, body.FullName, body.Password, Info, ct));
+
+    [HttpPost("invite/accept-existing")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimits.AuthStrict)]
+    public async Task<TokenResponse> AcceptExistingInvite(AcceptExistingInviteRequest body, CancellationToken ct) =>
+        Issue(await invites.AcceptExistingUserAsync(body.Token, body.Password, Info, ct));
+
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimits.AuthStrict)]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest body, CancellationToken ct)
+    {
+        await passwords.ForgotPasswordAsync(body.Email.Trim(), ct);
+        return Ok(new { message = "If an account exists for that email, a reset link has been sent." });
+    }
+
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimits.AuthStrict)]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest body, CancellationToken ct)
+    {
+        await passwords.ResetPasswordAsync(body.Email.Trim(), body.Token, body.NewPassword, ct);
+        AuthCookies.Clear(Response);
+        return NoContent();
+    }
+
+    [HttpPost("change-password")]
+    [EnableRateLimiting(RateLimits.AuthStrict)]
+    public async Task<TokenResponse> ChangePassword(ChangePasswordRequest body, CancellationToken ct) =>
+        Issue(await passwords.ChangePasswordAsync(current.RequireUserId(), current.TenantId, body.CurrentPassword, body.NewPassword, Info, ct));
+
+    private TokenResponse Issue(SessionTokens tokens)
+    {
+        AuthCookies.SetRefresh(Response, tokens);
+        return new TokenResponse(tokens.AccessToken, tokens.AccessTokenExpiresAt);
+    }
+}

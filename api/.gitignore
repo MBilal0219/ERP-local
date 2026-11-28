@@ -1,0 +1,33 @@
+# ---- Secrets (never commit) ----
+appsettings.Production.json
+appsettings.*.local.json
+*.pfx
+*.p12
+*.key
+.env
+.env.*
+secrets.json
+
+# ---- Dev artefacts ----
+dev-mailbox/
+App_Data/keys/
+
+# ---- Generated: Angular build output (built by the frontend repo, single-site hosting) ----
+src/EAS.PropertyERP.Api/wwwroot/
+
+# ---- .NET ----
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+publish/
+
+# ---- OS / editors ----
+.DS_Store
+Thumbs.db
+.idea/
+
+# Archives are never committed
+*.zip

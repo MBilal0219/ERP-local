@@ -1,0 +1,70 @@
+using EAS.PropertyERP.Api.Security;
+using EAS.PropertyERP.Core.Common;
+using EAS.PropertyERP.Core.Security;
+using EAS.PropertyERP.Modules.Access;
+using Microsoft.AspNetCore.Mvc;
+
+namespace EAS.PropertyERP.Api.Controllers.Tenant;
+
+/// <summary>M03 §7 — users of the current organization.</summary>
+[ApiController]
+[Route("api/users")]
+public sealed class UsersController(UserManagementService users) : ControllerBase
+{
+    [HttpGet]
+    [HasPermission(Permissions.Users.View)]
+    public Task<PagedResult<UserListItem>> List([FromQuery] ListQuery query, CancellationToken ct) =>
+        users.ListAsync(query.Search, query.ToPage(), ct);
+
+    [HttpGet("{id:guid}")]
+    [HasPermission(Permissions.Users.View)]
+    public Task<UserListItem> Get(Guid id, CancellationToken ct) => users.GetAsync(id, ct);
+
+    [HttpDelete("{id:guid}")]
+    [HasPermission(Permissions.Users.Manage)]
+    public async Task<IActionResult> Remove(Guid id, CancellationToken ct)
+    {
+        await users.RemoveAsync(id, ct);
+        return NoContent();
+    }
+
+    [HttpPost("invite")]
+    [HasPermission(Permissions.Users.Manage)]
+    public async Task<IActionResult> Invite(InviteUserRequest body, CancellationToken ct)
+    {
+        var userId = await users.InviteAsync(new InviteUserCommand(body.Email, body.FullName, body.RoleIds ?? []), ct);
+        return StatusCode(201, new { userId });
+    }
+
+    [HttpPut("{id:guid}/roles")]
+    [HasPermission(Permissions.Users.Manage)]
+    public async Task<IActionResult> UpdateRoles(Guid id, UpdateUserRolesRequest body, CancellationToken ct)
+    {
+        await users.UpdateRolesAsync(id, body.RoleIds, ct);
+        return NoContent();
+    }
+
+    [HttpPost("{id:guid}/deactivate")]
+    [HasPermission(Permissions.Users.Manage)]
+    public async Task<IActionResult> Deactivate(Guid id, CancellationToken ct)
+    {
+        await users.DeactivateAsync(id, ct);
+        return NoContent();
+    }
+
+    [HttpPost("{id:guid}/reactivate")]
+    [HasPermission(Permissions.Users.Manage)]
+    public async Task<IActionResult> Reactivate(Guid id, CancellationToken ct)
+    {
+        await users.ReactivateAsync(id, ct);
+        return NoContent();
+    }
+
+    [HttpPost("{id:guid}/resend-invite")]
+    [HasPermission(Permissions.Users.Manage)]
+    public async Task<IActionResult> ResendInvite(Guid id, CancellationToken ct)
+    {
+        await users.ResendInviteAsync(id, ct);
+        return NoContent();
+    }
+}

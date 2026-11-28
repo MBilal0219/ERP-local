@@ -1,0 +1,51 @@
+using EAS.PropertyERP.Core.Common;
+using FluentValidation;
+
+namespace EAS.PropertyERP.Api.Controllers.Tenant;
+
+public sealed record InviteUserRequest(string Email, string? FullName, IReadOnlyList<Guid>? RoleIds);
+public sealed record UpdateUserRolesRequest(IReadOnlyList<Guid> RoleIds);
+public sealed record SaveRoleRequest(string Name, string? Description, IReadOnlyList<string>? Permissions);
+
+public sealed class InviteUserRequestValidator : AbstractValidator<InviteUserRequest>
+{
+    public InviteUserRequestValidator()
+    {
+        RuleFor(x => x.Email).NotEmpty().WithMessage("Enter an email.").MaximumLength(256).EmailAddress().WithMessage("Enter a valid email.");
+        RuleFor(x => x.FullName).MaximumLength(200);
+        RuleFor(x => x.RoleIds).Must(r => r is null || r.Count <= 50);
+    }
+}
+
+public sealed class UpdateUserRolesRequestValidator : AbstractValidator<UpdateUserRolesRequest>
+{
+    public UpdateUserRolesRequestValidator() => RuleFor(x => x.RoleIds).NotNull().Must(r => r.Count <= 50);
+}
+
+public sealed class SaveRoleRequestValidator : AbstractValidator<SaveRoleRequest>
+{
+    public SaveRoleRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().WithMessage("Enter a role name.").MaximumLength(100);
+        RuleFor(x => x.Description).MaximumLength(300);
+        RuleFor(x => x.Permissions).Must(p => p is null || p.Count <= 500);
+    }
+}
+
+public sealed class ListQuery
+{
+    public string? Search { get; init; }
+    public int Page { get; init; } = 1;
+    public int PageSize { get; init; } = 50;
+    public PageRequest ToPage() => new(Page, PageSize);
+}
+
+public sealed class ListQueryValidator : AbstractValidator<ListQuery>
+{
+    public ListQueryValidator()
+    {
+        RuleFor(x => x.Page).GreaterThanOrEqualTo(1);
+        RuleFor(x => x.PageSize).InclusiveBetween(1, PageRequest.MaxPageSize);
+        RuleFor(x => x.Search).MaximumLength(100);
+    }
+}

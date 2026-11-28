@@ -1,0 +1,75 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using EAS.PropertyERP.Core.Access;
+using EAS.PropertyERP.Core.Auditing;
+using EAS.PropertyERP.Core.Common;
+using EAS.PropertyERP.Core.Tenancy;
+using EAS.PropertyERP.Infrastructure.Access;
+using EAS.PropertyERP.Infrastructure.Identity;
+using EAS.PropertyERP.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace EAS.PropertyERP.Modules.Platform;
+
+/// <summary>
+/// M01 §5 — creates a tenant in ONE database transaction: tenant + system roles + owner (new or existing user)
+/// + owner membership/role + invite + platform audit. The invite email is queued only after commit, so a
+/// failed provisioning never emails a dead link; an email failure never undoes the tenant (resend-invite).
+/// </summary>
+public sealed partial class ProvisioningService(IServiceScopeFactory scopes, IHttpContextAccessor http, IClock clock)
+{
+    public async Task<Guid> CreateTenantAsync(CreateTenantCommand command, Guid platformUserId, CancellationToken ct = default)
+    {
+        var code = command.Code.Trim().ToLowerInvariant();
+        if (!CodePattern().IsMatch(code))
+            throw ProblemException.BadRequest(PlatformErrors.TenantCodeInvalid, "Code must be 3–64 lowercase letters, digits or single hyphens.");
+
+        var tenantId = Uuid.New();
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContextSetter>().SetTenant(tenantId, platformUserId);   // provisioning context
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var invites = scope.ServiceProvider.GetRequiredService<InviteService>();
+
+        if (!await db.Organizations.AnyAsync(o => o.Id == command.OrganizationId && o.DeletedAt == null, ct))
+            throw ProblemException.BadRequest(PlatformErrors.OrganizationNotFound, "Choose an existing organization.");
+        if (await db.Tenants.AnyAsync(t => t.Code == code && t.DeletedAt == null, ct))
+            throw new ProblemException(409, PlatformErrors.TenantCodeTaken, "This code is already used by another tenant.");
+
+        var now = clock.UtcNow;
+        CreatedInvite invite;
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            db.Tenants.Add(new Tenant
+            {
+                Id = tenantId, OrganizationId = command.OrganizationId, Name = command.Name.Trim(), Code = code, Status = TenantStatus.Active,
+                MaxPlazas = command.Limits.MaxPlazas, MaxUnits = command.Limits.MaxUnits, MaxUsers = command.Limits.MaxUsers,
+                SupportExpiresOn = command.Limits.SupportExpiresOn, PlanCode = command.Limits.PlanCode?.Trim(),
+                CreatedAt = now, CreatedByUserId = platformUserId,
+            });
+            await db.SaveChangesAsync(ct);
+
+            var roles = await SystemRoleSeeder.EnsureAsync(db, now, ct);
+            invite = await invites.CreateAsync(tenantId, command.OwnerEmail.Trim(), command.OwnerFullName, platformUserId,
+                asOwner: true, sendEmail: false, ct: ct);
+            db.UserRoles.Add(new UserRole { UserId = invite.UserId, RoleId = roles[SystemRoles.Owner].Id });
+            db.PlatformAuditLogs.Add(new PlatformAuditLog
+            {
+                Id = Uuid.New(), TenantId = tenantId, UserId = platformUserId, Action = AuditActions.TenantCreated,
+                EntityType = "Tenant", EntityId = tenantId, At = now,
+                ChangesJson = JsonSerializer.Serialize(new { command.OrganizationId, command.Name, code, ownerEmail = command.OwnerEmail, command.Limits }),
+                Ip = http.HttpContext?.Connection.RemoteIpAddress?.ToString(),
+            });
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+
+        invites.SendInviteEmail(invite);
+        return tenantId;
+    }
+
+    /// <summary>Slug: 3–64 chars, lowercase letters/digits, single hyphens between parts.</summary>
+    [GeneratedRegex("^(?=.{3,64}$)[a-z0-9]+(-[a-z0-9]+)*$")]
+    private static partial Regex CodePattern();
+}
