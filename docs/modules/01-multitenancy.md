@@ -228,6 +228,16 @@ public class AuditLog : ITenantOwned
 7. Write `PlatformAuditLog` (`tenant.created`).
 8. Commit. If email sending fails → tenant still created; admin can "Resend invite".
 
+### 5.1 First user: invite or set password (D11, 2026-10-01 — spec, not built)
+When creating a tenant the super admin chooses how its first user gets access:
+- **Send invitation** (existing behaviour): owner email → invite link, the owner sets their own password.
+- **Set password now:** owner email + full name + password. The owner account and membership are created **active** in the
+  same provisioning transaction, with `MustChangePassword = true` (M02 §6.7a). No email is sent.
+The first user is always the tenant **Owner** (membership flag + Owner role). "Set password now" is refused when the email
+already belongs to an existing login — that person must be invited instead.
+`POST /api/platform/tenants` gains `ownerAccess: "Invite" | "Password"` and `ownerPassword` (required for `Password`).
+The tenant form shows the two options as a choice; the password is typed twice and checked against the policy.
+
 ## 6. API endpoints (Platform)
 
 | Method | Route | Purpose |
@@ -327,5 +337,6 @@ Setup: Tenant A (owner a@x.com), Tenant B (owner b@x.com), a user `both@x.com` m
 
 ## 13. Changelog
 - 2026-09-28 — Spec created.
+- 2026-10-01 — §5.1 added: first user by invite or by set password (D11). Spec only.
 - 2026-10-01 — Organizations (entity, endpoints, screens, migration `Organizations` with backfill); tenant soft delete; tenant create/edit moved from a sheet to pages. Tests: organization lifecycle, platform-only access, tenant delete.
 - 2026-09-29 — Plumbing, RLS 001/002, provisioning, platform endpoints, Hangfire + TenantJob, seed CLI, platform UI; T1–T15 green locally.

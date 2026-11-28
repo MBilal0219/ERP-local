@@ -70,6 +70,28 @@ Convention: `{Module}.{Action}` — actions: `View`, `Create`, `Edit`, `Delete`,
 
 New modules add their permissions to the catalog and a migration/seed updates Admin/Viewer defaults for **all existing tenants**.
 
+### Phase 2 additions (2026-10-01 — M04, M04b, M05)
+
+| Code | Module | Meaning | Admin | Viewer |
+|---|---|---|---|---|
+| `MasterData.View` | MasterData | See floor levels, portions, categories, unit types | ✔ | ✔ |
+| `MasterData.Manage` | MasterData | Create, edit, deactivate and delete master data | ✔ | |
+| `Plazas.View` | Plazas | See plazas, their floors and portions | ✔ | ✔ |
+| `Plazas.Manage` | Plazas | Create, edit and delete plazas; set floors and portions | ✔ | |
+| `Units.View` | Units | See units and their standard price | ✔ | ✔ |
+| `Units.Manage` | Units | Create, edit and delete units | ✔ | |
+| `RateCards.View` | RateCards | See current rates, history and the below-standard report | ✔ | ✔ |
+| `RateCards.Manage` | RateCards | Create rate cards and new versions (never edit old ones) | ✔ | |
+| `Pricing.ApproveDiscount` | Pricing | Agree a price below the standard amount (with a reason) | ✔ | |
+| `Parties.View` | Parties | See parties (CNIC masked) | ✔ | ✔ |
+| `Parties.Manage` | Parties | Create, edit and delete parties | ✔ | |
+| `Parties.ViewCnic` | Parties | See a party's full CNIC (audited) | ✔ | |
+
+Notes: Viewer = every code whose action is exactly `View`, so `Parties.ViewCnic` and `Pricing.ApproveDiscount` are not
+given to Viewer. Admin gets every code by default; an owner who wants a narrower Admin unticks them in the role editor.
+`Plazas.View/Manage` already exist from the demo cut and until Stage 2 also cover units; Stage 2 splits units out into `Units.*`.
+The owner always has everything.
+
 ## 5. Enforcement
 
 ### 5.1 Backend
@@ -99,6 +121,7 @@ public async Task<IActionResult> Invite(...) { ... }
 | Action | Rule |
 |---|---|
 | Invite user | Email → existing global user gets new membership; new user gets invite (M02 §6.5). Enforce `Tenant.MaxUsers`. |
+| Create user with password (D11 — spec, not built) | `Users.Manage`. Email + name + password + roles → active membership at once, `MustChangePassword = true`, audit `user.password.set_by_admin` (M02 §6.7a). Refused if the email already has a login (invite instead). Counts toward `Tenant.MaxUsers`. `POST /api/users` · screen: "Invite" and "Create account" as two options on the add-user page |
 | Assign roles | Any roles of this tenant; cannot assign to the Owner (owner doesn't need roles) |
 | Deactivate user | Sets membership `IsActive = false` (never deletes the user); invalidates caches; cannot deactivate Owner or yourself |
 | Transfer ownership | Owner only; target must be active member; old owner becomes Admin. (Can defer to later — keep endpoint stub) |
@@ -168,5 +191,6 @@ features/settings/
 
 ## 11. Changelog
 - 2026-09-28 — Spec created.
+- 2026-10-01 — Phase 2 permission codes listed (§4); "create user with password" rule added (§6, D11). Spec only.
 - 2026-10-01 — User GET/DELETE (remove from tenant, audit `user.removed`); invite and edit-roles moved from sheets to pages; roles list got row actions (Edit, Delete).
 - 2026-09-29 — Implemented: catalog + sync/backfill, tenant roles, HasPermission + dynamic policies + cached IPermissionService, default-deny startup check, users/roles/permissions/audit endpoints + screens. Transfer ownership deferred.

@@ -1,4 +1,4 @@
-# M00 — App Shell & Theme (Teal, Light/Dark)
+# M00 — App Shell & Theme (~~Teal~~ RealTec, Light/Dark)
 
 **Status:** 🟦 Spec ready  **Phase:** 1 — Foundation
 **UI kit:** spartan/ui (helm + brain) + Tailwind CSS · Grids: AG Grid · Charts: ngx-echarts
@@ -22,6 +22,8 @@ One consistent, dynamic look across the whole ERP: teal brand, light/dark/system
 
 ## 3. Palette
 
+> **2026-11-27: superseded by RealTec** (see §4). The teal table below is kept as history only.
+
 Brand = Tailwind teal scale. Neutrals = slate.
 
 | Token | teal | Hex |
@@ -41,6 +43,15 @@ Brand = Tailwind teal scale. Neutrals = slate.
 Contrast decisions: light-mode primary = **teal-700** (white text passes WCAG AA; teal-600 does not). Dark-mode primary = **teal-400** with teal-950 text.
 
 ## 4. Tokens — `frontend/src/styles.css` (tokens section)
+
+> **2026-11-27 — RealTec replaced teal.** The live values in `frontend/src/styles.css` are the RealTec semantic tokens
+> (source: `realtec-color-tokens.css`; light = paper/ink, dark = navy + cyan), under the same spartan variable names
+> (`--background`, `--primary`, `--sidebar`, `--chart-1..6` …). RealTec extras are exposed to Tailwind in `@theme inline`:
+> `--primary-hover`, `--primary-text`, `--surface-2`, `--text-body`, `--success-soft`, `--warning-soft`, `--warning-text`,
+> `--destructive-soft`, `--info-soft`, `--shadow-card`, `--shadow-primary` → use `bg-surface-2`, `bg-success-soft`,
+> `text-warning-text`, `text-primary-text` … never hex. The AG Grid theme (`shared/components/data-grid/grid-theme.ts`)
+> reads the same variables. `styles.css` stays the only file with raw colours. The teal block below is history only.
+> Audit 2026-11-27: no hex, `rgb()`, `teal-*`, `slate-*` or other raw palette classes in `src/app` (incl. `ui/`).
 
 > If spartan/ui's generated theme uses different variable names, keep spartan's names and map these values onto them. Do not create a second token system.
 
@@ -293,4 +304,5 @@ Theme toggle (Light / Dark / System) lives in the top-bar user menu. (Later: sav
 ## 11. Changelog
 - 2026-09-28 — Spec created.
 - 2026-10-01 — Sidebar always starts open. Table-shaped list skeleton, entity-select, single delete flow, forms on routed pages (sheets removed from data entry), full-page loader with optional Lottie.
+- 2026-11-27 — RealTec theme replaces teal (§4); component colour audit clean. Top bar gains the live-updates badge (Live / Reconnecting / Offline, ERP module 01 §3).
 - 2026-09-29 — Workspace, tokens, ThemeService, RTL-ready DirectionService, Auth/App/Platform shells, shared blocks, AG Grid theme. ECharts themes deferred to the first chart.

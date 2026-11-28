@@ -1,0 +1,213 @@
+/* =====================================================================
+   Color tokens taken from https://realtech-site-v3.vercel.app/
+   Source: the site's own design-system/tokens.css plus computed styles.
+   The site is dark-first (navy + cyan) and also defines light "paper/ink"
+   tokens for its white cards, so both modes come from real site values.
+   Anything marked  [derived]  is not on the site; it was filled in to
+   complete the set (hover in light mode, status tints in dark mode, etc.).
+   Semantic names follow the shadcn/ui convention so they map 1:1 onto
+   Tailwind / shadcn projects. Swap names if your project uses others.
+   ===================================================================== */
+
+/* ---------- 1. Raw palette (exact site values) ---------- */
+:root {
+  /* Brand blue (cyan) */
+  --rt-blue-25:  #F0FAFD;
+  --rt-blue-50:  #EAF7FB;
+  --rt-blue-100: #D2EEF7;
+  --rt-blue-200: #A6E1F8;
+  --rt-blue-300: #77C8EB;
+  --rt-blue-400: #3DB4DA;
+  --rt-blue-500: #0A9EC6;   /* main brand color */
+  --rt-blue-600: #0787AB;
+  --rt-blue-700: #066C8A;
+  --rt-blue-800: #0A4F66;
+  --rt-blue-900: #0B3346;
+
+  /* Navy (dark surfaces) */
+  --rt-navy-950: #06121B;
+  --rt-navy-900: #0A1B28;   /* page background on the site */
+  --rt-navy-850: #0E2231;
+  --rt-navy-800: #122C3A;
+  --rt-navy-700: #1C2933;
+  --rt-navy-600: #213A4C;
+  --rt-navy-500: #2E4A5E;
+
+  /* Neutrals */
+  --rt-white:    #FFFFFF;
+  --rt-gray-25:  #FBFDFE;
+  --rt-gray-50:  #F7F7F7;
+  --rt-gray-100: #F0F1F3;
+  --rt-gray-200: #E5E7EA;
+  --rt-gray-300: #D1D5DA;
+  --rt-gray-400: #A3A9B0;
+  --rt-gray-500: #7C838B;
+  --rt-gray-600: #5B6168;
+  --rt-gray-700: #3D4247;
+  --rt-gray-900: #1F1E1E;
+
+  /* Light-surface text & paper */
+  --rt-ink:        #0B2230;
+  --rt-ink-body:   #4A5B66;
+  --rt-ink-muted:  #7C8B95;
+  --rt-paper:      #FFFFFF;
+  --rt-paper-soft: #F5FAFC;
+  --rt-paper-tint: #EAF6FA;
+  --rt-line:       #E2EBF0;
+
+  /* Status */
+  --rt-red-50:    #FFF0EF;
+  --rt-red-500:   #F5524A;
+  --rt-red-600:   #E8362D;
+  --rt-green-50:  #E9F8E9;
+  --rt-green-300: #7DCC96;
+  --rt-green-500: #34B233;
+  --rt-green-600: #3D9A3B;
+  --rt-amber-50:  #FFF4C7;
+  --rt-amber-100: #FFF0D1;
+  --rt-amber-500: #E7A500;
+
+  /* Category / chart colors */
+  --rt-cat-blue:   #005BFF;
+  --rt-cat-teal:   #00C3C9;
+  --rt-cat-green:  #67AB04;
+  --rt-cat-yellow: #F5CC00;
+  --rt-cat-red:    #FF493D;
+  --rt-cat-pink:   #FF699F;
+
+  /* Gradients (site) */
+  --rt-grad-brand:    linear-gradient(135deg, #12AED6 0%, #0A9EC6 45%, #0779A0 100%);
+  --rt-grad-ink:      linear-gradient(180deg, #3DB4DA 0%, #0A9EC6 55%, #0779A0 100%);
+  --rt-grad-headline: linear-gradient(180deg, #A6E1F8 0%, #77C8EB 48%, #4FA9D0 100%);
+  --rt-grad-page:     radial-gradient(120% 60% at 50% 0%, #213A4C 0%, #0A1B28 55%, #06121B 100%);
+  --rt-grad-glass:    linear-gradient(180deg, rgba(255,255,255,.07) 0%, rgba(255,255,255,.02) 100%);
+}
+
+/* ---------- 2. LIGHT mode (default) ---------- */
+:root {
+  --background:          #F5FAFC;  /* paper-soft */
+  --foreground:          #0B2230;  /* ink */
+  --text-body:           #4A5B66;  /* ink-body: paragraph text */
+
+  --card:                #FFFFFF;
+  --card-foreground:     #0B2230;
+  --popover:             #FFFFFF;
+  --popover-foreground:  #0B2230;
+  --surface-2:           #EAF6FA;  /* paper-tint: table header, zebra rows */
+
+  --primary:             #0A9EC6;
+  --primary-hover:       #0787AB;  /* [derived] site lightens on dark; darken on light */
+  --primary-foreground:  #FFFFFF;
+  --primary-text:        #066C8A;  /* [derived] links/text on white, passes AA (5.7:1) */
+
+  --secondary:           #EAF7FB;  /* blue-50 */
+  --secondary-foreground:#066C8A;
+  --accent:              #D2EEF7;  /* blue-100: hover/selected rows */
+  --accent-foreground:   #0A4F66;
+
+  --muted:               #F0F1F3;
+  --muted-foreground:    #7C8B95;  /* ink-muted */
+
+  --border:              #E2EBF0;  /* line */
+  --input:               #D1D5DA;  /* [derived] gray-300, a bit stronger than border */
+  --ring:                #3DB4DA;
+
+  --destructive:            #E8362D;
+  --destructive-foreground: #FFFFFF;
+  --destructive-soft:       #FFF0EF;
+  --success:                #3D9A3B;
+  --success-foreground:     #FFFFFF;
+  --success-soft:           #E9F8E9;
+  --warning:                #E7A500;
+  --warning-foreground:     #0B2230;
+  --warning-soft:           #FFF4C7;
+  --warning-text:           #8A6200; /* [derived] readable amber text on light */
+  --info:                   #0A9EC6;
+  --info-soft:              #EAF7FB;
+
+  --chart-1: #0A9EC6;
+  --chart-2: #00C3C9;
+  --chart-3: #67AB04;
+  --chart-4: #F5CC00;
+  --chart-5: #FF699F;
+  --chart-6: #005BFF;
+
+  --sidebar:                    #FFFFFF;
+  --sidebar-foreground:         #0B2230;
+  --sidebar-primary:            #0A9EC6;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent:             #EAF7FB;
+  --sidebar-accent-foreground:  #066C8A;
+  --sidebar-border:             #E2EBF0;
+  --sidebar-ring:               #3DB4DA;
+
+  --shadow-sm:   0 2px 8px rgba(16,24,40,.05);
+  --shadow-md:   0 8px 24px rgba(16,24,40,.08);
+  --shadow-card: 0 1px 0 rgba(255,255,255,.8) inset, 0 12px 32px -12px rgba(11,51,70,.14);
+  --shadow-primary: 0 10px 30px rgba(10,158,198,.35);
+}
+
+/* ---------- 3. DARK mode (the site's native look) ---------- */
+.dark,
+[data-theme="dark"] {
+  --background:          #0A1B28;  /* navy-900; optional: background-image: var(--rt-grad-page) */
+  --foreground:          #FFFFFF;
+  --text-body:           #9DA4A9;  /* site uses rgba(255,255,255,.6) on navy; solid equivalent */
+
+  --card:                #0E2231;  /* navy-850 */
+  --card-foreground:     #FFFFFF;
+  --popover:             #122C3A;  /* navy-800 */
+  --popover-foreground:  #FFFFFF;
+  --surface-2:           #122C3A;  /* table header, zebra rows */
+
+  --primary:             #0A9EC6;
+  --primary-hover:       #3DB4DA;  /* site button hover */
+  --primary-foreground:  #FFFFFF;
+  --primary-text:        #77C8EB;  /* site accent text on navy */
+
+  --secondary:           #213A4C;  /* navy-600 */
+  --secondary-foreground:#FFFFFF;
+  --accent:              rgba(166,225,248,.08); /* site ghost-button hover */
+  --accent-foreground:   #A6E1F8;
+
+  --muted:               #1C2933;  /* navy-700 */
+  --muted-foreground:    #788289;  /* site uses rgba(255,255,255,.45); solid equivalent */
+
+  --border:              rgba(166,225,248,.12); /* site glass border */
+  --input:               rgba(166,225,248,.18);
+  --ring:                #77C8EB;
+
+  --destructive:            #F5524A;
+  --destructive-foreground: #FFFFFF;
+  --destructive-soft:       rgba(245,82,74,.14);  /* [derived] */
+  --success:                #34B233;
+  --success-foreground:     #FFFFFF;
+  --success-soft:           rgba(52,178,51,.14);  /* [derived] */
+  --warning:                #E7A500;
+  --warning-foreground:     #0B2230;
+  --warning-soft:           rgba(231,165,0,.14);  /* [derived] */
+  --warning-text:           #F5CC00;              /* [derived] */
+  --info:                   #3DB4DA;
+  --info-soft:              rgba(61,180,218,.14); /* [derived] */
+
+  --chart-1: #3DB4DA;
+  --chart-2: #00C3C9;
+  --chart-3: #7DCC96;
+  --chart-4: #F5CC00;
+  --chart-5: #FF699F;
+  --chart-6: #A6E1F8;
+
+  --sidebar:                    #06121B;  /* navy-950 */
+  --sidebar-foreground:         #FFFFFF;
+  --sidebar-primary:            #0A9EC6;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent:             rgba(166,225,248,.08);
+  --sidebar-accent-foreground:  #A6E1F8;
+  --sidebar-border:             rgba(166,225,248,.12);
+  --sidebar-ring:               #77C8EB;
+
+  --shadow-sm:   0 2px 8px rgba(0,0,0,.25);   /* [derived] */
+  --shadow-md:   0 8px 24px rgba(0,0,0,.35);  /* [derived] */
+  --shadow-card: 0 20px 50px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06); /* site glass */
+  --shadow-primary: 0 10px 30px rgba(10,158,198,.35);
+}

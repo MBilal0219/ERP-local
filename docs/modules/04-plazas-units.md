@@ -1,6 +1,10 @@
 # M04 — Plazas & Units (shops)
 
-**Status:** 🟨 First cut built 2026-10-01 for the owner demo (spec written after the fact — review before extending).
+> **SUPERSEDED 2026-10-01** by [04-property-setup.md](04-property-setup.md) and [04b-rate-cards.md](04b-rate-cards.md).
+> The code described here is the demo placeholder; Stage 2 rebuilds it (typed floor, fixed type list, rent, sale price and
+> occupant on the unit are removed). Kept for history only.
+
+**Status:** ~~🟨 First cut built 2026-10-01 for the owner demo~~ — superseded.
 
 ## 1. Purpose
 A tenant records its plazas (buildings) and the shops / offices / apartments inside them, with status and rent.
