@@ -52,6 +52,7 @@ public static class AuthErrors
     public const string TokenReused = "token_reused";
     public const string TokenRevoked = "token_revoked";
     public const string SessionRevoked = "session_revoked";
+    public const string SessionNotFound = "session_not_found";
     public const string MembershipInactive = "membership_inactive";
     public const string TenantSuspended = "tenant_suspended";
     public const string InviteInvalid = "invite_invalid";

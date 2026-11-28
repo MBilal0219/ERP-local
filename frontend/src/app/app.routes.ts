@@ -20,6 +20,11 @@ export const routes: Routes = [
       },
       // Property features (plazas & shops) are parked since 2026-11-28; they return behind the PROPERTY module switch (ERP module 02).
       {
+        path: 'account',
+        data: { breadcrumb: 'My account' },
+        loadChildren: () => import('./features/account/account.routes').then((m) => m.ACCOUNT_ROUTES),
+      },
+      {
         path: 'settings',
         data: { breadcrumb: 'Settings' },
         loadChildren: () => import('./features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),

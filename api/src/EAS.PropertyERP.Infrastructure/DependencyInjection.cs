@@ -83,6 +83,7 @@ public static class DependencyInjection
         services.AddScoped<TokenService>();
         services.AddScoped<CredentialVerifier>();
         services.AddScoped<SessionService>();
+        services.AddScoped<AccountSessionService>();
         services.AddScoped<AuthService>();
         services.AddScoped<PasswordService>();
         services.AddScoped<InviteService>();

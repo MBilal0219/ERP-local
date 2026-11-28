@@ -6,6 +6,7 @@ namespace EAS.PropertyERP.Api.Controllers.Auth;
 public sealed record LoginRequest(string Email, string Password);
 public sealed record SelectTenantRequest(Guid TenantId);
 public sealed record SwitchTenantRequest(Guid TenantId);
+public sealed record RevokeOthersResponse(int Revoked);
 public sealed record ForgotPasswordRequest(string Email);
 public sealed record ResetPasswordRequest(string Email, string Token, string NewPassword);
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);

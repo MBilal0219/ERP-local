@@ -83,4 +83,9 @@ export const PLATFORM_ROUTES: Routes = [
     title: 'Platform audit · EAS Platform',
     loadComponent: () => import('./pages/platform-audit/platform-audit').then((m) => m.PlatformAuditPage),
   },
+  {
+    path: 'account',
+    data: { breadcrumb: 'My account' },
+    loadChildren: () => import('../account/account.routes').then((m) => m.ACCOUNT_ROUTES),
+  },
 ];

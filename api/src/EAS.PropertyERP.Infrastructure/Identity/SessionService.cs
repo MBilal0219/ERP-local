@@ -1,5 +1,6 @@
 using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Common;
+using EAS.PropertyERP.Core.Live;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,7 @@ public sealed class SessionService(
     TokenService tokens,
     AuthStateCache authCache,
     IAuditLogger audit,
+    ILiveNotifier live,
     IClock clock,
     IOptions<AuthOptions> options,
     ILogger<SessionService> logger)
@@ -91,11 +93,17 @@ public sealed class SessionService(
     public async Task RevokeAsync(Guid sessionId, string reason, CancellationToken ct = default)
     {
         var now = clock.UtcNow;
+        var userId = await db.AuthSessions.Where(s => s.Id == sessionId).Select(s => (Guid?)s.UserId).FirstOrDefaultAsync(ct);
         await db.AuthSessions
             .Where(s => s.Id == sessionId && s.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now).SetProperty(x => x.RevocationReason, reason), ct);
         authCache.MarkSessionRevoked(sessionId);
+        if (userId is { } owner) await AnnounceEndedAsync(owner, [sessionId], ct);
     }
+
+    /// <summary>"Sign out all other devices": every active session of the user except <paramref name="keepSessionId"/>.</summary>
+    public Task<int> RevokeOthersAsync(Guid userId, Guid keepSessionId, string reason, CancellationToken ct = default) =>
+        RevokeWhereAsync(userId, null, reason, ct, keepSessionId);
 
     public Task RevokeAllForUserAsync(Guid userId, string reason, CancellationToken ct = default) =>
         RevokeWhereAsync(userId, null, reason, ct);
@@ -104,19 +112,29 @@ public sealed class SessionService(
     public Task RevokeAllForUserInTenantAsync(Guid userId, Guid tenantId, string reason, CancellationToken ct = default) =>
         RevokeWhereAsync(userId, tenantId, reason, ct);
 
-    private async Task RevokeWhereAsync(Guid userId, Guid? tenantId, string reason, CancellationToken ct)
+    private async Task<int> RevokeWhereAsync(Guid userId, Guid? tenantId, string reason, CancellationToken ct, Guid? exceptSessionId = null)
     {
         var now = clock.UtcNow;
         var ids = await db.AuthSessions
-            .Where(s => s.UserId == userId && s.RevokedAt == null && (tenantId == null || s.TenantId == tenantId))
+            .Where(s => s.UserId == userId && s.RevokedAt == null && (tenantId == null || s.TenantId == tenantId)
+                        && (exceptSessionId == null || s.Id != exceptSessionId))
             .Select(s => s.Id)
             .ToListAsync(ct);
-        if (ids.Count == 0) return;
+        if (ids.Count == 0) return 0;
         await db.AuthSessions
             .Where(s => ids.Contains(s.Id))
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now).SetProperty(x => x.RevocationReason, reason), ct);
         foreach (var id in ids) authCache.MarkSessionRevoked(id);
+        await AnnounceEndedAsync(userId, ids, ct);
+        return ids.Count;
     }
+
+    /// <summary>
+    /// Bulk updates bypass the change tracker (and so LiveChangesInterceptor): tell the user's open screens directly.
+    /// A signed-out device re-reads /me, gets 401 session_revoked and returns to the login page at once.
+    /// </summary>
+    private Task AnnounceEndedAsync(Guid userId, IReadOnlyList<Guid> sessionIds, CancellationToken ct) =>
+        live.PublishToUserAsync(userId, LiveTopics.SessionsChanged, sessionIds, ct);
 
     private async Task HandleReuseAsync(RefreshToken token, DateTimeOffset now, CancellationToken ct)
     {
