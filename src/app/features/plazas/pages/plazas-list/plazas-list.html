@@ -1,4 +1,5 @@
 <app-page-header title="Plazas" description="Your buildings and their shops.">
+  <app-live-pulse [at]="updatedAt()" />
   <a hlmBtn routerLink="/app/plazas/new" *hasPermission="Permissions.Plazas.Manage">New plaza</a>
 </app-page-header>
 

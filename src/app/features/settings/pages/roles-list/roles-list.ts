@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, OnInit } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { ColDef } from 'ag-grid-community';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { liveRefresh } from '../../../../core/live/live-refresh';
+import { LiveTopics } from '../../../../core/live/live.models';
 import { HasPermissionDirective } from '../../../../core/permissions/has-permission.directive';
 import { PermissionService } from '../../../../core/permissions/permission.service';
 import { Permissions } from '../../../../core/permissions/permissions';
@@ -9,6 +11,7 @@ import { ConfirmService } from '../../../../shared/components/confirm-dialog/con
 import { ActionsCell, RowAction } from '../../../../shared/components/data-grid/cells/actions-cell';
 import { BadgeCell } from '../../../../shared/components/data-grid/cells/badge-cell';
 import { DataGrid } from '../../../../shared/components/data-grid/data-grid';
+import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { ResourceState } from '../../../../shared/util/resource-state';
 import { SettingsApi } from '../../data-access/settings.api';
@@ -17,7 +20,7 @@ import { Role } from '../../data-access/settings.models';
 /** Settings → Roles: tenant roles with their permission count and users; open the editor or delete a custom role. */
 @Component({
   selector: 'app-roles-list-page',
-  imports: [RouterLink, HlmButtonImports, HasPermissionDirective, DataGrid, PageHeader],
+  imports: [RouterLink, HlmButtonImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './roles-list.html',
 })
@@ -30,6 +33,7 @@ export class RolesListPage implements OnInit {
   protected readonly Permissions = Permissions;
   protected readonly roles = new ResourceState<Role[]>();
   protected readonly rowId = ({ data }: { data: Role }) => data.id;
+  protected readonly updatedAt = liveRefresh([LiveTopics.roles], () => this.roles.refresh(this.api.roles()));
   protected readonly gridContext = { actionsFor: (r: Role) => this.actionsFor(r) };
   protected readonly columns: ColDef<Role>[] = [
     { headerName: 'Role', field: 'name', minWidth: 150 },

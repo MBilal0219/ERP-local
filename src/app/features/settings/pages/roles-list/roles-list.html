@@ -1,4 +1,5 @@
 <app-page-header title="Roles" description="Roles group permissions. The owner always has every permission.">
+  <app-live-pulse [at]="updatedAt()" />
   <a hlmBtn routerLink="/app/settings/roles/new" *hasPermission="Permissions.Roles.Manage">New role</a>
 </app-page-header>
 

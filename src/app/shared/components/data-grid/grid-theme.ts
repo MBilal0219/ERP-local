@@ -1,7 +1,7 @@
 import { themeQuartz } from 'ag-grid-community';
 
 /**
- * The ONE AG Grid theme (M00 §6). Every value is a CSS variable from styles.css, so light/dark/teal
+ * The ONE AG Grid theme (M00 §6). Every value is a CSS variable from styles.css, so light/dark (RealTec)
  * follow the same tokens as the rest of the app with no second palette and no rebuild on theme switch.
  */
 export const easGridTheme = themeQuartz.withParams({
@@ -9,7 +9,7 @@ export const easGridTheme = themeQuartz.withParams({
   foregroundColor: 'var(--foreground)',
   accentColor: 'var(--primary)',
   borderColor: 'var(--border)',
-  headerBackgroundColor: 'var(--muted)',
+  headerBackgroundColor: 'var(--surface-2)',
   headerTextColor: 'var(--muted-foreground)',
   oddRowBackgroundColor: 'var(--card)',
   rowHoverColor: 'color-mix(in oklab, var(--accent) 45%, transparent)',

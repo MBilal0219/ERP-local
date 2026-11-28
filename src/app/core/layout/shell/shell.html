@@ -20,6 +20,7 @@
       <hlm-separator orientation="vertical" class="me-1 h-4" />
       <app-breadcrumbs class="min-w-0" />
       <div class="ms-auto flex items-center gap-2">
+        <app-live-status [state]="liveState()" />
         <app-theme-toggle />
       </div>
     </header>
