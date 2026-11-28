@@ -1,0 +1,59 @@
+# Module 02: Company setup, branches and RBAC
+
+The property app already has roles, a permission catalog (`Permissions.cs`, codes like `Users.View`),
+server-side `[HasPermission]` checks, a permission matrix screen and user invites. This module adds what
+the ERP needs on top: modules switched on per company, branches, and users tied to branches.
+
+## Who does what
+| Who | Does |
+|---|---|
+| Super admin (you, platform) | Creates the organization and tenant (company), sets limits, **turns modules on/off** for it |
+| Company admin (tenant owner) | Creates branches, roles and users; gives roles to users; ties users to branches |
+| User | Sees only enabled modules, only allowed actions, only their branches |
+
+## 1. Modules per tenant
+```
+modules              code (ACCOUNTS, CASH_BANK, PRODUCTS, STOCK, PURCHASING, PRODUCTION, SALES, RETURNS,
+                           SCRAP, EXPENSES, PAYROLL, REPORTS, POS later), name, depends_on (codes)
+tenant_modules       tenant_id, module_code, enabled, enabled_at, enabled_by       -- global table, platform only
+```
+- Turning on a module turns on what it depends on (SALES needs PRODUCTS, STOCK, ACCOUNTS).
+- Turning off hides it and blocks its API; it never deletes data.
+- First enable of ACCOUNTS seeds the chart-of-accounts template (module 03).
+- Platform screen: tenant detail page gets a "Modules" tab with switches.
+
+## 2. Permissions = module + action
+- Keep the existing catalog convention `{Module}.{Action}` and add the ERP modules with actions
+  `View, Create, Edit, Delete, Post, Approve, Reverse, Export` as needed, e.g. `Sales.View`,
+  `Sales.Create`, `Sales.Post`, `Sales.Reverse`, `Accounts.Manage`, `Reports.ViewProfit`.
+- Each permission belongs to a module. A role can only contain permissions of **enabled** modules; the role
+  editor lists only those. A permission whose module is off is treated as not granted.
+- Special rights: `Branches.ViewAll` (owner sees every branch), `Prices.BelowCost`, `Returns.WithoutInvoice`,
+  `Periods.PostToLocked`.
+
+## 3. Branches
+```
+branches         id, tenant_id, code, name, address, phone, is_head_office, is_active
+user_branches    tenant_id, user_id, branch_id, is_default
+```
+- Every business row carries `branch_id`. A user without `Branches.ViewAll` only sees rows of their
+  branches (server-side filter in services + Dapper `WHERE BranchId IN @Branches`).
+- Branch switcher in the top bar next to the company switcher (default branch from `user_branches`).
+- Your friend = owner with `Branches.ViewAll`; his brother = branch manager of branch 2 only.
+
+## 4. Backend checks on every call
+- Order on each tenant endpoint: authenticated → tenant from token → **module enabled** → permission →
+  branch allowed → record belongs to tenant (404 otherwise).
+- Implement module check as a filter attribute `[RequireModule("SALES")]` reading a cached
+  `tenant_modules` lookup; branch check in a shared `IBranchScope` service.
+- Hiding menu items is only for convenience. The server is the authority.
+
+## 5. Screens
+1. Platform → Tenant → Modules tab (switches).
+2. Settings → Branches (list, new, edit).
+3. Settings → Users: add branch assignment.
+4. Settings → Roles: permission matrix grouped by enabled module.
+
+## Done when
+- A user of branch 2 calling a branch 1 invoice id gets 404.
+- Turning SALES off hides the menu and every `/api/sales/*` call returns 403 with a clear message.

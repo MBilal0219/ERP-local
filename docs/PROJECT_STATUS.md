@@ -3,9 +3,36 @@
 > **Single source of truth for progress.** Read this file first at the start of every task.
 > Update it at the end of every task (status, checkboxes in the module file, decisions log).
 
-**Product:** Multitenant Property ERP for plaza owners / investors (sold by EAS — Expert Accounting Softwares).
-**Current phase:** Phase 1 — Foundation (Multitenancy + Authentication + Authorization + App Shell/Theme)
-**Last updated:** 2026-10-01
+**Product:** **EAS ERP** — multitenant general ERP (sold by EAS — Expert Accounting Softwares). First customer: a **brass metal works** (buys brass rods, makes tap mechanisms "mora" and nozzles, sells by piece / packet of 12·144·500 / kg, sells scrap, pays daily/weekly/monthly workers). Formerly "EAS Property ERP"; the property features are parked (see below).
+**Current phase:** ERP build — Module 01 (foundation) nearly done → next Module 02 (company setup, module switches, branches). Spec: [erp-modules/README.md](erp-modules/README.md), conversion plan: [erp-modules/prompt-convert-property-app-to-erp.md](erp-modules/prompt-convert-property-app-to-erp.md).
+**Last updated:** 2026-11-28
+
+---
+
+## ERP module board (CURRENT)
+
+First business slice = **purchasing and selling** (01 → 02 → 03 → 04 → 05–07 → 08 → 10 → dashboard tiles). Modules 03–15 are per-company switches (module 02).
+
+| # | Module | Spec | Status | Notes |
+|---|---|---|---|---|
+| 01 | Foundation: tenancy + login, RealTec theme, real-time updates | [01](erp-modules/01-foundation-tenancy-theme-realtime.md) | 🟨 | Theme + live hub built 2026-11-27. Open: rename product to "EAS ERP" in titles/emails, branch groups on the hub (needs 02), Plesk RLS/HTTPS/WebSockets (B1–B3, B7) |
+| 02 | Company setup & RBAC: module switches, branches, users ↔ branches | [02](erp-modules/02-company-setup-and-rbac.md) | 🟦 | **Next.** Includes the `PROPERTY` switch that hides plazas/units |
+| 03 | Chart of accounts, parties, ledgers, PostingService | [03](erp-modules/03-chart-of-accounts-and-ledgers.md) | 🟦 | |
+| 04 | Cash, banks, cheques | [04](erp-modules/04-cash-bank-cheques.md) | 🟦 | |
+| 05 | Units of measure & packing | [05](erp-modules/05-units-of-measure.md) | 🟦 | |
+| 06 | Products, variants, BOM | [06](erp-modules/06-products-and-variants.md) | 🟦 | |
+| 07 | Batches, stores, stock ledger (FIFO) | [07](erp-modules/07-batches-and-stock.md) | 🟦 | |
+| 08 | Purchasing | [08](erp-modules/08-purchasing.md) | 🟦 | |
+| 09 | Production & costing | [09](erp-modules/09-production-costing.md) | 🟦 | After the first slice |
+| 10 | Sales | [10](erp-modules/10-sales.md) | 🟦 | |
+| 11 | Returns | [11](erp-modules/11-returns.md) | 🟦 | After the first slice |
+| 12 | Scrap sales | [12](erp-modules/12-scrap-sales.md) | 🟦 | After the first slice |
+| 13 | Expenses | [13](erp-modules/13-expenses.md) | 🟦 | After the first slice |
+| 14 | Payroll | [14](erp-modules/14-payroll.md) | 🟦 | After the first slice |
+| 15 | Reports & live dashboard | [15](erp-modules/15-reports.md) | 🟦 | Dashboard tiles come with the first slice |
+
+### Parked — property features (kept in code, hidden behind the `PROPERTY` module switch, no further work)
+M04 Property Setup, M04b Rate Cards, M05 Parties (property version), M06 Floor Maps, M07 Ownership, M08 Deals, M09 Money Core, M11 Leasing, M12–M16 property modules, and the Plazas & Units demo. Their specs stay in `docs/modules/` for reference; the board below is history.
 
 ---
 
@@ -23,11 +50,12 @@
 
 ## Module board
 
-### Phase 1 — Foundation (CURRENT)
+### Phase 1 — Foundation (built; carried into ERP module 01)
 
 | ID | Module | Spec | Status | Notes |
 |---|---|---|---|---|
-| M00 | App Shell & Theme (teal, light/dark) | [00-app-shell-theme.md](modules/00-app-shell-theme.md) | 🟨 | All DoD met; one checklist item deferred: ECharts themes (with the first chart, Phase 2) |
+| M00 | App Shell & Theme (~~teal~~ RealTec, light/dark) | [00-app-shell-theme.md](modules/00-app-shell-theme.md) | 🟨 | All DoD met; RealTec replaced teal 2026-11-27 (component colour audit clean); top-bar live badge added. Deferred: ECharts themes (with the first chart, Phase 2) |
+| ERP-01 §3 | Real-time updates (SignalR hub `/api/hubs/live`, `ILiveNotifier`, `LiveService`) · [erp-modules/01](erp-modules/01-foundation-tenancy-theme-realtime.md) | — | 🟨 | Built 2026-11-27: hub + tenant groups, users/roles/plazas/units publish after commit, dashboard + users/roles/plazas lists refresh live, Live/Reconnecting/Offline badge; hub isolation tests. Open: branch groups (no branches yet), WebSockets on Plesk IIS (B7) |
 | M01 | Multitenancy & Platform Admin | [01-multitenancy.md](modules/01-multitenancy.md) | 🟨 | Done + T1–T15 green locally. Open DoD: RLS on the Plesk SQL Server (B1/B2) |
 | M02 | Authentication | [02-authentication.md](modules/02-authentication.md) | 🟨 | Done + tests green. Open DoD: Plesk staging over HTTPS (B1/B3) |
 | M03 | Authorization (RBAC) | [03-authorization.md](modules/03-authorization.md) | ✅ | All checklist + DoD items met (2026-09-29) |
@@ -35,18 +63,19 @@
 **Phase 1 exit gate:** the Two-Tenant Isolation Test Suite (M01 §Acceptance) passes 100%. → **Green locally 2026-09-29 (T1–T15, 56/56 backend tests)**; remaining open items are environment-only (Plesk staging + production SQL Server).
 No business module starts before this gate is green.
 
-### Phase 2+ — Business modules (NOT STARTED — specs will be written later)
+### Phase 2+ — Property business modules (PARKED 2026-11-28)
 
 | ID | Module | Status |
 |---|---|---|
-| M04 | Property Setup (Plaza → Floor → Unit, geometry, external properties) | ⬜ |
-| M05 | Parties (buyers, sellers, tenants, partners) | ⬜ |
+| M04 | Property Setup — master data, plazas, floors, portions, units, external properties · [04-property-setup.md](modules/04-property-setup.md) | 🟦 Spec ready. Demo placeholder in code ([old spec](modules/04-plazas-units.md)) is rebuilt in Stage 2 |
+| M04b | Rate Cards & Standard Pricing · [04b-rate-cards.md](modules/04b-rate-cards.md) | 🟦 Spec ready |
+| M05 | Parties (buyers, sellers, renters, owners, partners) · [05-parties.md](modules/05-parties.md) | 🟦 Spec ready |
 | M06 | Interactive Floor Maps (viewer + Fabric.js designer) — prototype early | ⬜ |
-| M07 | Ownership Ledger (chain, shares = 100%) | ⬜ |
-| M08 | Deals & Possession (sale, purchase, assignment, amendments, cancellation) | ⬜ |
-| M09 | Money Core (Obligations → Receipts → Allocations, advances, netting) | ⬜ |
+| M07 | Ownership Ledger (chain, shares = 100%) · [07-ownership.md](modules/07-ownership.md) | 🟦 Outline only |
+| M08 | Deals & Possession (sale, purchase, assignment, amendments, cancellation) · [08-deals.md](modules/08-deals.md) | 🟦 Outline only |
+| M09 | Money Core (Obligations → Receipts → Allocations, advances, netting) · [09-money-core.md](modules/09-money-core.md) | 🟦 Outline only |
 | M10 | Accounting & Posting Engine (COA, journal, posting rules) | ⬜ |
-| M11 | Leasing & Rent Mandates | ⬜ |
+| M11 | Leasing & Rent Mandates · [11-leasing.md](modules/11-leasing.md) | 🟦 Outline only |
 | M12 | Rent Guarantee / Entitlement | ⬜ |
 | M13 | Maintenance & Service Charges | ⬜ |
 | M14 | Billing & Consolidated Slips (QuestPDF, Hangfire) | ⬜ |
@@ -55,6 +84,18 @@ No business module starts before this gate is green.
 | M17 | Dashboard & Reports | ⬜ |
 
 ---
+
+## ~~Phase 2 plan~~ (property — parked 2026-11-28, kept for history)
+
+| Stage | What | State |
+|---|---|---|
+| 1 | Specs: M04, M04b, M05 full · M07, M08, M09, M11 outlines · D11 rules in M01/M02/M03 · permission catalog | Done 2026-10-01 — **waiting for approval** |
+| 2 | Build M04 + M04b + M05 + D11 (rebuild the demo placeholder; master data, plazas, units, rate cards, parties; set-password + forced change; isolation + pricing + CNIC tests; demo seed) | After approval |
+| 3 | M09 Money Core → M07 Ownership → M11 Leasing → M08 Deals (full specs first, in that order so obligations exist before leases and deals raise them) | Later |
+| 4 | M10 Accounting & Posting, M14 Billing, M17 Reports, the rest | Later |
+
+Open before Stage 2 (see the "Open points" of each spec): master data on pages or in a sheet · category vs unit type ·
+frontage premium as a flag or per foot · voiding a mistaken rate version · rent rate per month.
 
 ## Current focus
 
@@ -75,6 +116,8 @@ No business module starts before this gate is green.
 | B3 | IIS app pool: idle timeout 0 + AlwaysRunning (for Hangfire) | Hosting admin | Open |
 | B4 | Outbound HTTPS allowed (R2, email) + SMTP credentials for auth emails | Hosting admin | Open |
 | B5 | Boss sign-off on stack (Angular + spartan/ui + .NET 10 + SQL Server) | Boss | Open |
+| B7 | IIS **WebSocket Protocol** feature enabled on the Plesk site (SignalR falls back to long polling without it, but WebSockets are expected) | Hosting admin | Open |
+| B8 | **.NET runtime 10.0.11 has CVE-2026-70159 (SignalR DoS, fixed in 10.0.13)**. The live hub runs on the shared framework, so NuGet audit cannot catch it: install ASP.NET Core runtime/SDK ≥ 10.0.13 (latest 10.0.15) on dev machines and the Plesk server before go-live | Bilal → hosting admin | Open |
 | B6 | ~~ECMS secrets committed to git~~ — out of scope for this project (owner decision) | Bilal | Closed 2026-09-29 |
 
 ## Open business questions (not blocking Phase 1)
@@ -102,7 +145,7 @@ No business module starts before this gate is green.
 | 2026-09-28 | Permissions NOT in JWT; resolved server-side + cached | Small tokens, instant permission changes |
 | 2026-09-28 | Jobs: Hangfire on SQL Server storage (no Redis) | Plesk Windows friendly |
 | 2026-09-28 | No MediatR / AutoMapper | Commercial licenses since 2025 |
-| 2026-09-28 | Theme: teal primary, light/dark via `.dark` class, semantic tokens only | Consistent dynamic theming |
+| 2026-09-28 | ~~Theme: teal primary, light/dark via `.dark` class, semantic tokens only~~ | ~~Consistent dynamic theming~~ (superseded 2026-11-27 by RealTec) |
 | 2026-09-28 | Docs-first workflow: every module has an md spec with checkboxes | AI-assisted consistency |
 | 2026-09-29 | Q1: Access token in memory + `Authorization: Bearer`; refresh token only in httpOnly SameSite=Strict cookie; **no CSRF tokens**; Origin check on `/api/auth/refresh` | Bearer is CSRF-immune; same-origin single site |
 | 2026-09-29 | Q2: Keep `AuthSession` entity as the refresh-token family (`sid` = `AuthSession.Id`), with `TenantId?` | Cleaner revocation; enables sessions screen later |
@@ -125,6 +168,19 @@ No business module starts before this gate is green.
 | 2026-09-29 | ~~Emails via in-process queue~~ → emails via **Hangfire** job; job payload encrypted with Data Protection | Retries + durability; no raw one-time tokens stored in plain text in HangFire tables |
 | 2026-09-29 | Hangfire dashboard `/jobs` behind a 30-min httpOnly `/jobs` cookie issued by `POST /api/platform/jobs-session` (platform admins; re-checked every request) | A browser navigation cannot carry the in-memory Bearer token |
 | 2026-09-29 | Default deny enforced at startup: `EndpointSecurityValidator` refuses to start if a tenant action lacks `[HasPermission]`/`[AllowAnyTenantUser]` or a platform action lacks the PlatformAdmin policy | M03 §5.1 "fails build-time review" made automatic |
+| 2026-10-01 | **D1** Master data first: every reused value (floor level, portion/block, category, unit type …) is a tenant-owned master with its own screen, picked from dropdowns; no free text, no hard-coded enums for business lists | Boss-confirmed final requirement |
+| 2026-10-01 | **D2** Rate cards keyed by plaza + floor level + category, separately for rent and sale; optional corner % and frontage/road-facing % premiums; standard amount = area × rate × (1 + premiums) | Boss-confirmed |
+| 2026-10-01 | **D3** A rate change creates a new dated version (EffectiveFrom/EffectiveTo); never overwritten or deleted | Boss-confirmed |
+| 2026-10-01 | **D4** Agreements snapshot their pricing: rate-card version id, rate, area, premiums, standard amount, agreed amount, variance | Boss-confirmed |
+| 2026-10-01 | **D5** Agreed price may be higher than standard freely; lower only with a reason and permission `Pricing.ApproveDiscount`; variance stored and reported | Boss-confirmed (answers the open question "can agreed be below standard") |
+| 2026-10-01 | **D6** Rate changes apply to new agreements only; existing leases/sales keep their price; rent changes only by lease escalation or amendment; report "agreements below current standard rate" | Boss-confirmed (answers the open question "re-price existing agreements") |
+| 2026-10-01 | **D7** Sale is not a field on the unit — it is a Deal that transfers ownership (unit-level chain, partial shares); rent is not a field on the unit — it lives on a Lease | Boss-confirmed |
+| 2026-10-01 | **D8** Ownership ≠ Possession ≠ Occupancy: separate records with their own dates; no occupant field on the unit | Boss-confirmed |
+| 2026-10-01 | **D9** Standard rent pricing applies to company-owned or company-managed units; owner-managed units (management mode OWNER_MANAGED) only record the lease rent, no company receivable | Boss-confirmed |
+| 2026-10-01 | **D10** Rent and sale create Obligations (Obligations → Receipts → Allocations) so ledgers, receipts and reports work later | Boss-confirmed |
+| 2026-10-01 | **D11** Tenant creation: super admin either sets the first user's password or sends an invite; an admin-set password forces a change at first login (audit `user.password.set_by_admin`); first user = tenant Owner; the owner can invite users or create accounts directly under the same rule | Boss-confirmed |
+| 2026-10-01 | Stage 1 specs written: M04 Property Setup, M04b Rate Cards, M05 Parties (full); M07, M08, M09, M11 (outlines); D11 in M01 §5.1 / M02 §6.7a / M03 §6; Phase 2 permission codes in M03 §4 | Docs-first; Stage 2 builds only after approval |
+| 2026-10-01 | ~~M04 first cut (rent, sale price, occupant, typed floor, fixed type list on the unit)~~ is a demo placeholder and will be rebuilt, not patched (D1, D7, D8) | Boss decision |
 | 2026-10-01 | Owner rule: **master data first** — every reusable value (floor, portion, category, role, organization…) is its own master list and is picked from a dropdown in forms | Correct reporting, billing and ledgers later |
 | 2026-10-01 | Owner requirements recorded for pricing and sales (per-sq-ft rate cards by category with dated history, standard vs agreed rent, sale with estimated vs final price, ledger-ready) — see M04 §5.1; not built yet | Stated before the demo; to be specified and built next |
 | 2026-10-01 | Owner requirement: on tenant creation the super admin can set the first user's password or send an invite; that user can invite or directly create other users — not built yet (only invite exists) | Faster onboarding |
@@ -138,6 +194,12 @@ No business module starts before this gate is green.
 | 2026-10-01 | List loading state is a **table-shaped skeleton** with the list's real column headers (`app-table-skeleton`), not a card with bars | Owner request |
 | 2026-10-01 | **Full-page loader** from first paint until the first screen is ready (`#app-splash` in index.html, removed after the first navigation). Plays `public/splash/loader.json` (Lottie, re-tinted to `--primary` at run time) when present, otherwise a built-in teal skyline animation | Owner request: reload showed a blank page during session restore |
 | 2026-10-01 | Sidebar always starts open (collapse lasts for the current page load only) | Owner request |
+| 2026-11-27 | **RealTec theme replaces teal**: RealTec semantic values in `styles.css` under the same spartan variable names (light = paper/ink, dark = navy + cyan) plus RealTec extras exposed in `@theme inline` (`bg-surface-2`, `bg-success-soft`, `text-warning-text` …); AG Grid theme reads the same variables; components stay token-only (audit clean) | ERP brand (module 01 §2); one token system |
+| 2026-11-27 | **SignalR for live updates**: one hub `/api/hubs/live` (`[Authorize]`); the server adds each connection to `tenant:{tid}` from the validated token (clients never pick groups); `TenantResolutionMiddleware` checks session/membership/tenant status on connect and refuses platform tokens; `?access_token=` accepted only on the hub path; connections close when their 15-min token expires (`CloseOnAuthenticationExpiration`) and the client reconnects with a refreshed token | Built into .NET, works on IIS/Plesk; tenant isolation decided server-side |
+| 2026-11-27 | Live events are published by the write services **after** `SaveChanges`/commit through `ILiveNotifier` (topics `users.changed`, `roles.changed`, `plazas.changed`, `dashboard.changed`); payload = topic + ids + time only; publishing never throws | Never announce uncommitted data; never leak data the receiver could not read through the API |
+| 2026-11-27 | Frontend `core/live/LiveService`: one connection per tenant session (start after login, stop on logout, restart on tenant switch), automatic reconnect with backoff, `live.reconnected` makes pages re-fetch after a gap; pages use `liveRefresh(...)` + `ResourceState.refresh` (no skeleton, no jump) and show an "Updated just now" pulse; `@microsoft/signalr` pinned to **10.0.11** (matches the ASP.NET Core 10.0.11 server) and lazy-loaded so the initial bundle stays under budget | Spec module 01 §3; consistent UX |
+| 2026-11-27 | Pinned `System.Security.Cryptography.Pkcs` 10.0.15 in Infrastructure (MimeKit + SqlClient pull vulnerable 10.0.0, CVE-2026-84008); hub tests use `Microsoft.AspNetCore.SignalR.Client` 10.0.15 (10.0.11 depends on the vulnerable SignalR.Common) | Warnings-as-errors (NU1902/NU1903) broke a fresh restore |
+| 2026-11-28 | **Product direction changed: the app becomes "EAS ERP", a general multitenant ERP; first customer a brass metal works.** New module board = the 15 modules in `docs/erp-modules/`. Property features are parked behind a `PROPERTY` module switch (module 02), not deleted; property Phase 2 Stage 2 will not be built. C# namespaces/project names stay `EAS.PropertyERP.*` for now | Owner decision; the foundation (tenancy, auth, RBAC, theme, live hub) carries over unchanged |
 | 2026-09-29 | Permission catalog sync backfills Admin/Viewer of existing tenants with NEW codes only | Owners' deliberate removals must stick across restarts |
 | 2026-09-29 | Owner role cannot be assigned or edited; owner = membership flag + Owner role row (M01 §5 step 5) | Ownership transfer is its own flow (deferred) |
 | 2026-09-29 | MaxUsers counts active + invited members; deactivated members free a seat | Invites reserve seats |

@@ -220,6 +220,22 @@ the page shows "Log in to join {tenant}" with the email prefilled. `POST /api/au
 ### 6.7 Change password
 `POST /api/auth/change-password { currentPassword, newPassword }` → bump `TokenVersion` (other devices logged out), reissue tokens for current device.
 
+### 6.7a Admin-set password and forced change (D11, 2026-10-01 — spec, not built)
+A password may be typed for a user by someone else in two places: the super admin for a tenant's first user (M01 §5.1) and
+a tenant user with `Users.Manage` when creating an account directly (M03 §6). Rules:
+- The typed password goes through the normal password policy (§7). It is never emailed, logged or put in audit data.
+- The account is created with `AppUser.MustChangePassword = true`; audit `user.password.set_by_admin` (who set it, for whom).
+- Only for a **new** login. If the email already belongs to an existing user, setting a password is refused
+  (`password_set_not_allowed`) — an existing person's password is never overwritten; use an invitation instead.
+- **Login with `MustChangePassword`:** credentials are checked as usual, but no session starts. The response is
+  `{ requiresPasswordChange: true, changeToken, expiresAt }` — a short-lived (10 min) token of variant `pwc` that is accepted
+  by exactly one endpoint, `POST /api/auth/password/first-change { newPassword }`.
+- First change: new password must pass the policy and differ from the admin-set one → clears the flag, bumps
+  `TokenVersion`, audits `auth.password.changed`, then continues as a normal login (tokens, or tenant selection).
+- Until the change is done the user has no access token, so no other endpoint can be reached.
+- Angular: `/change-password-required` page in the auth layout (spartan sign-in block pattern, `set-password-form`), reached
+  from the login page when `requiresPasswordChange` is returned; `changeToken` is kept in memory only.
+
 ### 6.8 Me
 `GET /api/auth/me` →
 ```json
@@ -316,4 +332,5 @@ features/auth/
 
 ## 12. Changelog
 - 2026-09-28 — Spec created.
+- 2026-10-01 — §6.7a added: admin-set password + forced change at first login (D11). Spec only.
 - 2026-09-29 — §3 port inventory filled (report 01). §4–§6 updated for decisions Q1 (no CSRF), Q2 (AuthSession = family), Q4 (refresh race grace window), Q5 (per-request sid check), Q6 (existing-user invite needs password), Q7 (platform admins have no memberships); Q3/Q8 deferred (§6.5a); §6.9 error codes.
