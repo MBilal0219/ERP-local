@@ -8,13 +8,16 @@ import { ResourceState } from '../../../../shared/util/resource-state';
 import { Paged } from '../../../settings/data-access/settings.models';
 import { PlatformApi } from '../../data-access/platform.api';
 import { PlatformAuditRow } from '../../data-access/platform.models';
+import { liveRefresh } from '../../../../core/live/live-refresh';
+import { LiveTopics } from '../../../../core/live/live.models';
+import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 
 const PAGE_SIZE = 50;
 
 /** EAS Platform → audit: tenant lifecycle actions, platform sign-ins and tenant-less auth events. */
 @Component({
   selector: 'app-platform-audit-page',
-  imports: [DataGrid, PageHeader, Pager],
+  imports: [LivePulse, DataGrid, PageHeader, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './platform-audit.html',
 })
@@ -24,6 +27,7 @@ export class PlatformAuditPage implements OnInit {
   protected readonly pageSize = PAGE_SIZE;
   protected readonly page = signal(1);
   protected readonly result = new ResourceState<Paged<PlatformAuditRow>>();
+  protected readonly updatedAt = liveRefresh([LiveTopics.audit], () => this.reload(true));
   protected readonly columns: ColDef<PlatformAuditRow>[] = [
     { headerName: 'When', colId: 'at', maxWidth: 180, cellClass: 'bidi-ltr', valueGetter: ({ data }) => formatAppDate(data?.at, true) },
     { headerName: 'Action', field: 'action', minWidth: 200 },
@@ -42,7 +46,7 @@ export class PlatformAuditPage implements OnInit {
     void this.reload();
   }
 
-  protected reload(): Promise<void> {
-    return this.result.load(this.api.audit(this.page(), PAGE_SIZE));
+  protected reload(quiet = false): Promise<void> {
+    return this.result[quiet ? 'refresh' : 'load'](this.api.audit(this.page(), PAGE_SIZE));
   }
 }

@@ -1,4 +1,6 @@
-<app-page-header title="Audit log" description="Every sign-in, user, role and settings change in this organization." />
+<app-page-header title="Audit log" description="Every sign-in, user, role and settings change in this organization.">
+  <app-live-pulse [at]="updatedAt()" />
+</app-page-header>
 
 <app-audit-filters [users]="users()" [value]="filter()" (applied)="apply($event)" />
 

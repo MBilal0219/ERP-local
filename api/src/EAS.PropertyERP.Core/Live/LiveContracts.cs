@@ -1,34 +1,47 @@
 namespace EAS.PropertyERP.Core.Live;
 
 /// <summary>
-/// Real-time change notifications (ERP module 01 §3). Call ONLY after the database write committed
-/// (SaveChanges / transaction commit succeeded). Payloads carry ids and topics only — never data the receiver
+/// Real-time change notifications (ERP module 01 §3). Payloads carry topics and ids only — never data the receiver
 /// could not read through the API; clients re-fetch. Publishing never throws: a lost event only delays a refresh.
+/// Most events are raised automatically by the persistence layer after every committed write (LiveChangesInterceptor),
+/// so new modules are live without extra code; call the notifier directly only for changes that are not database writes.
 /// </summary>
 public interface ILiveNotifier
 {
+    /// <summary>Every live connection of one tenant (group "tenant:{id}").</summary>
     Task PublishAsync(Guid tenantId, string topic, IReadOnlyList<Guid>? ids = null, CancellationToken ct = default);
+
+    /// <summary>Every live connection of one user, in any tenant or the platform (group "user:{id}").</summary>
+    Task PublishToUserAsync(Guid userId, string topic, IReadOnlyList<Guid>? ids = null, CancellationToken ct = default);
+
+    /// <summary>Every live connection of an EAS platform admin (group "platform").</summary>
+    Task PublishToPlatformAsync(string topic, IReadOnlyList<Guid>? ids = null, CancellationToken ct = default);
 }
 
 /// <summary>Topic names. "*.changed" = re-fetch whatever shows this kind of data.</summary>
 public static class LiveTopics
 {
+    // Tenant group
     public const string UsersChanged = "users.changed";
     public const string RolesChanged = "roles.changed";
     public const string PlazasChanged = "plazas.changed";
+    public const string AuditChanged = "audit.changed";
+    /// <summary>A role's permissions or the tenant's roles changed: every member re-reads its own permissions.</summary>
+    public const string PermissionsChanged = "permissions.changed";
+    /// <summary>The tenant itself changed (name, status, limits): members re-read their session (a suspension signs them out).</summary>
+    public const string TenantChanged = "tenant.changed";
     public const string DashboardChanged = "dashboard.changed";
+
+    // User group
+    /// <summary>The user's account, memberships or roles changed: re-read /me (deactivation signs the user out).</summary>
+    public const string MeChanged = "me.changed";
+    /// <summary>One of the user's sign-in sessions started, refreshed or ended; ids = session ids.</summary>
+    public const string SessionsChanged = "sessions.changed";
+
+    // Platform group
+    public const string OrganizationsChanged = "organizations.changed";
+    public const string TenantsChanged = "tenants.changed";
 }
 
 /// <summary>What a client receives (hub method "live").</summary>
 public sealed record LiveEvent(string Topic, IReadOnlyList<Guid> Ids, DateTimeOffset At);
-
-/// <summary>Publishes a module topic and then dashboard.changed (the dashboard shows counts of every module).</summary>
-public static class LiveNotifierExtensions
-{
-    public static async Task PublishWithDashboardAsync(this ILiveNotifier live, Guid tenantId, string topic, Guid? id = null, CancellationToken ct = default)
-    {
-        IReadOnlyList<Guid> ids = id is { } value ? [value] : [];
-        await live.PublishAsync(tenantId, topic, ids, ct);
-        await live.PublishAsync(tenantId, LiveTopics.DashboardChanged, null, ct);
-    }
-}

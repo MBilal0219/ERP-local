@@ -4,6 +4,7 @@
   </app-empty-state>
 } @else if (tenant.data(); as t) {
   <app-page-header [title]="t.name" description="Tenant details. Counts only — EAS staff never see business records.">
+    <app-live-pulse [at]="updatedAt()" />
     <a hlmBtn variant="outline" routerLink="/platform/tenants">Back</a>
     <a hlmBtn variant="outline" [routerLink]="['/platform/tenants', t.id, 'edit']">Edit</a>
     @if (t.owner?.status === 'Invited') {

@@ -1,4 +1,6 @@
-<app-page-header title="Platform audit" description="Everything EAS staff did, plus sign-in events that belong to no tenant." />
+<app-page-header title="Platform audit" description="Everything EAS staff did, plus sign-in events that belong to no tenant.">
+  <app-live-pulse [at]="updatedAt()" />
+</app-page-header>
 
 <app-data-grid
   [rows]="result.data()?.items ?? null"

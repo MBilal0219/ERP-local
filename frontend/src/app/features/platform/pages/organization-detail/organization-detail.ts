@@ -13,11 +13,14 @@ import { OrganizationFacts } from '../../components/organization-facts/organizat
 import { PlatformApi } from '../../data-access/platform.api';
 import { OrganizationDetails, OrganizationTenant } from '../../data-access/platform.models';
 import { tenantStatusBadge } from '../../data-access/tenant-status';
+import { liveRefresh } from '../../../../core/live/live-refresh';
+import { LiveTopics } from '../../../../core/live/live.models';
+import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 
 /** Organization screen: company + contact details and the tenants it owns. Edit / delete from here. */
 @Component({
   selector: 'app-organization-detail-page',
-  imports: [RouterLink, HlmButtonImports, HlmSkeletonImports, DataGrid, EmptyState, PageHeader, OrganizationFacts],
+  imports: [LivePulse, RouterLink, HlmButtonImports, HlmSkeletonImports, DataGrid, EmptyState, PageHeader, OrganizationFacts],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './organization-detail.html',
 })
@@ -29,6 +32,7 @@ export class OrganizationDetailPage {
   readonly id = input.required<string>();
 
   protected readonly organization = new ResourceState<OrganizationDetails>();
+  protected readonly updatedAt = liveRefresh([LiveTopics.organizations], () => this.organization.refresh(this.api.organization(this.id())));
   protected readonly newTenantQuery = computed(() => ({ organizationId: this.id() }));
   protected readonly rowId = ({ data }: { data: OrganizationTenant }) => data.id;
   protected readonly tenantColumns: ColDef<OrganizationTenant>[] = [

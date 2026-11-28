@@ -13,11 +13,14 @@ import { ResourceState } from '../../../../shared/util/resource-state';
 import { PlatformApi } from '../../data-access/platform.api';
 import { TenantRow } from '../../data-access/platform.models';
 import { tenantStatusBadge } from '../../data-access/tenant-status';
+import { liveRefresh } from '../../../../core/live/live-refresh';
+import { LiveTopics } from '../../../../core/live/live.models';
+import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 
 /** EAS Platform → Tenants (M01 §7): list, open detail, edit, delete. Create/edit happen on their own pages. */
 @Component({
   selector: 'app-tenants-list-page',
-  imports: [RouterLink, HlmButtonImports, DataGrid, PageHeader],
+  imports: [LivePulse, RouterLink, HlmButtonImports, DataGrid, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tenants-list.html',
 })
@@ -27,6 +30,8 @@ export class TenantsListPage implements OnInit {
   private readonly confirm = inject(ConfirmService);
 
   protected readonly tenants = new ResourceState<TenantRow[]>();
+  protected readonly updatedAt = liveRefresh([LiveTopics.tenants], () =>
+    this.tenants.refresh(this.api.tenants('', 1, 500).pipe(map((r) => r.items))));
   protected readonly rowId = ({ data }: { data: TenantRow }) => data.id;
   protected readonly gridContext = { actionsFor: (t: TenantRow) => this.actionsFor(t) };
   protected readonly columns: ColDef<TenantRow>[] = [

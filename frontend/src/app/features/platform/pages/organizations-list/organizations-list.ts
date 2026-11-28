@@ -10,11 +10,14 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 import { ResourceState } from '../../../../shared/util/resource-state';
 import { PlatformApi } from '../../data-access/platform.api';
 import { OrganizationRow } from '../../data-access/platform.models';
+import { liveRefresh } from '../../../../core/live/live-refresh';
+import { LiveTopics } from '../../../../core/live/live.models';
+import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 
 /** EAS Platform → Organizations: customer companies. Create/edit on their own pages; delete with confirmation. */
 @Component({
   selector: 'app-organizations-list-page',
-  imports: [RouterLink, HlmButtonImports, DataGrid, PageHeader],
+  imports: [LivePulse, RouterLink, HlmButtonImports, DataGrid, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './organizations-list.html',
 })
@@ -24,6 +27,8 @@ export class OrganizationsListPage implements OnInit {
   private readonly confirm = inject(ConfirmService);
 
   protected readonly organizations = new ResourceState<OrganizationRow[]>();
+  protected readonly updatedAt = liveRefresh([LiveTopics.organizations], () =>
+    this.organizations.refresh(this.api.organizations().pipe(map((r) => r.items))));
   protected readonly rowId = ({ data }: { data: OrganizationRow }) => data.id;
   protected readonly gridContext = { actionsFor: (o: OrganizationRow) => this.actionsFor(o) };
   protected readonly columns: ColDef<OrganizationRow>[] = [

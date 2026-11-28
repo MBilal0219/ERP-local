@@ -1,4 +1,5 @@
 using EAS.PropertyERP.Api.Http;
+using EAS.PropertyERP.Api.Live;
 using EAS.PropertyERP.Core.Security;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Identity;
@@ -24,6 +25,7 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
         var path = context.Request.Path;
         var isPlatformPath = path.StartsWithSegments("/api/platform");
         var isAuthPath = path.StartsWithSegments("/api/auth");
+        var isHubPath = path.StartsWithSegments(LiveHub.Path);   // both session kinds; the hub picks the group from the token
 
         var user = await cache.GetUserAsync(userId, ct);
         if (user is null || !user.IsActive || current.TokenVersion != user.TokenVersion)
@@ -56,7 +58,7 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
                 await Problems.WriteAsync(context, 401, AuthErrors.TokenRevoked, "Your session has ended. Please log in again.");
                 return;
             }
-            if (!isPlatformPath && !isAuthPath)
+            if (!isPlatformPath && !isAuthPath && !isHubPath)
             {
                 await Problems.WriteAsync(context, 403, "platform_token_not_allowed", "Platform sessions cannot access organization data.");
                 return;
