@@ -1,5 +1,6 @@
 using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Common;
+using EAS.PropertyERP.Core.Live;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Email;
 using EAS.PropertyERP.Infrastructure.Persistence;
@@ -21,6 +22,7 @@ public sealed class InviteService(
     AuthStateCache authCache,
     IEmailQueue emails,
     IAuditLogger audit,
+    ILiveNotifier live,
     IClock clock,
     IOptions<AuthOptions> authOptions,
     IOptions<AppOptions> app)
@@ -148,6 +150,7 @@ public sealed class InviteService(
         authCache.InvalidateMembership(invite.TenantId, user.Id);
 
         await audit.WriteAsync(new AuditEntry(AuditActions.InviteAccepted, invite.TenantId, user.Id, "UserInvite", invite.Id), ct);
+        await live.PublishWithDashboardAsync(invite.TenantId, LiveTopics.UsersChanged, user.Id, ct);
         return await auth.StartLoggedInSessionAsync(user, invite.TenantId, request, ct);
     }
 

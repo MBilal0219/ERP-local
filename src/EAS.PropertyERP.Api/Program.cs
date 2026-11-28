@@ -1,7 +1,9 @@
 using EAS.PropertyERP.Api.Filters;
 using EAS.PropertyERP.Api.Http;
+using EAS.PropertyERP.Api.Live;
 using EAS.PropertyERP.Api.Middleware;
 using EAS.PropertyERP.Api.Security;
+using EAS.PropertyERP.Core.Live;
 using EAS.PropertyERP.Core.Security;
 using EAS.PropertyERP.Infrastructure;
 using EAS.PropertyERP.Infrastructure.Identity;
@@ -63,6 +65,14 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
         };
         o.Events = new JwtBearerEvents
         {
+            // WebSockets/SSE cannot send headers: SignalR passes the token as ?access_token=. Accepted ONLY on the hub path.
+            OnMessageReceived = ctx =>
+            {
+                if (ctx.HttpContext.Request.Path.StartsWithSegments(LiveHub.Path)
+                    && ctx.Request.Query["access_token"] is { Count: 1 } token && !string.IsNullOrEmpty(token[0]))
+                    ctx.Token = token[0];
+                return Task.CompletedTask;
+            },
             OnChallenge = async ctx =>
             {
                 ctx.HandleResponse();
@@ -77,6 +87,9 @@ builder.Services.AddScoped<IAuthorizationHandler, PermissionHandler>();
 builder.Services.AddHostedService<EndpointSecurityValidator>();   // default deny: refuses to start on an unprotected endpoint
 builder.Services.AddAuthRateLimits(config);
 builder.Services.AddOpenApi();
+// Real-time updates (ERP module 01 §3): tenant-scoped hub; services publish after commit through ILiveNotifier.
+builder.Services.AddSignalR(o => o.EnableDetailedErrors = env.IsDevelopment());
+builder.Services.AddSingleton<ILiveNotifier, LiveNotifier>();
 builder.Services.AddAntiforgery();   // used by the Hangfire dashboard for its POST actions
 
 var app = builder.Build();
@@ -107,6 +120,8 @@ app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();
+// Access tokens live 15 min: the server closes the connection when its token expires; the client reconnects with a fresh one.
+app.MapHub<LiveHub>(LiveHub.Path, o => o.CloseOnAuthenticationExpiration = true);
 app.MapGet("/api/health", () => Results.Ok(new { status = "healthy" })).AllowAnonymous();
 if (env.IsDevelopment()) app.MapOpenApi("/api/openapi/{documentName}.json").AllowAnonymous();
 
