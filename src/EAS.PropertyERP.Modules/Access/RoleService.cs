@@ -1,6 +1,7 @@
 using EAS.PropertyERP.Core.Access;
 using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Common;
+using EAS.PropertyERP.Core.Live;
 using EAS.PropertyERP.Core.Security;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
@@ -9,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace EAS.PropertyERP.Modules.Access;
 
 /// <summary>Roles of the current tenant (M03 §6): system names locked, Owner not editable, assigned roles not deletable.</summary>
-public sealed class RoleService(AppDbContext db, ITenantContext tenant, IPermissionService permissions, IAuditLogger audit, IClock clock)
+public sealed class RoleService(AppDbContext db, ITenantContext tenant, IPermissionService permissions, IAuditLogger audit, IClock clock, ILiveNotifier live)
 {
     private static readonly string OwnerKey = SystemRoles.Normalize(SystemRoles.Owner);
     private Guid TenantId => tenant.TenantId ?? throw new TenantContextMissingException();
@@ -47,6 +48,7 @@ public sealed class RoleService(AppDbContext db, ITenantContext tenant, IPermiss
         await db.SaveChangesAsync(ct);
 
         await audit.WriteAsync(new AuditEntry(AuditActions.RoleCreated, TenantId, ActorId, "Role", role.Id, new { name, permissions = codes }), ct);
+        await live.PublishWithDashboardAsync(TenantId, LiveTopics.RolesChanged, role.Id, ct);
         return Map(role, codes, 0);
     }
 
@@ -74,6 +76,8 @@ public sealed class RoleService(AppDbContext db, ITenantContext tenant, IPermiss
         permissions.InvalidateTenant(TenantId);
         await audit.WriteAsync(new AuditEntry(AuditActions.RoleUpdated, TenantId, ActorId, "Role", id,
             new { before, after = new { role.Name, role.Description, permissions = codes } }), ct);
+        await live.PublishAsync(TenantId, LiveTopics.UsersChanged, null, ct);   // users list shows role names
+        await live.PublishWithDashboardAsync(TenantId, LiveTopics.RolesChanged, id, ct);
         return await GetAsync(id, ct);
     }
 
@@ -90,6 +94,7 @@ public sealed class RoleService(AppDbContext db, ITenantContext tenant, IPermiss
         db.Roles.Remove(role);
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.RoleDeleted, TenantId, ActorId, "Role", id, new { role.Name, permissions = codes }), ct);
+        await live.PublishWithDashboardAsync(TenantId, LiveTopics.RolesChanged, id, ct);
     }
 
     public static IReadOnlyList<PermissionGroup> Catalog() =>
