@@ -1,0 +1,50 @@
+<app-page-header
+  [title]="isNew() ? 'New role' : (role()?.name ?? 'Role')"
+  [description]="role()?.isOwnerRole ? 'The owner always has every permission, including future ones. This role cannot be edited.' : 'Choose what people with this role can do.'"
+>
+  <a hlmBtn variant="outline" routerLink="/app/settings/roles">Back to roles</a>
+</app-page-header>
+
+@if (loadError(); as message) {
+  <app-form-error-alert title="Could not load the role" [message]="message" />
+} @else {
+  <form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <app-form-error-alert [message]="error()" title="Could not save" />
+
+    <section hlmCard>
+      <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+        <div hlmField>
+          <label hlmFieldLabel for="role-name">Name</label>
+          <input hlmInput id="role-name" formControlName="name" />
+          @if (role()?.isSystem) {
+            <p hlmFieldDescription>System role names cannot be changed.</p>
+          }
+          <hlm-field-error validator="required">Enter a role name.</hlm-field-error>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="role-description">Description</label>
+          <input hlmInput id="role-description" formControlName="description" />
+        </div>
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-3">
+      <h2 class="text-base font-semibold">Permissions</h2>
+      <app-permission-matrix [groups]="catalog()" [selected]="selected()" [readonly]="readonly()" (selectedChange)="selected.set($event)" />
+    </section>
+
+    @if (!readonly()) {
+      <div class="flex flex-wrap items-center gap-2">
+        <button hlmBtn type="submit" [disabled]="pending()">
+          @if (pending()) {
+            <hlm-spinner />
+          }
+          {{ isNew() ? 'Create role' : 'Save changes' }}
+        </button>
+        @if (role() && !role()!.isSystem) {
+          <button hlmBtn variant="destructive" type="button" class="ms-auto" (click)="remove()">Delete role</button>
+        }
+      </div>
+    }
+  </form>
+}

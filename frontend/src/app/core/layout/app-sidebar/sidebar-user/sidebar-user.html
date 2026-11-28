@@ -1,0 +1,38 @@
+<ul hlmSidebarMenu>
+  <li hlmSidebarMenuItem>
+    <button hlmSidebarMenuButton size="lg" [hlmDropdownMenuTrigger]="menu" [side]="menuSide()" align="end" aria-label="Account menu">
+      <hlm-avatar class="size-8 rounded-lg">
+        <span hlmAvatarFallback class="rounded-lg text-xs">{{ initials() }}</span>
+      </hlm-avatar>
+      <div class="grid flex-1 text-start text-sm leading-tight">
+        <span class="truncate font-medium">{{ name() }}</span>
+        <span class="text-muted-foreground truncate text-xs">{{ email() }}</span>
+      </div>
+      <ng-icon name="lucideChevronsUpDown" class="ms-auto" />
+    </button>
+    <ng-template #menu>
+      <hlm-dropdown-menu class="w-60">
+        <hlm-dropdown-menu-label>
+          <div class="flex items-center gap-2">
+            <hlm-avatar class="size-8 rounded-lg">
+              <span hlmAvatarFallback class="rounded-lg text-xs">{{ initials() }}</span>
+            </hlm-avatar>
+            <div class="grid flex-1 text-start text-sm leading-tight">
+              <span class="truncate font-medium">{{ name() }}</span>
+              <span class="text-muted-foreground truncate text-xs font-normal">{{ email() }}</span>
+            </div>
+          </div>
+        </hlm-dropdown-menu-label>
+        <hlm-dropdown-menu-separator />
+        <button hlmDropdownMenuItem (triggered)="signOut.emit(false)">
+          <ng-icon name="lucideLogOut" class="rtl:rotate-180" />
+          Sign out
+        </button>
+        <button hlmDropdownMenuItem (triggered)="signOut.emit(true)">
+          <ng-icon name="lucideMonitorSmartphone" />
+          Sign out on all devices
+        </button>
+      </hlm-dropdown-menu>
+    </ng-template>
+  </li>
+</ul>

@@ -1,0 +1,15 @@
+<form class="flex flex-col gap-5" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div hlmField>
+    <label hlmFieldLabel for="request-email">Email</label>
+    <input hlmInput id="request-email" type="email" [formControl]="email" autocomplete="username" />
+    <hlm-field-error validator="required">Enter your email.</hlm-field-error>
+    <hlm-field-error validator="email">Enter a valid email address.</hlm-field-error>
+  </div>
+
+  <button hlmBtn type="submit" size="lg" class="w-full" [disabled]="pending()">
+    @if (pending()) {
+      <hlm-spinner />
+    }
+    {{ submitLabel() }}
+  </button>
+</form>

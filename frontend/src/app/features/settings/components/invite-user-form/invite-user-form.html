@@ -1,0 +1,42 @@
+<form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <app-form-error-alert [message]="error()" title="Could not invite" />
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Person</h2>
+      <p hlmCardDescription>They get an email to set their password and join this organization.</p>
+    </div>
+    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+      <div hlmField>
+        <label hlmFieldLabel for="invite-email">Email</label>
+        <input hlmInput id="invite-email" type="email" class="bidi-ltr" formControlName="email" autocomplete="off" />
+        <hlm-field-error validator="required">Enter an email.</hlm-field-error>
+        <hlm-field-error validator="email">Enter a valid email address.</hlm-field-error>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="invite-name">Full name <span class="text-muted-foreground font-normal">(optional)</span></label>
+        <input hlmInput id="invite-name" formControlName="fullName" autocomplete="off" />
+      </div>
+    </div>
+  </section>
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Access</h2>
+      <p hlmCardDescription>What this person can do. You can change it later.</p>
+    </div>
+    <div hlmCardContent>
+      <app-role-checklist [roles]="roles()" [selected]="selected()" (selectedChange)="selected.set($event)" />
+    </div>
+  </section>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <button hlmBtn type="submit" [disabled]="pending()">
+      @if (pending()) {
+        <hlm-spinner />
+      }
+      Send invitation
+    </button>
+    <button hlmBtn variant="outline" type="button" (click)="cancelled.emit()">Cancel</button>
+  </div>
+</form>

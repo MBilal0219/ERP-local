@@ -1,0 +1,93 @@
+<form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <app-form-error-alert [message]="error()" [title]="editing() ? 'Could not save the tenant' : 'Could not create the tenant'" />
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Tenant</h2>
+      <p hlmCardDescription>The workspace of a customer organization. Its data is isolated from every other tenant.</p>
+    </div>
+    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+      <div hlmField [attr.data-invalid]="organizationMissing() || null">
+        <label hlmFieldLabel for="tenant-organization">Organization</label>
+        <app-entity-select
+          inputId="tenant-organization"
+          noun="organization"
+          placeholder="Select an organization"
+          searchPlaceholder="Search or type a new name…"
+          [options]="organizations()"
+          [(value)]="organizationId"
+          [creatable]="true"
+          [creating]="creatingOrganization()"
+          [invalid]="organizationMissing()"
+          (create)="createOrganization.emit($event)"
+          (touched)="organizationTouched.set(true)"
+        />
+        <p hlmFieldDescription>Not in the list? Type its name and choose "Create organization".</p>
+        @if (organizationMissing()) {
+          <hlm-field-error forceShow>Choose an organization.</hlm-field-error>
+        }
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="tenant-name">Tenant name</label>
+        <input hlmInput id="tenant-name" formControlName="name" autocomplete="off" (input)="markTouched('name')" />
+        <hlm-field-error validator="required">Enter the tenant name.</hlm-field-error>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="tenant-code">Code</label>
+        <input hlmInput id="tenant-code" class="bidi-ltr" formControlName="code" autocomplete="off" (input)="markTouched('code')" />
+        <p hlmFieldDescription>{{ editing() ? 'The code cannot be changed.' : 'Short unique id, e.g. malik-group.' }}</p>
+        <hlm-field-error validator="required">Enter a code.</hlm-field-error>
+        <hlm-field-error validator="pattern">3–64 lowercase letters, digits or single hyphens.</hlm-field-error>
+      </div>
+    </div>
+  </section>
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Owner</h2>
+      <p hlmCardDescription>
+        {{ editing() ? 'The owner is set when the tenant is created.' : 'Gets an email invitation and has every permission in the tenant.' }}
+      </p>
+    </div>
+    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+      <div hlmField>
+        <label hlmFieldLabel for="tenant-owner-email">Owner email</label>
+        <input hlmInput id="tenant-owner-email" type="email" class="bidi-ltr" formControlName="ownerEmail" autocomplete="off" />
+        <hlm-field-error validator="required">Enter the owner's email.</hlm-field-error>
+        <hlm-field-error validator="email">Enter a valid email address.</hlm-field-error>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="tenant-owner-name">Owner name <span class="text-muted-foreground font-normal">(optional)</span></label>
+        <input hlmInput id="tenant-owner-name" formControlName="ownerFullName" autocomplete="off" />
+      </div>
+    </div>
+  </section>
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Plan limits</h2>
+      <p hlmCardDescription>Leave empty for no limit.</p>
+    </div>
+    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+      <div hlmField>
+        <label hlmFieldLabel for="tenant-max-users">Max users</label>
+        <input hlmInput id="tenant-max-users" type="number" min="1" formControlName="maxUsers" placeholder="Unlimited" />
+        <hlm-field-error validator="min">Must be at least 1.</hlm-field-error>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="tenant-support">Support expires</label>
+        <input hlmInput id="tenant-support" type="date" formControlName="supportExpiresOn" />
+      </div>
+    </div>
+  </section>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <button hlmBtn type="submit" [disabled]="pending() || creatingOrganization()">
+      @if (pending()) {
+        <hlm-spinner />
+      }
+      {{ editing() ? 'Save changes' : 'Create tenant' }}
+    </button>
+    <button hlmBtn variant="outline" type="button" (click)="cancelled.emit()">Cancel</button>
+  </div>
+</form>

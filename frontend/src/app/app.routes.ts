@@ -1,0 +1,44 @@
+import { Routes } from '@angular/router';
+import { authGuard } from './core/auth/guards/auth.guard';
+import { platformGuard, tenantGuard } from './core/auth/guards/platform.guard';
+import { permissionGuard } from './core/permissions/permission.guard';
+import { Permissions } from './core/permissions/permissions';
+import { AUTH_ROUTES } from './features/auth/auth.routes';
+
+export const routes: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'app' },
+  ...AUTH_ROUTES,
+  {
+    path: 'app',
+    canActivate: [authGuard, tenantGuard],
+    loadComponent: () => import('./core/layout/app-layout/app-layout').then((m) => m.AppLayout),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        title: 'Dashboard · EAS Property ERP',
+        data: { breadcrumb: 'Dashboard' },
+        loadComponent: () => import('./features/dashboard/pages/tenant-home/tenant-home').then((m) => m.TenantHomePage),
+      },
+      {
+        path: 'plazas',
+        canActivate: [permissionGuard(Permissions.Plazas.View)],
+        data: { breadcrumb: 'Plazas' },
+        loadChildren: () => import('./features/plazas/plazas.routes').then((m) => m.PLAZAS_ROUTES),
+      },
+      {
+        path: 'settings',
+        data: { breadcrumb: 'Settings' },
+        loadChildren: () => import('./features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),
+      },
+    ],
+  },
+  {
+    path: 'platform',
+    canActivate: [authGuard, platformGuard],
+    loadComponent: () => import('./core/layout/platform-layout/platform-layout').then((m) => m.PlatformLayout),
+    data: { breadcrumb: 'Platform' },
+    loadChildren: () => import('./features/platform/platform.routes').then((m) => m.PLATFORM_ROUTES),
+  },
+  { path: '**', redirectTo: 'app' },
+];

@@ -1,0 +1,67 @@
+@for (group of groups(); track group.label) {
+  <div hlmSidebarGroup>
+    <div hlmSidebarGroupLabel>{{ group.label }}</div>
+    <div hlmSidebarGroupContent>
+      <ul hlmSidebarMenu>
+        @for (item of group.items; track item.label) {
+          @if (item.children) {
+            <hlm-collapsible [expanded]="hasActiveChild(item)" class="group/collapsible">
+              <li hlmSidebarMenuItem>
+                <button hlmCollapsibleTrigger hlmSidebarMenuButton [tooltip]="item.label" class="w-full">
+                  <ng-icon [name]="item.icon" />
+                  <span>{{ item.label }}</span>
+                  <ng-icon
+                    name="lucideChevronRight"
+                    class="ms-auto transition-transform group-data-[state=open]/collapsible:rotate-90 rtl:rotate-180 rtl:group-data-[state=open]/collapsible:rotate-90"
+                  />
+                </button>
+                <hlm-collapsible-content>
+                  <ul hlmSidebarMenuSub>
+                    @for (child of item.children; track child.label) {
+                      <li hlmSidebarMenuSubItem>
+                        <a
+                          hlmSidebarMenuSubButton
+                          [routerLink]="child.route"
+                          routerLinkActive
+                          #rla="routerLinkActive"
+                          [routerLinkActiveOptions]="subset"
+                          [isActive]="rla.isActive"
+                          [attr.aria-current]="rla.isActive ? 'page' : null"
+                        >
+                          <span>{{ child.label }}</span>
+                        </a>
+                      </li>
+                    }
+                  </ul>
+                </hlm-collapsible-content>
+              </li>
+            </hlm-collapsible>
+          } @else {
+            <li hlmSidebarMenuItem>
+              @if (item.route) {
+                <a
+                  hlmSidebarMenuButton
+                  [tooltip]="item.label"
+                  [routerLink]="item.route"
+                  routerLinkActive
+                  #rla="routerLinkActive"
+                  [routerLinkActiveOptions]="item.exact ? exact : subset"
+                  [isActive]="rla.isActive"
+                  [attr.aria-current]="rla.isActive ? 'page' : null"
+                >
+                  <ng-icon [name]="item.icon" />
+                  <span>{{ item.label }}</span>
+                </a>
+              } @else if (item.action) {
+                <button hlmSidebarMenuButton [tooltip]="item.label" type="button" (click)="action.emit(item.action)">
+                  <ng-icon [name]="item.icon" />
+                  <span>{{ item.label }}</span>
+                </button>
+              }
+            </li>
+          }
+        }
+      </ul>
+    </div>
+  </div>
+}

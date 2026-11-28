@@ -1,0 +1,6 @@
+@if (view(); as v) {
+  <span hlmBadge variant="outline" role="status" aria-live="polite" [class]="v.classes" [attr.title]="v.title">
+    <ng-icon [name]="v.icon" [class.animate-spin]="spinning()" class="motion-reduce:animate-none" />
+    {{ v.text }}
+  </span>
+}

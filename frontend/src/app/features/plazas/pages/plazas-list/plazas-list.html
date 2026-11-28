@@ -1,0 +1,26 @@
+<app-page-header title="Plazas" description="Your buildings and their shops.">
+  <app-live-pulse [at]="updatedAt()" />
+  <a hlmBtn routerLink="/app/plazas/new" *hasPermission="Permissions.Plazas.Manage">New plaza</a>
+</app-page-header>
+
+<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  <app-stat-card label="Plazas" icon="lucideBuilding2" [value]="totals().plazas" [loading]="plazas.loading()" hint="Buildings you manage" />
+  <app-stat-card label="Shops" icon="lucideStore" [value]="totals().units" [loading]="plazas.loading()" hint="All shops and units" />
+  <app-stat-card label="Available" icon="lucideKeyRound" [value]="totals().available" [loading]="plazas.loading()" hint="Ready to rent or sell" />
+  <app-stat-card label="Monthly rent" icon="lucideBanknote" [value]="totals().rent" [loading]="plazas.loading()" hint="From rented shops" />
+</div>
+
+<app-data-grid
+  [rows]="plazas.data()"
+  [columns]="columns"
+  [loading]="plazas.loading()"
+  [error]="plazas.error()"
+  [context]="gridContext"
+  [rowId]="rowId"
+  emptyTitle="No plazas yet"
+  emptyDescription="Add your first plaza, then add its shops."
+  (retry)="reload()"
+  (rowClicked)="open($event)"
+>
+  <a empty hlmBtn routerLink="/app/plazas/new" *hasPermission="Permissions.Plazas.Manage">New plaza</a>
+</app-data-grid>

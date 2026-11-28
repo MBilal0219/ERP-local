@@ -1,0 +1,24 @@
+<hlm-dialog [state]="open() ? 'open' : 'closed'" (stateChanged)="onState($event)">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+    <hlm-dialog-header>
+      <h3 hlmDialogTitle>Suspend {{ tenantName() }}?</h3>
+      <p hlmDialogDescription>All members are signed out on their next request and cannot sign in until you reactivate.</p>
+    </hlm-dialog-header>
+
+    <div hlmField>
+      <label hlmFieldLabel for="suspend-reason">Reason</label>
+      <textarea hlmTextarea id="suspend-reason" rows="3" [formControl]="reason"></textarea>
+      <hlm-field-error validator="required">Enter a reason.</hlm-field-error>
+    </div>
+
+    <hlm-dialog-footer>
+      <button hlmBtn variant="outline" type="button" (click)="closed.emit()">Cancel</button>
+      <button hlmBtn variant="destructive" type="button" [disabled]="pending()" (click)="submit()">
+        @if (pending()) {
+          <hlm-spinner />
+        }
+        Suspend tenant
+      </button>
+    </hlm-dialog-footer>
+  </hlm-dialog-content>
+</hlm-dialog>

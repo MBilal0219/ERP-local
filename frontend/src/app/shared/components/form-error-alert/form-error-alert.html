@@ -1,0 +1,7 @@
+@if (message(); as text) {
+  <div hlmAlert variant="destructive" aria-live="assertive">
+    <ng-icon name="lucideCircleAlert" />
+    <h4 hlmAlertTitle>{{ title() }}</h4>
+    <p hlmAlertDescription>{{ text }}</p>
+  </div>
+}

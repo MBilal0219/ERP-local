@@ -1,0 +1,26 @@
+<div class="flex flex-col gap-5">
+  <fieldset hlmFieldSet>
+    <legend hlmFieldLegend class="sr-only">Organization</legend>
+    <hlm-radio-group class="flex flex-col gap-2" [value]="selected()" (valueChange)="selected.set($event)">
+      @for (tenant of tenants(); track tenant.id) {
+        <label hlmFieldLabel [for]="'tenant-' + tenant.id">
+          <div hlmField orientation="horizontal">
+            <div hlmFieldContent>
+              <div hlmFieldTitle>{{ tenant.name }}</div>
+            </div>
+            <hlm-radio [value]="tenant.id" [inputId]="'tenant-' + tenant.id">
+              <hlm-radio-indicator indicator />
+            </hlm-radio>
+          </div>
+        </label>
+      }
+    </hlm-radio-group>
+  </fieldset>
+
+  <button hlmBtn type="button" size="lg" class="w-full" [disabled]="!selected() || pending()" (click)="submit()">
+    @if (pending()) {
+      <hlm-spinner />
+    }
+    Continue
+  </button>
+</div>

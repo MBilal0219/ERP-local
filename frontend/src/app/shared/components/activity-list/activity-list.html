@@ -1,0 +1,47 @@
+<section hlmCard>
+  <div hlmCardHeader>
+    <h3 hlmCardTitle>{{ title() }}</h3>
+    <p hlmCardDescription>Latest audited actions, newest first.</p>
+  </div>
+  <div hlmCardContent>
+    @if (rows(); as list) {
+      @if (list.length === 0) {
+        <p class="text-muted-foreground text-sm">No activity yet.</p>
+      } @else {
+        <div hlmTableContainer>
+          <table hlmTable>
+            <thead hlmTHead>
+              <tr hlmTr>
+                <th hlmTh>When</th>
+                <th hlmTh>Action</th>
+                <th hlmTh>By</th>
+                @if (contextLabel(); as label) {
+                  <th hlmTh>{{ label }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody hlmTBody>
+              @for (row of list; track row.id) {
+                <tr hlmTr>
+                  <td hlmTd class="bidi-ltr text-muted-foreground whitespace-nowrap">{{ row.at | appDate: true }}</td>
+                  <td hlmTd class="font-medium">{{ row.action }}</td>
+                  <td hlmTd class="truncate">{{ row.who }}</td>
+                  @if (contextLabel()) {
+                    <td hlmTd class="truncate">{{ row.context ?? '—' }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    } @else {
+      <app-table-skeleton [headers]="headers()" [rows]="4" [bordered]="false" />
+    }
+  </div>
+  @if (link(); as url) {
+    <div hlmCardFooter>
+      <a [routerLink]="url" class="text-primary text-sm underline-offset-4 hover:underline">Open full log</a>
+    </div>
+  }
+</section>

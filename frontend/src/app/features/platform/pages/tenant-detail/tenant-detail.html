@@ -1,0 +1,37 @@
+@if (tenant.error(); as message) {
+  <app-empty-state icon="lucideCircleAlert" title="Could not load the tenant" [description]="message">
+    <a hlmBtn variant="outline" routerLink="/platform/tenants">Back to tenants</a>
+  </app-empty-state>
+} @else if (tenant.data(); as t) {
+  <app-page-header [title]="t.name" description="Tenant details. Counts only — EAS staff never see business records.">
+    <a hlmBtn variant="outline" routerLink="/platform/tenants">Back</a>
+    <a hlmBtn variant="outline" [routerLink]="['/platform/tenants', t.id, 'edit']">Edit</a>
+    @if (t.owner?.status === 'Invited') {
+      <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="resendInvite()">Resend owner invite</button>
+    } @else if (t.owner?.status === 'Active') {
+      <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="resetAccess()">Reset owner access</button>
+    }
+    @if (t.status === 'Suspended') {
+      <button hlmBtn type="button" [disabled]="busy()" (click)="reactivate()">Reactivate</button>
+    } @else {
+      <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="suspendOpen.set(true)">Suspend</button>
+    }
+    <button hlmBtn variant="destructive" type="button" [disabled]="busy()" (click)="remove(t)">Delete</button>
+  </app-page-header>
+
+  <app-tenant-facts [tenant]="t" />
+
+  <app-suspend-dialog
+    [open]="suspendOpen()"
+    [tenantName]="t.name"
+    [pending]="busy()"
+    (confirmed)="suspend($event)"
+    (closed)="suspendOpen.set(false)"
+  />
+} @else {
+  <div class="flex flex-col gap-4" aria-busy="true" aria-label="Loading tenant">
+    <div hlmSkeleton class="h-7 w-1/3"></div>
+    <div hlmSkeleton class="h-32 w-full"></div>
+    <div hlmSkeleton class="h-20 w-full"></div>
+  </div>
+}
