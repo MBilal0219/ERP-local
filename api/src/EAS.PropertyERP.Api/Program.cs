@@ -130,7 +130,7 @@ app.MapHangfireDashboard("/jobs", new DashboardOptions
 {
     Authorization = [],
     AsyncAuthorization = [new PlatformJobsDashboardFilter()],
-    DashboardTitle = "EAS Property ERP — Jobs",
+    DashboardTitle = "EAS ERP — Jobs",
     AppPath = "/platform",
 }).AllowAnonymous();
 

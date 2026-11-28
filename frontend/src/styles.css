@@ -206,8 +206,8 @@
   pointer-events: none;
 }
 #app-splash-animation {
-  width: min(16rem, 60vw);
-  aspect-ratio: 3 / 2;
+  width: 5rem;
+  aspect-ratio: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -216,26 +216,34 @@
   width: 100%;
   height: 100%;
 }
-#app-splash-animation .ground {
-  fill: var(--border);
-}
-#app-splash-animation .b {
+#app-splash-animation .tile {
   fill: var(--primary);
-  transform-box: fill-box;
-  transform-origin: bottom;
-  animation: app-splash-rise 1.4s ease-in-out infinite;
 }
-#app-splash-animation .b1 { opacity: 0.45; animation-delay: 0s; }
-#app-splash-animation .b2 { opacity: 0.7; animation-delay: 0.12s; }
-#app-splash-animation .b3 { opacity: 1; animation-delay: 0.24s; }
-#app-splash-animation .b4 { opacity: 0.7; animation-delay: 0.36s; }
-#app-splash-animation .b5 { opacity: 0.45; animation-delay: 0.48s; }
-@keyframes app-splash-rise {
-  0%, 100% { transform: scaleY(0.25); }
-  45%, 60% { transform: scaleY(1); }
+#app-splash-animation .m {
+  fill: var(--primary-foreground);
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: app-splash-draw 1.6s ease-in-out infinite;
+}
+#app-splash-animation .m0 { transform-origin: center top; animation-name: app-splash-draw-y; }
+#app-splash-animation .m1 { animation-delay: 0.15s; }
+#app-splash-animation .m2 { animation-delay: 0.3s; }
+#app-splash-animation .m3 { animation-delay: 0.45s; }
+#app-splash-animation .dot { opacity: 0.7; transform-origin: center; animation-name: app-splash-pop; animation-delay: 0.6s; }
+@keyframes app-splash-draw {
+  0%, 100% { transform: scaleX(0); }
+  30%, 80% { transform: scaleX(1); }
+}
+@keyframes app-splash-draw-y {
+  0%, 100% { transform: scaleY(0); }
+  30%, 80% { transform: scaleY(1); }
+}
+@keyframes app-splash-pop {
+  0%, 100% { transform: scale(0); }
+  20%, 70% { transform: scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  #app-splash-animation .b { animation: none; }
+  #app-splash-animation .m { animation: none; }
 }
 
 /* Routed pages render as custom-element hosts (inline by default): make each page a flex column with the

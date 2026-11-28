@@ -5,7 +5,7 @@ namespace EAS.PropertyERP.Infrastructure.Email;
 /// <summary>Transactional auth emails: HTML (simple inline-styled layout) + plain-text fallback.</summary>
 public static class EmailTemplates
 {
-    private const string Product = "EAS Property ERP";
+    private const string Product = "EAS ERP";
 
     public static EmailMessage Invite(string to, string tenantName, string link, int expiresHours)
     {

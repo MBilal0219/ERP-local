@@ -9,14 +9,14 @@ export const PLAZAS_ROUTES: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    title: 'Plazas · EAS Property ERP',
+    title: 'Plazas · EAS ERP',
     loadComponent: () => import('./pages/plazas-list/plazas-list').then((m) => m.PlazasListPage),
   },
   {
     path: 'new',
     canActivate: manage,
     data: { breadcrumb: 'New plaza' },
-    title: 'New plaza · EAS Property ERP',
+    title: 'New plaza · EAS ERP',
     loadComponent: () => import('./pages/plaza-form/plaza-form').then((m) => m.PlazaFormPage),
   },
   {
@@ -25,28 +25,28 @@ export const PLAZAS_ROUTES: Routes = [
     children: [
       {
         path: '',
-        title: 'Plaza · EAS Property ERP',
+        title: 'Plaza · EAS ERP',
         loadComponent: () => import('./pages/plaza-detail/plaza-detail').then((m) => m.PlazaDetailPage),
       },
       {
         path: 'edit',
         canActivate: manage,
         data: { breadcrumb: 'Edit' },
-        title: 'Edit plaza · EAS Property ERP',
+        title: 'Edit plaza · EAS ERP',
         loadComponent: () => import('./pages/plaza-form/plaza-form').then((m) => m.PlazaFormPage),
       },
       {
         path: 'shops/new',
         canActivate: manage,
         data: { breadcrumb: 'New shop' },
-        title: 'New shop · EAS Property ERP',
+        title: 'New shop · EAS ERP',
         loadComponent: () => import('./pages/unit-form/unit-form').then((m) => m.UnitFormPage),
       },
       {
         path: 'shops/:unitId',
         canActivate: manage,
         data: { breadcrumb: 'Edit shop' },
-        title: 'Edit shop · EAS Property ERP',
+        title: 'Edit shop · EAS ERP',
         loadComponent: () => import('./pages/unit-form/unit-form').then((m) => m.UnitFormPage),
       },
     ],

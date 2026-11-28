@@ -1,0 +1,2 @@
+loader.json — original EAS ERP artwork (the EAS ERP mark), made for this project by EAS — Expert Accounting Softwares.
+No third-party animation is used. Regenerate with: python scripts/make-splash-loader.py public/splash/loader.json

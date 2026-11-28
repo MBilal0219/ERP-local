@@ -1,20 +1,37 @@
 <div class="grid min-h-dvh lg:grid-cols-2">
-  <aside class="bg-primary text-primary-foreground hidden flex-col justify-between p-10 lg:flex">
-    <div class="flex items-center gap-2 text-lg font-semibold">
-      <ng-icon name="lucideBuilding2" class="text-[length:--spacing(6)]" />
-      EAS Property ERP
+  <aside class="bg-primary text-primary-foreground hidden flex-col justify-between gap-10 p-10 lg:flex">
+    <div class="flex items-center gap-3 text-lg font-semibold">
+      <app-logo [size]="36" [inverse]="true" />
+      EAS ERP
     </div>
 
-    <div class="flex max-w-md flex-col gap-4">
-      <h2 class="text-3xl font-semibold leading-tight">Plazas, units, owners and money — in one place.</h2>
-      <p class="opacity-80">
-        Ownership, deals, rent and maintenance for plaza owners and investors, with books that always balance.
-      </p>
+    <div class="flex max-w-lg flex-col gap-8">
+      <div class="flex flex-col gap-3">
+        <h2 class="text-3xl font-semibold leading-tight">Your whole business, in one set of books.</h2>
+        <p class="opacity-85">
+          Buying, stock, production, selling, cash and wages — every entry posts straight to your ledgers,
+          so the numbers you see at the end of the day are the numbers that are true.
+        </p>
+      </div>
+
+      <ul class="flex flex-col gap-4">
+        @for (point of points; track point.title) {
+          <li class="flex gap-3">
+            <span class="bg-primary-foreground/15 flex size-9 shrink-0 items-center justify-center rounded-lg">
+              <ng-icon [name]="point.icon" class="text-[length:--spacing(5)]" />
+            </span>
+            <div class="flex flex-col">
+              <span class="font-medium">{{ point.title }}</span>
+              <span class="text-sm opacity-80">{{ point.text }}</span>
+            </div>
+          </li>
+        }
+      </ul>
     </div>
 
     <div class="flex items-center gap-2 text-sm opacity-80">
       <ng-icon name="lucideShieldCheck" />
-      Each organization's data is isolated · © {{ year }} EAS — Expert Accounting Softwares
+      Each company's data is kept separate · © {{ year }} EAS — Expert Accounting Softwares
     </div>
   </aside>
 
@@ -24,8 +41,8 @@
     </div>
 
     <div class="mb-6 flex items-center gap-2 text-lg font-semibold lg:hidden">
-      <ng-icon name="lucideBuilding2" class="text-primary text-[length:--spacing(6)]" />
-      EAS Property ERP
+      <app-logo [size]="28" />
+      EAS ERP
     </div>
 
     <div class="w-full max-w-sm">

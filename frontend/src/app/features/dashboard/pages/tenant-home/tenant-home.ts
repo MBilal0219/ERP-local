@@ -11,10 +11,8 @@ import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { StatCard } from '../../../../shared/components/stat-card/stat-card';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
-import { formatMoney } from '../../../../shared/pipes/money.pipe';
-import { PlazasApi } from '../../../plazas/data-access/plazas.api';
-import { PropertySummary } from '../../../plazas/data-access/plazas.models';
 import { SettingsApi } from '../../../settings/data-access/settings.api';
+import { ErpModules } from '../../components/erp-modules/erp-modules';
 
 interface Stats {
   activeUsers: number;
@@ -27,27 +25,23 @@ interface Stats {
 /**
  * Tenant dashboard: KPI cards + recent activity, each shown only when the session has the permission.
  * Updates live: any `*.changed` event (incl. dashboard.changed) re-fetches the tiles quietly, with an "updated" pulse.
- * Property / deals / money widgets join here with the Phase 2 modules.
+ * Sales, purchasing, cash and stock tiles join here with the ERP modules (docs/erp-modules/15-reports.md).
  */
 @Component({
   selector: 'app-tenant-home-page',
-  imports: [HlmCardImports, ActivityList, LivePulse, PageHeader, StatCard, StatusBadge],
+  imports: [HlmCardImports, ActivityList, ErpModules, LivePulse, PageHeader, StatCard, StatusBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tenant-home.html',
 })
 export class TenantHomePage implements OnInit {
   private readonly api = inject(SettingsApi);
-  private readonly plazasApi = inject(PlazasApi);
   private readonly permissions = inject(PermissionService);
 
   protected readonly me = inject(AuthStore).me;
   protected readonly canUsers = this.permissions.can(Permissions.Users.View);
   protected readonly canRoles = this.permissions.can(Permissions.Roles.View);
   protected readonly canAudit = this.permissions.can(Permissions.Audit.View);
-  protected readonly canPlazas = this.permissions.can(Permissions.Plazas.View);
-  protected readonly hasAny = computed(() => this.canUsers() || this.canRoles() || this.canAudit() || this.canPlazas());
-  protected readonly property = signal<PropertySummary | null>(null);
-  protected readonly rent = computed(() => formatMoney(this.property()?.monthlyRent));
+  protected readonly hasAny = computed(() => this.canUsers() || this.canRoles() || this.canAudit());
 
   protected readonly loading = signal(true);
   protected readonly stats = signal<Partial<Stats>>({});
@@ -60,11 +54,7 @@ export class TenantHomePage implements OnInit {
   }
 
   private loadAll(): Promise<unknown> {
-    return Promise.all([this.loadUsers(), this.loadRoles(), this.loadAudit(), this.loadProperty()]);
-  }
-
-  private async loadProperty(): Promise<void> {
-    if (this.canPlazas()) this.property.set(await firstValueFrom(this.plazasApi.summary()).catch(() => null));
+    return Promise.all([this.loadUsers(), this.loadRoles(), this.loadAudit()]);
   }
 
   private async loadUsers(): Promise<void> {

@@ -25,7 +25,5 @@ export class TenantFacts {
     { label: 'Invited', value: this.tenant().invitedUsers },
     { label: 'Deactivated', value: this.tenant().deactivatedUsers },
     { label: 'Roles', value: this.tenant().roles },
-    { label: 'Plazas', value: this.tenant().plazas ?? '—' },
-    { label: 'Units', value: this.tenant().units ?? '—' },
   ]);
 }
