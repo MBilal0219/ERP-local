@@ -220,7 +220,7 @@ the page shows "Log in to join {tenant}" with the email prefilled. `POST /api/au
 ### 6.7 Change password
 `POST /api/auth/change-password { currentPassword, newPassword }` → bump `TokenVersion` (other devices logged out), reissue tokens for current device.
 
-### 6.7a Admin-set password and forced change (D11, 2026-10-01 — spec, not built)
+### 6.7a Admin-set password and forced change (D11 — built 2026-11-30)
 A password may be typed for a user by someone else in two places: the super admin for a tenant's first user (M01 §5.1) and
 a tenant user with `Users.Manage` when creating an account directly (M03 §6). Rules:
 - The typed password goes through the normal password policy (§7). It is never emailed, logged or put in audit data.
