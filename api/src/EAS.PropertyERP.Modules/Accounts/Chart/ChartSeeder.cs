@@ -1,0 +1,73 @@
+using EAS.PropertyERP.Core.Accounts;
+using EAS.PropertyERP.Core.Common;
+using EAS.PropertyERP.Core.Tenancy;
+using EAS.PropertyERP.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace EAS.PropertyERP.Modules.Accounts.Chart;
+
+/// <summary>
+/// Adds the template nodes and mappings a tenant does not have yet (by SystemKey), so it is safe to run again and
+/// later template additions reach existing tenants. Never renames or moves what is already there.
+/// </summary>
+public sealed class ChartSeeder(AppDbContext db, ITenantContext tenant, IClock clock)
+{
+    public Task SeedAsync(Guid actorUserId, CancellationToken ct) => db.InTransactionAsync(async () =>
+    {
+        await AccountsLock.AcquireAsync(db, tenant.TenantId ?? throw new TenantContextMissingException(), "chart", ct);
+        var nodes = await db.AccountNodes.ToListAsync(ct);
+        var byKey = nodes.Where(n => n.SystemKey is not null).ToDictionary(n => n.SystemKey!);
+        var codes = new ChartCodes(nodes);
+
+        foreach (var (nature, root) in ChartTemplate.Roots) Add(root, null, nature);
+        await db.SaveChangesAsync(ct);
+
+        var mapped = (await db.AccountMappings.Select(m => m.Key).ToListAsync(ct)).ToHashSet();
+        foreach (var key in AccountMappingKeys.All.Where(k => !mapped.Contains(k.Key)))
+            db.AccountMappings.Add(new AccountMapping { Key = key.Key, AccountId = byKey[key.DefaultNode].Id });
+        await db.SaveChangesAsync(ct);
+
+        void Add(TemplateNode t, AccountNode? parent, AccountNature nature)
+        {
+            if (!byKey.TryGetValue(t.Key, out var node))
+            {
+                var taken = nodes.Where(n => n.ParentId == parent?.Id).Select(n => n.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                node = new AccountNode
+                {
+                    Id = Uuid.New(), ParentId = parent?.Id, Level = (parent?.Level ?? 0) + 1,
+                    Code = parent is null ? ((int)nature).ToString() : codes.Next(parent, t.IsAccount),
+                    Name = taken.Contains(t.Name) ? $"{t.Name} (standard)" : t.Name, NameUr = t.NameUr, Nature = nature, Type = t.Type,
+                    IsPostable = t.IsAccount, IsSystem = true, SystemKey = t.Key, CreatedAt = clock.UtcNow, CreatedByUserId = actorUserId,
+                };
+                db.AccountNodes.Add(node);
+                nodes.Add(node);
+                byKey[t.Key] = node;
+            }
+            foreach (var child in t.Children) Add(child, node, nature);
+        }
+    }, ct);
+}
+
+/// <summary>Hands out child codes: groups two digits (1-01-03), accounts four (1-01-03-02-0007).</summary>
+internal sealed class ChartCodes
+{
+    private readonly Dictionary<(Guid Parent, bool Account), int> last = [];
+
+    public ChartCodes(IEnumerable<AccountNode> nodes)
+    {
+        foreach (var n in nodes.Where(n => n.ParentId is not null)) Remember(n.ParentId!.Value, n.IsPostable, n.Code);
+    }
+
+    public string Next(AccountNode parent, bool account)
+    {
+        var number = last.GetValueOrDefault((parent.Id, account)) + 1;
+        last[(parent.Id, account)] = number;
+        return $"{parent.Code}-{number.ToString(account ? "0000" : "00")}";
+    }
+
+    private void Remember(Guid parent, bool account, string code)
+    {
+        if (!int.TryParse(code[(code.LastIndexOf('-') + 1)..], out var number)) return;
+        if (number > last.GetValueOrDefault((parent, account))) last[(parent, account)] = number;
+    }
+}

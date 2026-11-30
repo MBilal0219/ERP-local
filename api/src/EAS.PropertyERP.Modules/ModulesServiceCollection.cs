@@ -1,4 +1,5 @@
 using EAS.PropertyERP.Modules.Access;
+using EAS.PropertyERP.Modules.Accounts;
 using EAS.PropertyERP.Modules.Company;
 using EAS.PropertyERP.Modules.Platform;
 using EAS.PropertyERP.Modules.Properties;
@@ -20,6 +21,7 @@ public static class ModulesServiceCollection
         services.AddScoped<OrganizationService>();
         services.AddScoped<PropertyService>();
         services.AddCompanyModule();
+        services.AddAccountsModule();
         return services;
     }
 }

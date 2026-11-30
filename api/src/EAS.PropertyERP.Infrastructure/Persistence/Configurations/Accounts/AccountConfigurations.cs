@@ -1,0 +1,147 @@
+using EAS.PropertyERP.Core.Accounts;
+using EAS.PropertyERP.Core.Company;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace EAS.PropertyERP.Infrastructure.Persistence.Configurations.Accounts;
+
+internal sealed class AccountNodeConfiguration : IEntityTypeConfiguration<AccountNode>
+{
+    public void Configure(EntityTypeBuilder<AccountNode> b)
+    {
+        b.ToTable("AccountNodes");
+        b.Property(x => x.Code).HasMaxLength(60).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(150).IsRequired();
+        b.Property(x => x.NameUr).HasMaxLength(150);
+        b.Property(x => x.Description).HasMaxLength(500);
+        b.Property(x => x.SystemKey).HasMaxLength(50);
+        b.Property(x => x.Nature).HasConversion<int>();
+        b.Property(x => x.Type).HasConversion<int>();
+        b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.ParentId, x.Name }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.SystemKey }).IsUnique().HasFilter("[SystemKey] IS NOT NULL");
+        b.HasIndex(x => new { x.TenantId, x.Type });
+        b.HasOne<AccountNode>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ParentId }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class AccountMappingConfiguration : IEntityTypeConfiguration<AccountMapping>
+{
+    public void Configure(EntityTypeBuilder<AccountMapping> b)
+    {
+        b.ToTable("AccountMappings");
+        b.HasKey(x => new { x.TenantId, x.Key });
+        b.Property(x => x.Key).HasMaxLength(50);
+        b.HasOne<AccountNode>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.AccountId }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class PartyConfiguration : IEntityTypeConfiguration<Party>
+{
+    public void Configure(EntityTypeBuilder<Party> b)
+    {
+        b.ToTable("Parties");
+        b.Property(x => x.Code).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Type).HasConversion<int>();
+        b.Property(x => x.Roles).HasConversion<int>();
+        b.Property(x => x.Name).HasMaxLength(150).IsRequired();
+        b.Property(x => x.NameUr).HasMaxLength(150);
+        b.Property(x => x.ContactPerson).HasMaxLength(150);
+        b.Property(x => x.Phone).HasMaxLength(50);
+        b.Property(x => x.WhatsApp).HasMaxLength(50);
+        b.Property(x => x.Email).HasMaxLength(256);
+        b.Property(x => x.Cnic).HasMaxLength(20);
+        b.Property(x => x.Ntn).HasMaxLength(20);
+        b.Property(x => x.Strn).HasMaxLength(30);
+        b.Property(x => x.Address).HasMaxLength(500);
+        b.Property(x => x.City).HasMaxLength(100);
+        b.Property(x => x.Notes).HasMaxLength(2000);
+        b.Property(x => x.CreditLimit).HasPrecision(18, 2);
+        b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.Type, x.Name });
+        b.HasOne<Branch>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BranchId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<AccountNode>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.LedgerAccountId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<AccountNode>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.AdvanceAccountId }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class FiscalYearConfiguration : IEntityTypeConfiguration<FiscalYear>
+{
+    public void Configure(EntityTypeBuilder<FiscalYear> b)
+    {
+        b.ToTable("FiscalYears");
+        b.Property(x => x.Name).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Status).HasConversion<int>();
+        b.HasIndex(x => new { x.TenantId, x.StartDate }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
+    }
+}
+
+internal sealed class FiscalPeriodConfiguration : IEntityTypeConfiguration<FiscalPeriod>
+{
+    public void Configure(EntityTypeBuilder<FiscalPeriod> b)
+    {
+        b.ToTable("FiscalPeriods");
+        b.Property(x => x.Status).HasConversion<int>();
+        b.HasIndex(x => new { x.TenantId, x.StartDate }).IsUnique();
+        b.HasOne<FiscalYear>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.FiscalYearId }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class JournalEntryConfiguration : IEntityTypeConfiguration<JournalEntry>
+{
+    public void Configure(EntityTypeBuilder<JournalEntry> b)
+    {
+        b.ToTable("JournalEntries");
+        b.Property(x => x.VoucherType).HasMaxLength(10).IsRequired();
+        b.Property(x => x.VoucherNo).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Narration).HasMaxLength(500);
+        b.Property(x => x.Reference).HasMaxLength(100);
+        b.Property(x => x.SourceType).HasMaxLength(30);
+        b.Property(x => x.ReversalReason).HasMaxLength(300);
+        b.Property(x => x.Status).HasConversion<int>();
+        b.Property(x => x.Amount).HasPrecision(18, 2);
+        b.HasIndex(x => new { x.TenantId, x.VoucherNo }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.BranchId, x.EntryDate });
+        b.HasIndex(x => new { x.TenantId, x.SourceType, x.SourceId });
+        b.HasIndex(x => new { x.TenantId, x.ReversalOfId }).IsUnique().HasFilter("[ReversalOfId] IS NOT NULL");
+        b.HasOne<Branch>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BranchId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<FiscalYear>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.FiscalYearId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<JournalEntry>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ReversalOfId }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class JournalLineConfiguration : IEntityTypeConfiguration<JournalLine>
+{
+    public void Configure(EntityTypeBuilder<JournalLine> b)
+    {
+        b.ToTable("JournalLines", t =>
+        {
+            t.HasTrigger("TR_JournalLines_Immutable");
+            t.HasCheckConstraint("CK_JournalLines_OneSide",
+                "[Debit] >= 0 AND [Credit] >= 0 AND (([Debit] = 0 AND [Credit] > 0) OR ([Credit] = 0 AND [Debit] > 0))");
+        });
+        b.Property(x => x.Debit).HasPrecision(18, 2);
+        b.Property(x => x.Credit).HasPrecision(18, 2);
+        b.Property(x => x.Narration).HasMaxLength(500);
+        b.HasIndex(x => new { x.TenantId, x.AccountId, x.EntryDate }).IncludeProperties(x => new { x.BranchId, x.Debit, x.Credit });
+        b.HasIndex(x => new { x.TenantId, x.JournalEntryId });
+        b.HasIndex(x => new { x.TenantId, x.PartyId }).HasFilter("[PartyId] IS NOT NULL");
+        b.HasOne<JournalEntry>().WithMany(e => e.Lines).HasForeignKey(x => new { x.TenantId, x.JournalEntryId })
+            .HasPrincipalKey(e => new { e.TenantId, e.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<AccountNode>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.AccountId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Branch>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BranchId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Party>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.PartyId }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class VoucherSequenceConfiguration : IEntityTypeConfiguration<VoucherSequence>
+{
+    public void Configure(EntityTypeBuilder<VoucherSequence> b)
+    {
+        b.ToTable("VoucherSequences");
+        b.HasKey(x => new { x.TenantId, x.VoucherType, x.FiscalYearId });
+        b.Property(x => x.VoucherType).HasMaxLength(10);
+        b.HasOne<FiscalYear>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.FiscalYearId }).OnDelete(DeleteBehavior.Restrict);
+    }
+}

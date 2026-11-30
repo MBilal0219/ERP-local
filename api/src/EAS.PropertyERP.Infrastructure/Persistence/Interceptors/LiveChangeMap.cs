@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using EAS.PropertyERP.Core.Access;
+using EAS.PropertyERP.Core.Accounts;
 using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Company;
 using EAS.PropertyERP.Core.Live;
@@ -69,6 +70,23 @@ public static partial class LiveChangeMap
                 set.Tenant(tm.TenantId, LiveTopics.PermissionsChanged);   // menu, guards and buttons follow the switch at once
                 set.Platform(LiveTopics.TenantsChanged, tm.TenantId);
                 break;
+            case AccountNode n:
+                set.Tenant(n.TenantId, LiveTopics.AccountsChanged, n.Id);
+                break;
+            case AccountMapping m:
+                set.Tenant(m.TenantId, LiveTopics.AccountsChanged);
+                break;
+            case Party p:
+                set.Tenant(p.TenantId, LiveTopics.PartiesChanged, p.Id);
+                break;
+            case JournalEntry e:
+                set.Tenant(e.TenantId, LiveTopics.VouchersChanged, e.Id);
+                break;
+            case FiscalYear or FiscalPeriod:
+                set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.FiscalChanged);
+                break;
+            case JournalLine or VoucherSequence:
+                break;   // always written together with their JournalEntry
             case AuditLog a:
                 set.Tenant(a.TenantId, LiveTopics.AuditChanged, a.Id);
                 break;

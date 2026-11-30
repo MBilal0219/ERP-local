@@ -1,0 +1,111 @@
+using EAS.PropertyERP.Core.Accounts;
+
+namespace EAS.PropertyERP.Modules.Accounts.Chart;
+
+/// <summary>One node of the seeded chart. Account = postable leaf; otherwise a group.</summary>
+public sealed record TemplateNode(string Key, string Name, string? NameUr, AccountType Type, bool IsAccount, IReadOnlyList<TemplateNode> Children);
+
+/// <summary>
+/// The chart every tenant starts with: a general trading + manufacturing (brass works) chart. Everything can be
+/// renamed and extended; seeded nodes cannot be moved or deleted because postings find them by mapping key.
+/// </summary>
+public static class ChartTemplate
+{
+    private static TemplateNode G(string key, string name, string? ur, AccountType type, params TemplateNode[] children) => new(key, name, ur, type, false, children);
+    private static TemplateNode G(string key, string name, string? ur, params TemplateNode[] children) => new(key, name, ur, AccountType.General, false, children);
+    private static TemplateNode A(string key, string name, AccountType type = AccountType.General, string? ur = null) => new(key, name, ur, type, true, []);
+
+    public static IReadOnlyList<(AccountNature Nature, TemplateNode Root)> Roots { get; } =
+    [
+        (AccountNature.Asset, G("ASSETS", "Assets", "اثاثے",
+            G("CURRENT_ASSETS", "Current assets", "موجودہ اثاثے",
+                G("CASH_AND_BANK", "Cash and bank", "نقد اور بینک",
+                    G("CASH", "Cash in hand", "نقد رقم", AccountType.Cash, A("CASH_MAIN", "Main cash", AccountType.Cash), A("CASH_PETTY", "Petty cash", AccountType.Cash)),
+                    G("BANKS", "Banks", "بینک", AccountType.Bank),
+                    G("CHEQUES", "Cheques in hand", "وصول شدہ چیک", AccountType.ChequesInHand, A("CHEQUES_IN_HAND_AC", "Cheques in hand", AccountType.ChequesInHand))),
+                G("RECEIVABLES", "Receivables", "وصولیاں",
+                    G("CUSTOMERS", "Customers", "گاہک", AccountType.Customer),
+                    G("SCRAP_BUYERS", "Scrap buyers", "سکریپ خریدار", AccountType.ScrapBuyer),
+                    G("OTHER_PARTIES", "Other parties", "دیگر پارٹیاں", AccountType.OtherParty),
+                    G("EMPLOYEE_ADVANCES", "Employee advances", "ملازمین کی پیشگی", AccountType.EmployeeAdvance)),
+                G("INVENTORY", "Inventory", "اسٹاک",
+                    G("STOCK", "Stock", "مال", AccountType.Inventory,
+                        A("INV_RAW_AC", "Raw brass rods", AccountType.Inventory),
+                        A("INV_RAW_OTHER_AC", "Other raw material", AccountType.Inventory),
+                        A("INV_WIP_AC", "Work in progress", AccountType.Inventory),
+                        A("INV_FG_AC", "Finished goods", AccountType.Inventory),
+                        A("INV_SCRAP_AC", "Scrap and brass sand", AccountType.Inventory),
+                        A("INV_PACKING_AC", "Packing material", AccountType.Inventory),
+                        A("INV_TOOLS_AC", "Tools and consumables", AccountType.Inventory))),
+                G("PREPAID", "Deposits, prepayments and taxes", "پیشگی ادائیگیاں",
+                    G("DEPOSITS", "Security deposits", null, A("DEPOSITS_AC", "Security deposits")),
+                    G("PREPAYMENTS", "Prepaid expenses", null, A("PREPAID_AC", "Prepaid expenses")),
+                    G("TAX_RECEIVABLE", "Taxes recoverable", null, AccountType.Tax,
+                        A("INPUT_TAX_AC", "Sales tax paid (input)", AccountType.Tax), A("WHT_RECEIVABLE_AC", "Income tax deducted at source", AccountType.Tax)))),
+            G("FIXED_ASSETS", "Fixed assets", "مستقل اثاثے",
+                G("PLANT", "Plant and machinery", "مشینری",
+                    G("MACHINES", "Machines", null, AccountType.FixedAsset, A("LATHES_AC", "Lathe machines", AccountType.FixedAsset), A("OTHER_MACHINES_AC", "Other machines", AccountType.FixedAsset)),
+                    G("DIES", "Dies and moulds", null, AccountType.FixedAsset, A("DIES_AC", "Dies and moulds", AccountType.FixedAsset))),
+                G("PROPERTY_FA", "Land and building", "زمین اور عمارت",
+                    G("BUILDINGS", "Land and building", null, AccountType.FixedAsset, A("BUILDINGS_AC", "Land and building", AccountType.FixedAsset))),
+                G("OTHER_FA", "Vehicles, furniture and equipment", null,
+                    G("VEHICLES", "Vehicles", null, AccountType.FixedAsset, A("VEHICLES_AC", "Vehicles", AccountType.FixedAsset)),
+                    G("EQUIPMENT", "Furniture and equipment", null, AccountType.FixedAsset, A("FURNITURE_AC", "Furniture and fixtures", AccountType.FixedAsset), A("COMPUTERS_AC", "Computers and equipment", AccountType.FixedAsset))),
+                G("ACC_DEPRECIATION", "Accumulated depreciation", null,
+                    G("ACC_DEP_GROUP", "Accumulated depreciation", null, AccountType.FixedAsset, A("ACC_DEP_AC", "Accumulated depreciation", AccountType.FixedAsset)))))),
+        (AccountNature.Liability, G("LIABILITIES", "Liabilities", "ذمہ داریاں",
+            G("CURRENT_LIABILITIES", "Current liabilities", "موجودہ ذمہ داریاں",
+                G("PAYABLES", "Payables", "ادائیگیاں",
+                    G("VENDORS", "Vendors", "سپلائر", AccountType.Vendor),
+                    G("CONTRACTORS", "Contractors and karigar", "کاریگر", AccountType.Contractor),
+                    G("SALARIES_PAYABLE", "Salaries and wages payable", "واجب الادا تنخواہیں", AccountType.EmployeePayable)),
+                G("CHEQUES_ISSUED", "Issued cheques", "جاری شدہ چیک",
+                    G("ISSUED_CHEQUES", "Issued cheques", null, AccountType.IssuedCheques, A("ISSUED_CHEQUES_AC", "Issued cheques", AccountType.IssuedCheques))),
+                G("OTHER_PAYABLES", "Other payables", "دیگر ادائیگیاں",
+                    G("ACCRUALS", "Accrued expenses", null, A("UTILITIES_PAYABLE_AC", "Utilities payable"), A("RENT_PAYABLE_AC", "Rent payable"), A("OTHER_ACCRUALS_AC", "Other accrued expenses")),
+                    G("TAX_PAYABLE", "Taxes payable", null, AccountType.Tax, A("OUTPUT_TAX_AC", "Sales tax collected (output)", AccountType.Tax), A("WHT_PAYABLE_AC", "Withholding tax payable", AccountType.Tax), A("INCOME_TAX_PAYABLE_AC", "Income tax payable", AccountType.Tax)))),
+            G("LONG_TERM_LIABILITIES", "Long-term liabilities", "طویل مدتی قرضے",
+                G("LOANS", "Loans", "قرضے",
+                    G("BANK_LOANS", "Bank loans", null, AccountType.Loan),
+                    G("OTHER_LOANS", "Other loans", null, AccountType.Loan))))),
+        (AccountNature.Equity, G("EQUITY", "Equity", "سرمایہ",
+            G("OWNERS_EQUITY", "Owner's equity", "مالک کا سرمایہ",
+                G("CAPITAL", "Capital", "سرمایہ",
+                    G("OWNER_CAPITAL", "Owner capital", null, AccountType.Equity, A("CAPITAL_AC", "Owner capital", AccountType.Equity), A("DRAWINGS_AC", "Drawings", AccountType.Equity, "ذاتی نکاسی"))),
+                G("RESERVES", "Reserves and opening balances", null,
+                    G("OPENING_EQUITY", "Opening balances", null, AccountType.Equity, A("OPENING_EQUITY_AC", "Opening balances", AccountType.Equity)),
+                    G("GENERAL_RESERVE", "Reserves", null, AccountType.Equity, A("RESERVE_AC", "General reserve", AccountType.Equity)))))),
+        (AccountNature.Income, G("INCOME", "Income", "آمدنی",
+            G("SALES", "Sales", "فروخت",
+                G("PRODUCT_SALES", "Product sales", "مال کی فروخت",
+                    G("SALES_GROUP", "Sales", null, AccountType.Income, A("SALES_AC", "Sales", AccountType.Income), A("SALES_RETURNS_AC", "Sales returns", AccountType.Income, "واپسی"))),
+                G("SERVICE_SALES", "Job work", null,
+                    G("JOB_WORK", "Job work income", null, AccountType.Income, A("JOB_WORK_AC", "Job work income", AccountType.Income)))),
+            G("OTHER_INCOME", "Other income", "دیگر آمدنی",
+                G("SCRAP_INCOME", "Scrap sales", "سکریپ کی فروخت",
+                    G("SCRAP_SALES", "Scrap sales", null, AccountType.Income, A("SCRAP_SALES_AC", "Scrap sales", AccountType.Income))),
+                G("MISC_INCOME", "Miscellaneous income", null,
+                    G("MISC_INCOME_GROUP", "Miscellaneous income", null, AccountType.Income, A("DISCOUNT_RECEIVED_AC", "Discount received", AccountType.Income), A("ASSET_GAIN_AC", "Gain on sale of assets", AccountType.Income), A("OTHER_INCOME_AC", "Other income", AccountType.Income)))))),
+        (AccountNature.Expense, G("EXPENSES", "Expenses", "اخراجات",
+            G("COST_OF_SALES", "Cost of sales", "فروخت کی لاگت",
+                G("COGS_MAIN", "Cost of goods sold", "مال کی لاگت",
+                    G("COGS", "Cost of goods sold", null, AccountType.CostOfSales, A("COGS_AC", "Cost of goods sold", AccountType.CostOfSales), A("SCRAP_COST_AC", "Cost of scrap sold", AccountType.CostOfSales), A("STOCK_ADJUSTMENT_AC", "Stock gain / loss", AccountType.CostOfSales), A("PURCHASE_FREIGHT_AC", "Freight and cartage on purchases", AccountType.CostOfSales))),
+                G("PRODUCTION", "Production", "پیداوار",
+                    G("LABOUR", "Labour", "مزدوری", AccountType.CostOfSales, A("WAGES_AC", "Direct wages", AccountType.CostOfSales), A("OVERTIME_AC", "Overtime", AccountType.CostOfSales), A("PIECE_WORK_AC", "Piece work and karigar", AccountType.CostOfSales), A("LABOUR_APPLIED_AC", "Labour charged to production", AccountType.CostOfSales)),
+                    G("FACTORY_OVERHEAD", "Factory overheads", null, AccountType.CostOfSales, A("FACTORY_POWER_AC", "Factory electricity and gas", AccountType.CostOfSales), A("TOOLS_USED_AC", "Tools and consumables used", AccountType.CostOfSales), A("MACHINE_REPAIR_AC", "Machine repair and maintenance", AccountType.CostOfSales), A("OVERHEAD_APPLIED_AC", "Overheads charged to production", AccountType.CostOfSales)))),
+            G("OPERATING_EXPENSES", "Operating expenses", "کاروباری اخراجات",
+                G("PREMISES", "Premises", "جگہ",
+                    G("PREMISES_GROUP", "Rent and utilities", null, AccountType.Expense, A("RENT_AC", "Rent", AccountType.Expense, "کرایہ"), A("ELECTRICITY_AC", "Electricity", AccountType.Expense, "بجلی"), A("GAS_AC", "Gas", AccountType.Expense, "گیس"), A("WATER_AC", "Water", AccountType.Expense), A("BUILDING_REPAIR_AC", "Building repair", AccountType.Expense))),
+                G("STAFF", "Staff", "عملہ",
+                    G("STAFF_GROUP", "Staff costs", null, AccountType.Expense, A("SALARIES_AC", "Salaries", AccountType.Expense, "تنخواہیں"), A("BONUS_AC", "Bonus", AccountType.Expense), A("STAFF_FOOD_AC", "Tea and food", AccountType.Expense), A("STAFF_WELFARE_AC", "Staff welfare and medical", AccountType.Expense))),
+                G("SELLING", "Selling and distribution", "فروخت کے اخراجات",
+                    G("SELLING_GROUP", "Selling expenses", null, AccountType.Expense, A("DISCOUNT_ALLOWED_AC", "Discount allowed", AccountType.Expense), A("FREIGHT_OUT_AC", "Freight out", AccountType.Expense), A("PACKING_AC", "Packing", AccountType.Expense), A("COMMISSION_AC", "Commission", AccountType.Expense), A("ADVERTISING_AC", "Advertising", AccountType.Expense), A("BAD_DEBTS_AC", "Bad debts", AccountType.Expense))),
+                G("ADMIN", "Administration", "انتظامی اخراجات",
+                    G("ADMIN_GROUP", "Office expenses", null, AccountType.Expense, A("STATIONERY_AC", "Printing and stationery", AccountType.Expense), A("PHONE_AC", "Phone and internet", AccountType.Expense), A("TRAVEL_AC", "Travel and fuel", AccountType.Expense), A("PROFESSIONAL_AC", "Legal and professional fees", AccountType.Expense), A("DEPRECIATION_AC", "Depreciation", AccountType.Expense), A("CHARITY_AC", "Charity and donations", AccountType.Expense), A("MISC_EXPENSE_AC", "Miscellaneous expenses", AccountType.Expense), A("ROUNDING_AC", "Rounding differences", AccountType.Expense)))),
+            G("FINANCE_EXPENSES", "Finance costs and taxes", "مالی اخراجات",
+                G("FINANCE", "Finance costs", null,
+                    G("FINANCE_GROUP", "Bank and finance charges", null, AccountType.Expense, A("BANK_CHARGES_AC", "Bank charges", AccountType.Expense), A("MARKUP_AC", "Mark-up on loans", AccountType.Expense))),
+                G("TAXES", "Taxes", null,
+                    G("TAXES_GROUP", "Taxes", null, AccountType.Expense, A("INCOME_TAX_AC", "Income tax", AccountType.Expense)))))),
+    ];
+}

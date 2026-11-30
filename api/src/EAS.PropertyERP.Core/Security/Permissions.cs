@@ -35,6 +35,37 @@ public static class Permissions
         public const string ViewAll = "Branches.ViewAll";
     }
 
+    public static class Accounts
+    {
+        public const string View = "Accounts.View";
+        public const string Manage = "Accounts.Manage";
+    }
+
+    public static class Parties
+    {
+        public const string View = "Parties.View";
+        public const string Manage = "Parties.Manage";
+    }
+
+    public static class Vouchers
+    {
+        public const string View = "Vouchers.View";
+        public const string Create = "Vouchers.Create";
+        public const string Reverse = "Vouchers.Reverse";
+    }
+
+    public static class AccountReports
+    {
+        public const string View = "AccountReports.View";
+    }
+
+    public static class Periods
+    {
+        public const string Manage = "Periods.Manage";
+        /// <summary>Special right: post into a locked month.</summary>
+        public const string PostToLocked = "Periods.PostToLocked";
+    }
+
     public static class Plazas
     {
         public const string View = "Plazas.View";
@@ -60,6 +91,16 @@ public static class Permissions
         new(Branches.View, "Branches", "See the branches of this organization"),
         new(Branches.Manage, "Branches", "Create, edit and close branches"),
         new(Branches.ViewAll, "Branches", "Work in every branch without being assigned to it"),
+        new(Accounts.View, "Accounts", "See the chart of accounts, mappings and financial years", ErpModules.Accounts),
+        new(Accounts.Manage, "Accounts", "Add, rename, move and deactivate accounts; change account mappings", ErpModules.Accounts),
+        new(Parties.View, "Parties", "See customers, vendors, employees and their balances", ErpModules.Accounts),
+        new(Parties.Manage, "Parties", "Create, edit and delete customers, vendors, employees and other parties", ErpModules.Accounts),
+        new(Vouchers.View, "Vouchers", "See vouchers", ErpModules.Accounts),
+        new(Vouchers.Create, "Vouchers", "Post receipts, payments, transfers, journal and opening vouchers", ErpModules.Accounts),
+        new(Vouchers.Reverse, "Vouchers", "Reverse a posted voucher", ErpModules.Accounts),
+        new(AccountReports.View, "AccountReports", "See ledgers, trial balance, profit and loss and balance sheet", ErpModules.Accounts),
+        new(Periods.Manage, "Periods", "Add financial years, lock months and close years", ErpModules.Accounts),
+        new(Periods.PostToLocked, "Periods", "Post into a locked month", ErpModules.Accounts),
         new(Plazas.View, "Plazas", "See plazas and their shops / units", ErpModules.Property),
         new(Plazas.Manage, "Plazas", "Create, edit and delete plazas and their shops / units", ErpModules.Property),
         new(Settings.Manage, "Settings", "Change organization settings"),
