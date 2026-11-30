@@ -8,7 +8,7 @@ import { AuthStore } from '../data-access/auth.store';
 const RETRIED = new HttpContextToken<boolean>(() => false);
 const LOCKOUT_CODES = new Set(['tenant_suspended', 'membership_inactive']);
 /** Endpoints where a 401 is a real answer, not an expired access token. */
-const NO_REFRESH = /^\/api\/auth\/(login|refresh|select-tenant|forgot-password|reset-password|invite)/;
+const NO_REFRESH = /^\/api\/auth\/(login|refresh|select-tenant|forgot-password|reset-password|invite|password\/first-change)/;
 
 /**
  * - Attaches the in-memory access token as `Authorization: Bearer` to /api calls.

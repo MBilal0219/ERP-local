@@ -5,7 +5,9 @@ namespace EAS.PropertyERP.Modules.Platform;
 public sealed record TenantLimits(int? MaxPlazas, int? MaxUnits, int? MaxUsers, DateOnly? SupportExpiresOn, string? PlanCode);
 
 public sealed record CreateTenantCommand(Guid OrganizationId, string Name, string Code, string OwnerEmail, string? OwnerFullName, TenantLimits Limits,
-    IReadOnlyList<string>? Modules = null);
+    IReadOnlyList<string>? Modules = null,
+    /// <summary>Null = invite the owner by email; set = create the owner's login with this password (D11).</summary>
+    string? OwnerPassword = null);
 
 public sealed record UpdateTenantCommand(Guid OrganizationId, string Name, TenantLimits Limits);
 

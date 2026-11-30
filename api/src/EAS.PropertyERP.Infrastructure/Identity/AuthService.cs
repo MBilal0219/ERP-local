@@ -35,6 +35,33 @@ public sealed class AuthService(
             throw;
         }
 
+        // An administrator typed this password: no session until the user has chosen their own (M02 §6.7a).
+        return user.MustChangePassword
+            ? LoginResult.ChangePassword(tokens.CreatePasswordChangeToken(user))
+            : await EnterAsync(user, request, ct);
+    }
+
+    /// <summary>First own password of an account whose password an administrator typed; then continues like a login.</summary>
+    public async Task<LoginResult> FirstPasswordChangeAsync(Guid userId, int tokenVersion, string newPassword, RequestInfo request, CancellationToken ct = default)
+    {
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null || !user.IsActive || !user.MustChangePassword || user.TokenVersion != tokenVersion)
+            throw ProblemException.Unauthorized(AuthErrors.TokenRevoked, "Please log in again.");
+        if (await users.CheckPasswordAsync(user, newPassword))
+            throw ProblemException.BadRequest(AuthErrors.PasswordUnchanged, "Choose a password different from the one you were given.");
+
+        var result = await users.ResetPasswordAsync(user, await users.GeneratePasswordResetTokenAsync(user), newPassword);
+        if (!result.Succeeded) throw PasswordService.PasswordRejected(result);
+        user.MustChangePassword = false;
+        await users.UpdateAsync(user);
+        await BumpTokenVersionAsync(user.Id, ct);
+        await audit.WriteAsync(new AuditEntry(AuditActions.PasswordChanged, null, user.Id, Changes: new { reason = "first_change" }), ct);
+        return await EnterAsync(await ReloadUserAsync(user.Id, ct), request, ct);
+    }
+
+    /// <summary>Credentials are proven: straight in, or choose an organization.</summary>
+    private async Task<LoginResult> EnterAsync(AppUser user, RequestInfo request, CancellationToken ct)
+    {
         if (user.IsPlatformAdmin)
             return LoginResult.Session(await StartLoggedInSessionAsync(user, null, request, ct));
 

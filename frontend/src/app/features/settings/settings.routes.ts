@@ -18,8 +18,8 @@ export const SETTINGS_ROUTES: Routes = [
       {
         path: 'invite',
         canActivate: [permissionGuard(Permissions.Users.Manage)],
-        data: { breadcrumb: 'Invite user' },
-        title: 'Invite user · EAS ERP',
+        data: { breadcrumb: 'Add user' },
+        title: 'Add user · EAS ERP',
         loadComponent: () => import('./pages/user-invite/user-invite').then((m) => m.UserInvitePage),
       },
       {

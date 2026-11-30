@@ -8,6 +8,10 @@ import { AuthLayout } from '../../core/layout/auth-layout/auth-layout';
 const pendingSelectionGuard: CanActivateFn = () =>
   inject(AuthStore).pendingSelection() ? true : inject(Router).createUrlTree(['/login']);
 
+/** Only right after a login with a password typed by an administrator (token in memory). */
+const pendingChangeGuard: CanActivateFn = () =>
+  inject(AuthStore).passwordChangePending() ? true : inject(Router).createUrlTree(['/login']);
+
 export const AUTH_ROUTES: Routes = [
   {
     path: '',
@@ -24,6 +28,12 @@ export const AUTH_ROUTES: Routes = [
         canActivate: [pendingSelectionGuard],
         title: 'Choose organization · EAS ERP',
         loadComponent: () => import('./pages/select-tenant/select-tenant').then((m) => m.SelectTenantPage),
+      },
+      {
+        path: 'change-password-required',
+        canActivate: [pendingChangeGuard],
+        title: 'Choose your password · EAS ERP',
+        loadComponent: () => import('./pages/first-password/first-password').then((m) => m.FirstPasswordPage),
       },
       {
         path: 'forgot-password',

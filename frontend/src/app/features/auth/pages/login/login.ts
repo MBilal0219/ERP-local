@@ -39,7 +39,9 @@ export class LoginPage {
     this.error.set(null);
     try {
       const outcome = await this.store.login(credentials.email, credentials.password);
-      if (outcome === 'select-tenant') {
+      if (outcome === 'change-password') {
+        await this.router.navigate(['/change-password-required'], { queryParams: { returnUrl: this.returnUrl() ?? null } });
+      } else if (outcome === 'select-tenant') {
         await this.router.navigate(['/select-tenant'], { queryParams: { returnUrl: this.returnUrl() ?? null } });
       } else {
         await this.router.navigateByUrl(landingUrl(this.store.isPlatform(), this.returnUrl()));

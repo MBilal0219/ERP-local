@@ -14,6 +14,12 @@ export class AuthApi {
     return this.http.post<LoginResponse>(`${BASE}/login`, { email, password });
   }
 
+  /** Uses the password-change token explicitly (M02 §6.7a). */
+  firstPasswordChange(newPassword: string, changeToken: string): Observable<LoginResponse> {
+    const headers = new HttpHeaders({ Authorization: `Bearer ${changeToken}` });
+    return this.http.post<LoginResponse>(`${BASE}/password/first-change`, { newPassword }, { headers });
+  }
+
   /** Uses the pre-auth token explicitly (the interceptor leaves explicit Authorization headers alone). */
   selectTenant(tenantId: string, preAuthToken: string): Observable<TokenResponse> {
     const headers = new HttpHeaders({ Authorization: `Bearer ${preAuthToken}` });

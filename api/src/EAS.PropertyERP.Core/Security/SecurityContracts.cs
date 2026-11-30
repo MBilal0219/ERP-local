@@ -8,6 +8,8 @@ public static class AuthClaims
     public const string TenantId = "tid";
     public const string Platform = "plt";
     public const string PreAuth = "pre";
+    /// <summary>"1" = may only choose a first own password (M02 §6.7a).</summary>
+    public const string PasswordChange = "pwc";
     public const string TokenVersion = "tv";
     public const string SessionId = "sid";
 }
@@ -21,6 +23,7 @@ public interface ICurrentUser
     Guid? TenantId { get; }
     bool IsPlatform { get; }
     bool IsPreAuth { get; }
+    bool IsPasswordChange { get; }
     int? TokenVersion { get; }
 
     Guid RequireUserId();

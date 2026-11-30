@@ -46,8 +46,14 @@
     <div hlmCardHeader>
       <h2 hlmCardTitle>Owner</h2>
       <p hlmCardDescription>
-        {{ editing() ? 'The owner is set when the tenant is created.' : 'Gets an email invitation and has every permission in the tenant.' }}
+        {{ editing() ? 'The owner is set when the tenant is created.' : ownerAccess() === 'invite' ? 'Gets an email invitation and has every permission in the tenant.' : 'Can sign in at once with this password, must change it the first time, and has every permission.' }}
       </p>
+      @if (!editing()) {
+        <div class="flex flex-wrap gap-2 pt-2" role="group" aria-label="How the owner gets access">
+          <button hlmBtn size="sm" type="button" [variant]="ownerAccess() === 'invite' ? 'default' : 'outline'" [attr.aria-pressed]="ownerAccess() === 'invite'" (click)="ownerAccess.set('invite')">Send invitation</button>
+          <button hlmBtn size="sm" type="button" [variant]="ownerAccess() === 'password' ? 'default' : 'outline'" [attr.aria-pressed]="ownerAccess() === 'password'" (click)="ownerAccess.set('password')">Set password now</button>
+        </div>
+      }
     </div>
     <div hlmCardContent class="grid gap-5 md:grid-cols-2">
       <div hlmField>
@@ -60,6 +66,10 @@
         <label hlmFieldLabel for="tenant-owner-name">Owner name <span class="text-muted-foreground font-normal">(optional)</span></label>
         <input hlmInput id="tenant-owner-name" formControlName="ownerFullName" autocomplete="off" />
       </div>
+      @if (!editing() && ownerAccess() === 'password') {
+        <app-password-field [control]="secret.controls.password" fieldId="owner-password" label="Password" autocomplete="new-password" [hint]="passwordHint" [errors]="passwordErrors" />
+        <app-password-field [control]="secret.controls.confirm" fieldId="owner-confirm" label="Repeat password" autocomplete="new-password" [errors]="confirmErrors" />
+      }
     </div>
   </section>
 

@@ -31,7 +31,8 @@ public sealed class UserBranchService(AppDbContext db, ITenantContext tenant, IP
             throw ProblemException.BadRequest(CompanyErrors.BranchInvalid, "The default branch must be one of the assigned branches.");
         var chosen = defaultBranchId ?? (ids.Count > 0 ? ids[0] : null);
 
-        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        var outer = db.Database.CurrentTransaction;   // creating a user already runs in a transaction
+        await using (var tx = outer is null ? await db.Database.BeginTransactionAsync(ct) : null)
         {
             var rows = await db.UserBranches.Where(x => x.UserId == userId).ToListAsync(ct);
             db.UserBranches.RemoveRange(rows.Where(r => !ids.Contains(r.BranchId)));
@@ -45,7 +46,7 @@ public sealed class UserBranchService(AppDbContext db, ITenantContext tenant, IP
                 else row.IsDefault = id == chosen;
             }
             await db.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
+            if (tx is not null) await tx.CommitAsync(ct);
         }
 
         await audit.WriteAsync(new AuditEntry(AuditActions.UserBranchesChanged, TenantId, tenant.UserId, "User", userId,

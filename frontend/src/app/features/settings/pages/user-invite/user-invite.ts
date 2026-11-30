@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Observable } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { problemMessage } from '../../../../core/http/problem';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { Branch, BranchesApi } from '../../../company/branches/data-access/branches.api';
 import { InviteUserForm } from '../../components/invite-user-form/invite-user-form';
 import { SettingsApi } from '../../data-access/settings.api';
-import { InviteUser, Role } from '../../data-access/settings.models';
+import { CreateUser, InviteUser, Role } from '../../data-access/settings.models';
 
 /** /app/settings/users/invite — invite a user on its own page (no drawers). */
 @Component({
@@ -32,12 +32,20 @@ export class UserInvitePage implements OnInit {
     void firstValueFrom(this.branchesApi.branches()).then((b) => this.branches.set(b.filter((x) => x.isActive)), () => undefined);
   }
 
-  protected async invite(body: InviteUser): Promise<void> {
+  protected invite(body: InviteUser): Promise<void> {
+    return this.run(this.api.invite(body), `Invitation sent to ${body.email}`);
+  }
+
+  protected create(body: CreateUser): Promise<void> {
+    return this.run(this.api.createUser(body), `${body.fullName} can sign in now and will be asked to change the password`);
+  }
+
+  private async run(request: Observable<unknown>, success: string): Promise<void> {
     this.pending.set(true);
     this.error.set(null);
     try {
-      await firstValueFrom(this.api.invite(body));
-      toast.success(`Invitation sent to ${body.email}`);
+      await firstValueFrom(request);
+      toast.success(success);
       await this.back();
     } catch (error) {
       this.error.set(problemMessage(error));

@@ -96,6 +96,26 @@ public sealed class InviteService(
         return result;
     }
 
+    /// <summary>
+    /// D11: creates a NEW login with a password typed by an administrator, active at once, with a forced change at first
+    /// sign-in. An existing person's password is never overwritten. No email is sent; the password is never stored or audited.
+    /// </summary>
+    public async Task<Guid> CreateWithPasswordAsync(Guid tenantId, string email, string fullName, string password, bool asOwner = false, CancellationToken ct = default)
+    {
+        if (await users.FindByEmailAsync(email) is not null)
+            throw new ProblemException(409, AuthErrors.PasswordSetNotAllowed, "This email already has a login. Send an invitation instead.");
+        var now = clock.UtcNow;
+        var user = new AppUser
+        {
+            Id = Uuid.New(), UserName = email, Email = email, FullName = fullName.Trim(), EmailConfirmed = false, MustChangePassword = true, CreatedAt = now,
+        };
+        var created = await users.CreateAsync(user, password);
+        if (!created.Succeeded) throw PasswordService.PasswordRejected(created);
+        db.TenantMemberships.Add(new TenantMembership { Id = Uuid.New(), TenantId = tenantId, UserId = user.Id, IsOwner = asOwner, IsActive = true, JoinedAt = now });
+        await db.SaveChangesAsync(ct);
+        return user.Id;
+    }
+
     public void SendInviteEmail(CreatedInvite invite)
     {
         var link = $"{app.Value.PublicBaseUrl.TrimEnd('/')}/accept-invite?token={invite.RawToken}";
@@ -129,6 +149,8 @@ public sealed class InviteService(
             throw ProblemException.BadRequest(AuthErrors.InviteNewUserOnly, "Set your name and password to accept.");
 
         var verified = await credentials.VerifyAsync(user.Email!, password);
+        if (verified.MustChangePassword)
+            throw ProblemException.Forbidden(AuthErrors.PasswordChangeRequired, "Sign in once and choose your own password, then open this invitation again.");
         return await CompleteAsync(invite, verified, tenant, request, ct);
     }
 

@@ -1,6 +1,6 @@
 <app-page-header title="Users" description="People who can sign in to this organization and their roles.">
   <app-live-pulse [at]="updatedAt()" />
-  <a hlmBtn routerLink="/app/settings/users/invite" *hasPermission="Permissions.Users.Manage">Invite user</a>
+  <a hlmBtn routerLink="/app/settings/users/invite" *hasPermission="Permissions.Users.Manage">Add user</a>
 </app-page-header>
 
 <app-data-grid

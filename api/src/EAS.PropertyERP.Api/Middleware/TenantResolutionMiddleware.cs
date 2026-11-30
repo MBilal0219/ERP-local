@@ -45,6 +45,17 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
             return;
         }
 
+        if (current.IsPasswordChange)
+        {
+            if (!path.StartsWithSegments("/api/auth/password/first-change"))
+            {
+                await Problems.WriteAsync(context, 401, AuthErrors.PasswordChangeRequired, "Choose your own password first.");
+                return;
+            }
+            await next(context);
+            return;
+        }
+
         if (current.SessionId is not { } sessionId || !await cache.IsSessionActiveAsync(sessionId, ct))
         {
             await Problems.WriteAsync(context, 401, AuthErrors.SessionRevoked, "Your session has ended. Please log in again.");

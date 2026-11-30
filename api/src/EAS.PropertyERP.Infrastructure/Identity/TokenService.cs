@@ -10,7 +10,7 @@ namespace EAS.PropertyERP.Infrastructure.Identity;
 public sealed record IssuedToken(string Token, DateTimeOffset ExpiresAt);
 
 /// <summary>
-/// Issues the three JWT variants (M02 §5): tenant (tid), platform (plt=1), pre-auth (pre=1).
+/// Issues the JWT variants (M02 §5): tenant (tid), platform (plt=1), pre-auth (pre=1), password change (pwc=1).
 /// Claims: sub, name, tv, sid, jti + variant claim. No roles, no permissions.
 /// </summary>
 public sealed class TokenService(IOptions<AuthOptions> options, IClock clock)
@@ -36,6 +36,14 @@ public sealed class TokenService(IOptions<AuthOptions> options, IClock clock)
         var claims = BaseClaims(user);
         claims[AuthClaims.PreAuth] = "1";
         return Create(claims, TimeSpan.FromMinutes(_options.PreAuthTokenMinutes));
+    }
+
+    /// <summary>Accepted by POST /api/auth/password/first-change only.</summary>
+    public IssuedToken CreatePasswordChangeToken(AppUser user)
+    {
+        var claims = BaseClaims(user);
+        claims[AuthClaims.PasswordChange] = "1";
+        return Create(claims, TimeSpan.FromMinutes(_options.PasswordChangeTokenMinutes));
     }
 
     private static Dictionary<string, object> BaseClaims(AppUser user) => new()

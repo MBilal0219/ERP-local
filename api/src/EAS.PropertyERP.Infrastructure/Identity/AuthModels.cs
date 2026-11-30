@@ -13,11 +13,13 @@ public sealed record SessionTokens(
 
 public sealed record TenantOption(Guid Id, string Name);
 
-/// <summary>Either tokens (0/1 tenant or platform) or a tenant choice with a pre-auth token.</summary>
-public sealed record LoginResult(SessionTokens? Tokens, IReadOnlyList<TenantOption>? Tenants, IssuedToken? PreAuth)
+/// <summary>Tokens (0/1 tenant or platform), a tenant choice with a pre-auth token, or a forced password change.</summary>
+public sealed record LoginResult(SessionTokens? Tokens, IReadOnlyList<TenantOption>? Tenants, IssuedToken? PreAuth, IssuedToken? PasswordChange = null)
 {
-    public bool RequiresTenantSelection => Tokens is null;
+    public bool RequiresPasswordChange => PasswordChange is not null;
+    public bool RequiresTenantSelection => Tokens is null && !RequiresPasswordChange;
     public static LoginResult Session(SessionTokens tokens) => new(tokens, null, null);
+    public static LoginResult ChangePassword(IssuedToken token) => new(null, null, null, token);
     public static LoginResult Choose(IReadOnlyList<TenantOption> tenants, IssuedToken preAuth) => new(null, tenants, preAuth);
 }
 
@@ -66,6 +68,9 @@ public static class AuthErrors
     public const string InvalidReset = "invalid_reset";
     public const string PasswordInvalid = "password_invalid";
     public const string CurrentPasswordInvalid = "current_password_invalid";
+    public const string PasswordChangeRequired = "password_change_required";
+    public const string PasswordSetNotAllowed = "password_set_not_allowed";
+    public const string PasswordUnchanged = "password_unchanged";
     public const string OriginRejected = "origin_rejected";
     public const string PlatformAdminNoMembership = "platform_admin_no_membership";
     public const string AlreadyMember = "already_member";

@@ -14,6 +14,7 @@ public static class AuditActions
     public const string SessionsRevokedOthers = "auth.sessions.revoked_others";
     public const string RefreshReuseDetected = "auth.refresh.reuse_detected";
     public const string PasswordChanged = "auth.password.changed";
+    public const string PasswordSetByAdmin = "user.password.set_by_admin";
     public const string PasswordResetRequested = "auth.password.reset_requested";
     public const string PasswordReset = "auth.password.reset";
     public const string InviteAccepted = "auth.invite.accepted";

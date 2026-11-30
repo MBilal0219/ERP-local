@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthApi } from './auth.api';
-import { LoginOutcome, MeResponse, PendingSelection, TokenResponse } from './auth.models';
+import { LoginOutcome, LoginResponse, MeResponse, PendingSelection, TokenResponse } from './auth.models';
 import { RefreshCoordinator } from './refresh-coordinator';
 
 const CHANNEL = 'eas-auth';
@@ -18,11 +18,14 @@ export class AuthStore {
 
   private readonly _accessToken = signal<string | null>(null);
   private readonly _me = signal<MeResponse | null>(null);
+  /** Forced password change after login: the short-lived token, in memory only. */
+  private readonly _changeToken = signal<string | null>(null);
   private readonly _pending = signal<PendingSelection | null>(null);
 
   readonly accessToken = this._accessToken.asReadonly();
   readonly me = this._me.asReadonly();
   readonly pendingSelection = this._pending.asReadonly();
+  readonly passwordChangePending = computed(() => this._changeToken() !== null);
   readonly isAuthenticated = computed(() => this._me() !== null);
   readonly session = computed(() => this._me()?.session ?? null);
   readonly isPlatform = computed(() => this.session()?.type === 'platform');
@@ -46,7 +49,23 @@ export class AuthStore {
   }
 
   async login(email: string, password: string): Promise<LoginOutcome> {
-    const result = await firstValueFrom(this.api.login(email, password));
+    return this.enter(await firstValueFrom(this.api.login(email, password)));
+  }
+
+  /** The user's own first password replaces the one an administrator typed; then signs in like a login. */
+  async firstPasswordChange(newPassword: string): Promise<LoginOutcome> {
+    const token = this._changeToken();
+    if (!token) throw new Error('No password change in progress.');
+    const result = await firstValueFrom(this.api.firstPasswordChange(newPassword, token));
+    this._changeToken.set(null);
+    return this.enter(result);
+  }
+
+  private async enter(result: LoginResponse): Promise<LoginOutcome> {
+    if (result.requiresPasswordChange) {
+      this._changeToken.set(result.changeToken);
+      return 'change-password';
+    }
     if (result.requiresTenantSelection) {
       this._pending.set({ tenants: result.tenants ?? [], preAuthToken: result.preAuthToken!, expiresAt: result.preAuthExpiresAt! });
       return 'select-tenant';
@@ -107,6 +126,7 @@ export class AuthStore {
     this._accessToken.set(null);
     this._me.set(null);
     this._pending.set(null);
+    this._changeToken.set(null);
   }
 
   private async startSession(tokens: TokenResponse): Promise<void> {
