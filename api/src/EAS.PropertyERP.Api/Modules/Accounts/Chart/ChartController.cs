@@ -50,7 +50,7 @@ public sealed class ChartController(ChartService chart) : ControllerBase
 
     /// <summary>Accounts to pick on a form, optionally of certain types (?types=Cash&amp;types=Bank).</summary>
     [HttpGet("options")]
-    [HasPermission(Permissions.Accounts.View)]
+    [HasPermission(Permissions.Accounts.View, Permissions.Vouchers.Create, Permissions.AccountReports.View)]
     public Task<IReadOnlyList<AccountOption>> Options([FromQuery] AccountType[]? types, CancellationToken ct) => chart.OptionsAsync(types, ct);
 
     [HttpGet("{id:guid}")]

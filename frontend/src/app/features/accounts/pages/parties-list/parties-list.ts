@@ -1,0 +1,116 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { ColDef } from 'ag-grid-community';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { BranchStore } from '../../../../core/company/branch.store';
+import { liveRefresh } from '../../../../core/live/live-refresh';
+import { LiveTopics } from '../../../../core/live/live.models';
+import { HasPermissionDirective } from '../../../../core/permissions/has-permission.directive';
+import { PermissionService } from '../../../../core/permissions/permission.service';
+import { Permissions } from '../../../../core/permissions/permissions';
+import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
+import { ActionsCell, RowAction } from '../../../../shared/components/data-grid/cells/actions-cell';
+import { BadgeCell } from '../../../../shared/components/data-grid/cells/badge-cell';
+import { DataGrid } from '../../../../shared/components/data-grid/data-grid';
+import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
+import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import { ResourceState } from '../../../../shared/util/resource-state';
+import { AccountsApi } from '../../data-access/accounts.api';
+import { Party, PartyType } from '../../data-access/accounts.models';
+import { formatSide, PARTY_TYPES, partyLabel } from '../../util/accounts.util';
+
+/** /app/accounts/parties — customers, vendors, employees … with their live balance. */
+@Component({
+  selector: 'app-parties-list-page',
+  imports: [RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-page-header title="Parties" description="Customers, vendors, employees and everyone else you owe or who owes you. Dr = they owe you.">
+      <app-live-pulse [at]="updatedAt()" />
+      <a hlmBtn routerLink="/app/accounts/parties/new" [queryParams]="role() ? { type: role() } : {}" *hasPermission="Permissions.Parties.Manage">New party</a>
+    </app-page-header>
+    <div class="flex flex-wrap items-center gap-2">
+      <button hlmBtn size="sm" type="button" [variant]="role() ? 'outline' : 'default'" (click)="role.set(null)">All</button>
+      @for (t of types; track t.type) {
+        <button hlmBtn size="sm" type="button" [variant]="role() === t.type ? 'default' : 'outline'" (click)="role.set(t.type)">{{ t.label }}</button>
+      }
+      <input hlmInput type="search" class="ms-auto w-full sm:w-64" placeholder="Search name, phone, city…" aria-label="Search parties"
+        [value]="search()" (input)="search.set($any($event.target).value)" />
+    </div>
+    <app-data-grid [rows]="rows()" [columns]="columns" [loading]="parties.loading()" [error]="parties.error()" [context]="gridContext"
+      [rowId]="rowId" emptyTitle="No parties" emptyDescription="Add a customer or vendor; its ledger account is created with it."
+      (retry)="reload()" (rowClicked)="open($event)" />
+  `,
+})
+export class PartiesListPage {
+  private readonly api = inject(AccountsApi);
+  private readonly router = inject(Router);
+  private readonly confirm = inject(ConfirmService);
+  private readonly permissions = inject(PermissionService);
+  private readonly canManage = this.permissions.can(Permissions.Parties.Manage);
+  private readonly canLedger = this.permissions.can(Permissions.AccountReports.View);
+  private readonly branch = inject(BranchStore).selected;
+
+  protected readonly Permissions = Permissions;
+  protected readonly types = PARTY_TYPES;
+  protected readonly role = signal<PartyType | null>(null);
+  protected readonly search = signal('');
+  protected readonly parties = new ResourceState<Party[]>();
+  protected readonly rows = computed(() => {
+    const term = this.search().trim().toLowerCase();
+    const role = this.role();
+    return (this.parties.data() ?? null)?.filter((p) =>
+      (!role || p.roles.includes(role)) && (!term || `${p.code} ${p.name} ${p.nameUr ?? ''} ${p.phone ?? ''} ${p.city ?? ''}`.toLowerCase().includes(term))) ?? null;
+  });
+  protected readonly rowId = ({ data }: { data: Party }) => data.id;
+  protected readonly updatedAt = liveRefresh([LiveTopics.parties, LiveTopics.vouchers], () => this.parties.refresh(this.api.parties()));
+  protected readonly gridContext = { actionsFor: (p: Party) => this.actionsFor(p) };
+  protected readonly columns: ColDef<Party>[] = [
+    { headerName: 'Code', field: 'code', maxWidth: 120 },
+    { headerName: 'Name', field: 'name', minWidth: 180 },
+    {
+      headerName: 'Type', colId: 'roles', minWidth: 170, cellRenderer: BadgeCell, sortable: false,
+      valueGetter: ({ data }) => [
+        ...(data?.roles ?? []).map((r) => ({ text: partyLabel(r), variant: 'info' })),
+        ...(data && !data.isActive ? [{ text: 'Inactive', variant: 'neutral' }] : []),
+      ],
+    },
+    { headerName: 'Phone', field: 'phone', cellClass: 'bidi-ltr' },
+    { headerName: 'City', field: 'city' },
+    { headerName: 'Balance', field: 'balance', type: 'numericColumn', minWidth: 150, cellClass: 'tabular-nums', valueFormatter: ({ value }) => formatSide(value) },
+    { headerName: '', colId: 'actions', maxWidth: 70, sortable: false, resizable: false, cellRenderer: ActionsCell },
+  ];
+
+  constructor() {
+    effect(() => {
+      this.branch();
+      void this.parties.refresh(this.api.parties());
+    });
+  }
+
+  protected reload(): Promise<void> {
+    return this.parties.load(this.api.parties());
+  }
+
+  protected open(party: Party): void {
+    void this.router.navigate(['/app/accounts/parties', party.id]);
+  }
+
+  private actionsFor(party: Party): RowAction[] {
+    const actions: RowAction[] = [{ label: this.canManage() ? 'Edit' : 'View', run: () => this.open(party) }];
+    if (this.canLedger()) actions.push({ label: 'Ledger', run: () => void this.router.navigate(['/app/accounts/ledger', party.ledgerAccountId]) });
+    if (this.canManage()) actions.push({ label: 'Delete', destructive: true, run: () => void this.remove(party) });
+    return actions;
+  }
+
+  private async remove(party: Party): Promise<void> {
+    const deleted = await this.confirm.remove({
+      what: `"${party.name}"`,
+      description: 'Its ledger account is deleted too. A party with ledger entries cannot be deleted — deactivate it instead.',
+      request: () => this.api.deleteParty(party.id),
+      success: `${party.name} deleted`,
+    });
+    if (deleted) void this.reload();
+  }
+}

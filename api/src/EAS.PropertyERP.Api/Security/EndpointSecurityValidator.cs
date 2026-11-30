@@ -39,7 +39,7 @@ public sealed class EndpointSecurityValidator(IActionDescriptorCollectionProvide
             if (!hasPermission && !anyTenantUser)
                 problems.Add($"{name}: tenant endpoints need [HasPermission(...)] or [AllowAnyTenantUser].");
             var required = metadata.OfType<RequireModuleAttribute>().Select(m => m.Module).ToHashSet();
-            foreach (var module in metadata.OfType<HasPermissionAttribute>().Select(p => Permissions.Find(p.Permission)?.ErpModule).OfType<string>().Distinct())
+            foreach (var module in metadata.OfType<HasPermissionAttribute>().SelectMany(p => p.AnyOf).Select(c => Permissions.Find(c)?.ErpModule).OfType<string>().Distinct())
             {
                 if (!required.Contains(module)) problems.Add($"{name}: permissions of {module} need [RequireModule(\"{module}\")].");
             }

@@ -1,0 +1,96 @@
+import { Routes } from '@angular/router';
+import { permissionGuard } from '../../core/permissions/permission.guard';
+import { Permissions as P } from '../../core/permissions/permissions';
+
+const can = (code: string) => [permissionGuard(code)];
+
+/** /app/accounts/* (ERP module 03). Reachable only with the ACCOUNTS module on: its permissions do not exist otherwise. */
+export const ACCOUNTS_ROUTES: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'chart' },
+  {
+    path: 'chart',
+    canActivate: can(P.Accounts.View),
+    data: { breadcrumb: 'Chart of accounts' },
+    children: [
+      { path: '', title: 'Chart of accounts · EAS ERP', loadComponent: () => import('./pages/chart/chart').then((m) => m.ChartPage) },
+      {
+        path: 'new', canActivate: can(P.Accounts.Manage), data: { breadcrumb: 'New' }, title: 'New account · EAS ERP',
+        loadComponent: () => import('./pages/account-form/account-form').then((m) => m.AccountFormPage),
+      },
+      {
+        path: ':id', canActivate: can(P.Accounts.Manage), data: { breadcrumb: 'Edit' }, title: 'Edit account · EAS ERP',
+        loadComponent: () => import('./pages/account-form/account-form').then((m) => m.AccountFormPage),
+      },
+    ],
+  },
+  {
+    path: 'parties',
+    canActivate: can(P.Parties.View),
+    data: { breadcrumb: 'Parties' },
+    children: [
+      { path: '', title: 'Parties · EAS ERP', loadComponent: () => import('./pages/parties-list/parties-list').then((m) => m.PartiesListPage) },
+      {
+        path: 'new', canActivate: can(P.Parties.Manage), data: { breadcrumb: 'New party' }, title: 'New party · EAS ERP',
+        loadComponent: () => import('./pages/party-form/party-form').then((m) => m.PartyFormPage),
+      },
+      {
+        path: ':id', data: { breadcrumb: 'Party' }, title: 'Party · EAS ERP',
+        loadComponent: () => import('./pages/party-form/party-form').then((m) => m.PartyFormPage),
+      },
+    ],
+  },
+  {
+    path: 'vouchers',
+    canActivate: can(P.Vouchers.View),
+    data: { breadcrumb: 'Vouchers' },
+    children: [
+      { path: '', title: 'Vouchers · EAS ERP', loadComponent: () => import('./pages/vouchers-list/vouchers-list').then((m) => m.VouchersListPage) },
+      {
+        path: 'new/:kind', canActivate: can(P.Vouchers.Create), data: { breadcrumb: 'New voucher' }, title: 'New voucher · EAS ERP',
+        loadComponent: () => import('./pages/voucher-form/voucher-form').then((m) => m.VoucherFormPage),
+      },
+      {
+        path: ':id', data: { breadcrumb: 'Voucher' }, title: 'Voucher · EAS ERP',
+        loadComponent: () => import('./pages/voucher-detail/voucher-detail').then((m) => m.VoucherDetailPage),
+      },
+    ],
+  },
+  {
+    path: 'ledger',
+    canActivate: can(P.AccountReports.View),
+    data: { breadcrumb: 'Ledger' },
+    title: 'Ledger · EAS ERP',
+    children: [
+      { path: '', loadComponent: () => import('./pages/ledger/ledger').then((m) => m.LedgerPage) },
+      { path: ':accountId', loadComponent: () => import('./pages/ledger/ledger').then((m) => m.LedgerPage) },
+    ],
+  },
+  {
+    path: 'reports',
+    canActivate: can(P.AccountReports.View),
+    data: { breadcrumb: 'Reports' },
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'trial-balance' },
+      {
+        path: 'trial-balance', data: { breadcrumb: 'Trial balance' }, title: 'Trial balance · EAS ERP',
+        loadComponent: () => import('./pages/trial-balance/trial-balance').then((m) => m.TrialBalancePage),
+      },
+      {
+        path: 'profit-and-loss', data: { breadcrumb: 'Profit and loss' }, title: 'Profit and loss · EAS ERP',
+        loadComponent: () => import('./pages/profit-and-loss/profit-and-loss').then((m) => m.ProfitAndLossPage),
+      },
+      {
+        path: 'balance-sheet', data: { breadcrumb: 'Balance sheet' }, title: 'Balance sheet · EAS ERP',
+        loadComponent: () => import('./pages/balance-sheet/balance-sheet').then((m) => m.BalanceSheetPage),
+      },
+    ],
+  },
+  {
+    path: 'mappings', canActivate: can(P.Accounts.View), data: { breadcrumb: 'Account mappings' }, title: 'Account mappings · EAS ERP',
+    loadComponent: () => import('./pages/mappings/mappings').then((m) => m.MappingsPage),
+  },
+  {
+    path: 'fiscal-years', canActivate: can(P.Accounts.View), data: { breadcrumb: 'Financial years' }, title: 'Financial years · EAS ERP',
+    loadComponent: () => import('./pages/fiscal-years/fiscal-years').then((m) => m.FiscalYearsPage),
+  },
+];

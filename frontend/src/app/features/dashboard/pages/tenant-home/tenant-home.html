@@ -6,6 +6,10 @@
     }
   </app-page-header>
 
+  @if (canAccounts()) {
+    <app-accounts-tiles />
+  }
+
   @if (hasAny()) {
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       @if (canUsers()) {
@@ -27,7 +31,7 @@
     @if (canAudit()) {
       <app-activity-list [rows]="activity()" link="/app/settings/audit" />
     }
-  } @else {
+  } @else if (!canAccounts()) {
     <section hlmCard>
       <div hlmCardHeader>
         <h2 hlmCardTitle>You're in</h2>

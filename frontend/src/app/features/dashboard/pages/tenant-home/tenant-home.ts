@@ -12,6 +12,7 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 import { StatCard } from '../../../../shared/components/stat-card/stat-card';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
 import { SettingsApi } from '../../../settings/data-access/settings.api';
+import { AccountsTiles } from '../../components/accounts-tiles/accounts-tiles';
 import { ErpModules } from '../../components/erp-modules/erp-modules';
 
 interface Stats {
@@ -29,7 +30,7 @@ interface Stats {
  */
 @Component({
   selector: 'app-tenant-home-page',
-  imports: [HlmCardImports, ActivityList, ErpModules, LivePulse, PageHeader, StatCard, StatusBadge],
+  imports: [HlmCardImports, AccountsTiles, ActivityList, ErpModules, LivePulse, PageHeader, StatCard, StatusBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tenant-home.html',
 })
@@ -40,6 +41,7 @@ export class TenantHomePage implements OnInit {
   protected readonly me = inject(AuthStore).me;
   protected readonly canUsers = this.permissions.can(Permissions.Users.View);
   protected readonly canRoles = this.permissions.can(Permissions.Roles.View);
+  protected readonly canAccounts = this.permissions.can(Permissions.AccountReports.View);
   protected readonly canAudit = this.permissions.can(Permissions.Audit.View);
   protected readonly hasAny = computed(() => this.canUsers() || this.canRoles() || this.canAudit());
 

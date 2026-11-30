@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { signal, untracked } from '@angular/core';
 import { firstValueFrom, Observable } from 'rxjs';
 import { problemMessage } from '../../core/http/problem';
 
@@ -28,7 +28,8 @@ export class ResourceState<T> {
    * when the new data arrives. A failed refresh keeps the old rows; it shows the error only when there is nothing to show.
    */
   async refresh(source: Observable<T>): Promise<void> {
-    if (this.data() === null) return this.load(source);
+    // untracked: pages call this inside effects; reading data there would re-run the effect on every answer
+    if (untracked(this.data) === null) return this.load(source);
     try {
       this.data.set(await firstValueFrom(source));
       this.error.set(null);

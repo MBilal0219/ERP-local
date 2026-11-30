@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, input, output } from '@angu
 import { IsActiveMatchOptions, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
-  lucideBriefcase, lucideBuilding2, lucideChevronRight, lucideLayoutDashboard, lucideScrollText, lucideServerCog, lucideSettings,
-  lucideShieldCheck, lucideUsers,
+  lucideBriefcase, lucideBuilding2, lucideChartLine, lucideChevronRight, lucideContact, lucideLayoutDashboard, lucideListTree, lucideReceiptText,
+  lucideScrollText, lucideServerCog, lucideSettings, lucideShieldCheck, lucideSlidersHorizontal, lucideUsers,
 } from '@ng-icons/lucide';
 import { HlmCollapsibleImports } from '@spartan-ng/helm/collapsible';
 import { HlmSidebarImports } from '@spartan-ng/helm/sidebar';
@@ -19,7 +19,7 @@ const SUBSET: IsActiveMatchOptions = { paths: 'subset', queryParams: 'ignored', 
   providers: [
     provideIcons({
       lucideLayoutDashboard, lucideSettings, lucideUsers, lucideShieldCheck, lucideScrollText, lucideBuilding2, lucideBriefcase,
-      lucideServerCog, lucideChevronRight,
+      lucideServerCog, lucideChevronRight, lucideListTree, lucideContact, lucideReceiptText, lucideChartLine, lucideSlidersHorizontal,
     }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

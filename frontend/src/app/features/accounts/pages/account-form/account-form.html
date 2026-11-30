@@ -1,0 +1,69 @@
+<app-page-header [title]="isNew() ? (isGroup() ? 'New group' : 'New account') : 'Edit ' + (node()?.name ?? 'account')"
+  [description]="isGroup() ? 'A group only adds up the accounts under it.' : 'An account receives postings. Its code is assigned automatically.'" />
+
+<form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <app-form-error-alert [message]="error()" title="Could not save" />
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>{{ isGroup() ? 'Group' : 'Account' }}</h2>
+      @if (node(); as n) {
+        <p hlmCardDescription>{{ n.code }} · {{ typeLabel(n.type) }}{{ n.isSystem ? ' · standard' : '' }}</p>
+      }
+    </div>
+    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+      <div hlmField class="md:col-span-2" [attr.data-invalid]="parentMissing() || null">
+        <label hlmFieldLabel for="account-parent">Under group</label>
+        <app-entity-select inputId="account-parent" noun="group" placeholder="Select a group" searchPlaceholder="Search groups…"
+          [options]="parents()" [(value)]="parentId" [invalid]="parentMissing()" (touched)="parentTouched.set(true)" />
+        @if (parentMissing()) {
+          <hlm-field-error forceShow>Choose a group.</hlm-field-error>
+        }
+        @if (node()?.isSystem) {
+          <p hlmFieldDescription>Standard accounts stay where they are.</p>
+        }
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="account-name">Name</label>
+        <input hlmInput id="account-name" formControlName="name" autocomplete="off" />
+        <hlm-field-error validator="required">Enter the name.</hlm-field-error>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="account-name-ur">Name in Urdu <span class="text-muted-foreground font-normal">(optional)</span></label>
+        <input hlmInput id="account-name-ur" dir="rtl" lang="ur" formControlName="nameUr" autocomplete="off" />
+      </div>
+      <div hlmField class="md:col-span-2">
+        <label hlmFieldLabel for="account-description">Notes <span class="text-muted-foreground font-normal">(optional)</span></label>
+        <input hlmInput id="account-description" formControlName="description" autocomplete="off" />
+      </div>
+      @if (!isNew()) {
+        <div hlmField orientation="horizontal">
+          <hlm-checkbox inputId="account-active" formControlName="isActive" />
+          <div hlmFieldContent>
+            <label hlmFieldLabel for="account-active">Active</label>
+            <p hlmFieldDescription>Inactive accounts are hidden from forms.</p>
+          </div>
+        </div>
+        @if (!isGroup()) {
+          <div hlmField orientation="horizontal">
+            <hlm-checkbox inputId="account-frozen" formControlName="isFrozen" />
+            <div hlmFieldContent>
+              <label hlmFieldLabel for="account-frozen">Frozen</label>
+              <p hlmFieldDescription>Stays visible but takes no postings.</p>
+            </div>
+          </div>
+        }
+      }
+    </div>
+  </section>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <button hlmBtn type="submit" [disabled]="pending()">
+      @if (pending()) {
+        <hlm-spinner />
+      }
+      {{ isNew() ? 'Create' : 'Save changes' }}
+    </button>
+    <button hlmBtn variant="outline" type="button" (click)="back()">Cancel</button>
+  </div>
+</form>

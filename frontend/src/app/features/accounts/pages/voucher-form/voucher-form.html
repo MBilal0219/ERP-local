@@ -1,0 +1,119 @@
+@if (kind(); as k) {
+  <app-page-header [title]="k.label" [description]="k.hint" />
+
+  <form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <app-form-error-alert [message]="error()" title="Could not post the voucher" />
+
+    <section hlmCard>
+      <div hlmCardHeader><h2 hlmCardTitle>Voucher</h2></div>
+      <div hlmCardContent class="grid gap-5 md:grid-cols-3">
+        <div hlmField>
+          <label hlmFieldLabel for="voucher-date">Date</label>
+          <input hlmInput id="voucher-date" type="date" formControlName="date" />
+          <hlm-field-error validator="required">Enter the date.</hlm-field-error>
+        </div>
+        @if (branches().length > 1) {
+          <div hlmField>
+            <label hlmFieldLabel for="voucher-branch">Branch</label>
+            <hlm-native-select selectId="voucher-branch" formControlName="branchId">
+              @for (b of branches(); track b.id) {
+                <option hlmNativeSelectOption [value]="b.id">{{ b.name }}</option>
+              }
+            </hlm-native-select>
+          </div>
+        }
+        <div hlmField>
+          <label hlmFieldLabel for="voucher-ref">Reference <span class="text-muted-foreground font-normal">(optional)</span></label>
+          <input hlmInput id="voucher-ref" formControlName="reference" autocomplete="off" placeholder="Bill or slip no" />
+        </div>
+        <div hlmField class="md:col-span-3">
+          <label hlmFieldLabel for="voucher-narration">Narration</label>
+          <input hlmInput id="voucher-narration" formControlName="narration" autocomplete="off" />
+        </div>
+        @if (k.form !== 'journal') {
+          <div hlmField [attr.data-invalid]="moneyMissing() || null">
+            <label hlmFieldLabel for="voucher-money">
+              {{ k.form === 'transfer' ? 'From' : k.incoming ? 'Received in' : 'Paid from' }}
+            </label>
+            <app-account-select inputId="voucher-money" [options]="moneyOptions()" [(value)]="money" [invalid]="moneyMissing()" />
+            @if (moneyOptions().length === 0 && loaded()) {
+              <p hlmFieldDescription>No {{ k.money === 'Bank' ? 'bank' : 'cash' }} account yet. Add one in the chart of accounts.</p>
+            }
+          </div>
+        }
+      </div>
+    </section>
+
+    <section hlmCard>
+      <div hlmCardHeader>
+        <h2 hlmCardTitle>{{ k.form === 'simple' ? (k.incoming ? 'Received from' : 'Paid to') : k.form === 'transfer' ? 'To' : 'Entries' }}</h2>
+        @if (k.type === 'OPN') {
+          <p hlmCardDescription>Debit what you own or are owed, credit what you owe. The difference is posted to opening balances.</p>
+        }
+      </div>
+      <div hlmCardContent class="flex flex-col gap-4">
+        @for (line of lines(); track line.key; let i = $index) {
+          <div class="grid items-end gap-3 rounded-lg border p-3 md:grid-cols-12">
+            <div hlmField class="md:col-span-5" [attr.data-invalid]="(submitted() && !line.accountId) || null">
+              <label hlmFieldLabel [for]="'line-account-' + line.key">Account</label>
+              <app-account-select [inputId]="'line-account-' + line.key" [options]="lineOptions()" [value]="line.accountId"
+                [invalid]="submitted() && !line.accountId" (valueChange)="patch(line.key, { accountId: $event })" />
+            </div>
+            @if (k.form === 'journal') {
+              <div hlmField class="md:col-span-2">
+                <label hlmFieldLabel [for]="'line-debit-' + line.key">Debit</label>
+                <input hlmInput [id]="'line-debit-' + line.key" type="number" min="0" step="0.01" class="text-end tabular-nums" [value]="line.debit ?? ''"
+                  (input)="patch(line.key, { debit: num($event), credit: null })" />
+              </div>
+              <div hlmField class="md:col-span-2">
+                <label hlmFieldLabel [for]="'line-credit-' + line.key">Credit</label>
+                <input hlmInput [id]="'line-credit-' + line.key" type="number" min="0" step="0.01" class="text-end tabular-nums" [value]="line.credit ?? ''"
+                  (input)="patch(line.key, { credit: num($event), debit: null })" />
+              </div>
+            } @else {
+              <div hlmField class="md:col-span-3">
+                <label hlmFieldLabel [for]="'line-amount-' + line.key">Amount</label>
+                <input hlmInput [id]="'line-amount-' + line.key" type="number" min="0" step="0.01" class="text-end tabular-nums" [value]="line.debit ?? ''"
+                  (input)="patch(line.key, { debit: num($event) })" />
+              </div>
+            }
+            <div hlmField [class]="k.form === 'journal' ? 'md:col-span-2' : 'md:col-span-3'">
+              <label hlmFieldLabel [for]="'line-note-' + line.key">Note</label>
+              <input hlmInput [id]="'line-note-' + line.key" autocomplete="off" [value]="line.narration" (input)="patch(line.key, { narration: $any($event.target).value })" />
+            </div>
+            <div class="md:col-span-1 md:text-end">
+              <button hlmBtn variant="ghost" size="icon-sm" type="button" [disabled]="lines().length <= minLines()" [attr.aria-label]="'Remove line ' + (i + 1)" (click)="remove(line.key)">
+                <ng-icon name="lucideTrash2" />
+              </button>
+            </div>
+          </div>
+        }
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <button hlmBtn variant="outline" size="sm" type="button" (click)="add()"><ng-icon name="lucidePlus" /> Add line</button>
+          <div class="text-sm tabular-nums" aria-live="polite">
+            @if (k.form === 'journal') {
+              Debit <b>{{ totals().debit | money: '' : false }}</b> · Credit <b>{{ totals().credit | money: '' : false }}</b>
+              @if (difference() !== 0) {
+                · <span [class.text-destructive]="k.type !== 'OPN'">{{ k.type === 'OPN' ? 'To opening balances' : 'Difference' }} {{ abs(difference()) | money: '' : false }}</span>
+              }
+            } @else {
+              Total <b>{{ totals().debit | money }}</b>
+            }
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <button hlmBtn type="submit" [disabled]="pending()">
+        @if (pending()) {
+          <hlm-spinner />
+        }
+        Post voucher
+      </button>
+      <button hlmBtn variant="outline" type="button" (click)="cancel()">Cancel</button>
+    </div>
+  </form>
+} @else {
+  <app-empty-state icon="lucideCircleAlert" title="Unknown voucher type" />
+}
