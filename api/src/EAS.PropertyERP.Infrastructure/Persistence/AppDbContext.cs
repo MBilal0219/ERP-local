@@ -1,4 +1,5 @@
 using EAS.PropertyERP.Core.Access;
+using EAS.PropertyERP.Core.Accounts;
 using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Company;
 using EAS.PropertyERP.Core.Modules;
@@ -38,6 +39,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<TenantModule> TenantModules => Set<TenantModule>();
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<UserBranch> UserBranches => Set<UserBranch>();
+    public DbSet<AccountNode> AccountNodes => Set<AccountNode>();
+    public DbSet<AccountMapping> AccountMappings => Set<AccountMapping>();
+    public DbSet<Party> Parties => Set<Party>();
+    public DbSet<FiscalYear> FiscalYears => Set<FiscalYear>();
+    public DbSet<FiscalPeriod> FiscalPeriods => Set<FiscalPeriod>();
+    public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
+    public DbSet<JournalLine> JournalLines => Set<JournalLine>();
+    public DbSet<VoucherSequence> VoucherSequences => Set<VoucherSequence>();
     public DbSet<UserPlazaAccess> UserPlazaAccess => Set<UserPlazaAccess>();
     public DbSet<Plaza> Plazas => Set<Plaza>();
     public DbSet<Unit> Units => Set<Unit>();

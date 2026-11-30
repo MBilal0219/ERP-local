@@ -37,6 +37,23 @@ public static class AuditActions
     public const string ModuleEnabled = "tenant.module.enabled";
     public const string ModuleDisabled = "tenant.module.disabled";
 
+    // ERP module 03 — accounts
+    public const string AccountCreated = "account.created";
+    public const string AccountUpdated = "account.updated";
+    public const string AccountMoved = "account.moved";
+    public const string AccountDeleted = "account.deleted";
+    public const string AccountMappingChanged = "account.mapping.changed";
+    public const string PartyCreated = "party.created";
+    public const string PartyUpdated = "party.updated";
+    public const string PartyDeleted = "party.deleted";
+    public const string VoucherPosted = "voucher.posted";
+    public const string VoucherReversed = "voucher.reversed";
+    public const string FiscalYearCreated = "fiscal.year.created";
+    public const string FiscalYearClosed = "fiscal.year.closed";
+    public const string FiscalYearReopened = "fiscal.year.reopened";
+    public const string FiscalPeriodLocked = "fiscal.period.locked";
+    public const string FiscalPeriodUnlocked = "fiscal.period.unlocked";
+
     // M04 — plazas & units (tenant AuditLog)
     public const string PlazaCreated = "plaza.created";
     public const string PlazaUpdated = "plaza.updated";
