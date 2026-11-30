@@ -1,6 +1,6 @@
 <app-page-header
   [title]="isNew() ? 'New tenant' : 'Edit ' + (tenant()?.name ?? 'tenant')"
-  [description]="isNew() ? 'Creates the tenant with its system roles and emails the owner an invitation.' : 'Change the organization, name or plan limits.'"
+  [description]="isNew() ? 'Creates the tenant with its system roles, head office and owner.' : 'Change the organization, name or plan limits.'"
 />
 
 @if (loadError(); as message) {

@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  AuditFilter, AuditRow, InviteUser, Paged, PermissionGroup, Role, SaveRole, UserRow,
+  AuditFilter, AuditRow, CreateUser, InviteUser, Paged, PermissionGroup, Role, SaveRole, UserRow,
 } from './settings.models';
 
 /** HTTP client for the tenant settings endpoints. The API enforces every permission; this is transport only. */
@@ -26,6 +26,11 @@ export class SettingsApi {
 
   invite(body: InviteUser): Observable<{ userId: string }> {
     return this.http.post<{ userId: string }>('/api/users/invite', body);
+  }
+
+  /** Creates the login with a password typed here; the user must change it at the first sign-in. */
+  createUser(body: CreateUser): Observable<{ userId: string }> {
+    return this.http.post<{ userId: string }>('/api/users', body);
   }
 
   setRoles(userId: string, roleIds: string[]): Observable<void> {

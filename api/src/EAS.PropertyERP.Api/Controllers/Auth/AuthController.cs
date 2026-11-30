@@ -27,9 +27,20 @@ public sealed class AuthController(
     [HttpPost("login")]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimits.AuthStrict)]
-    public async Task<LoginResponse> Login(LoginRequest body, CancellationToken ct)
+    public async Task<LoginResponse> Login(LoginRequest body, CancellationToken ct) =>
+        Respond(await auth.LoginAsync(body.Email.Trim(), body.Password, Info, ct));
+
+    /// <summary>M02 §6.7a: the password was typed by an administrator; choose your own, then you are signed in.</summary>
+    [HttpPost("password/first-change")]
+    [Authorize(Policy = AuthPolicies.PasswordChange)]
+    [EnableRateLimiting(RateLimits.AuthStrict)]
+    public async Task<LoginResponse> FirstPasswordChange(FirstPasswordChangeRequest body, CancellationToken ct) =>
+        Respond(await auth.FirstPasswordChangeAsync(current.RequireUserId(), current.TokenVersion ?? -1, body.NewPassword, Info, ct));
+
+    private LoginResponse Respond(LoginResult result)
     {
-        var result = await auth.LoginAsync(body.Email.Trim(), body.Password, Info, ct);
+        if (result.PasswordChange is { } change)
+            return new LoginResponse(false, null, null, null, null, null, true, change.Token, change.ExpiresAt);
         if (result.RequiresTenantSelection)
             return new LoginResponse(true, null, null, result.Tenants, result.PreAuth!.Token, result.PreAuth.ExpiresAt);
 

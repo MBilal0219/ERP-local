@@ -79,7 +79,7 @@ export class TenantFormPage implements OnInit {
       const saved = await firstValueFrom(
         id ? this.api.update(id, { organizationId: body.organizationId, name: body.name, limits: body.limits }) : this.api.create(body),
       );
-      toast.success(id ? `${saved.name} saved` : `${saved.name} created — invitation sent to ${body.ownerEmail}`);
+      toast.success(id ? `${saved.name} saved` : body.ownerPassword ? `${saved.name} created — ${body.ownerEmail} can sign in now` : `${saved.name} created — invitation sent to ${body.ownerEmail}`);
       await this.router.navigate(['/platform/tenants', saved.id]);
     } catch (error) {
       this.error.set(problemMessage(error));

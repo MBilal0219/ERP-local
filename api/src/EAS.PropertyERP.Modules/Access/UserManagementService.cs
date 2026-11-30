@@ -80,6 +80,24 @@ public sealed class UserManagementService(
         return created.UserId;
     }
 
+    /// <summary>D11: active at once with the given password; the user must change it at the first sign-in.</summary>
+    public async Task<Guid> CreateWithPasswordAsync(CreateUserCommand command, CancellationToken ct = default)
+    {
+        await EnsureSeatAvailableAsync(ct);
+        var roleIds = await roles.ValidateAssignableAsync(command.RoleIds, ct);
+        Guid userId;
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            userId = await invites.CreateWithPasswordAsync(TenantId, command.Email.Trim(), command.FullName, command.Password, ct: ct);
+            await roles.ReplaceAsync(userId, roleIds, ct);
+            await branches.AssignNewMemberAsync(userId, command.BranchIds, ct);
+            await audit.WriteAsync(new AuditEntry(AuditActions.PasswordSetByAdmin, TenantId, ActorId, "User", userId,
+                new { email = command.Email.Trim(), roles = await roles.NamesAsync(roleIds, ct) }), ct);
+            await tx.CommitAsync(ct);
+        }
+        return userId;
+    }
+
     public async Task UpdateRolesAsync(Guid userId, IReadOnlyList<Guid> roleIds, CancellationToken ct = default)
     {
         var membership = await MembershipAsync(userId, ct);

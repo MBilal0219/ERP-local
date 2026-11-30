@@ -15,6 +15,7 @@ public sealed class CurrentUser(IHttpContextAccessor accessor) : ICurrentUser
     public Guid? SessionId => ReadGuid(AuthClaims.SessionId);
     public Guid? TenantId => ReadGuid(AuthClaims.TenantId);
     public bool IsPlatform => Principal?.FindFirstValue(AuthClaims.Platform) == "1";
+    public bool IsPasswordChange => Principal?.FindFirstValue(AuthClaims.PasswordChange) == "1";
     public bool IsPreAuth => Principal?.FindFirstValue(AuthClaims.PreAuth) == "1";
 
     public int? TokenVersion =>

@@ -10,7 +10,7 @@ public sealed record TenantLimitsRequest(int? MaxPlazas, int? MaxUnits, int? Max
 }
 
 public sealed record CreateTenantRequest(Guid OrganizationId, string Name, string Code, string OwnerEmail, string? OwnerFullName, TenantLimitsRequest? Limits,
-    IReadOnlyList<string>? Modules = null);
+    IReadOnlyList<string>? Modules = null, string? OwnerPassword = null);
 public sealed record UpdateTenantRequest(Guid OrganizationId, string Name, TenantLimitsRequest? Limits);
 public sealed record SuspendTenantRequest(string Reason);
 
@@ -66,6 +66,7 @@ public sealed class CreateTenantRequestValidator : AbstractValidator<CreateTenan
             .WithMessage("3–64 lowercase letters, digits or single hyphens (e.g. malik-group).");
         RuleFor(x => x.OwnerEmail).NotEmpty().WithMessage("Enter the owner's email.").EmailAddress().MaximumLength(256);
         RuleFor(x => x.OwnerFullName).MaximumLength(200);
+        RuleFor(x => x.OwnerPassword).MinimumLength(10).WithMessage("Use at least 10 characters.").MaximumLength(200).When(x => x.OwnerPassword is not null);
         RuleFor(x => x.Limits!).SetValidator(new TenantLimitsRequestValidator()).When(x => x.Limits is not null);
     }
 }

@@ -1,10 +1,16 @@
 <form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-  <app-form-error-alert [message]="error()" title="Could not invite" />
+  <app-form-error-alert [message]="error()" title="Could not add the user" />
 
   <section hlmCard>
     <div hlmCardHeader>
       <h2 hlmCardTitle>Person</h2>
-      <p hlmCardDescription>They get an email to set their password and join this organization.</p>
+      <p hlmCardDescription>
+        {{ mode() === 'invite' ? 'They get an email to set their password and join this organization.' : 'They can sign in at once with the password you type and must change it the first time.' }}
+      </p>
+      <div class="flex flex-wrap gap-2 pt-2" role="group" aria-label="How they get access">
+        <button hlmBtn size="sm" type="button" [variant]="mode() === 'invite' ? 'default' : 'outline'" [attr.aria-pressed]="mode() === 'invite'" (click)="mode.set('invite')">Send invitation</button>
+        <button hlmBtn size="sm" type="button" [variant]="mode() === 'password' ? 'default' : 'outline'" [attr.aria-pressed]="mode() === 'password'" (click)="mode.set('password')">Set password now</button>
+      </div>
     </div>
     <div hlmCardContent class="grid gap-5 md:grid-cols-2">
       <div hlmField>
@@ -14,9 +20,18 @@
         <hlm-field-error validator="email">Enter a valid email address.</hlm-field-error>
       </div>
       <div hlmField>
-        <label hlmFieldLabel for="invite-name">Full name <span class="text-muted-foreground font-normal">(optional)</span></label>
+        <label hlmFieldLabel for="invite-name">Full name
+          @if (mode() === 'invite') {
+            <span class="text-muted-foreground font-normal">(optional)</span>
+          }
+        </label>
         <input hlmInput id="invite-name" formControlName="fullName" autocomplete="off" />
+        <hlm-field-error validator="required">Enter the full name.</hlm-field-error>
       </div>
+      @if (mode() === 'password') {
+        <app-password-field [control]="secret.controls.password" fieldId="new-user-password" label="Password" autocomplete="new-password" [hint]="passwordHint" [errors]="passwordErrors" />
+        <app-password-field [control]="secret.controls.confirm" fieldId="new-user-confirm" label="Repeat password" autocomplete="new-password" [errors]="confirmErrors" />
+      }
     </div>
   </section>
 
@@ -38,7 +53,7 @@
       @if (pending()) {
         <hlm-spinner />
       }
-      Send invitation
+      {{ mode() === 'invite' ? 'Send invitation' : 'Create account' }}
     </button>
     <button hlmBtn variant="outline" type="button" (click)="cancelled.emit()">Cancel</button>
   </div>

@@ -17,6 +17,10 @@ export interface LoginResponse {
   tenants: TenantOption[] | null;
   preAuthToken: string | null;
   preAuthExpiresAt: string | null;
+  /** An administrator typed the password: choose your own with changeToken before any session starts. */
+  requiresPasswordChange: boolean;
+  changeToken: string | null;
+  changeExpiresAt: string | null;
 }
 
 export interface MeResponse {
@@ -52,4 +56,4 @@ export interface PendingSelection {
   expiresAt: string;
 }
 
-export type LoginOutcome = 'signed-in' | 'select-tenant';
+export type LoginOutcome = 'signed-in' | 'select-tenant' | 'change-password';

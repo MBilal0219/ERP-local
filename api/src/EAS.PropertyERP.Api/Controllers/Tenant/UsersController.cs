@@ -36,6 +36,14 @@ public sealed class UsersController(UserManagementService users) : ControllerBas
         return StatusCode(201, new { userId });
     }
 
+    [HttpPost]
+    [HasPermission(Permissions.Users.Manage)]
+    public async Task<IActionResult> Create(CreateUserRequest body, CancellationToken ct)
+    {
+        var userId = await users.CreateWithPasswordAsync(new CreateUserCommand(body.Email, body.FullName, body.Password, body.RoleIds ?? [], body.BranchIds), ct);
+        return StatusCode(201, new { userId });
+    }
+
     [HttpPut("{id:guid}/roles")]
     [HasPermission(Permissions.Users.Manage)]
     public async Task<IActionResult> UpdateRoles(Guid id, UpdateUserRolesRequest body, CancellationToken ct)

@@ -47,7 +47,7 @@ public sealed partial class ProvisioningService(IServiceScopeFactory scopes, IHt
             throw new ProblemException(409, PlatformErrors.TenantCodeTaken, "This code is already used by another tenant.");
 
         var now = clock.UtcNow;
-        CreatedInvite invite;
+        CreatedInvite? invite = null;
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             db.Tenants.Add(new Tenant
@@ -60,11 +60,25 @@ public sealed partial class ProvisioningService(IServiceScopeFactory scopes, IHt
             await db.SaveChangesAsync(ct);
 
             var roles = await SystemRoleSeeder.EnsureAsync(db, now, ct);
-            invite = await invites.CreateAsync(tenantId, command.OwnerEmail.Trim(), command.OwnerFullName, platformUserId,
-                asOwner: true, sendEmail: false, ct: ct);
-            db.UserRoles.Add(new UserRole { UserId = invite.UserId, RoleId = roles[SystemRoles.Owner].Id });
+            Guid ownerId;
+            if (command.OwnerPassword is { } password)
+            {
+                var email = command.OwnerEmail.Trim();
+                ownerId = await invites.CreateWithPasswordAsync(tenantId, email, string.IsNullOrWhiteSpace(command.OwnerFullName) ? email : command.OwnerFullName, password, asOwner: true, ct: ct);
+                db.PlatformAuditLogs.Add(new PlatformAuditLog
+                {
+                    Id = Uuid.New(), TenantId = tenantId, UserId = platformUserId, Action = AuditActions.PasswordSetByAdmin, EntityType = "User",
+                    EntityId = ownerId, At = now, Ip = http.HttpContext?.Connection.RemoteIpAddress?.ToString(),
+                });
+            }
+            else
+            {
+                invite = await invites.CreateAsync(tenantId, command.OwnerEmail.Trim(), command.OwnerFullName, platformUserId, asOwner: true, sendEmail: false, ct: ct);
+                ownerId = invite.UserId;
+            }
+            db.UserRoles.Add(new UserRole { UserId = ownerId, RoleId = roles[SystemRoles.Owner].Id });
             var headOffice = await BranchSeeder.EnsureHeadOfficeAsync(db, platformUserId, now, ct);
-            await BranchSeeder.EnsureAssignedAsync(db, invite.UserId, headOffice, ct);
+            await BranchSeeder.EnsureAssignedAsync(db, ownerId, headOffice, ct);
             await scope.ServiceProvider.GetRequiredService<ModuleActivator>().EnableAsync(tenantId, modules, platformUserId, ct);
             db.PlatformAuditLogs.Add(new PlatformAuditLog
             {
@@ -77,7 +91,7 @@ public sealed partial class ProvisioningService(IServiceScopeFactory scopes, IHt
             await tx.CommitAsync(ct);
         }
 
-        invites.SendInviteEmail(invite);
+        if (invite is not null) invites.SendInviteEmail(invite);
         return tenantId;
     }
 

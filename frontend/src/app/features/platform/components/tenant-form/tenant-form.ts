@@ -6,6 +6,8 @@ import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { EntityOption, EntitySelect } from '../../../../shared/components/entity-select/entity-select';
+import { PasswordField } from '../../../../shared/components/password-field/password-field';
+import { NEW_PASSWORD_ERRORS, NEW_PASSWORD_HINT, passwordClasses, passwordsMatch } from '../../../../shared/validators/password.validators';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
 import { CreateTenant, TenantDetails } from '../../data-access/platform.models';
 
@@ -19,7 +21,7 @@ const CODE = /^(?=.{3,64}$)[a-z0-9]+(-[a-z0-9]+)*$/;
   selector: 'app-tenant-form',
   imports: [
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports,
-    EntitySelect, FormErrorAlert,
+    EntitySelect, FormErrorAlert, PasswordField,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tenant-form.html',
@@ -47,6 +49,17 @@ export class TenantForm {
     maxUsers: new FormControl<number | null>(null, { validators: [Validators.min(1)] }),
     supportExpiresOn: new FormControl('', { nonNullable: true }),
   });
+  protected readonly ownerAccess = signal<'invite' | 'password'>('invite');
+  protected readonly passwordErrors = NEW_PASSWORD_ERRORS;
+  protected readonly passwordHint = NEW_PASSWORD_HINT;
+  protected readonly confirmErrors = { required: 'Repeat the password.', mismatch: 'Passwords do not match.' };
+  protected readonly secret = new FormGroup(
+    {
+      password: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.minLength(10), Validators.maxLength(200), passwordClasses] }),
+      confirm: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    },
+    { validators: passwordsMatch() },
+  );
   private nameTouched = false;
   private codeTouched = false;
 
@@ -76,10 +89,13 @@ export class TenantForm {
   protected submit(): void {
     this.organizationTouched.set(true);
     const organizationId = this.organizationId();
-    if (this.form.invalid || !organizationId) return this.form.markAllAsTouched();
+    const setsSecret = !this.editing() && this.ownerAccess() === 'password';
+    if (setsSecret && this.secret.invalid) this.secret.markAllAsTouched();
+    if (this.form.invalid || !organizationId || (setsSecret && this.secret.invalid)) return this.form.markAllAsTouched();
     const v = this.form.getRawValue();
     this.submitted.emit({
       organizationId, name: v.name.trim(), code: v.code, ownerEmail: v.ownerEmail.trim(), ownerFullName: v.ownerFullName.trim() || null,
+      ownerPassword: setsSecret ? this.secret.controls.password.value : null,
       limits: {
         maxUsers: v.maxUsers, supportExpiresOn: v.supportExpiresOn || null,
         maxPlazas: this.value()?.maxPlazas ?? null, maxUnits: this.value()?.maxUnits ?? null, planCode: this.value()?.planCode ?? null,

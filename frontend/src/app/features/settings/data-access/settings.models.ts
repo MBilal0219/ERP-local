@@ -35,6 +35,11 @@ export interface InviteUser {
   branchIds: string[];
 }
 
+export interface CreateUser extends InviteUser {
+  fullName: string;
+  password: string;
+}
+
 export interface Role {
   id: string;
   name: string;

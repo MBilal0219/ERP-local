@@ -14,6 +14,7 @@ public sealed class AuthOptions
 
     public int AccessTokenMinutes { get; set; } = 15;
     public int PreAuthTokenMinutes { get; set; } = 5;
+    public int PasswordChangeTokenMinutes { get; set; } = 10;
     public int RefreshTokenDays { get; set; } = 14;
     public int SessionAbsoluteDays { get; set; } = 30;
     /// <summary>Reuse of a token rotated within this window = multi-tab race, not theft (decision Q4).</summary>

@@ -50,6 +50,8 @@ export interface CreateTenant {
   code: string;
   ownerEmail: string;
   ownerFullName: string | null;
+  /** Null = the owner is invited by email; set = the login is created with this password. */
+  ownerPassword: string | null;
   limits: TenantLimits;
 }
 

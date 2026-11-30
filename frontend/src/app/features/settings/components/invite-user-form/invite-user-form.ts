@@ -5,10 +5,12 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
+import { PasswordField } from '../../../../shared/components/password-field/password-field';
+import { NEW_PASSWORD_ERRORS, NEW_PASSWORD_HINT, passwordClasses, passwordsMatch } from '../../../../shared/validators/password.validators';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
 import { BranchChecklist } from '../../../company/branches/components/branch-checklist/branch-checklist';
 import { Branch } from '../../../company/branches/data-access/branches.api';
-import { InviteUser, Role } from '../../data-access/settings.models';
+import { CreateUser, InviteUser, Role } from '../../data-access/settings.models';
 import { RoleChecklist } from '../role-checklist/role-checklist';
 
 /** Invite a user by email with initial roles (M03 §6). Existing EAS accounts join after entering their password. */
@@ -16,7 +18,7 @@ import { RoleChecklist } from '../role-checklist/role-checklist';
   selector: 'app-invite-user-form',
   imports: [
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports,
-    BranchChecklist, FormErrorAlert, RoleChecklist,
+    BranchChecklist, FormErrorAlert, PasswordField, RoleChecklist,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './invite-user-form.html',
@@ -27,6 +29,8 @@ export class InviteUserForm {
   readonly pending = input(false);
   readonly error = input<string | null>(null);
   readonly submitted = output<InviteUser>();
+  /** Set password now: the login is created at once (D11). */
+  readonly created = output<CreateUser>();
   readonly cancelled = output<void>();
 
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
@@ -36,9 +40,28 @@ export class InviteUserForm {
     fullName: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(200)] }),
   });
 
+  protected readonly mode = signal<'invite' | 'password'>('invite');
+  protected readonly passwordErrors = NEW_PASSWORD_ERRORS;
+  protected readonly passwordHint = NEW_PASSWORD_HINT;
+  protected readonly confirmErrors = { required: 'Repeat the password.', mismatch: 'Passwords do not match.' };
+  protected readonly secret = new FormGroup(
+    {
+      password: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.minLength(10), Validators.maxLength(200), passwordClasses] }),
+      confirm: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    },
+    { validators: passwordsMatch() },
+  );
+
   protected submit(): void {
+    const setsSecret = this.mode() === 'password';
+    const name = this.form.controls.fullName;
+    if (setsSecret && !name.value.trim()) name.setErrors({ required: true });
+    if (setsSecret && this.secret.invalid) this.secret.markAllAsTouched();
+    if (setsSecret && (this.secret.invalid || this.form.invalid)) return this.form.markAllAsTouched();
     if (this.form.invalid) return this.form.markAllAsTouched();
     const { email, fullName } = this.form.getRawValue();
-    this.submitted.emit({ email: email.trim(), fullName: fullName.trim() || null, roleIds: [...this.selected()], branchIds: [...this.branchIds()] });
+    const body = { email: email.trim(), fullName: fullName.trim() || null, roleIds: [...this.selected()], branchIds: [...this.branchIds()] };
+    if (setsSecret) this.created.emit({ ...body, fullName: fullName.trim(), password: this.secret.controls.password.value });
+    else this.submitted.emit(body);
   }
 }

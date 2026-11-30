@@ -43,6 +43,7 @@ public sealed class PasswordService(
             throw PasswordRejected(result);
         }
 
+        await ClearForcedChangeAsync(user);
         await users.ResetAccessFailedCountAsync(user);
         await users.SetLockoutEndDateAsync(user, null);
         await auth.BumpTokenVersionAsync(user.Id, ct);
@@ -71,6 +72,14 @@ public sealed class PasswordService(
 
         var fresh = await auth.ReloadUserAsync(user.Id, ct);
         return await sessions.StartAsync(fresh, tenantId, request, ct);
+    }
+
+    /// <summary>The user just chose their own password (email link).</summary>
+    private async Task ClearForcedChangeAsync(AppUser user)
+    {
+        if (!user.MustChangePassword) return;
+        user.MustChangePassword = false;
+        await users.UpdateAsync(user);
     }
 
     public static ProblemException PasswordRejected(IdentityResult result) =>

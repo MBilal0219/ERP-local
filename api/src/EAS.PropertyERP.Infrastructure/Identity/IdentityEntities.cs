@@ -10,6 +10,8 @@ public class AppUser : IdentityUser<Guid>
     /// <summary>Bump → every access token and session of the user becomes invalid.</summary>
     public int TokenVersion { get; set; }
     public bool IsActive { get; set; } = true;
+    /// <summary>An administrator typed the password: the user must choose their own before any session starts (M02 §6.7a).</summary>
+    public bool MustChangePassword { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? LastLoginAt { get; set; }
 }

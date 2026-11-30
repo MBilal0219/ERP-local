@@ -16,6 +16,9 @@ public sealed record UserListItem(
 
 public sealed record InviteUserCommand(string Email, string? FullName, IReadOnlyList<Guid> RoleIds, IReadOnlyList<Guid>? BranchIds = null);
 
+/// <summary>D11: a login created directly with a password typed by the administrator.</summary>
+public sealed record CreateUserCommand(string Email, string FullName, string Password, IReadOnlyList<Guid> RoleIds, IReadOnlyList<Guid>? BranchIds = null);
+
 public sealed record RoleDetails(
     Guid Id,
     string Name,
