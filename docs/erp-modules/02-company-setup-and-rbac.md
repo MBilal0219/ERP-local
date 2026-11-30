@@ -57,3 +57,9 @@ user_branches    tenant_id, user_id, branch_id, is_default
 ## Done when
 - A user of branch 2 calling a branch 1 invoice id gets 404.
 - Turning SALES off hides the menu and every `/api/sales/*` call returns 403 with a clear message.
+
+## Built (2026-11-30)
+Modules: `GET/PUT /api/platform/tenants/{id}/modules[/{code}]` (platform tenant page → Modules card). Branches: `/api/branches`,
+`/api/users/{id}/branches`; screens Settings → Branches, branch card on the user page, branch switcher in the top bar. New tenants
+get a head office and ACCOUNTS. Business modules use `IBranchScope` (Core/Company) and `[RequireModule]`; the app refuses to start
+when a module permission is used without it. Live events stay on the tenant group (ids only; each client re-fetches its own branches).

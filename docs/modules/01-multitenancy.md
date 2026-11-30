@@ -228,7 +228,7 @@ public class AuditLog : ITenantOwned
 7. Write `PlatformAuditLog` (`tenant.created`).
 8. Commit. If email sending fails → tenant still created; admin can "Resend invite".
 
-### 5.1 First user: invite or set password (D11, 2026-10-01 — spec, not built)
+### 5.1 First user: invite or set password (D11 — built 2026-11-30: `ownerPassword` set = password, absent = invitation)
 When creating a tenant the super admin chooses how its first user gets access:
 - **Send invitation** (existing behaviour): owner email → invite link, the owner sets their own password.
 - **Set password now:** owner email + full name + password. The owner account and membership are created **active** in the

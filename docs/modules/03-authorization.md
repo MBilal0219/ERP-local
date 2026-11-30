@@ -121,7 +121,7 @@ public async Task<IActionResult> Invite(...) { ... }
 | Action | Rule |
 |---|---|
 | Invite user | Email → existing global user gets new membership; new user gets invite (M02 §6.5). Enforce `Tenant.MaxUsers`. |
-| Create user with password (D11 — spec, not built) | `Users.Manage`. Email + name + password + roles → active membership at once, `MustChangePassword = true`, audit `user.password.set_by_admin` (M02 §6.7a). Refused if the email already has a login (invite instead). Counts toward `Tenant.MaxUsers`. `POST /api/users` · screen: "Invite" and "Create account" as two options on the add-user page |
+| Create user with password (D11 — built 2026-11-30) | `Users.Manage`. Email + name + password + roles → active membership at once, `MustChangePassword = true`, audit `user.password.set_by_admin` (M02 §6.7a). Refused if the email already has a login (invite instead). Counts toward `Tenant.MaxUsers`. `POST /api/users` · screen: "Invite" and "Create account" as two options on the add-user page |
 | Assign roles | Any roles of this tenant; cannot assign to the Owner (owner doesn't need roles) |
 | Deactivate user | Sets membership `IsActive = false` (never deletes the user); invalidates caches; cannot deactivate Owner or yourself |
 | Transfer ownership | Owner only; target must be active member; old owner becomes Admin. (Can defer to later — keep endpoint stub) |

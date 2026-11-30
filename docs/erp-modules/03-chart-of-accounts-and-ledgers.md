@@ -174,3 +174,12 @@ Rule: no module writes `journal_lines` directly. No module stores a balance.
 - Creating a customer shows a new account under Customers in the tree.
 - A JV that does not balance cannot be saved.
 - Trial balance total Dr = total Cr for any date.
+
+## Built (2026-11-30)
+- API `/api/accounts/…`: `chart` (+ `options`, `move`), `mappings`, `fiscal-years`, `parties`, `vouchers` (+ `reverse`), `ledger/{accountId}`,
+  `reports/{trial-balance, profit-and-loss, balance-sheet, summary}`. Screens under `/app/accounts/…`; money tiles on the dashboard.
+- Accounts may sit on levels 4–8; groups nest freely from level 3. Template: `Modules/Accounts/Chart/ChartTemplate.cs`
+  (`SystemKey` per node, so re-seeding adds only what is missing). Mapping keys: `Core/Accounts/AccountMappingKeys.cs`.
+- Other modules post with `IPostingService.PostAsync` inside their own transaction and find accounts with `AccountMappingService.ResolveAsync`.
+- Voucher types typed by users: JV, CRV, CPV, BRV, BPV, CTV, OPN (opening: the other side is added automatically).
+- Tests: `IsolationTests/Accounts/AccountsTests.cs`.
