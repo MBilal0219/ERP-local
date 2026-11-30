@@ -9,7 +9,8 @@ public sealed record TenantLimitsRequest(int? MaxPlazas, int? MaxUnits, int? Max
     public TenantLimits ToLimits() => new(MaxPlazas, MaxUnits, MaxUsers, SupportExpiresOn, PlanCode);
 }
 
-public sealed record CreateTenantRequest(Guid OrganizationId, string Name, string Code, string OwnerEmail, string? OwnerFullName, TenantLimitsRequest? Limits);
+public sealed record CreateTenantRequest(Guid OrganizationId, string Name, string Code, string OwnerEmail, string? OwnerFullName, TenantLimitsRequest? Limits,
+    IReadOnlyList<string>? Modules = null);
 public sealed record UpdateTenantRequest(Guid OrganizationId, string Name, TenantLimitsRequest? Limits);
 public sealed record SuspendTenantRequest(string Reason);
 

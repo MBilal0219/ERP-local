@@ -1,8 +1,11 @@
 using EAS.PropertyERP.Core.Access;
 using EAS.PropertyERP.Core.Common;
+using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Access;
+using EAS.PropertyERP.Infrastructure.Company;
 using EAS.PropertyERP.Infrastructure.Identity;
+using EAS.PropertyERP.Infrastructure.Modules;
 using EAS.PropertyERP.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -89,6 +92,7 @@ public sealed class DevDataSeeder(IServiceScopeFactory scopes, IConfiguration co
         await EnsureRolesAsync(demo.Id, demoOwner.Id, demoManager.Id, SystemRoles.Admin, ct);
         await EnsureRolesAsync(demo.Id, demoOwner.Id, demoViewer.Id, SystemRoles.Viewer, ct);
         // Property features are parked (2026-11-28): no sample plazas/shops are seeded any more.
+        foreach (var tenantId in new[] { tenantA.Id, tenantB.Id, demo.Id }) await EnsureCompanyAsync(tenantId, admin.Id, ct);
 
         var invitee = await users.FindByEmailAsync(o.InviteeEmail);
         var hasPendingInvite = invitee is not null && await db.UserInvites.AnyAsync(
@@ -118,6 +122,22 @@ public sealed class DevDataSeeder(IServiceScopeFactory scopes, IConfiguration co
                 db.UserRoles.Add(new UserRole { UserId = userId, RoleId = role.Id });
         }
         await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Head office, every member tied to it, and the Accounts module the first time (a later switch-off sticks).</summary>
+    private async Task EnsureCompanyAsync(Guid tenantId, Guid adminId, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContextSetter>().SetTenant(tenantId, adminId);
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var headOffice = await BranchSeeder.EnsureHeadOfficeAsync(db, adminId, DateTimeOffset.UtcNow, ct);
+        foreach (var userId in await db.TenantMemberships.Where(m => m.TenantId == tenantId).Select(m => m.UserId).ToListAsync(ct))
+            await BranchSeeder.EnsureAssignedAsync(db, userId, headOffice, ct);
+        if (await db.TenantModules.AnyAsync(m => m.TenantId == tenantId, ct)) return;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await scope.ServiceProvider.GetRequiredService<ModuleActivator>().EnableAsync(tenantId, [ErpModules.Accounts], adminId, ct);
+        await tx.CommitAsync(ct);
+        scope.ServiceProvider.GetRequiredService<ITenantModules>().Invalidate(tenantId);
     }
 
     /// <summary>

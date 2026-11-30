@@ -36,7 +36,7 @@ public sealed class PermissionTests(ApiFactory factory)
             Assert.Equal(403, (await client.GetAsync(path)).Status);
     }
 
-    [Fact(DisplayName = "Owner passes every permission check (/me lists the whole catalog)")]
+    [Fact(DisplayName = "Owner passes every permission check (/me lists the whole catalog of the enabled modules)")]
     public async Task Owner_HasEverything()
     {
         var t = await _data.TwoTenantsAsync();
@@ -44,7 +44,8 @@ public sealed class PermissionTests(ApiFactory factory)
         await client.LoginAsync(t.OwnerA.Email!);
 
         var perms = (await client.GetAsync("/api/auth/me")).Body.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).ToHashSet();
-        Assert.True(Permissions.All.All(p => perms.Contains(p.Code)));
+        Assert.True(Permissions.All.Where(p => p.ErpModule is null).All(p => perms.Contains(p.Code)));
+        Assert.DoesNotContain(Permissions.All, p => p.ErpModule is not null && perms.Contains(p.Code));   // no module is on
         foreach (var path in new[] { "/api/users", "/api/roles", "/api/permissions", "/api/audit" })
             Assert.Equal(200, (await client.GetAsync(path)).Status);
     }

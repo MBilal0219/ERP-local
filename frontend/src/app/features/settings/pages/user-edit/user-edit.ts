@@ -10,12 +10,15 @@ import { AuthStore } from '../../../../core/auth/data-access/auth.store';
 import { problemMessage } from '../../../../core/http/problem';
 import { liveRefresh, touches } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
+import { PermissionService } from '../../../../core/permissions/permission.service';
+import { Permissions } from '../../../../core/permissions/permissions';
 import { ChangedElsewhere } from '../../../../shared/components/changed-elsewhere/changed-elsewhere';
 import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
+import { UserBranchesCard } from '../../../company/branches/components/user-branches-card/user-branches-card';
 import { RoleChecklist } from '../../components/role-checklist/role-checklist';
 import { SettingsApi } from '../../data-access/settings.api';
 import { Role, UserRow } from '../../data-access/settings.models';
@@ -27,7 +30,7 @@ import { USER_STATUS } from '../users-list/users-columns';
  */
 @Component({
   selector: 'app-user-edit-page',
-  imports: [HlmButtonImports, HlmCardImports, HlmSkeletonImports, HlmSpinnerImports, ChangedElsewhere, FormErrorAlert, LivePulse, PageHeader, StatusBadge, RoleChecklist],
+  imports: [HlmButtonImports, HlmCardImports, HlmSkeletonImports, HlmSpinnerImports, ChangedElsewhere, FormErrorAlert, LivePulse, PageHeader, StatusBadge, RoleChecklist, UserBranchesCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-edit.html',
 })
@@ -36,6 +39,8 @@ export class UserEditPage {
   private readonly router = inject(Router);
   private readonly confirm = inject(ConfirmService);
   private readonly me = inject(AuthStore).me;
+
+  protected readonly canBranches = inject(PermissionService).can(Permissions.Branches.View);
 
   readonly id = input.required<string>();
 

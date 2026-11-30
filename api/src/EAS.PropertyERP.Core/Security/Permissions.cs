@@ -1,6 +1,9 @@
+using EAS.PropertyERP.Core.Modules;
+
 namespace EAS.PropertyERP.Core.Security;
 
-public sealed record PermissionDefinition(string Code, string Module, string Description)
+/// <param name="ErpModule">The module it belongs to (ErpModules code): granted only while that module is on. Null = always available.</param>
+public sealed record PermissionDefinition(string Code, string Module, string Description, string? ErpModule = null)
 {
     public string Action => Code[(Code.IndexOf('.') + 1)..];
 }
@@ -22,6 +25,14 @@ public static class Permissions
     {
         public const string View = "Roles.View";
         public const string Manage = "Roles.Manage";
+    }
+
+    public static class Branches
+    {
+        public const string View = "Branches.View";
+        public const string Manage = "Branches.Manage";
+        /// <summary>Special right: reach every branch without being assigned to it.</summary>
+        public const string ViewAll = "Branches.ViewAll";
     }
 
     public static class Plazas
@@ -46,13 +57,23 @@ public static class Permissions
         new(Users.Manage, "Users", "Invite users, change their roles, deactivate and reactivate them"),
         new(Roles.View, "Roles", "See roles and their permissions"),
         new(Roles.Manage, "Roles", "Create, edit and delete roles"),
-        new(Plazas.View, "Plazas", "See plazas and their shops / units"),
-        new(Plazas.Manage, "Plazas", "Create, edit and delete plazas and their shops / units"),
+        new(Branches.View, "Branches", "See the branches of this organization"),
+        new(Branches.Manage, "Branches", "Create, edit and close branches"),
+        new(Branches.ViewAll, "Branches", "Work in every branch without being assigned to it"),
+        new(Plazas.View, "Plazas", "See plazas and their shops / units", ErpModules.Property),
+        new(Plazas.Manage, "Plazas", "Create, edit and delete plazas and their shops / units", ErpModules.Property),
         new(Settings.Manage, "Settings", "Change organization settings"),
         new(Audit.View, "Audit", "See the audit log"),
     ];
 
-    public static bool Exists(string code) => All.Any(p => p.Code == code);
+    private static readonly Dictionary<string, PermissionDefinition> ByCode = All.ToDictionary(p => p.Code);
+
+    public static PermissionDefinition? Find(string code) => ByCode.GetValueOrDefault(code);
+    public static bool Exists(string code) => ByCode.ContainsKey(code);
+
+    /// <summary>False while the permission's module is off: nobody holds it, not even the owner (ERP module 02 §2).</summary>
+    public static bool IsAvailable(string code, IReadOnlySet<string> enabledModules) =>
+        Find(code) is { } p && (p.ErpModule is null || enabledModules.Contains(p.ErpModule));
 
     /// <summary>System role defaults (M03 §4): Admin = everything in the catalog, Viewer = every *.View.</summary>
     public static IEnumerable<string> AdminDefaults => All.Select(p => p.Code);

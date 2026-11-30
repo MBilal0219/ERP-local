@@ -13,6 +13,7 @@ export const LiveTopics = {
   users: 'users.changed',
   roles: 'roles.changed',
   plazas: 'plazas.changed',
+  branches: 'branches.changed',
   audit: 'audit.changed',
   /** A role's permissions changed: every member re-reads its own permissions (menu, buttons, guards). */
   permissions: 'permissions.changed',

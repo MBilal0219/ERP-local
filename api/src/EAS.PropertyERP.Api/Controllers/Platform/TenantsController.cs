@@ -22,7 +22,7 @@ public sealed class TenantsController(TenantAdminService tenants, ProvisioningSe
     {
         var limits = body.Limits?.ToLimits() ?? new TenantLimits(null, null, null, null, null);
         var id = await provisioning.CreateTenantAsync(
-            new CreateTenantCommand(body.OrganizationId, body.Name, body.Code, body.OwnerEmail, body.OwnerFullName, limits), current.RequireUserId(), ct);
+            new CreateTenantCommand(body.OrganizationId, body.Name, body.Code, body.OwnerEmail, body.OwnerFullName, limits, body.Modules), current.RequireUserId(), ct);
         return StatusCode(201, await tenants.GetAsync(id, ct));
     }
 

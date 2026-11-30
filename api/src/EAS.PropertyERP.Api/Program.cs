@@ -117,6 +117,7 @@ app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<TenantResolutionMiddleware>();
+app.UseMiddleware<ModuleGateMiddleware>();   // module off → 403 module_disabled, before any permission check
 app.UseAuthorization();
 
 app.MapControllers();

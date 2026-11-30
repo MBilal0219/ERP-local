@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { problemMessage } from '../../../../core/http/problem';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import { Branch, BranchesApi } from '../../../company/branches/data-access/branches.api';
 import { InviteUserForm } from '../../components/invite-user-form/invite-user-form';
 import { SettingsApi } from '../../data-access/settings.api';
 import { InviteUser, Role } from '../../data-access/settings.models';
@@ -17,14 +18,18 @@ import { InviteUser, Role } from '../../data-access/settings.models';
 })
 export class UserInvitePage implements OnInit {
   private readonly api = inject(SettingsApi);
+  private readonly branchesApi = inject(BranchesApi);
   private readonly router = inject(Router);
 
   protected readonly roles = signal<Role[]>([]);
+  protected readonly branches = signal<Branch[]>([]);
   protected readonly pending = signal(false);
   protected readonly error = signal<string | null>(null);
 
   ngOnInit(): void {
     void firstValueFrom(this.api.roles()).then((r) => this.roles.set(r), (e) => this.error.set(problemMessage(e)));
+    // Optional: without Branches.View the new user simply joins the head office.
+    void firstValueFrom(this.branchesApi.branches()).then((b) => this.branches.set(b.filter((x) => x.isActive)), () => undefined);
   }
 
   protected async invite(body: InviteUser): Promise<void> {

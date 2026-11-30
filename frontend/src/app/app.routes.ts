@@ -1,6 +1,8 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/guards/auth.guard';
 import { platformGuard, tenantGuard } from './core/auth/guards/platform.guard';
+import { permissionGuard } from './core/permissions/permission.guard';
+import { Permissions } from './core/permissions/permissions';
 import { AUTH_ROUTES } from './features/auth/auth.routes';
 
 export const routes: Routes = [
@@ -18,7 +20,13 @@ export const routes: Routes = [
         data: { breadcrumb: 'Dashboard' },
         loadComponent: () => import('./features/dashboard/pages/tenant-home/tenant-home').then((m) => m.TenantHomePage),
       },
-      // Property features (plazas & shops) are parked since 2026-11-28; they return behind the PROPERTY module switch (ERP module 02).
+      // Reachable only with the PROPERTY module on (its permissions do not exist otherwise).
+      {
+        path: 'plazas',
+        canActivate: [permissionGuard(Permissions.Plazas.View)],
+        data: { breadcrumb: 'Plazas' },
+        loadChildren: () => import('./features/plazas/plazas.routes').then((m) => m.PLAZAS_ROUTES),
+      },
       {
         path: 'account',
         data: { breadcrumb: 'My account' },

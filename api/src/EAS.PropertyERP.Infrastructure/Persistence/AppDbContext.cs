@@ -1,5 +1,7 @@
 using EAS.PropertyERP.Core.Access;
 using EAS.PropertyERP.Core.Auditing;
+using EAS.PropertyERP.Core.Company;
+using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Properties;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Identity;
@@ -33,6 +35,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<TenantModule> TenantModules => Set<TenantModule>();
+    public DbSet<Branch> Branches => Set<Branch>();
+    public DbSet<UserBranch> UserBranches => Set<UserBranch>();
     public DbSet<UserPlazaAccess> UserPlazaAccess => Set<UserPlazaAccess>();
     public DbSet<Plaza> Plazas => Set<Plaza>();
     public DbSet<Unit> Units => Set<Unit>();

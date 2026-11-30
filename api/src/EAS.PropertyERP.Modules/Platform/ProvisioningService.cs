@@ -3,9 +3,12 @@ using System.Text.RegularExpressions;
 using EAS.PropertyERP.Core.Access;
 using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Common;
+using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Access;
+using EAS.PropertyERP.Infrastructure.Company;
 using EAS.PropertyERP.Infrastructure.Identity;
+using EAS.PropertyERP.Infrastructure.Modules;
 using EAS.PropertyERP.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -14,17 +17,23 @@ using Microsoft.Extensions.DependencyInjection;
 namespace EAS.PropertyERP.Modules.Platform;
 
 /// <summary>
-/// M01 §5 — creates a tenant in ONE database transaction: tenant + system roles + owner (new or existing user)
-/// + owner membership/role + invite + platform audit. The invite email is queued only after commit, so a
+/// M01 §5 — creates a tenant in ONE database transaction: tenant + system roles + head office + modules
+/// (ACCOUNTS unless others are chosen) + owner (new or existing user) + owner membership/role + invite + platform audit. The invite email is queued only after commit, so a
 /// failed provisioning never emails a dead link; an email failure never undoes the tenant (resend-invite).
 /// </summary>
 public sealed partial class ProvisioningService(IServiceScopeFactory scopes, IHttpContextAccessor http, IClock clock)
 {
+    private static readonly string[] DefaultModules = [ErpModules.Accounts];
+
     public async Task<Guid> CreateTenantAsync(CreateTenantCommand command, Guid platformUserId, CancellationToken ct = default)
     {
         var code = command.Code.Trim().ToLowerInvariant();
         if (!CodePattern().IsMatch(code))
             throw ProblemException.BadRequest(PlatformErrors.TenantCodeInvalid, "Code must be 3–64 lowercase letters, digits or single hyphens.");
+
+        var modules = command.Modules ?? DefaultModules;
+        if (modules.SelectMany(m => ErpModules.Find(m) is null ? [m] : ErpModules.WithDependencies(m)).FirstOrDefault(m => ErpModules.Find(m) is not { IsAvailable: true }) is { } bad)
+            throw ProblemException.BadRequest(PlatformErrors.ModuleNotAvailable, $"The module {bad} cannot be switched on.");
 
         var tenantId = Uuid.New();
         await using var scope = scopes.CreateAsyncScope();
@@ -54,11 +63,14 @@ public sealed partial class ProvisioningService(IServiceScopeFactory scopes, IHt
             invite = await invites.CreateAsync(tenantId, command.OwnerEmail.Trim(), command.OwnerFullName, platformUserId,
                 asOwner: true, sendEmail: false, ct: ct);
             db.UserRoles.Add(new UserRole { UserId = invite.UserId, RoleId = roles[SystemRoles.Owner].Id });
+            var headOffice = await BranchSeeder.EnsureHeadOfficeAsync(db, platformUserId, now, ct);
+            await BranchSeeder.EnsureAssignedAsync(db, invite.UserId, headOffice, ct);
+            await scope.ServiceProvider.GetRequiredService<ModuleActivator>().EnableAsync(tenantId, modules, platformUserId, ct);
             db.PlatformAuditLogs.Add(new PlatformAuditLog
             {
                 Id = Uuid.New(), TenantId = tenantId, UserId = platformUserId, Action = AuditActions.TenantCreated,
                 EntityType = "Tenant", EntityId = tenantId, At = now,
-                ChangesJson = JsonSerializer.Serialize(new { command.OrganizationId, command.Name, code, ownerEmail = command.OwnerEmail, command.Limits }),
+                ChangesJson = JsonSerializer.Serialize(new { command.OrganizationId, command.Name, code, ownerEmail = command.OwnerEmail, command.Limits, modules }),
                 Ip = http.HttpContext?.Connection.RemoteIpAddress?.ToString(),
             });
             await db.SaveChangesAsync(ct);

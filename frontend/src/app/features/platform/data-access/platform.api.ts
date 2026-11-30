@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Paged } from '../../settings/data-access/settings.models';
 import {
-  CreateTenant, OrganizationDetails, OrganizationRow, PlatformAuditRow, SaveOrganization, TenantDetails, TenantRow, UpdateTenant,
+  CreateTenant, ModuleSwitch, OrganizationDetails, OrganizationRow, PlatformAuditRow, SaveOrganization, TenantDetails, TenantRow, UpdateTenant,
 } from './platform.models';
 
 /** EAS super-admin endpoints. Only platform sessions can call them (tenant tokens get 403). */
@@ -47,6 +47,14 @@ export class PlatformApi {
 
   resetOwnerAccess(id: string): Observable<void> {
     return this.http.post<void>(`/api/platform/tenants/${id}/owner/reset-access`, {});
+  }
+
+  modules(tenantId: string): Observable<ModuleSwitch[]> {
+    return this.http.get<ModuleSwitch[]>(`/api/platform/tenants/${tenantId}/modules`);
+  }
+
+  setModule(tenantId: string, code: string, enabled: boolean): Observable<ModuleSwitch[]> {
+    return this.http.put<ModuleSwitch[]>(`/api/platform/tenants/${tenantId}/modules/${code}`, { enabled });
   }
 
   organizations(search = '', page = 1, pageSize = 500): Observable<Paged<OrganizationRow>> {

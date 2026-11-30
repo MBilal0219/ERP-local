@@ -11,6 +11,7 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 import { ResourceState } from '../../../../shared/util/resource-state';
 import { SuspendDialog } from '../../components/suspend-dialog/suspend-dialog';
 import { TenantFacts } from '../../components/tenant-facts/tenant-facts';
+import { TenantModules } from '../../components/tenant-modules/tenant-modules';
 import { PlatformApi } from '../../data-access/platform.api';
 import { TenantDetails } from '../../data-access/platform.models';
 import { liveRefresh } from '../../../../core/live/live-refresh';
@@ -20,7 +21,7 @@ import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 /** Tenant detail (counts only) + edit / delete / suspend / reactivate / owner invite / owner access reset (M01 §6). */
 @Component({
   selector: 'app-tenant-detail-page',
-  imports: [LivePulse, RouterLink, HlmButtonImports, HlmSkeletonImports, EmptyState, PageHeader, SuspendDialog, TenantFacts],
+  imports: [LivePulse, RouterLink, HlmButtonImports, HlmSkeletonImports, EmptyState, PageHeader, SuspendDialog, TenantFacts, TenantModules],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tenant-detail.html',
 })

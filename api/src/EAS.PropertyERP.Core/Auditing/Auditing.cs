@@ -29,6 +29,14 @@ public static class AuditActions
     public const string RoleUpdated = "role.updated";
     public const string RoleDeleted = "role.deleted";
 
+    // ERP module 02 — company setup
+    public const string BranchCreated = "branch.created";
+    public const string BranchUpdated = "branch.updated";
+    public const string BranchDeleted = "branch.deleted";
+    public const string UserBranchesChanged = "user.branches.changed";
+    public const string ModuleEnabled = "tenant.module.enabled";
+    public const string ModuleDisabled = "tenant.module.disabled";
+
     // M04 — plazas & units (tenant AuditLog)
     public const string PlazaCreated = "plaza.created";
     public const string PlazaUpdated = "plaza.updated";

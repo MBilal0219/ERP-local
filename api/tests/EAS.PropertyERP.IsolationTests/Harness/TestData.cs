@@ -39,6 +39,8 @@ public sealed class TestData(ApiFactory factory)
         };
         db.Tenants.Add(tenant);
         await db.SaveChangesAsync();
+        await using (var own = TestDatabase.CreateContext(tenant.Id))
+            await EAS.PropertyERP.Infrastructure.Company.BranchSeeder.EnsureHeadOfficeAsync(own, createdBy, DateTimeOffset.UtcNow, CancellationToken.None);
         return tenant;
     }
 
@@ -59,6 +61,9 @@ public sealed class TestData(ApiFactory factory)
             Id = Uuid.New(), TenantId = tenantId, UserId = userId, IsOwner = owner, IsActive = active, JoinedAt = DateTimeOffset.UtcNow,
         });
         await db.SaveChangesAsync();
+        await using var own = TestDatabase.CreateContext(tenantId);
+        var headOffice = await EAS.PropertyERP.Infrastructure.Company.BranchSeeder.EnsureHeadOfficeAsync(own, userId, DateTimeOffset.UtcNow, CancellationToken.None);
+        await EAS.PropertyERP.Infrastructure.Company.BranchSeeder.EnsureAssignedAsync(own, userId, headOffice, CancellationToken.None);
     }
 
     /// <summary>Two tenants, an owner each and one user in both (the M01 §9 setup).</summary>
@@ -89,6 +94,23 @@ public sealed class TestData(ApiFactory factory)
         await db.TenantMemberships.Where(m => m.TenantId == tenantId && m.UserId == userId)
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.IsActive, active));
         factory.Services.GetRequiredService<AuthStateCache>().InvalidateMembership(tenantId, userId);
+    }
+
+    /// <summary>Switches a module (and its dependencies) on through the real service, as the super admin does.</summary>
+    public async Task EnableModuleAsync(Guid tenantId, string code, bool enabled = true)
+    {
+        using var scope = factory.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<EAS.PropertyERP.Core.Tenancy.ITenantContextSetter>().SetPlatform(Guid.Empty);
+        await scope.ServiceProvider.GetRequiredService<EAS.PropertyERP.Modules.Company.ModuleSwitches.ModuleSwitchService>().SetAsync(tenantId, code, enabled);
+    }
+
+    public async Task<Guid> BranchAsync(Guid tenantId, string code)
+    {
+        await using var db = TestDatabase.CreateContext(tenantId);
+        var branch = new EAS.PropertyERP.Core.Company.Branch { Id = Uuid.New(), Code = code, Name = $"Branch {code}", CreatedAt = DateTimeOffset.UtcNow };
+        db.Branches.Add(branch);
+        await db.SaveChangesAsync();
+        return branch.Id;
     }
 
     /// <summary>Owner / Admin / Viewer of the tenant (created if missing, as provisioning does).</summary>

@@ -25,8 +25,11 @@
       <h2 hlmCardTitle>Access</h2>
       <p hlmCardDescription>What this person can do. You can change it later.</p>
     </div>
-    <div hlmCardContent>
+    <div hlmCardContent class="flex flex-col gap-6">
       <app-role-checklist [roles]="roles()" [selected]="selected()" (selectedChange)="selected.set($event)" />
+      @if (branches().length > 1) {
+        <app-branch-checklist [branches]="branches()" [selected]="branchIds()" (selectedChange)="branchIds.set($event)" />
+      }
     </div>
   </section>
 

@@ -1,6 +1,7 @@
 using EAS.PropertyERP.Core.Access;
 using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Common;
+using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Security;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
@@ -9,7 +10,8 @@ using Microsoft.EntityFrameworkCore;
 namespace EAS.PropertyERP.Modules.Access;
 
 /// <summary>Roles of the current tenant (M03 §6): system names locked, Owner not editable, assigned roles not deletable.</summary>
-public sealed class RoleService(AppDbContext db, ITenantContext tenant, IPermissionService permissions, IAuditLogger audit, IClock clock)
+public sealed class RoleService(
+    AppDbContext db, ITenantContext tenant, ITenantModules modules, IPermissionService permissions, IAuditLogger audit, IClock clock)
 {
     private static readonly string OwnerKey = SystemRoles.Normalize(SystemRoles.Owner);
     private Guid TenantId => tenant.TenantId ?? throw new TenantContextMissingException();
@@ -35,7 +37,7 @@ public sealed class RoleService(AppDbContext db, ITenantContext tenant, IPermiss
     {
         var name = command.Name.Trim();
         await EnsureNameFreeAsync(name, null, ct);
-        var codes = ValidCodes(command.Permissions);
+        var codes = await ValidCodesAsync(command.Permissions, [], ct);
 
         var role = new Role
         {
@@ -54,8 +56,8 @@ public sealed class RoleService(AppDbContext db, ITenantContext tenant, IPermiss
     {
         var role = await FindAsync(id, ct);
         var name = command.Name.Trim();
-        var codes = ValidCodes(command.Permissions);
         var beforeCodes = await CodesAsync(id, ct);
+        var codes = await ValidCodesAsync(command.Permissions, beforeCodes, ct);
         var before = new { role.Name, role.Description, permissions = beforeCodes };
 
         if (role.IsSystem && role.NormalizedName == OwnerKey)
@@ -92,10 +94,14 @@ public sealed class RoleService(AppDbContext db, ITenantContext tenant, IPermiss
         await audit.WriteAsync(new AuditEntry(AuditActions.RoleDeleted, TenantId, ActorId, "Role", id, new { role.Name, permissions = codes }), ct);
     }
 
-    public static IReadOnlyList<PermissionGroup> Catalog() =>
-        Permissions.All.GroupBy(p => p.Module)
+    /// <summary>Permissions a role of this tenant can hold: the core ones plus those of the modules that are on.</summary>
+    public async Task<IReadOnlyList<PermissionGroup>> CatalogAsync(CancellationToken ct = default)
+    {
+        var enabled = await modules.EnabledAsync(TenantId, ct);
+        return Permissions.All.Where(p => Permissions.IsAvailable(p.Code, enabled)).GroupBy(p => p.Module)
             .Select(g => new PermissionGroup(g.Key, g.Select(p => new PermissionItem(p.Code, p.Action, p.Description)).ToList()))
             .ToList();
+    }
 
     private async Task<Role> FindAsync(Guid id, CancellationToken ct) =>
         await db.Roles.FirstOrDefaultAsync(r => r.Id == id, ct) ?? throw ProblemException.NotFound(AccessErrors.RoleNotFound, "Role not found.");
@@ -110,11 +116,19 @@ public sealed class RoleService(AppDbContext db, ITenantContext tenant, IPermiss
             throw new ProblemException(409, AccessErrors.RoleNameTaken, "A role with this name already exists.");
     }
 
-    private static List<string> ValidCodes(IReadOnlyList<string> codes)
+    /// <summary>
+    /// Only permissions of enabled modules can be chosen. Ones the role already holds for a module that is off are kept
+    /// untouched (hidden in the editor), so switching the module back on restores the role.
+    /// </summary>
+    private async Task<List<string>> ValidCodesAsync(IReadOnlyList<string> codes, IReadOnlyList<string> current, CancellationToken ct)
     {
         var unknown = codes.Where(c => !Permissions.Exists(c)).ToList();
         if (unknown.Count > 0) throw ProblemException.BadRequest(AccessErrors.PermissionUnknown, $"Unknown permission: {unknown[0]}.");
-        return codes.Distinct().Order().ToList();
+        var enabled = await modules.EnabledAsync(TenantId, ct);
+        var off = codes.Except(current).FirstOrDefault(c => !Permissions.IsAvailable(c, enabled));
+        if (off is not null) throw ProblemException.BadRequest(AccessErrors.PermissionUnknown, $"This permission's module is not switched on: {off}.");
+        var kept = current.Where(c => Permissions.Exists(c) && !Permissions.IsAvailable(c, enabled));
+        return codes.Concat(kept).Distinct().Order().ToList();
     }
 
     private static RoleDetails Map(Role r, IReadOnlyList<string> codes, int users) =>
