@@ -27,6 +27,11 @@ export const TENANT_MENU: MenuGroup[] = [
     items: [{ label: 'Dashboard', icon: 'lucideLayoutDashboard', route: '/app', exact: true }],
   },
   {
+    // Visible only with the PROPERTY module on: its permissions do not exist otherwise.
+    label: 'Property',
+    items: [{ label: 'Plazas & shops', icon: 'lucideBuilding2', route: '/app/plazas', permission: Permissions.Plazas.View }],
+  },
+  {
     label: 'Administration',
     items: [
       {
@@ -35,6 +40,7 @@ export const TENANT_MENU: MenuGroup[] = [
         children: [
           { label: 'Users', icon: 'lucideUsers', route: '/app/settings/users', permission: Permissions.Users.View },
           { label: 'Roles', icon: 'lucideShieldCheck', route: '/app/settings/roles', permission: Permissions.Roles.View },
+          { label: 'Branches', icon: 'lucideStore', route: '/app/settings/branches', permission: Permissions.Branches.View },
           { label: 'Audit log', icon: 'lucideScrollText', route: '/app/settings/audit', permission: Permissions.Audit.View },
         ],
       },

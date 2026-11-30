@@ -21,6 +21,8 @@ export interface UserRow {
   isOwner: boolean;
   status: UserStatus;
   roles: RoleRef[];
+  /** Branch names, the default first. */
+  branches: string[];
   lastLoginAt: string | null;
   joinedAt: string;
 }
@@ -29,6 +31,8 @@ export interface InviteUser {
   email: string;
   fullName: string | null;
   roleIds: string[];
+  /** Empty = head office. */
+  branchIds: string[];
 }
 
 export interface Role {

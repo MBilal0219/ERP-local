@@ -10,10 +10,11 @@ public sealed record UserListItem(
     bool IsOwner,
     string Status,
     IReadOnlyList<RoleRef> Roles,
+    IReadOnlyList<string> Branches,
     DateTimeOffset? LastLoginAt,
     DateTimeOffset JoinedAt);
 
-public sealed record InviteUserCommand(string Email, string? FullName, IReadOnlyList<Guid> RoleIds);
+public sealed record InviteUserCommand(string Email, string? FullName, IReadOnlyList<Guid> RoleIds, IReadOnlyList<Guid>? BranchIds = null);
 
 public sealed record RoleDetails(
     Guid Id,

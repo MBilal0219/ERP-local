@@ -1,5 +1,6 @@
 using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Common;
+using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Core.Security;
 using EAS.PropertyERP.Infrastructure.Persistence;
@@ -18,6 +19,7 @@ public sealed class AuthService(
     AuthStateCache authCache,
     IAuditLogger audit,
     IPermissionService permissions,
+    ITenantModules modules,
     IClock clock)
 {
     public async Task<LoginResult> LoginAsync(string email, string password, RequestInfo request, CancellationToken ct = default)
@@ -97,19 +99,31 @@ public sealed class AuthService(
 
         var me = new MeUser(user.Id, user.FullName, user.Email!);
         if (session.TenantId is not { } tenantId)
-            return new MeResult(me, new MeSession("platform", null), [], [], false);
+            return new MeResult(me, new MeSession("platform", null), [], [], false, [], []);
 
         var memberships = await ActiveTenantsAsync(userId, ct);
         var current = memberships.FirstOrDefault(m => m.Id == tenantId);
         var isOwner = await db.TenantMemberships.AnyAsync(m => m.TenantId == tenantId && m.UserId == userId && m.IsOwner, ct);
         var tenantName = current?.Name ?? await db.Tenants.Where(t => t.Id == tenantId).Select(t => t.Name).FirstAsync(ct);
 
+        var granted = await permissions.GetAsync(tenantId, userId, ct);
+        var reachesAll = granted.Contains(Permissions.Branches.ViewAll);
+        var branches = await (
+                from b in db.Branches.AsNoTracking()
+                let link = db.UserBranches.FirstOrDefault(x => x.BranchId == b.Id && x.UserId == userId)
+                where b.IsActive && (reachesAll || link != null)
+                orderby b.IsHeadOffice descending, b.Name
+                select new MeBranch(b.Id, b.Code, b.Name, b.IsHeadOffice, link != null && link.IsDefault))
+            .ToListAsync(ct);
+
         return new MeResult(
             me,
             new MeSession("tenant", new MeTenant(tenantId, tenantName)),
             memberships.Select(m => new MeMembership(m.Id, m.Name)).ToList(),
-            (await permissions.GetAsync(tenantId, userId, ct)).Order().ToList(),
-            isOwner);
+            granted.Order().ToList(),
+            isOwner,
+            (await modules.EnabledAsync(tenantId, ct)).Order().ToList(),
+            branches);
     }
 
     /// <summary>Bump → all access tokens (tv claim) and sessions of the user are invalid.</summary>

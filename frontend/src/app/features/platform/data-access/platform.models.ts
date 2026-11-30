@@ -110,3 +110,15 @@ export interface PlatformAuditRow {
   ip: string | null;
   changesJson: string | null;
 }
+
+/** One switchable ERP module of a tenant (ERP module 02). */
+export interface ModuleSwitch {
+  code: string;
+  name: string;
+  description: string;
+  dependsOn: string[];
+  requiredBy: string[];
+  isAvailable: boolean;
+  isEnabled: boolean;
+  changedAt: string | null;
+}

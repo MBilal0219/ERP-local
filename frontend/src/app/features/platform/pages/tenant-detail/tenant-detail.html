@@ -22,6 +22,8 @@
 
   <app-tenant-facts [tenant]="t" />
 
+  <app-tenant-modules [tenantId]="t.id" />
+
   <app-suspend-dialog
     [open]="suspendOpen()"
     [tenantName]="t.name"

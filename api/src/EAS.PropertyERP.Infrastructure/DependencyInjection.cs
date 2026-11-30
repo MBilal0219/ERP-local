@@ -3,11 +3,13 @@ using EAS.PropertyERP.Core.Security;
 using EAS.PropertyERP.Infrastructure.Access;
 using EAS.PropertyERP.Core.Common;
 using EAS.PropertyERP.Core.Live;
+using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Auditing;
 using EAS.PropertyERP.Infrastructure.Email;
 using EAS.PropertyERP.Infrastructure.Identity;
 using EAS.PropertyERP.Infrastructure.Jobs;
+using EAS.PropertyERP.Infrastructure.Modules;
 using EAS.PropertyERP.Infrastructure.Persistence;
 using EAS.PropertyERP.Infrastructure.Persistence.Interceptors;
 using EAS.PropertyERP.Infrastructure.Tenancy;
@@ -88,6 +90,10 @@ public static class DependencyInjection
         services.AddScoped<PasswordService>();
         services.AddScoped<InviteService>();
         services.AddScoped<IAuditLogger, AuditLogger>();
+
+        // ---- Modules per tenant (ERP module 02) ----
+        services.AddSingleton<ITenantModules, TenantModules>();
+        services.AddScoped<ModuleActivator>();
 
         // ---- Authorization (M03) ----
         services.AddSingleton<PermissionCache>();

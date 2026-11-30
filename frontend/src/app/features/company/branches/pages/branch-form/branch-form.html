@@ -1,0 +1,59 @@
+<app-page-header [title]="isNew() ? 'New branch' : 'Edit ' + (branch()?.name ?? 'branch')"
+  description="A place of business with its own records, users and profit." />
+
+<form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <app-form-error-alert [message]="error()" title="Could not save the branch" />
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Branch</h2>
+      <p hlmCardDescription>The short code is printed on vouchers and reports.</p>
+    </div>
+    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+      <div hlmField>
+        <label hlmFieldLabel for="branch-name">Branch name</label>
+        <input hlmInput id="branch-name" formControlName="name" autocomplete="off" />
+        <hlm-field-error validator="required">Enter the branch name.</hlm-field-error>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="branch-code">Short code</label>
+        <input hlmInput id="branch-code" class="bidi-ltr uppercase" formControlName="code" autocomplete="off" placeholder="LHR-1" />
+        <hlm-field-error validator="required">Enter a short code.</hlm-field-error>
+        <hlm-field-error validator="pattern">Up to 20 letters, digits or hyphens.</hlm-field-error>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="branch-city">City</label>
+        <input hlmInput id="branch-city" formControlName="city" autocomplete="off" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="branch-phone">Phone</label>
+        <input hlmInput id="branch-phone" class="bidi-ltr" formControlName="phone" autocomplete="off" />
+      </div>
+      <div hlmField class="md:col-span-2">
+        <label hlmFieldLabel for="branch-address">Address</label>
+        <input hlmInput id="branch-address" formControlName="address" autocomplete="off" />
+      </div>
+      @if (!isNew()) {
+        <div hlmField orientation="horizontal" class="md:col-span-2">
+          <hlm-checkbox inputId="branch-active" formControlName="isActive" />
+          <div hlmFieldContent>
+            <label hlmFieldLabel for="branch-active">Open</label>
+            <p hlmFieldDescription>
+              {{ branch()?.isHeadOffice ? 'The head office always stays open.' : 'A closed branch keeps its records but takes no new ones.' }}
+            </p>
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <button hlmBtn type="submit" [disabled]="pending()">
+      @if (pending()) {
+        <hlm-spinner />
+      }
+      {{ isNew() ? 'Create branch' : 'Save changes' }}
+    </button>
+    <button hlmBtn variant="outline" type="button" (click)="back()">Cancel</button>
+  </div>
+</form>

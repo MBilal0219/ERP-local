@@ -25,6 +25,7 @@ public sealed record MeUser(Guid Id, string FullName, string Email);
 public sealed record MeTenant(Guid Id, string Name);
 public sealed record MeSession(string Type, MeTenant? Tenant);
 public sealed record MeMembership(Guid TenantId, string Name);
+public sealed record MeBranch(Guid Id, string Code, string Name, bool IsHeadOffice, bool IsDefault);
 
 /// <summary>GET /api/auth/me (M02 §6.8). Permissions stay empty until M03.</summary>
 public sealed record MeResult(
@@ -32,7 +33,11 @@ public sealed record MeResult(
     MeSession Session,
     IReadOnlyList<MeMembership> Memberships,
     IReadOnlyList<string> Permissions,
-    bool IsOwner);
+    bool IsOwner,
+    /// <summary>Codes of the modules switched on for the organization.</summary>
+    IReadOnlyList<string> Modules,
+    /// <summary>Active branches this user may work in.</summary>
+    IReadOnlyList<MeBranch> Branches);
 
 public sealed record InviteInfo(string Email, string TenantName, bool ExistingUser);
 

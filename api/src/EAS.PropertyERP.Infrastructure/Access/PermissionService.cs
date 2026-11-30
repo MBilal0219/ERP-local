@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Security;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Identity;
@@ -42,9 +43,11 @@ public sealed class PermissionCache(IMemoryCache cache)
 
 /// <summary>
 /// M03 §5.1: Owner → every catalog permission (including codes added later); otherwise the union of the
-/// user's role permissions in the CURRENT tenant. Inactive membership → nothing.
+/// user's role permissions in the CURRENT tenant. Inactive membership → nothing. Permissions of a module that is
+/// off for the tenant are never granted, to anyone (ERP module 02 §2).
 /// </summary>
-public sealed class PermissionService(AppDbContext db, ITenantContext tenant, AuthStateCache authState, PermissionCache cache)
+public sealed class PermissionService(
+    AppDbContext db, ITenantContext tenant, AuthStateCache authState, ITenantModules modules, PermissionCache cache)
     : IPermissionService
 {
     private static readonly IReadOnlySet<string> None = new HashSet<string>();
@@ -55,10 +58,11 @@ public sealed class PermissionService(AppDbContext db, ITenantContext tenant, Au
             throw new InvalidOperationException("Permissions can only be resolved for the request's own tenant.");
         if (cache.TryGet(tenantId, userId, out var cached)) return cached!;
 
+        var enabled = await modules.EnabledAsync(tenantId, ct);
         var membership = await authState.GetMembershipAsync(tenantId, userId, ct);
         IReadOnlySet<string> result;
         if (membership is not { IsActive: true }) result = None;
-        else if (membership.IsOwner) result = Permissions.All.Select(p => p.Code).ToHashSet();
+        else if (membership.IsOwner) result = Permissions.All.Select(p => p.Code).Where(c => Permissions.IsAvailable(c, enabled)).ToHashSet();
         else
         {
             var codes = await (
@@ -68,7 +72,7 @@ public sealed class PermissionService(AppDbContext db, ITenantContext tenant, Au
                     select rp.PermissionCode)
                 .Distinct()
                 .ToListAsync(ct);
-            result = codes.Where(Permissions.Exists).ToHashSet();
+            result = codes.Where(c => Permissions.IsAvailable(c, enabled)).ToHashSet();
         }
 
         cache.Set(tenantId, userId, result);

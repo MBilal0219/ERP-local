@@ -33,8 +33,8 @@ public sealed class LoginAndTokenTests(ApiFactory factory)
         var me = await client.GetAsync("/api/auth/me");
         Assert.Equal(t.A.Id, me.Body.GetProperty("session").GetProperty("tenant").GetProperty("id").GetGuid());
         Assert.True(me.Body.GetProperty("isOwner").GetBoolean());
-        // Owner → implicit all permissions (M03): /me lists the whole catalog.
-        Assert.Equal(EAS.PropertyERP.Core.Security.Permissions.All.Count, me.Body.GetProperty("permissions").GetArrayLength());
+        // Owner → implicit all permissions (M03): /me lists the whole catalog of the enabled modules.
+        Assert.Equal(EAS.PropertyERP.Core.Security.Permissions.All.Count(p => p.ErpModule is null), me.Body.GetProperty("permissions").GetArrayLength());
     }
 
     [Fact(DisplayName = "Login: many memberships → tenant choice + pre-auth token, then select-tenant")]

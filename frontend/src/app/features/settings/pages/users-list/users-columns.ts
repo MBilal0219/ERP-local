@@ -25,6 +25,7 @@ export function userColumns(withActions: boolean): ColDef<UserRow>[] {
           ? [{ text: 'Owner', variant: 'info' }]
           : (data?.roles ?? []).map((r) => ({ text: r.name, variant: 'neutral' })),
     },
+    { headerName: 'Branches', colId: 'branches', minWidth: 140, valueGetter: ({ data }) => (data?.branches ?? []).join(', ') || '—' },
     { headerName: 'Status', colId: 'status', maxWidth: 160, cellRenderer: BadgeCell, valueGetter: ({ data }) => (data ? USER_STATUS[data.status] : null) },
     { headerName: 'Last login', colId: 'lastLoginAt', maxWidth: 190, cellClass: 'bidi-ltr', valueGetter: ({ data }) => formatAppDate(data?.lastLoginAt, true) },
   ];

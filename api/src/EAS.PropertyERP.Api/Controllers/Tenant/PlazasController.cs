@@ -1,4 +1,5 @@
 using EAS.PropertyERP.Api.Security;
+using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Properties;
 using EAS.PropertyERP.Core.Security;
 using EAS.PropertyERP.Modules.Properties;
@@ -51,6 +52,7 @@ public sealed class SaveUnitRequestValidator : AbstractValidator<SaveUnitRequest
 /// <summary>M04 — plazas and their shops / units of the current tenant.</summary>
 [ApiController]
 [Route("api")]
+[RequireModule(ErpModules.Property)]
 public sealed class PlazasController(PropertyService properties) : ControllerBase
 {
     [HttpGet("plazas")]

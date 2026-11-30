@@ -28,6 +28,10 @@
     </div>
   </section>
 
+  @if (canBranches()) {
+    <app-user-branches-card [userId]="u.id" />
+  }
+
   <div class="flex flex-wrap items-center gap-2">
     @if (!u.isOwner) {
       <button hlmBtn type="button" [disabled]="pending()" (click)="save()">

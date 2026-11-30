@@ -5,6 +5,7 @@ using EAS.PropertyERP.Core.Security;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Identity;
 using EAS.PropertyERP.Infrastructure.Persistence;
+using EAS.PropertyERP.Modules.Company.Branches;
 using Microsoft.EntityFrameworkCore;
 
 namespace EAS.PropertyERP.Modules.Access;
@@ -15,6 +16,7 @@ public sealed class UserManagementService(
     ITenantContext tenant,
     InviteService invites,
     UserRoleAssigner roles,
+    UserBranchService branches,
     SessionService sessions,
     AuthStateCache authState,
     IPermissionService permissions,
@@ -45,8 +47,9 @@ public sealed class UserManagementService(
             .ToListAsync(ct);
 
         var roleMap = await roles.RolesOfAsync(rows.Select(r => r.Id).ToList(), ct);
+        var branchMap = await BranchNamesAsync(rows.Select(r => r.Id).ToList(), ct);
         var items = rows.Select(r => new UserListItem(r.Id, r.FullName, r.Email!, r.IsOwner, UserStatus.Of(r.IsActive, r.DeactivatedAt),
-            roleMap.GetValueOrDefault(r.Id, []), r.LastLoginAt, r.JoinedAt)).ToList();
+            roleMap.GetValueOrDefault(r.Id, []), branchMap.GetValueOrDefault(r.Id, []), r.LastLoginAt, r.JoinedAt)).ToList();
         return new PagedResult<UserListItem>(items, total, page.Number, page.Size);
     }
 
@@ -55,8 +58,9 @@ public sealed class UserManagementService(
         var membership = await MembershipAsync(userId, ct);
         var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == userId, ct);
         var userRoles = (await roles.RolesOfAsync([userId], ct)).GetValueOrDefault(userId, []);
+        var branchNames = (await BranchNamesAsync([userId], ct)).GetValueOrDefault(userId, []);
         return new UserListItem(user.Id, user.FullName, user.Email!, membership.IsOwner,
-            UserStatus.Of(membership.IsActive, membership.DeactivatedAt), userRoles, user.LastLoginAt, membership.JoinedAt);
+            UserStatus.Of(membership.IsActive, membership.DeactivatedAt), userRoles, branchNames, user.LastLoginAt, membership.JoinedAt);
     }
 
     public async Task<Guid> InviteAsync(InviteUserCommand command, CancellationToken ct = default)
@@ -70,6 +74,7 @@ public sealed class UserManagementService(
 
         var created = await invites.CreateAsync(tenantId, email, command.FullName, ActorId, ct: ct);
         await roles.ReplaceAsync(created.UserId, roleIds, ct);
+        await branches.AssignNewMemberAsync(created.UserId, command.BranchIds, ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.UserInvited, tenantId, ActorId, "User", created.UserId,
             new { email, roles = await roles.NamesAsync(roleIds, ct) }), ct);
         return created.UserId;
@@ -124,6 +129,7 @@ public sealed class UserManagementService(
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             await db.UserRoles.Where(ur => ur.UserId == userId).ExecuteDeleteAsync(ct);
+            await db.UserBranches.Where(x => x.UserId == userId).ExecuteDeleteAsync(ct);
             await db.UserPlazaAccess.Where(a => a.UserId == userId).ExecuteDeleteAsync(ct);
             await db.UserInvites.Where(i => i.TenantId == TenantId && i.UserId == userId && i.AcceptedAt == null && i.RevokedAt == null)
                 .ExecuteUpdateAsync(s => s.SetProperty(i => i.RevokedAt, clock.UtcNow), ct);
@@ -164,6 +170,18 @@ public sealed class UserManagementService(
         var email = await db.Users.Where(u => u.Id == userId).Select(u => u.Email!).FirstAsync(ct);
         await invites.CreateAsync(TenantId, email, null, ActorId, ct: ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.UserInviteResent, TenantId, ActorId, "User", userId), ct);
+    }
+
+    private async Task<Dictionary<Guid, IReadOnlyList<string>>> BranchNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    {
+        var rows = await (
+                from ub in db.UserBranches
+                join b in db.Branches on new { ub.TenantId, ub.BranchId } equals new { b.TenantId, BranchId = b.Id }
+                where userIds.Contains(ub.UserId)
+                orderby ub.IsDefault descending, b.Name
+                select new { ub.UserId, b.Name })
+            .ToListAsync(ct);
+        return rows.GroupBy(r => r.UserId).ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(r => r.Name).ToList());
     }
 
     private async Task<TenantMembership> MembershipAsync(Guid userId, CancellationToken ct) =>

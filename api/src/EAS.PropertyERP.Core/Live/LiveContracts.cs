@@ -25,6 +25,7 @@ public static class LiveTopics
     public const string UsersChanged = "users.changed";
     public const string RolesChanged = "roles.changed";
     public const string PlazasChanged = "plazas.changed";
+    public const string BranchesChanged = "branches.changed";
     public const string AuditChanged = "audit.changed";
     /// <summary>A role's permissions or the tenant's roles changed: every member re-reads its own permissions.</summary>
     public const string PermissionsChanged = "permissions.changed";

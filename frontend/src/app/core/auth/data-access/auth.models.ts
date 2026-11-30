@@ -25,6 +25,18 @@ export interface MeResponse {
   memberships: { tenantId: string; name: string }[];
   permissions: string[];
   isOwner: boolean;
+  /** Codes of the modules switched on for the organization. */
+  modules: string[];
+  /** Active branches this user may work in. */
+  branches: MeBranch[];
+}
+
+export interface MeBranch {
+  id: string;
+  code: string;
+  name: string;
+  isHeadOffice: boolean;
+  isDefault: boolean;
 }
 
 export interface InviteInfo {

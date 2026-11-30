@@ -1,4 +1,5 @@
 using EAS.PropertyERP.Modules.Access;
+using EAS.PropertyERP.Modules.Company;
 using EAS.PropertyERP.Modules.Platform;
 using EAS.PropertyERP.Modules.Properties;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,6 +8,7 @@ namespace EAS.PropertyERP.Modules;
 
 public static class ModulesServiceCollection
 {
+    /// <summary>One line per module: every module registers its own services in its folder ({Name}Module.cs).</summary>
     public static IServiceCollection AddModules(this IServiceCollection services)
     {
         services.AddScoped<UserRoleAssigner>();
@@ -17,6 +19,7 @@ public static class ModulesServiceCollection
         services.AddScoped<TenantAdminService>();
         services.AddScoped<OrganizationService>();
         services.AddScoped<PropertyService>();
+        services.AddCompanyModule();
         return services;
     }
 }

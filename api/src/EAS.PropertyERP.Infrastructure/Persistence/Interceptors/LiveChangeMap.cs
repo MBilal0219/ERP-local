@@ -1,7 +1,9 @@
 using System.Text.RegularExpressions;
 using EAS.PropertyERP.Core.Access;
 using EAS.PropertyERP.Core.Auditing;
+using EAS.PropertyERP.Core.Company;
 using EAS.PropertyERP.Core.Live;
+using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Properties;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Identity;
@@ -53,6 +55,19 @@ public static partial class LiveChangeMap
                 break;
             case Unit u:
                 set.Tenant(u.TenantId, LiveTopics.PlazasChanged, u.PlazaId);
+                break;
+            case Branch b:
+                set.Tenant(b.TenantId, LiveTopics.BranchesChanged, b.Id);
+                set.Tenant(b.TenantId, LiveTopics.PermissionsChanged);   // every member re-reads the branches it may use
+                break;
+            case UserBranch ub:
+                set.Tenant(ub.TenantId, LiveTopics.UsersChanged, ub.UserId);
+                set.Tenant(ub.TenantId, LiveTopics.BranchesChanged, ub.BranchId);
+                set.User(ub.UserId, LiveTopics.MeChanged);
+                break;
+            case TenantModule tm:
+                set.Tenant(tm.TenantId, LiveTopics.PermissionsChanged);   // menu, guards and buttons follow the switch at once
+                set.Platform(LiveTopics.TenantsChanged, tm.TenantId);
                 break;
             case AuditLog a:
                 set.Tenant(a.TenantId, LiveTopics.AuditChanged, a.Id);

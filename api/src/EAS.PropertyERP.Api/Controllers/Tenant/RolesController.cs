@@ -39,10 +39,10 @@ public sealed class RolesController(RoleService roles, AuditQueryService audit) 
         return NoContent();
     }
 
-    /// <summary>Catalog grouped by module (for the role editor's permission matrix).</summary>
+    /// <summary>Catalog of the enabled modules, grouped by module (for the role editor's permission matrix).</summary>
     [HttpGet("permissions")]
     [HasPermission(Permissions.Roles.View)]
-    public IReadOnlyList<PermissionGroup> Catalog() => RoleService.Catalog();
+    public Task<IReadOnlyList<PermissionGroup>> Catalog(CancellationToken ct) => roles.CatalogAsync(ct);
 
     [HttpGet("audit")]
     [HasPermission(Permissions.Audit.View)]

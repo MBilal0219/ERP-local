@@ -8,6 +8,7 @@ import { ThemeToggle } from '../../theme/theme-toggle/theme-toggle';
 import { SidebarNav } from '../app-sidebar/sidebar-nav/sidebar-nav';
 import { SidebarOrg } from '../app-sidebar/sidebar-org/sidebar-org';
 import { SidebarUser } from '../app-sidebar/sidebar-user/sidebar-user';
+import { BranchSwitcher } from '../branch-switcher/branch-switcher';
 import { Breadcrumbs } from '../breadcrumbs/breadcrumbs';
 import { LiveStatus } from '../live-status/live-status';
 import { MenuGroup, MenuItem, TenantChoice } from '../menu.config';
@@ -21,7 +22,7 @@ import { MenuGroup, MenuItem, TenantChoice } from '../menu.config';
  */
 @Component({
   selector: 'app-shell',
-  imports: [NgIcon, HlmSeparatorImports, HlmSidebarImports, SidebarNav, SidebarOrg, SidebarUser, Breadcrumbs, LiveStatus, ThemeToggle],
+  imports: [NgIcon, HlmSeparatorImports, HlmSidebarImports, SidebarNav, SidebarOrg, SidebarUser, BranchSwitcher, Breadcrumbs, LiveStatus, ThemeToggle],
   providers: [provideIcons({ lucidePanelLeft })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',

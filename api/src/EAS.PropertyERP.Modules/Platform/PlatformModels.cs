@@ -4,7 +4,8 @@ namespace EAS.PropertyERP.Modules.Platform;
 
 public sealed record TenantLimits(int? MaxPlazas, int? MaxUnits, int? MaxUsers, DateOnly? SupportExpiresOn, string? PlanCode);
 
-public sealed record CreateTenantCommand(Guid OrganizationId, string Name, string Code, string OwnerEmail, string? OwnerFullName, TenantLimits Limits);
+public sealed record CreateTenantCommand(Guid OrganizationId, string Name, string Code, string OwnerEmail, string? OwnerFullName, TenantLimits Limits,
+    IReadOnlyList<string>? Modules = null);
 
 public sealed record UpdateTenantCommand(Guid OrganizationId, string Name, TenantLimits Limits);
 
@@ -112,5 +113,6 @@ public static class PlatformErrors
     public const string NotSuspended = "not_suspended";
     public const string OrganizationNotFound = "organization_not_found";
     public const string OrganizationNameTaken = "organization_name_taken";
+    public const string ModuleNotAvailable = "module_not_available";
     public const string OrganizationInUse = "organization_in_use";
 }

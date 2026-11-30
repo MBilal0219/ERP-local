@@ -3,7 +3,7 @@ using FluentValidation;
 
 namespace EAS.PropertyERP.Api.Controllers.Tenant;
 
-public sealed record InviteUserRequest(string Email, string? FullName, IReadOnlyList<Guid>? RoleIds);
+public sealed record InviteUserRequest(string Email, string? FullName, IReadOnlyList<Guid>? RoleIds, IReadOnlyList<Guid>? BranchIds = null);
 public sealed record UpdateUserRolesRequest(IReadOnlyList<Guid> RoleIds);
 public sealed record SaveRoleRequest(string Name, string? Description, IReadOnlyList<string>? Permissions);
 
@@ -14,6 +14,7 @@ public sealed class InviteUserRequestValidator : AbstractValidator<InviteUserReq
         RuleFor(x => x.Email).NotEmpty().WithMessage("Enter an email.").MaximumLength(256).EmailAddress().WithMessage("Enter a valid email.");
         RuleFor(x => x.FullName).MaximumLength(200);
         RuleFor(x => x.RoleIds).Must(r => r is null || r.Count <= 50);
+        RuleFor(x => x.BranchIds).Must(b => b is null || b.Count <= 200);
     }
 }
 

@@ -32,7 +32,7 @@ public sealed class UsersController(UserManagementService users) : ControllerBas
     [HasPermission(Permissions.Users.Manage)]
     public async Task<IActionResult> Invite(InviteUserRequest body, CancellationToken ct)
     {
-        var userId = await users.InviteAsync(new InviteUserCommand(body.Email, body.FullName, body.RoleIds ?? []), ct);
+        var userId = await users.InviteAsync(new InviteUserCommand(body.Email, body.FullName, body.RoleIds ?? [], body.BranchIds), ct);
         return StatusCode(201, new { userId });
     }
 
