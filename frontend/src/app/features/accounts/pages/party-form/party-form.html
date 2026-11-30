@@ -1,0 +1,139 @@
+<app-page-header [title]="isNew() ? 'New party' : (party()?.name ?? 'Party')"
+  [description]="isNew() ? 'Its ledger account is created automatically.' : (party() ? party()!.code + ' · ' + formatSide(party()!.balance) : null)">
+  @if (party(); as p) {
+    @if (canLedger()) {
+      <a hlmBtn variant="outline" [routerLink]="['/app/accounts/ledger', p.ledgerAccountId]">Ledger</a>
+      @if (p.advanceAccountId) {
+        <a hlmBtn variant="outline" [routerLink]="['/app/accounts/ledger', p.advanceAccountId]">Advances</a>
+      }
+    }
+  }
+</app-page-header>
+
+<form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <app-form-error-alert [message]="error()" title="Could not save the party" />
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Party</h2>
+      <p hlmCardDescription>One person has one account, whatever roles they play.</p>
+    </div>
+    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+      <div hlmField>
+        <label hlmFieldLabel for="party-name">Name</label>
+        <input hlmInput id="party-name" formControlName="name" autocomplete="off" />
+        <hlm-field-error validator="required">Enter the name.</hlm-field-error>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="party-name-ur">Name in Urdu <span class="text-muted-foreground font-normal">(optional)</span></label>
+        <input hlmInput id="party-name-ur" dir="rtl" lang="ur" formControlName="nameUr" autocomplete="off" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="party-type">Main type</label>
+        <hlm-native-select selectId="party-type" formControlName="type">
+          @for (t of types; track t.type) {
+            <option hlmNativeSelectOption [value]="t.type">{{ t.label }}</option>
+          }
+        </hlm-native-select>
+        <p hlmFieldDescription>{{ isNew() ? 'Decides where its account sits in the chart.' : 'Fixed after creation.' }}</p>
+      </div>
+      <div hlmField>
+        <span hlmFieldLabel>Also works as</span>
+        <div class="flex flex-wrap gap-x-4 gap-y-2">
+          @for (t of types; track t.type) {
+            @if (t.type !== mainType()) {
+              <label class="flex items-center gap-2 text-sm">
+                <hlm-checkbox [inputId]="'role-' + t.type" [checked]="roles().has(t.type)" [disabled]="form.disabled" (checkedChange)="toggleRole(t.type, $event)" />
+                {{ t.label }}
+              </label>
+            }
+          }
+        </div>
+      </div>
+      @if (branches().length > 1) {
+        <div hlmField>
+          <label hlmFieldLabel for="party-branch">Branch</label>
+          <hlm-native-select selectId="party-branch" formControlName="branchId">
+            <option hlmNativeSelectOption value="">All branches</option>
+            @for (b of branches(); track b.id) {
+              <option hlmNativeSelectOption [value]="b.id">{{ b.name }}</option>
+            }
+          </hlm-native-select>
+        </div>
+      }
+      @if (!isNew()) {
+        <div hlmField orientation="horizontal">
+          <hlm-checkbox inputId="party-active" formControlName="isActive" />
+          <div hlmFieldContent>
+            <label hlmFieldLabel for="party-active">Active</label>
+            <p hlmFieldDescription>An inactive party takes no new entries.</p>
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section hlmCard>
+    <div hlmCardHeader><h2 hlmCardTitle>Contact</h2></div>
+    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+      <div hlmField><label hlmFieldLabel for="party-contact">Contact person</label><input hlmInput id="party-contact" formControlName="contactPerson" autocomplete="off" /></div>
+      <div hlmField><label hlmFieldLabel for="party-phone">Phone</label><input hlmInput id="party-phone" class="bidi-ltr" formControlName="phone" autocomplete="off" /></div>
+      <div hlmField><label hlmFieldLabel for="party-whatsapp">WhatsApp</label><input hlmInput id="party-whatsapp" class="bidi-ltr" formControlName="whatsApp" autocomplete="off" /></div>
+      <div hlmField>
+        <label hlmFieldLabel for="party-email">Email</label>
+        <input hlmInput id="party-email" type="email" class="bidi-ltr" formControlName="email" autocomplete="off" />
+        <hlm-field-error validator="email">Enter a valid email address.</hlm-field-error>
+      </div>
+      <div hlmField><label hlmFieldLabel for="party-city">City</label><input hlmInput id="party-city" formControlName="city" autocomplete="off" /></div>
+      <div hlmField><label hlmFieldLabel for="party-address">Address</label><input hlmInput id="party-address" formControlName="address" autocomplete="off" /></div>
+    </div>
+  </section>
+
+  <section hlmCard>
+    <div hlmCardHeader><h2 hlmCardTitle>Credit and tax</h2></div>
+    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+      <div hlmField><label hlmFieldLabel for="party-limit">Credit limit (PKR)</label><input hlmInput id="party-limit" type="number" min="0" step="0.01" formControlName="creditLimit" placeholder="No limit" /></div>
+      <div hlmField><label hlmFieldLabel for="party-days">Credit days</label><input hlmInput id="party-days" type="number" min="0" formControlName="creditDays" /></div>
+      <div hlmField>
+        <label hlmFieldLabel for="party-cnic">CNIC</label>
+        <input hlmInput id="party-cnic" class="bidi-ltr" formControlName="cnic" placeholder="35202-1234567-1" autocomplete="off" />
+        <hlm-field-error validator="pattern">13 digits, e.g. 35202-1234567-1.</hlm-field-error>
+      </div>
+      <div hlmField><label hlmFieldLabel for="party-ntn">NTN</label><input hlmInput id="party-ntn" class="bidi-ltr" formControlName="ntn" autocomplete="off" /></div>
+      <div hlmField><label hlmFieldLabel for="party-strn">Sales tax no (STRN)</label><input hlmInput id="party-strn" class="bidi-ltr" formControlName="strn" autocomplete="off" /></div>
+      <div hlmField><label hlmFieldLabel for="party-notes">Notes</label><textarea hlmTextarea id="party-notes" rows="2" formControlName="notes"></textarea></div>
+    </div>
+  </section>
+
+  @if (isNew()) {
+    <section hlmCard>
+      <div hlmCardHeader>
+        <h2 hlmCardTitle>Opening balance</h2>
+        <p hlmCardDescription>What was owed before you started using the ERP.</p>
+      </div>
+      <div hlmCardContent class="grid gap-5 md:grid-cols-3">
+        <div hlmField><label hlmFieldLabel for="party-opening">Amount (PKR)</label><input hlmInput id="party-opening" type="number" min="0" step="0.01" formControlName="opening" /></div>
+        <div hlmField>
+          <label hlmFieldLabel for="party-opening-side">Who owes</label>
+          <hlm-native-select selectId="party-opening-side" formControlName="openingSide">
+            <option hlmNativeSelectOption value="Dr">They owe us</option>
+            <option hlmNativeSelectOption value="Cr">We owe them</option>
+          </hlm-native-select>
+        </div>
+        <div hlmField><label hlmFieldLabel for="party-opening-date">As on</label><input hlmInput id="party-opening-date" type="date" formControlName="openingDate" /></div>
+      </div>
+    </section>
+  }
+
+  <div class="flex flex-wrap items-center gap-2">
+    @if (canManage()) {
+      <button hlmBtn type="submit" [disabled]="pending()">
+        @if (pending()) {
+          <hlm-spinner />
+        }
+        {{ isNew() ? 'Create party' : 'Save changes' }}
+      </button>
+    }
+    <button hlmBtn variant="outline" type="button" (click)="back()">{{ canManage() ? 'Cancel' : 'Back' }}</button>
+  </div>
+</form>

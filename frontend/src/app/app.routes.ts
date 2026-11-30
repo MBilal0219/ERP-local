@@ -20,6 +20,11 @@ export const routes: Routes = [
         data: { breadcrumb: 'Dashboard' },
         loadComponent: () => import('./features/dashboard/pages/tenant-home/tenant-home').then((m) => m.TenantHomePage),
       },
+      {
+        path: 'accounts',
+        data: { breadcrumb: 'Accounts' },
+        loadChildren: () => import('./features/accounts/accounts.routes').then((m) => m.ACCOUNTS_ROUTES),
+      },
       // Reachable only with the PROPERTY module on (its permissions do not exist otherwise).
       {
         path: 'plazas',

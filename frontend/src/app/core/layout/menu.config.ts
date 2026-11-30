@@ -27,6 +27,33 @@ export const TENANT_MENU: MenuGroup[] = [
     items: [{ label: 'Dashboard', icon: 'lucideLayoutDashboard', route: '/app', exact: true }],
   },
   {
+    // Visible only with the ACCOUNTS module on: its permissions do not exist otherwise.
+    label: 'Accounts',
+    items: [
+      { label: 'Chart of accounts', icon: 'lucideListTree', route: '/app/accounts/chart', permission: Permissions.Accounts.View },
+      { label: 'Parties', icon: 'lucideContact', route: '/app/accounts/parties', permission: Permissions.Parties.View },
+      { label: 'Vouchers', icon: 'lucideReceiptText', route: '/app/accounts/vouchers', permission: Permissions.Vouchers.View },
+      {
+        label: 'Reports',
+        icon: 'lucideChartLine',
+        children: [
+          { label: 'Ledger', icon: 'lucideScrollText', route: '/app/accounts/ledger', permission: Permissions.AccountReports.View },
+          { label: 'Trial balance', icon: 'lucideScrollText', route: '/app/accounts/reports/trial-balance', permission: Permissions.AccountReports.View },
+          { label: 'Profit and loss', icon: 'lucideScrollText', route: '/app/accounts/reports/profit-and-loss', permission: Permissions.AccountReports.View },
+          { label: 'Balance sheet', icon: 'lucideScrollText', route: '/app/accounts/reports/balance-sheet', permission: Permissions.AccountReports.View },
+        ],
+      },
+      {
+        label: 'Accounts setup',
+        icon: 'lucideSlidersHorizontal',
+        children: [
+          { label: 'Financial years', icon: 'lucideCalendar', route: '/app/accounts/fiscal-years', permission: Permissions.Accounts.View },
+          { label: 'Account mappings', icon: 'lucideWaypoints', route: '/app/accounts/mappings', permission: Permissions.Accounts.View },
+        ],
+      },
+    ],
+  },
+  {
     // Visible only with the PROPERTY module on: its permissions do not exist otherwise.
     label: 'Property',
     items: [{ label: 'Plazas & shops', icon: 'lucideBuilding2', route: '/app/plazas', permission: Permissions.Plazas.View }],

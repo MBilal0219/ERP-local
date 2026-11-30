@@ -1,0 +1,158 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
+import { firstValueFrom } from 'rxjs';
+import { toast } from '@spartan-ng/brain/sonner';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmCardImports } from '@spartan-ng/helm/card';
+import { HlmFieldImports } from '@spartan-ng/helm/field';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
+import { BranchStore } from '../../../../core/company/branch.store';
+import { problemMessage } from '../../../../core/http/problem';
+import { liveRefresh } from '../../../../core/live/live-refresh';
+import { LiveTopics } from '../../../../core/live/live.models';
+import { EmptyState } from '../../../../shared/components/empty-state/empty-state';
+import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
+import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
+import { AccountSelect } from '../../components/account-select/account-select';
+import { AccountsApi } from '../../data-access/accounts.api';
+import { AccountOption } from '../../data-access/accounts.models';
+import { today, VOUCHER_KINDS } from '../../util/accounts.util';
+import { buildLines, DraftLine, newLine, sumLines } from './voucher-lines';
+
+/** /app/accounts/vouchers/new/:kind — one form for receipts, payments, transfers, journals and opening balances. */
+@Component({
+  selector: 'app-voucher-form-page',
+  imports: [
+    ReactiveFormsModule, NgIcon, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSpinnerImports,
+    AccountSelect, EmptyState, FormErrorAlert, MoneyPipe, PageHeader,
+  ],
+  providers: [provideIcons({ lucidePlus, lucideTrash2 })],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './voucher-form.html',
+})
+export class VoucherFormPage {
+  private readonly api = inject(AccountsApi);
+  private readonly router = inject(Router);
+  private readonly branchStore = inject(BranchStore);
+
+  readonly kindSlug = input.required<string>({ alias: 'kind' });
+
+  protected readonly kind = computed(() => VOUCHER_KINDS.find((k) => k.slug === this.kindSlug()) ?? null);
+  protected readonly branches = this.branchStore.branches;
+  private readonly options = signal<AccountOption[]>([]);
+  protected readonly loaded = signal(false);
+  protected readonly money = signal<string | null>(null);
+  protected readonly lines = signal<DraftLine[]>([newLine()]);
+  protected readonly submitted = signal(false);
+  protected readonly pending = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly abs = Math.abs;
+
+  protected readonly minLines = computed(() => (this.kind()?.form === 'journal' && this.kind()?.type !== 'OPN' ? 2 : 1));
+  protected readonly moneyOptions = computed(() => {
+    const k = this.kind();
+    return this.options().filter((o) => (k?.form === 'transfer' ? o.type === 'Cash' || o.type === 'Bank' : o.type === k?.money));
+  });
+  protected readonly lineOptions = computed(() => {
+    const k = this.kind();
+    const other = this.options().filter((o) => o.id !== this.money());
+    return k?.form === 'transfer' ? other.filter((o) => o.type === 'Cash' || o.type === 'Bank') : k?.form === 'journal' ? this.options() : other;
+  });
+  protected readonly moneyMissing = computed(() => this.submitted() && this.kind()?.form !== 'journal' && !this.money());
+  protected readonly totals = computed(() => sumLines(this.lines()));
+  protected readonly difference = computed(() => Math.round((this.totals().debit - this.totals().credit) * 100) / 100);
+
+  protected readonly form = new FormGroup({
+    date: new FormControl(today(), { nonNullable: true, validators: [Validators.required] }),
+    branchId: new FormControl('', { nonNullable: true }),
+    reference: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(100)] }),
+    narration: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(500)] }),
+  });
+
+  constructor() {
+    effect(() => {
+      this.kind();
+      untracked(() => this.reset());
+    });
+    effect(() => {
+      const branch = this.branchStore.forNewRecords();
+      if (branch) this.form.controls.branchId.setValue(branch.id);
+    });
+    liveRefresh([LiveTopics.accounts, LiveTopics.parties], () => this.loadOptions());
+    void this.loadOptions();
+  }
+
+  protected patch(key: number, change: Partial<DraftLine>): void {
+    this.lines.update((list) => list.map((l) => (l.key === key ? { ...l, ...change } : l)));
+  }
+
+  protected num(event: Event): number | null {
+    const value = (event.target as HTMLInputElement).valueAsNumber;
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  }
+
+  protected add(): void {
+    this.lines.update((list) => [...list, newLine()]);
+  }
+
+  protected remove(key: number): void {
+    this.lines.update((list) => list.filter((l) => l.key !== key));
+  }
+
+  protected async save(): Promise<void> {
+    const k = this.kind();
+    if (!k || this.pending()) return;
+    this.submitted.set(true);
+    this.error.set(null);
+    const result = buildLines(k, this.money(), this.lines());
+    if (this.form.invalid) return this.form.markAllAsTouched();
+    if ('problem' in result) return this.error.set(result.problem);
+    const v = this.form.getRawValue();
+    this.pending.set(true);
+    try {
+      const saved = await firstValueFrom(this.api.postVoucher({
+        voucherType: k.type, branchId: v.branchId || null, date: v.date, narration: v.narration.trim() || null, reference: v.reference.trim() || null,
+        lines: result.lines,
+      }));
+      toast.success(`${saved.voucherNo} posted`);
+      await this.router.navigate(['/app/accounts/vouchers', saved.id]);
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    } finally {
+      this.pending.set(false);
+    }
+  }
+
+  protected cancel(): void {
+    void this.router.navigate(['/app/accounts/vouchers']);
+  }
+
+  private reset(): void {
+    this.lines.set(Array.from({ length: this.minLines() }, newLine));
+    this.money.set(null);
+    this.submitted.set(false);
+    this.error.set(null);
+    this.pickOnlyMoney();
+  }
+
+  private async loadOptions(): Promise<void> {
+    try {
+      this.options.set(await firstValueFrom(this.api.options()));
+      this.loaded.set(true);
+      this.pickOnlyMoney();
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    }
+  }
+
+  /** A single cash box (or bank) needs no choice. */
+  private pickOnlyMoney(): void {
+    if (!this.money() && this.kind()?.form === 'simple' && this.moneyOptions().length === 1) this.money.set(this.moneyOptions()[0].id);
+  }
+}

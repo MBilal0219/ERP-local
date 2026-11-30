@@ -1,0 +1,94 @@
+<app-page-header title="Chart of accounts" description="Every rupee goes into one account; groups add them up. Balances are for the branches you see.">
+  <app-live-pulse [at]="updatedAt()" />
+  <ng-container *hasPermission="Permissions.Accounts.Manage">
+    <a hlmBtn variant="outline" routerLink="/app/accounts/chart/new" [queryParams]="{ kind: 'group' }">New group</a>
+    <a hlmBtn routerLink="/app/accounts/chart/new">New account</a>
+  </ng-container>
+</app-page-header>
+
+<div class="flex flex-wrap items-center gap-2">
+  <input hlmInput type="search" class="w-full sm:w-72" placeholder="Search code or name…" aria-label="Search accounts" [value]="search()"
+    (input)="search.set($any($event.target).value)" />
+  <button hlmBtn variant="outline" size="sm" type="button" (click)="expandAll()">Expand all</button>
+  <button hlmBtn variant="outline" size="sm" type="button" (click)="collapseAll()">Collapse</button>
+  <label class="ms-auto flex items-center gap-2 text-sm">
+    <hlm-checkbox inputId="show-inactive" [checked]="showInactive()" (checkedChange)="showInactive.set($event)" />
+    Show inactive
+  </label>
+</div>
+
+@if (chart.error(); as message) {
+  <app-empty-state icon="lucideCircleAlert" title="Could not load the chart" [description]="message">
+    <button hlmBtn variant="outline" type="button" (click)="reload()">Try again</button>
+  </app-empty-state>
+} @else if (chart.data()) {
+  <section hlmCard class="py-0">
+    <div hlmTableContainer>
+      <table hlmTable>
+        <thead hlmTHead>
+          <tr hlmTr>
+            <th hlmTh>Account</th>
+            <th hlmTh class="hidden md:table-cell">Code</th>
+            <th hlmTh class="hidden lg:table-cell">Type</th>
+            <th hlmTh class="text-end">Balance</th>
+            <th hlmTh class="w-12"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody hlmTBody>
+          @for (row of rows(); track row.node.id) {
+            <tr hlmTr [class.opacity-60]="!row.node.isActive">
+              <td hlmTd [style.padding-inline-start.rem]="0.5 + (row.node.level - 1) * 1.25">
+                <div class="flex items-center gap-1.5">
+                  @if (row.hasChildren) {
+                    <button hlmBtn variant="ghost" size="icon-sm" type="button" [attr.aria-expanded]="row.expanded"
+                      [attr.aria-label]="(row.expanded ? 'Collapse ' : 'Expand ') + row.node.name" (click)="toggle(row.node.id)">
+                      <ng-icon name="lucideChevronRight" class="transition-transform rtl:rotate-180" [class.rotate-90]="row.expanded" />
+                    </button>
+                  } @else {
+                    <span class="size-7 shrink-0"></span>
+                  }
+                  <ng-icon [name]="row.node.isPostable ? 'lucideFileText' : 'lucideFolder'" class="text-muted-foreground shrink-0" />
+                  <span class="min-w-0" [class.font-medium]="!row.node.isPostable">
+                    {{ row.node.name }}
+                    @if (row.node.nameUr) {
+                      <span class="text-muted-foreground text-xs" lang="ur" dir="rtl">{{ row.node.nameUr }}</span>
+                    }
+                  </span>
+                  @if (row.node.isFrozen) {
+                    <app-status-badge variant="warning" text="Frozen" />
+                  }
+                  @if (!row.node.isActive) {
+                    <app-status-badge variant="neutral" text="Inactive" />
+                  }
+                </div>
+              </td>
+              <td hlmTd class="text-muted-foreground hidden tabular-nums md:table-cell">{{ row.node.code }}</td>
+              <td hlmTd class="text-muted-foreground hidden lg:table-cell">{{ typeLabel(row.node.type === 'General' ? row.node.nature : row.node.type) }}</td>
+              <td hlmTd class="text-end whitespace-nowrap tabular-nums" [class.font-medium]="!row.node.isPostable">{{ formatSide(row.node.balance) }}</td>
+              <td hlmTd>
+                @if (actionsFor(row.node); as actions) {
+                  @if (actions.length) {
+                    <button hlmBtn variant="ghost" size="icon-sm" type="button" [hlmDropdownMenuTrigger]="menu" align="end" [attr.aria-label]="'Actions for ' + row.node.name">
+                      <ng-icon name="lucideEllipsis" />
+                    </button>
+                    <ng-template #menu>
+                      <hlm-dropdown-menu class="w-48">
+                        @for (a of actions; track a.label) {
+                          <button hlmDropdownMenuItem [variant]="a.destructive ? 'destructive' : 'default'" (triggered)="a.run()">{{ a.label }}</button>
+                        }
+                      </hlm-dropdown-menu>
+                    </ng-template>
+                  }
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr hlmTr><td hlmTd colspan="5" class="text-muted-foreground py-8 text-center">No account matches.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+} @else {
+  <div hlmSkeleton class="h-96 w-full" aria-busy="true"></div>
+}
