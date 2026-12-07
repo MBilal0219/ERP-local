@@ -31,6 +31,8 @@ export const TENANT_MENU: MenuGroup[] = [
     label: 'Accounts',
     items: [
       { label: 'Chart of accounts', icon: 'lucideListTree', route: '/app/accounts/chart', permission: Permissions.Accounts.View },
+      { label: 'Account heads', icon: 'lucideFolderTree', route: '/app/accounts/heads', permission: Permissions.Accounts.View },
+      { label: 'Sub accounts', icon: 'lucideFileText', route: '/app/accounts/sub-accounts', permission: Permissions.Accounts.View },
       { label: 'Parties', icon: 'lucideContact', route: '/app/accounts/parties', permission: Permissions.Parties.View },
       { label: 'Vouchers', icon: 'lucideReceiptText', route: '/app/accounts/vouchers', permission: Permissions.Vouchers.View },
       {

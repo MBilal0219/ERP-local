@@ -8,7 +8,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace EAS.PropertyERP.Api.Modules.Accounts.Chart;
 
-public sealed record CreateAccountRequest(Guid ParentId, string Name, string? NameUr, string? Description, bool IsPostable, AccountType? Type = null);
+public sealed record CreateAccountRequest(
+    Guid ParentId, string Name, string? NameUr, string? Description, bool IsPostable, AccountType? Type = null,
+    decimal OpeningBalance = 0, DateOnly? OpeningDate = null, Guid? BranchId = null);
 public sealed record UpdateAccountRequest(string Name, string? NameUr, string? Description, bool IsActive, bool IsFrozen, AccountType? Type = null);
 public sealed record MoveAccountRequest(Guid ParentId);
 
@@ -21,6 +23,7 @@ public sealed class CreateAccountRequestValidator : AbstractValidator<CreateAcco
         RuleFor(x => x.NameUr).MaximumLength(150);
         RuleFor(x => x.Description).MaximumLength(500);
         RuleFor(x => x.Type).IsInEnum().When(x => x.Type.HasValue).WithMessage("Choose a kind.");
+        RuleFor(x => x.OpeningBalance).InclusiveBetween(-9_999_999_999_999m, 9_999_999_999_999m);
     }
 }
 
@@ -62,7 +65,8 @@ public sealed class ChartController(ChartService chart) : ControllerBase
     [HttpPost]
     [HasPermission(Permissions.Accounts.Manage)]
     public async Task<IActionResult> Create(CreateAccountRequest body, CancellationToken ct) =>
-        StatusCode(201, await chart.GetAsync(await chart.CreateAsync(new CreateAccountCommand(body.ParentId, body.Name, body.NameUr, body.Description, body.IsPostable, body.Type), ct), ct));
+        StatusCode(201, await chart.GetAsync(await chart.CreateAsync(new CreateAccountCommand(body.ParentId, body.Name, body.NameUr, body.Description, body.IsPostable, body.Type,
+            body.OpeningBalance, body.OpeningDate, body.BranchId), ct), ct));
 
     [HttpPut("{id:guid}")]
     [HasPermission(Permissions.Accounts.Manage)]

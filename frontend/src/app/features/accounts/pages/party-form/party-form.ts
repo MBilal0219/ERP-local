@@ -42,6 +42,8 @@ export class PartyFormPage {
 
   readonly id = input<string | undefined>(undefined);
   readonly type = input<string | undefined>(undefined);
+  /** ?head= from the sub accounts screen: the head to file a new party under. */
+  readonly head = input<string | undefined>(undefined);
 
   protected readonly types = PARTY_TYPES;
   protected readonly formatSide = formatSide;
@@ -156,7 +158,8 @@ export class PartyFormPage {
       if (this.form.controls.type.getRawValue() !== type) return;
       this.heads.set(heads);
       // A new party starts under the default head; an existing one keeps its own.
-      if (this.isNew()) this.form.controls.headId.setValue(heads.find((h) => h.isDefault)?.id ?? heads[0]?.id ?? '');
+      const wanted = heads.find((h) => h.id === this.head());
+      if (this.isNew()) this.form.controls.headId.setValue(wanted?.id ?? heads.find((h) => h.isDefault)?.id ?? heads[0]?.id ?? '');
     } catch (error) {
       this.error.set(problemMessage(error));
     }

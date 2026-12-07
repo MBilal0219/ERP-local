@@ -106,6 +106,6 @@ public sealed class VoucherService(AppDbContext db, IBranchScope branches, IPost
         if (problem is not null) throw ProblemException.BadRequest(AccountsErrors.VoucherInvalid, problem);
     }
 
-    private static bool IsUserReversible(string? sourceType) => sourceType is null or VoucherSources.PartyOpening;
+    private static bool IsUserReversible(string? sourceType) => sourceType is null or VoucherSources.PartyOpening or VoucherSources.AccountOpening;
     private static ProblemException NotFound() => ProblemException.NotFound(AccountsErrors.VoucherNotFound, "Voucher not found.");
 }

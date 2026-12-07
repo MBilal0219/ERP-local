@@ -52,6 +52,13 @@ A head is a group with a **kind** (customers, vendors, banks, cash, inventory…
   where they keep their kind.
 - Account mappings: a "new … go under" key accepts only a head of that kind.
 - API: `GET /api/accounts/parties/heads?type=Customer`, `headId` on create/update party, `type` on create/update group.
+- Screens (eas-accounts' flow in this app's look): **Account heads** (`/app/accounts/heads`: every group that can
+  hold accounts, kind, account count, balance; head form with Save/Cancel on top, Enter moves on, Enter on the last
+  field saves) and **Sub accounts** (`/app/accounts/sub-accounts?head=`: pick a head, see its accounts and balances,
+  open a statement; "New sub account" with opening balance Dr/Cr and Save and new). A party head (customers,
+  vendors…) sends the user to the party form with that head chosen.
+- A plain account can be created with an opening balance (`openingBalance`, `openingDate`, `branchId` on
+  create), posted against Opening balances with source `ACCOUNT_OPENING` (reversible like a party opening).
 
 ## Tables
 

@@ -1,0 +1,109 @@
+<form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="save(false)" novalidate>
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="flex min-w-0 flex-col gap-1">
+      <span class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">Accounts master</span>
+      <h1 class="truncate text-xl font-semibold">New sub account</h1>
+      <p class="text-muted-foreground text-sm">
+        Banks, cash boxes, expenses, income and other accounts. Customers and vendors open the party form.
+        @if (added()) {
+          <span class="text-foreground font-medium">· {{ added() }} added</span>
+        }
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button hlmBtn variant="outline" type="button" (click)="back()">Cancel</button>
+      <button hlmBtn variant="outline" type="button" [disabled]="pending() !== null" (click)="save(true)">
+        @if (pending() === 'new') {
+          <hlm-spinner />
+        }
+        Save and new
+      </button>
+      <button hlmBtn type="submit" [disabled]="pending() !== null">
+        @if (pending() === 'save') {
+          <hlm-spinner />
+        }
+        Save
+      </button>
+    </div>
+  </div>
+
+  <app-form-error-alert [message]="error()" title="Could not save" />
+
+  @if (nodes()) {
+    <section hlmCard>
+      <div hlmCardHeader class="flex flex-row items-center justify-between gap-2">
+        <h2 hlmCardTitle>Account information</h2>
+        <app-status-badge variant="info" text="New" />
+      </div>
+      <div hlmCardContent class="grid gap-5 md:grid-cols-4">
+        <div hlmField class="md:col-span-3" [attr.data-invalid]="headMissing() || null">
+          <label hlmFieldLabel for="sub-head">Head</label>
+          <app-entity-select inputId="sub-head" noun="head" placeholder="Select a head" searchPlaceholder="Search heads…"
+            [options]="heads()" [(value)]="headId" [invalid]="headMissing()" (touched)="headTouched.set(true)" />
+          @if (headMissing()) {
+            <hlm-field-error forceShow>Choose the head it goes under.</hlm-field-error>
+          } @else if (headNode(); as h) {
+            <p hlmFieldDescription>Kind: {{ h.type === 'General' ? 'General' : typeLabel(h.type) }} · code {{ h.code }}</p>
+          }
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="sub-code">Code</label>
+          <input hlmInput id="sub-code" placeholder="Automatic" disabled />
+        </div>
+
+        <div hlmField class="md:col-span-2">
+          <label hlmFieldLabel for="sub-title">Account title</label>
+          <input #titleInput hlmInput id="sub-title" formControlName="name" autocomplete="off" placeholder="e.g. Meezan Bank current a/c"
+            (keydown.enter)="next($event, 'urdu')" />
+          <hlm-field-error validator="required">Enter the account title.</hlm-field-error>
+        </div>
+        <div hlmField class="md:col-span-2">
+          <label hlmFieldLabel for="sub-title-ur">Title in Urdu <span class="text-muted-foreground font-normal">(optional)</span></label>
+          <input #urduInput hlmInput id="sub-title-ur" dir="rtl" lang="ur" formControlName="nameUr" autocomplete="off" (keydown.enter)="next($event, 'amount')" />
+        </div>
+        <div hlmField class="md:col-span-4">
+          <label hlmFieldLabel for="sub-notes">Notes <span class="text-muted-foreground font-normal">(optional)</span></label>
+          <input hlmInput id="sub-notes" formControlName="description" autocomplete="off" />
+        </div>
+      </div>
+    </section>
+
+    <section hlmCard>
+      <div hlmCardHeader>
+        <h2 hlmCardTitle>Opening balance</h2>
+        <p hlmCardDescription>What the account held on the day you start. Leave empty for none; it is posted against Opening balances.</p>
+      </div>
+      <div hlmCardContent class="grid gap-5 md:grid-cols-4">
+        <div hlmField>
+          <label hlmFieldLabel for="sub-opening">Amount (PKR)</label>
+          <input #amountInput hlmInput id="sub-opening" type="number" min="0" step="0.01" formControlName="opening" (keydown.enter)="next($event, 'save')" />
+          <p hlmFieldDescription>Enter saves and starts the next one.</p>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="sub-side">Side</label>
+          <hlm-native-select selectId="sub-side" formControlName="openingSide">
+            <option hlmNativeSelectOption value="Dr">Dr (debit)</option>
+            <option hlmNativeSelectOption value="Cr">Cr (credit)</option>
+          </hlm-native-select>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="sub-opening-date">As on</label>
+          <input hlmInput id="sub-opening-date" type="date" formControlName="openingDate" />
+        </div>
+        @if (branches().length > 1) {
+          <div hlmField>
+            <label hlmFieldLabel for="sub-branch">Branch</label>
+            <hlm-native-select selectId="sub-branch" formControlName="branchId">
+              <option hlmNativeSelectOption value="">Current branch</option>
+              @for (b of branches(); track b.id) {
+                <option hlmNativeSelectOption [value]="b.id">{{ b.name }}</option>
+              }
+            </hlm-native-select>
+          </div>
+        }
+      </div>
+    </section>
+  } @else {
+    <div hlmSkeleton class="h-80 w-full" aria-busy="true"></div>
+  }
+</form>
