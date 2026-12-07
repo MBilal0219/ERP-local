@@ -1,6 +1,11 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, HostListener, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideArrowLeft, lucideArrowRight, lucideBuilding2, lucideCircleCheck, lucideCopy, lucideGlobe, lucideIdCard, lucideInfo, lucideLock,
+  lucideNetwork, lucidePower, lucidePrinter, lucideSave, lucideSignpost, lucideSquareCheck, lucideTags, lucideUserRound, lucideWallet, lucideX,
+} from '@ng-icons/lucide';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -11,13 +16,17 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTableImports } from '@spartan-ng/helm/table';
+import { AuthStore } from '../../../../core/auth/data-access/auth.store';
+import { BranchStore } from '../../../../core/company/branch.store';
 import { problemMessage } from '../../../../core/http/problem';
 import { PermissionService } from '../../../../core/permissions/permission.service';
 import { Permissions } from '../../../../core/permissions/permissions';
+import { EntityOption, EntitySelect } from '../../../../shared/components/entity-select/entity-select';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
-import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { Pager } from '../../../../shared/components/pager/pager';
+import { SettingCard } from '../../../../shared/components/setting-card/setting-card';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
+import { Switch } from '../../../../shared/components/switch/switch';
 import { downloadCsv, printTable } from '../../../../shared/util/export';
 import { AccountsApi } from '../../data-access/accounts.api';
 import {
@@ -36,14 +45,20 @@ const PAGE_SIZE = 50;
 @Component({
   selector: 'app-account-control-page',
   imports: [
-    DatePipe, RouterLink, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports,
-    HlmSpinnerImports, HlmTableImports, FormErrorAlert, PageHeader, Pager, StatusBadge,
+    DatePipe, RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports,
+    HlmSpinnerImports, HlmTableImports, EntitySelect, FormErrorAlert, Pager, SettingCard, StatusBadge, Switch,
   ],
+  providers: [provideIcons({
+    lucideArrowLeft, lucideArrowRight, lucideBuilding2, lucideCircleCheck, lucideCopy, lucideGlobe, lucideIdCard, lucideInfo, lucideLock, lucideNetwork,
+    lucidePower, lucidePrinter, lucideSave, lucideSignpost, lucideSquareCheck, lucideTags, lucideUserRound, lucideWallet, lucideX,
+  })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './account-control.html',
 })
 export class AccountControlPage {
   private readonly api = inject(AccountsApi);
+  private readonly branches = inject(BranchStore);
+  private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
 
   /** ?tab= from the URL. */
@@ -56,6 +71,16 @@ export class AccountControlPage {
     { id: 'levels', label: 'Level configuration' },
     { id: 'chart', label: 'Chart of accounts' },
     { id: 'migration', label: 'Migration & recode' },
+  ];
+  protected readonly company = computed(() => this.auth.session()?.tenant?.name ?? '');
+  protected readonly branchName = computed(() => this.branches.selected()?.name ?? this.branches.defaultBranch()?.name ?? '');
+  /** The five levels, as eas-accounts shows them. */
+  protected readonly levelCards: { role: string; title: string; hint: string }[] = [
+    { role: 'Category', title: 'Category', hint: 'Statement head: assets, receivables, payables…' },
+    { role: 'Control', title: 'Control', hint: 'The head accounts are filed under: Customers, Vendors, Banks…' },
+    { role: 'MainGroup', title: 'Main group', hint: 'First grouping inside a control, e.g. Lahore customers' },
+    { role: 'Group', title: 'Group / subgroup', hint: 'Groups inside a main group, as deep as allowed' },
+    { role: 'Account', title: 'Account / sub account', hint: 'The posting account (always available)' },
   ];
   protected readonly current = computed<Tab>(() => (['levels', 'chart', 'migration'].includes(this.tab() ?? '') ? (this.tab() as Tab) : 'levels'));
 
@@ -96,6 +121,12 @@ export class AccountControlPage {
   protected readonly previewing = signal<MigrationMode | null>(null);
   protected readonly confirmed = signal(false);
   protected readonly applying = signal(false);
+  protected readonly previewPage = signal(1);
+  protected readonly previewRows = computed(() => {
+    const p = this.preview();
+    return p ? [...p.rows, ...p.removedGroups.map((g) => ({ ...g, newCode: '', removed: true }))] : [];
+  });
+  protected readonly previewPageRows = computed(() => this.previewRows().slice((this.previewPage() - 1) * 100, this.previewPage() * 100));
 
   constructor() {
     void this.load();
@@ -115,6 +146,33 @@ export class AccountControlPage {
 
   protected depth(event: Event): number {
     return Math.min(10, Math.max(1, Number((event.target as HTMLInputElement).value) || 1));
+  }
+
+  protected readonly salePersonControls = computed(() => {
+    const ids = this.draft()?.salePersonControlIds ?? [];
+    return ids.map((id) => (this.nodes() ?? []).find((n) => n.id === id)).filter((n): n is ChartNode => !!n);
+  });
+  protected readonly salePersonOptions = computed<EntityOption[]>(() => {
+    const chosen = new Set(this.draft()?.salePersonControlIds ?? []);
+    return this.controls().filter((c) => !chosen.has(c.id)).map((c) => ({ id: c.id, label: c.name, hint: c.code }));
+  });
+
+  protected levelOn(role: string, d: SaveAccountControl): boolean {
+    return role === 'MainGroup' ? d.useMainGroup : role === 'Group' ? d.useGroup : true;
+  }
+
+  protected levelCount(role: string): number {
+    return this.summary()?.levels.find((l) => l.role === role)?.count ?? 0;
+  }
+
+  protected back(): void {
+    void this.router.navigate(['/app/accounts/chart']);
+  }
+
+  /** Asks before the tab closes with unsaved settings. */
+  @HostListener('window:beforeunload', ['$event'])
+  protected onUnload(event: BeforeUnloadEvent): void {
+    if (this.dirty()) event.preventDefault();
   }
 
   protected toggleSalePersonControl(id: string, on: boolean): void {
@@ -204,6 +262,7 @@ export class AccountControlPage {
     this.confirmed.set(false);
     try {
       this.preview.set(await firstValueFrom(this.api.previewMigration({ ...this.target(), mode })));
+      this.previewPage.set(1);
     } catch (error) {
       this.error.set(problemMessage(error));
     } finally {
