@@ -55,8 +55,10 @@ public static class UniversalTenantSeeder
         if (await users.FindByEmailAsync(email) is not null)
             throw new InvalidOperationException($"{email} already has a login. Choose another UniversalTenant:Email.");
 
-        // Actor = the first platform admin (the tenant shows who created it); none yet = system.
+        // Actor = the first platform admin (the tenant shows who created it); the records need one to exist.
         var actor = await db.Users.Where(u => u.IsPlatformAdmin).OrderBy(u => u.CreatedAt).Select(u => u.Id).FirstOrDefaultAsync(ct);
+        if (actor == Guid.Empty)
+            throw new InvalidOperationException("No platform admin yet. Run 'dotnet run -- seed-platform-admin' first.");
         var organizationId = await db.Organizations.Where(x => x.Name == o.OrganizationName && x.DeletedAt == null)
             .Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
         if (organizationId is null)
