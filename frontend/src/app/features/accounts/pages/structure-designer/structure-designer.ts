@@ -1,32 +1,76 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideArrowUpRight, lucidePencil, lucidePlus, lucidePrinter, lucideRefreshCw, lucideSearch, lucideTriangleAlert } from '@ng-icons/lucide';
 import { firstValueFrom } from 'rxjs';
+import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
+import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTableImports } from '@spartan-ng/helm/table';
+import { AuthStore } from '../../../../core/auth/data-access/auth.store';
 import { problemMessage } from '../../../../core/http/problem';
 import { PermissionService } from '../../../../core/permissions/permission.service';
 import { Permissions } from '../../../../core/permissions/permissions';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
-import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
+import { Switch } from '../../../../shared/components/switch/switch';
 import { downloadCsv, printTable } from '../../../../shared/util/export';
 import { AccountsApi } from '../../data-access/accounts.api';
-import { AccountControl, AccountRole, AuditCheck, ChangeHistoryItem, ChartNode, StructureSummary } from '../../data-access/accounts.models';
+import {
+  AccountControl, AccountRole, AccountType, AuditCheck, ChangeHistoryItem, ChartNode, DashboardBalanceType, HEAD_TYPES, StructureSummary,
+} from '../../data-access/accounts.models';
 import { chartPaths, formatSide, NEXT_ROLE, ROLE_LABELS, typeLabel, visibleRows } from '../../util/accounts.util';
 
 type Tab = 'structure' | 'hierarchy' | 'history' | 'postings';
 
+/** Level number shown on the badges: Category 1 … Account 5. */
+export const LEVEL_NUMBER: Record<AccountRole, number> = { Category: 1, Control: 2, MainGroup: 3, Group: 4, Account: 5 };
+
+const RECEIVABLE: AccountType[] = ['Customer', 'ScrapBuyer', 'OtherParty', 'EmployeeAdvance'];
+const PAYABLE: AccountType[] = ['Vendor', 'Contractor', 'EmployeePayable'];
+
+/** The inline editor of the detail pane: a new node under a parent, or an existing one. */
+interface Draft {
+  id: string | null;
+  role: AccountRole;
+  parent: ChartNode;
+  name: string;
+  nameUr: string;
+  kind: AccountType;
+  balanceType: DashboardBalanceType;
+  isCoaItem: boolean;
+  isActive: boolean;
+}
+
+/** One finding of an audit, flattened for the table. */
+interface Finding {
+  check: string;
+  id: string;
+  code: string;
+  name: string;
+  role: AccountRole;
+  path: string;
+  message: string;
+}
+
 /**
- * /app/accounts/control/designer?tab=…&node=… — the Account Structure Designer: the tree by level with a detail pane
- * and "add the next level here", the hierarchy and posting account audits, and the change history of the chart.
+ * /app/accounts/control/designer?tab=…&node=… — the Account Structure Designer, laid out as in eas-accounts: level
+ * metrics, then the tree on the left and the selected node on the right, where its next level is added or it is
+ * edited in place; plus the hierarchy audit, change history and posting account audit.
  */
 @Component({
   selector: 'app-structure-designer-page',
-  imports: [DatePipe, RouterLink, HlmButtonImports, HlmCardImports, HlmInputImports, HlmSkeletonImports, HlmTableImports, FormErrorAlert, PageHeader, StatusBadge],
+  imports: [
+    DatePipe, RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSkeletonImports,
+    HlmSpinnerImports, HlmTableImports, FormErrorAlert, StatusBadge, Switch,
+  ],
+  providers: [provideIcons({ lucideArrowUpRight, lucidePencil, lucidePlus, lucidePrinter, lucideRefreshCw, lucideSearch, lucideTriangleAlert })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './structure-designer.html',
 })
@@ -38,16 +82,13 @@ export class StructureDesignerPage {
   readonly node = input<string | undefined>(undefined);
 
   protected readonly canManage = inject(PermissionService).can(Permissions.Accounts.Manage);
+  private readonly auth = inject(AuthStore);
+  protected readonly company = computed(() => this.auth.session()?.tenant?.name ?? '');
   protected readonly roleLabels = ROLE_LABELS;
+  protected readonly levelNumber = LEVEL_NUMBER;
   protected readonly typeLabel = typeLabel;
   protected readonly formatSide = formatSide;
-  protected readonly tabs: { id: Tab; label: string }[] = [
-    { id: 'structure', label: 'Structure' },
-    { id: 'hierarchy', label: 'Hierarchy audit' },
-    { id: 'history', label: 'Change history' },
-    { id: 'postings', label: 'Posting account audit' },
-  ];
-  protected readonly current = computed<Tab>(() => (this.tabs.some((t) => t.id === this.tab()) ? (this.tab() as Tab) : 'structure'));
+  protected readonly current = computed<Tab>(() => (['structure', 'hierarchy', 'history', 'postings'].includes(this.tab() ?? '') ? (this.tab() as Tab) : 'structure'));
 
   protected readonly control = signal<AccountControl | null>(null);
   protected readonly summary = signal<StructureSummary | null>(null);
@@ -56,45 +97,65 @@ export class StructureDesignerPage {
   protected readonly postings = signal<AuditCheck[] | null>(null);
   protected readonly history = signal<ChangeHistoryItem[] | null>(null);
   protected readonly error = signal<string | null>(null);
+  protected readonly busy = signal(false);
 
-  // Structure tab
+  protected readonly tabs = computed(() => [
+    { id: 'structure' as Tab, label: 'Structure', count: null },
+    { id: 'hierarchy' as Tab, label: 'Hierarchy audit', count: this.summary()?.hierarchyIssues ?? null },
+    { id: 'history' as Tab, label: 'Change history', count: null },
+    { id: 'postings' as Tab, label: 'Posting account audit', count: this.summary()?.postingIssues ?? null },
+  ]);
+  protected readonly issues = computed(() => (this.summary()?.hierarchyIssues ?? 0) + (this.summary()?.postingIssues ?? 0));
+  /** "Category → Control → Main group → Group → Account", with the enabled levels only. */
+  protected readonly chain = computed(() => {
+    const c = this.control();
+    return ['Category', 'Control', ...(c?.useMainGroup ? ['Main group'] : []), ...(c?.useGroup ? ['Group / subgroup'] : []), 'Account'].join(' → ');
+  });
+
+  // Tree
   protected readonly search = signal('');
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
   protected readonly selectedId = signal<string | null>(null);
   private readonly paths = computed(() => chartPaths(this.nodes() ?? []));
-  /** Accounts below each group, for the counts in the tree. */
+  private readonly byId = computed(() => new Map((this.nodes() ?? []).map((n) => [n.id, n])));
   private readonly accountCounts = computed(() => {
-    const nodes = this.nodes() ?? [];
-    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const byId = this.byId();
     const counts = new Map<string, number>();
-    for (const n of nodes.filter((x) => x.isPostable))
+    for (const n of (this.nodes() ?? []).filter((x) => x.isPostable))
       for (let p = n.parentId; p; p = byId.get(p)?.parentId ?? null) counts.set(p, (counts.get(p) ?? 0) + 1);
     return counts;
   });
-  /** The tree shows groups; accounts are counted (and listed in the detail pane). */
-  protected readonly rows = computed(() => {
-    const groups = (this.nodes() ?? []).filter((n) => !n.isPostable);
-    return visibleRows(groups, this.expanded(), this.search(), true);
-  });
-  protected readonly selected = computed(() => (this.nodes() ?? []).find((n) => n.id === this.selectedId()) ?? null);
+  /** The tree shows the levels (groups); accounts are counted and listed under the selected node. */
+  protected readonly rows = computed(() => visibleRows((this.nodes() ?? []).filter((n) => !n.isPostable), this.expanded(), this.search(), true));
+  protected readonly selected = computed(() => this.byId().get(this.selectedId() ?? '') ?? null);
   protected readonly selectedPath = computed(() => {
     const s = this.selected();
     return s ? [this.paths().get(s.id), s.name].filter(Boolean).join(' › ') : '';
   });
   protected readonly children = computed(() => (this.nodes() ?? []).filter((n) => n.parentId === this.selectedId()));
-  protected readonly linkedAccounts = computed(() => {
-    const id = this.selectedId();
-    return id ? this.accountCounts().get(id) ?? 0 : 0;
-  });
-  /** What can be added under the selected node, by level and Account Control. */
+  /** What can be added under the selected node (enabled levels only). */
   protected readonly nextRoles = computed<AccountRole[]>(() => {
     const s = this.selected();
     const c = this.control();
-    if (!s || !c) return [];
-    return NEXT_ROLE[s.role].filter((r) => (r !== 'MainGroup' || c.useMainGroup) && (r !== 'Group' || c.useGroup || !c.isActive) && (r !== 'Account' || s.level >= 3));
+    if (!s || !c || s.level >= 7) return [];
+    return NEXT_ROLE[s.role].filter((r) =>
+      (r !== 'MainGroup' || c.useMainGroup || !c.isActive) && (r !== 'Group' || c.useGroup || !c.isActive) && (r !== 'Category' || s.level >= 2) && (r !== 'Account' || s.level >= 3));
   });
 
-  protected readonly issues = computed(() => (this.summary()?.hierarchyIssues ?? 0) + (this.summary()?.postingIssues ?? 0));
+  // Inline editor
+  protected readonly draft = signal<Draft | null>(null);
+  protected readonly saving = signal(false);
+  protected readonly draftKinds = computed<AccountType[] | null>(() => {
+    const d = this.draft();
+    return d && d.role === 'Control' && d.parent.type === 'General' ? HEAD_TYPES[d.parent.nature] : null;
+  });
+
+  // Audits
+  protected readonly findings = computed<Finding[]>(() => {
+    const checks = (this.current() === 'postings' ? this.postings() : this.hierarchy()) ?? [];
+    return checks.flatMap((c) => c.rows.map((r) => ({ check: c.title, ...r })));
+  });
+  protected readonly auditChecks = computed(() => (this.current() === 'postings' ? this.postings() : this.hierarchy()));
 
   constructor() {
     void this.load();
@@ -129,10 +190,10 @@ export class StructureDesignerPage {
     this.expanded.set(open ? new Set((this.nodes() ?? []).filter((n) => !n.isPostable).map((n) => n.id)) : new Set());
   }
 
-  /** Selects a node and opens the branches above it. */
   protected select(id: string): void {
+    this.draft.set(null);
     this.selectedId.set(id);
-    const byId = new Map((this.nodes() ?? []).map((n) => [n.id, n]));
+    const byId = this.byId();
     this.expanded.update((set) => {
       const next = new Set(set);
       for (let p = byId.get(id)?.parentId; p; p = byId.get(p)?.parentId) next.add(p);
@@ -140,28 +201,97 @@ export class StructureDesignerPage {
     });
   }
 
-  protected addLink(role: AccountRole): { path: string[]; query: Record<string, string> } {
-    const parent = this.selectedId()!;
-    return role === 'Account'
-      ? { path: ['/app/accounts/sub-accounts/new'], query: { head: parent } }
-      : { path: ['/app/accounts/control/levels/new'], query: { role, parent } };
+  /** "+ Add …": an account opens the sub account form; a level opens the inline editor under the selected node. */
+  protected add(role: AccountRole): void {
+    const parent = this.selected();
+    if (!parent) return;
+    if (role === 'Account') {
+      void this.router.navigate(['/app/accounts/sub-accounts/new'], { queryParams: { head: parent.id } });
+      return;
+    }
+    const kind = parent.type;
+    this.draft.set({
+      id: null, role, parent, name: '', nameUr: '', kind, balanceType: this.balanceTypeOf(kind), isCoaItem: true, isActive: true,
+    });
   }
 
-  protected editLink(n: ChartNode): string[] {
-    return n.isPostable ? ['/app/accounts/chart', n.id] : ['/app/accounts/control/levels', n.id];
+  protected edit(): void {
+    const n = this.selected();
+    const parent = n?.parentId ? this.byId().get(n.parentId) : undefined;
+    if (!n || !parent) return;
+    if (n.isPostable) {
+      void this.router.navigate(['/app/accounts/chart', n.id]);
+      return;
+    }
+    this.draft.set({
+      id: n.id, role: n.role, parent, name: n.name, nameUr: n.nameUr ?? '', kind: n.type, balanceType: n.balanceType, isCoaItem: n.isCoaItem, isActive: n.isActive,
+    });
+  }
+
+  protected openAccount(id: string): void {
+    void this.router.navigate(['/app/accounts/chart', id]);
+  }
+
+  protected patch(change: Partial<Draft>): void {
+    this.draft.update((d) => (d ? { ...d, ...change } : d));
+  }
+
+  protected pickKind(kind: AccountType): void {
+    this.patch({ kind, ...(this.draft()?.id ? {} : { balanceType: this.balanceTypeOf(kind) }) });
+  }
+
+  protected async save(): Promise<void> {
+    const d = this.draft();
+    if (!d || !d.name.trim()) return;
+    const control = d.role === 'Control';
+    const common = { name: d.name.trim(), nameUr: d.nameUr.trim() || null, balanceType: control ? d.balanceType : null };
+    this.saving.set(true);
+    this.error.set(null);
+    try {
+      let id = d.id;
+      if (id) {
+        const node = this.byId().get(id)!;
+        const kindChanged = this.draftKinds() && d.kind !== node.type;
+        await firstValueFrom(this.api.updateAccount(id, {
+          ...common, description: node.description, isActive: d.isActive, isFrozen: false, type: kindChanged ? d.kind : null, isCoaItem: control ? null : d.isCoaItem,
+        }));
+      } else {
+        id = (await firstValueFrom(this.api.createAccount({
+          ...common, parentId: d.parent.id, description: null, isPostable: false, type: this.draftKinds() ? d.kind : null,
+          isControl: control ? true : d.role === 'Category' ? false : null, isCoaItem: control ? true : d.isCoaItem,
+        }))).id;
+      }
+      toast.success(`${common.name} saved`);
+      this.draft.set(null);
+      await this.load();
+      this.select(id);
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   protected entityName(id: string | null): string {
-    return (this.nodes() ?? []).find((n) => n.id === id)?.name ?? (id ? 'Removed account' : '—');
+    return this.byId().get(id ?? '')?.name ?? (id ? 'Removed' : '—');
   }
 
-  protected changes(json: string | null): string {
-    if (!json) return '';
+  /** Before and after of an audit entry, pretty-printed. */
+  protected beforeAfter(json: string | null): { before: string | null; after: string | null } {
+    if (!json) return { before: null, after: null };
     try {
-      return JSON.stringify(JSON.parse(json), null, 2);
+      const value = JSON.parse(json);
+      if (value && typeof value === 'object' && ('before' in value || 'after' in value))
+        return { before: value.before ? JSON.stringify(value.before, null, 2) : null, after: value.after ? JSON.stringify(value.after, null, 2) : null };
+      return { before: null, after: JSON.stringify(value, null, 2) };
     } catch {
-      return json;
+      return { before: null, after: json };
     }
+  }
+
+  protected async refresh(): Promise<void> {
+    await this.load();
+    await this.loadTab(this.current());
   }
 
   protected exportCsv(): void {
@@ -171,28 +301,31 @@ export class StructureDesignerPage {
 
   protected print(): void {
     const { headers, rows, title } = this.exportData();
-    printTable(title, `${rows.length} rows`, headers, rows);
+    printTable(title, `${this.company()} · ${rows.length} rows`, headers, rows);
+  }
+
+  private balanceTypeOf(t: AccountType): DashboardBalanceType {
+    return RECEIVABLE.includes(t) ? 'Receivable' : PAYABLE.includes(t) ? 'Payable' : 'None';
   }
 
   private exportData() {
     const tab = this.current();
     if (tab === 'history') {
       return {
-        title: 'Chart change history', headers: ['When (UTC)', 'User', 'Action', 'Account', 'Changes'],
+        title: 'Chart change history', headers: ['When (UTC)', 'User', 'Action', 'Node', 'Changes'],
         rows: (this.history() ?? []).map((h) => [new Date(h.at).toISOString(), h.user ?? '', h.action, this.entityName(h.entityId), h.changesJson ?? '']),
       };
     }
-    if (tab === 'hierarchy' || tab === 'postings') {
-      const checks = (tab === 'hierarchy' ? this.hierarchy() : this.postings()) ?? [];
+    if (tab !== 'structure') {
       return {
-        title: tab === 'hierarchy' ? 'Hierarchy audit' : 'Posting account audit', headers: ['Check', 'Code', 'Name', 'Level', 'Path', 'Issue'],
-        rows: checks.flatMap((c) => c.rows.map((r) => [c.title, r.code, r.name, ROLE_LABELS[r.role], r.path, r.message])),
+        title: tab === 'hierarchy' ? 'Hierarchy audit' : 'Posting account audit', headers: ['Level', 'Code', 'Title', 'Path', 'Finding', 'Check'],
+        rows: this.findings().map((f) => [ROLE_LABELS[f.role], f.code, f.name, f.path, f.message, f.check]),
       };
     }
-    const nodes = this.nodes() ?? [];
     return {
-      title: 'Account structure', headers: ['Code', 'Name', 'Level', 'Kind', 'Path', 'Accounts', 'Balance'],
-      rows: nodes.filter((n) => !n.isPostable).map((n) => [n.code, n.name, ROLE_LABELS[n.role], typeLabel(n.type), this.paths().get(n.id) ?? '', this.accounts(n.id), formatSide(n.balance)]),
+      title: 'Account structure', headers: ['Level', 'Code', 'Title', 'Kind', 'Path', 'Accounts', 'Balance'],
+      rows: (this.nodes() ?? []).filter((n) => !n.isPostable)
+        .map((n) => [`${LEVEL_NUMBER[n.role]} ${ROLE_LABELS[n.role]}`, n.code, n.name, typeLabel(n.type), this.paths().get(n.id) ?? '', this.accounts(n.id), formatSide(n.balance)]),
     };
   }
 
@@ -207,6 +340,7 @@ export class StructureDesignerPage {
   }
 
   private async load(): Promise<void> {
+    this.busy.set(true);
     try {
       const [control, summary, nodes] = await Promise.all([
         firstValueFrom(this.api.control()), firstValueFrom(this.api.structureSummary()), firstValueFrom(this.api.chart()),
@@ -214,14 +348,13 @@ export class StructureDesignerPage {
       this.control.set(control);
       this.summary.set(summary);
       this.nodes.set(nodes);
-      // Start with the categories open, so the controls show.
       if (!this.expanded().size) this.expanded.set(new Set(nodes.filter((n) => n.role === 'Category').map((n) => n.id)));
       const wanted = this.node();
-      if (wanted) this.select(wanted);
-      else if (!this.selectedId()) this.selectedId.set(nodes.find((n) => !n.parentId)?.id ?? null);
+      if (wanted && !this.selectedId()) this.select(wanted);
     } catch (error) {
       this.error.set(problemMessage(error));
+    } finally {
+      this.busy.set(false);
     }
   }
 }
-
