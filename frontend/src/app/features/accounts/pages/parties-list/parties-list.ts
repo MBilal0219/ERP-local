@@ -61,7 +61,7 @@ export class PartiesListPage {
     const term = this.search().trim().toLowerCase();
     const role = this.role();
     return (this.parties.data() ?? null)?.filter((p) =>
-      (!role || p.roles.includes(role)) && (!term || `${p.code} ${p.name} ${p.nameUr ?? ''} ${p.phone ?? ''} ${p.city ?? ''}`.toLowerCase().includes(term))) ?? null;
+      (!role || p.roles.includes(role)) && (!term || `${p.code} ${p.name} ${p.nameUr ?? ''} ${p.phone ?? ''} ${p.city ?? ''} ${p.headName}`.toLowerCase().includes(term))) ?? null;
   });
   protected readonly rowId = ({ data }: { data: Party }) => data.id;
   protected readonly updatedAt = liveRefresh([LiveTopics.parties, LiveTopics.vouchers], () => this.parties.refresh(this.api.parties()));
@@ -76,6 +76,7 @@ export class PartiesListPage {
         ...(data && !data.isActive ? [{ text: 'Inactive', variant: 'neutral' }] : []),
       ],
     },
+    { headerName: 'Head', field: 'headName', minWidth: 150 },
     { headerName: 'Phone', field: 'phone', cellClass: 'bidi-ltr' },
     { headerName: 'City', field: 'city' },
     { headerName: 'Balance', field: 'balance', type: 'numericColumn', minWidth: 150, cellClass: 'tabular-nums', valueFormatter: ({ value }) => formatSide(value) },

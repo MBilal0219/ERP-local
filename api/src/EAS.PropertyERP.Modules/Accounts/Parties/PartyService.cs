@@ -50,7 +50,7 @@ public sealed class PartyService(
         var profile = command.Profile;
         if (profile.BranchId is { } branchId) await branches.EnsureAllowedAsync(branchId, ct);
 
-        var head = await mappings.ResolveAsync(AccountMappingKeys.HeadFor(command.Type), ct);
+        var head = command.HeadId is { } headId ? await HeadAsync(command.Type, headId, ct) : await mappings.ResolveAsync(AccountMappingKeys.HeadFor(command.Type), ct);
         await EnsureNameFreeAsync(head.Id, profile.Name, null, ct);
         var party = new Party
         {
@@ -91,16 +91,22 @@ public sealed class PartyService(
         if (command.Profile.BranchId is { } branchId && branchId != party.BranchId) await branches.EnsureAllowedAsync(branchId, ct);
         var accounts = await db.AccountNodes.Where(a => a.PartyId == id).ToListAsync(ct);
         var name = command.Profile.Name.Trim();
-        foreach (var account in accounts.Where(a => a.Name != name)) await EnsureNameFreeAsync(account.ParentId!.Value, name, account.Id, ct);
 
-        var before = new { party.Name, party.Roles, party.IsActive, party.CreditLimit, party.CreditDays };
+        var ledger = accounts.First(a => a.Id == party.LedgerAccountId);
+        var oldHead = ledger.ParentId;
+        if (command.HeadId is { } headId && headId != ledger.ParentId)
+            await chart.MoveLeafAsync(ledger, await HeadAsync(party.Type, headId, ct), ct);
+        foreach (var account in accounts.Where(a => a.Name != name || a.ParentId != oldHead && a.Id == ledger.Id))
+            await EnsureNameFreeAsync(account.ParentId!.Value, name, account.Id, ct);
+
+        var before = new { party.Name, party.Roles, party.IsActive, party.CreditLimit, party.CreditDays, Head = oldHead };
         Apply(party, command.Profile);
         party.Roles = RolesOf(party.Type, command.Roles);
         party.IsActive = command.IsActive;
         foreach (var account in accounts) (account.Name, account.NameUr, account.IsActive) = (party.Name, party.NameUr, party.IsActive);
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.PartyUpdated, TenantId, ActorId, "Party", id,
-            new { before, after = new { party.Name, party.Roles, party.IsActive, party.CreditLimit, party.CreditDays } }), ct);
+            new { before, after = new { party.Name, party.Roles, party.IsActive, party.CreditLimit, party.CreditDays, Head = ledger.ParentId } }), ct);
     }, ct);
 
     public Task DeleteAsync(Guid id, CancellationToken ct = default) => db.InTransactionAsync(async () =>
@@ -117,6 +123,30 @@ public sealed class PartyService(
         await audit.WriteAsync(new AuditEntry(AuditActions.PartyDeleted, TenantId, ActorId, "Party", id, new { party.Code, party.Name }), ct);
     }, ct);
 
+    /// <summary>Heads a party of this type can be filed under (active groups of its kind with room for an account). Default first.</summary>
+    public async Task<IReadOnlyList<AccountHeadOption>> HeadsAsync(PartyType type, CancellationToken ct = default)
+    {
+        var kind = AccountHeadTypes.ForParty(type);
+        var nodes = await db.AccountNodes.AsNoTracking().ToListAsync(ct);
+        var byId = nodes.ToDictionary(n => n.Id);
+        var mapped = await db.AccountMappings.AsNoTracking().Where(m => m.Key == AccountMappingKeys.HeadFor(type)).Select(m => (Guid?)m.AccountId).FirstOrDefaultAsync(ct);
+        return nodes.Where(n => IsHeadFor(n, kind))
+            .OrderByDescending(n => n.Id == mapped).ThenBy(n => n.Code)
+            .Select(n => new AccountHeadOption(n.Id, n.Code, n.Name, ChartService.PathOf(n, byId), n.Id == mapped))
+            .ToList();
+    }
+
+    private async Task<AccountNode> HeadAsync(PartyType type, Guid headId, CancellationToken ct)
+    {
+        var head = await db.AccountNodes.FirstOrDefaultAsync(n => n.Id == headId, ct);
+        if (head is null || !IsHeadFor(head, AccountHeadTypes.ForParty(type)))
+            throw ProblemException.BadRequest(AccountsErrors.PartyHeadInvalid, "Choose an active head of this party's kind (e.g. a customers head for a customer).");
+        return head;
+    }
+
+    private static bool IsHeadFor(AccountNode n, AccountType kind) =>
+        n is { IsPostable: false, IsActive: true } && n.Type == kind && n.Level + 1 >= AccountNode.MinPostableLevel && n.Level + 1 <= AccountNode.MaxLevel;
+
     private async Task<Party> FindAsync(Guid id, CancellationToken ct)
     {
         var party = await db.Parties.FirstOrDefaultAsync(p => p.Id == id, ct);
@@ -129,11 +159,14 @@ public sealed class PartyService(
     {
         var own = await balances.ClosingAsync(null, visible, ct);
         var ledgerIds = parties.Select(p => p.LedgerAccountId).ToList();
-        var codes = parties.Count > 50
-            ? await db.AccountNodes.AsNoTracking().Where(a => a.PartyId != null).ToDictionaryAsync(a => a.Id, a => a.Code, ct)
-            : await db.AccountNodes.AsNoTracking().Where(a => ledgerIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.Code, ct);
+        var ledgers = parties.Count > 50
+            ? await db.AccountNodes.AsNoTracking().Where(a => a.PartyId != null).Select(a => new { a.Id, a.Code, a.ParentId }).ToDictionaryAsync(a => a.Id, ct)
+            : await db.AccountNodes.AsNoTracking().Where(a => ledgerIds.Contains(a.Id)).Select(a => new { a.Id, a.Code, a.ParentId }).ToDictionaryAsync(a => a.Id, ct);
+        var headIds = ledgers.Values.Select(a => a.ParentId!.Value).Distinct().ToList();
+        var heads = await db.AccountNodes.AsNoTracking().Where(a => headIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.Name, ct);
         return parties.Select(p => new PartyItem(p.Id, p.Code, p.Type, RoleList(p.Roles), p.Name, p.NameUr, p.ContactPerson, p.Phone, p.WhatsApp, p.Email, p.Cnic,
-            p.Ntn, p.Strn, p.Address, p.City, p.CreditLimit, p.CreditDays, p.Notes, p.BranchId, p.LedgerAccountId, codes[p.LedgerAccountId], p.AdvanceAccountId,
+            p.Ntn, p.Strn, p.Address, p.City, p.CreditLimit, p.CreditDays, p.Notes, p.BranchId, p.LedgerAccountId, ledgers[p.LedgerAccountId].Code,
+            ledgers[p.LedgerAccountId].ParentId!.Value, heads[ledgers[p.LedgerAccountId].ParentId!.Value], p.AdvanceAccountId,
             p.IsActive, own.GetValueOrDefault(p.LedgerAccountId) + (p.AdvanceAccountId is { } a ? own.GetValueOrDefault(a) : 0))).ToList();
     }
 

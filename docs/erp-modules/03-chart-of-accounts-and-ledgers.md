@@ -41,6 +41,18 @@ own modules, which work out the amount and then post it here.
 5. **Ledger view**: pick any account, date range, see opening, rows, running balance, closing.
 6. **Financial years and periods**: open, lock, close.
 
+## Account heads (built 2026-12-07)
+A head is a group with a **kind** (customers, vendors, banks, cash, inventory…), like eas-accounts' account heads.
+- A group created under a General group picks its kind ("Kind of head" on the group form). Under a typed group it
+  inherits the kind. Allowed kinds follow the category: customers/banks/cash are assets, vendors/contractors are
+  liabilities, and so on (`AccountHeadTypes`). An empty group you added can change its kind.
+- A party chooses its head on the party form (e.g. Local customers, Export customers). The head in Account mappings
+  is the default. Changing the head later moves the ledger account. Codes change, history stays.
+- In the chart, a party's account moves only under a head of its own kind. A group holding party accounts moves only
+  where they keep their kind.
+- Account mappings: a "new … go under" key accepts only a head of that kind.
+- API: `GET /api/accounts/parties/heads?type=Customer`, `headId` on create/update party, `type` on create/update group.
+
 ## Tables
 
 ```

@@ -34,6 +34,24 @@ export interface AccountOption {
   partyId: string | null;
 }
 
+/** A head a party's account can go under (GET /parties/heads). */
+export interface AccountHeadOption {
+  id: string;
+  code: string;
+  name: string;
+  path: string;
+  isDefault: boolean;
+}
+
+/** Kinds a group of each category may have; the rest inherit from the group above. Mirrors AccountHeadTypes (API). */
+export const HEAD_TYPES: Record<AccountNature, AccountType[]> = {
+  Asset: ['General', 'Cash', 'Bank', 'ChequesInHand', 'Customer', 'ScrapBuyer', 'OtherParty', 'EmployeeAdvance', 'Inventory', 'FixedAsset', 'Tax'],
+  Liability: ['General', 'IssuedCheques', 'Vendor', 'Contractor', 'EmployeePayable', 'Tax', 'Loan'],
+  Equity: ['General', 'Equity'],
+  Income: ['General', 'Income'],
+  Expense: ['General', 'CostOfSales', 'Expense'],
+};
+
 export interface AccountMapping {
   key: string;
   label: string;
@@ -150,6 +168,8 @@ export interface Party extends PartyProfile {
   roles: PartyType[];
   ledgerAccountId: string;
   ledgerAccountCode: string;
+  headId: string;
+  headName: string;
   advanceAccountId: string | null;
   isActive: boolean;
   balance: number;

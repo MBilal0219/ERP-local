@@ -8,13 +8,14 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { problemMessage } from '../../../../core/http/problem';
 import { EntityOption, EntitySelect } from '../../../../shared/components/entity-select/entity-select';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { AccountsApi } from '../../data-access/accounts.api';
-import { ChartNode } from '../../data-access/accounts.models';
+import { AccountType, ChartNode, HEAD_TYPES } from '../../data-access/accounts.models';
 import { typeLabel } from '../../util/accounts.util';
 
 const MAX_LEVEL = 8;
@@ -23,7 +24,7 @@ const MAX_LEVEL = 8;
 @Component({
   selector: 'app-account-form-page',
   imports: [
-    ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports,
+    ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSpinnerImports,
     EntitySelect, FormErrorAlert, PageHeader,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,6 +61,20 @@ export class AccountFormPage {
       .map(option);
   });
 
+  /** The chosen group above: its kind is inherited unless it is General, where a group picks its own (an account head). */
+  protected readonly parentNode = computed(() => this.nodes().find((n) => n.id === this.parentId()) ?? null);
+  protected readonly kindChoices = computed<AccountType[] | null>(() => {
+    const parent = this.parentNode();
+    const node = this.node();
+    if (!this.isGroup() || !parent || parent.type !== 'General' || node?.isSystem) return null;
+    return HEAD_TYPES[parent.nature];
+  });
+  protected readonly inheritedKind = computed(() => {
+    const parent = this.parentNode();
+    return parent && parent.type !== 'General' ? parent.type : null;
+  });
+  protected readonly kind_ = signal<AccountType>('General');
+
   protected readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(150)] }),
     nameUr: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(150)] }),
@@ -69,6 +84,13 @@ export class AccountFormPage {
   });
 
   constructor() {
+    // A new group under another category starts as General (always the first choice).
+    effect(() => {
+      const kinds = this.kindChoices();
+      untracked(() => {
+        if (kinds && !kinds.includes(this.kind_())) this.kind_.set('General');
+      });
+    });
     effect(() => {
       const id = this.id();
       untracked(() => void this.load(id));
@@ -88,9 +110,10 @@ export class AccountFormPage {
       const node = this.node();
       if (node) {
         if (parentId && parentId !== node.parentId) await firstValueFrom(this.api.moveAccount(node.id, parentId));
-        await firstValueFrom(this.api.updateAccount(node.id, { ...common, isActive: v.isActive, isFrozen: v.isFrozen }));
+        const type = this.kindChoices() && this.kind_() !== node.type ? this.kind_() : null;
+        await firstValueFrom(this.api.updateAccount(node.id, { ...common, isActive: v.isActive, isFrozen: v.isFrozen, type }));
       } else {
-        await firstValueFrom(this.api.createAccount({ ...common, parentId: parentId!, isPostable: !this.isGroup() }));
+        await firstValueFrom(this.api.createAccount({ ...common, parentId: parentId!, isPostable: !this.isGroup(), type: this.kindChoices() ? this.kind_() : null }));
       }
       toast.success(`${common.name} saved`);
       await this.back();
@@ -110,6 +133,7 @@ export class AccountFormPage {
       this.nodes.set(await firstValueFrom(this.api.chart()));
       const node = this.nodes().find((n) => n.id === id);
       this.parentId.set(node ? node.parentId : (this.parent() ?? null));
+      if (node) this.kind_.set(node.type);
       if (node) {
         this.form.reset({ name: node.name, nameUr: node.nameUr ?? '', description: node.description ?? '', isActive: node.isActive, isFrozen: node.isFrozen });
         if (node.partyId) this.form.controls.name.disable();

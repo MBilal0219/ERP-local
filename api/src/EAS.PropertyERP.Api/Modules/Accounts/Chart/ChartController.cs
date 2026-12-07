@@ -8,8 +8,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace EAS.PropertyERP.Api.Modules.Accounts.Chart;
 
-public sealed record CreateAccountRequest(Guid ParentId, string Name, string? NameUr, string? Description, bool IsPostable);
-public sealed record UpdateAccountRequest(string Name, string? NameUr, string? Description, bool IsActive, bool IsFrozen);
+public sealed record CreateAccountRequest(Guid ParentId, string Name, string? NameUr, string? Description, bool IsPostable, AccountType? Type = null);
+public sealed record UpdateAccountRequest(string Name, string? NameUr, string? Description, bool IsActive, bool IsFrozen, AccountType? Type = null);
 public sealed record MoveAccountRequest(Guid ParentId);
 
 public sealed class CreateAccountRequestValidator : AbstractValidator<CreateAccountRequest>
@@ -20,6 +20,7 @@ public sealed class CreateAccountRequestValidator : AbstractValidator<CreateAcco
         RuleFor(x => x.Name).NotEmpty().WithMessage("Enter the account name.").MaximumLength(150);
         RuleFor(x => x.NameUr).MaximumLength(150);
         RuleFor(x => x.Description).MaximumLength(500);
+        RuleFor(x => x.Type).IsInEnum().When(x => x.Type.HasValue).WithMessage("Choose a kind.");
     }
 }
 
@@ -30,6 +31,7 @@ public sealed class UpdateAccountRequestValidator : AbstractValidator<UpdateAcco
         RuleFor(x => x.Name).NotEmpty().WithMessage("Enter the account name.").MaximumLength(150);
         RuleFor(x => x.NameUr).MaximumLength(150);
         RuleFor(x => x.Description).MaximumLength(500);
+        RuleFor(x => x.Type).IsInEnum().When(x => x.Type.HasValue).WithMessage("Choose a kind.");
     }
 }
 
@@ -60,13 +62,13 @@ public sealed class ChartController(ChartService chart) : ControllerBase
     [HttpPost]
     [HasPermission(Permissions.Accounts.Manage)]
     public async Task<IActionResult> Create(CreateAccountRequest body, CancellationToken ct) =>
-        StatusCode(201, await chart.GetAsync(await chart.CreateAsync(new CreateAccountCommand(body.ParentId, body.Name, body.NameUr, body.Description, body.IsPostable), ct), ct));
+        StatusCode(201, await chart.GetAsync(await chart.CreateAsync(new CreateAccountCommand(body.ParentId, body.Name, body.NameUr, body.Description, body.IsPostable, body.Type), ct), ct));
 
     [HttpPut("{id:guid}")]
     [HasPermission(Permissions.Accounts.Manage)]
     public async Task<ChartNode> Update(Guid id, UpdateAccountRequest body, CancellationToken ct)
     {
-        await chart.UpdateAsync(id, new UpdateAccountCommand(body.Name, body.NameUr, body.Description, body.IsActive, body.IsFrozen), ct);
+        await chart.UpdateAsync(id, new UpdateAccountCommand(body.Name, body.NameUr, body.Description, body.IsActive, body.IsFrozen, body.Type), ct);
         return await chart.GetAsync(id, ct);
     }
 

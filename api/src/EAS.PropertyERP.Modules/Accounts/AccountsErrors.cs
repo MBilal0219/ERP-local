@@ -11,6 +11,8 @@ public static class AccountsErrors
     public const string AccountParty = "account_belongs_to_party";
     public const string AccountMapped = "account_mapped";
     public const string AccountNotPostable = "account_not_postable";
+    public const string AccountTypeInvalid = "account_type_invalid";
+    public const string PartyHeadInvalid = "party_head_invalid";
     public const string MappingUnknown = "mapping_unknown";
     public const string MappingInvalid = "mapping_invalid";
     public const string MappingMissing = "mapping_missing";

@@ -35,7 +35,21 @@
             <option hlmNativeSelectOption [value]="t.type">{{ t.label }}</option>
           }
         </hlm-native-select>
-        <p hlmFieldDescription>{{ isNew() ? 'Decides where its account sits in the chart.' : 'Fixed after creation.' }}</p>
+        <p hlmFieldDescription>{{ isNew() ? 'Decides which heads it can go under.' : 'Fixed after creation.' }}</p>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="party-head">Account head</label>
+        <!-- Created once the heads are here, so the select shows the chosen one. -->
+        @if (headOptions().length) {
+          <hlm-native-select selectId="party-head" formControlName="headId">
+            @for (h of headOptions(); track h.id) {
+              <option hlmNativeSelectOption [value]="h.id">{{ h.name }}{{ h.isDefault ? ' (default)' : '' }}{{ h.path ? ' · ' + h.path : '' }}</option>
+            }
+          </hlm-native-select>
+        } @else {
+          <div hlmSkeleton class="h-9 w-full"></div>
+        }
+        <p hlmFieldDescription>The chart group its account sits under. Add more heads (e.g. Export customers) in the chart of accounts.</p>
       </div>
       <div hlmField>
         <span hlmFieldLabel>Also works as</span>

@@ -51,3 +51,41 @@ public static class VoucherSources
 {
     public const string PartyOpening = "PARTY_OPENING";
 }
+
+/// <summary>
+/// Account heads: a group's type says which accounts it holds (customers, vendors, banks…). Groups under a General
+/// group choose their type; deeper nodes inherit it. A party's account sits under a head of the party's kind.
+/// </summary>
+public static class AccountHeadTypes
+{
+    private static readonly Dictionary<AccountNature, AccountType[]> ByNature = new()
+    {
+        [AccountNature.Asset] =
+        [
+            AccountType.General, AccountType.Cash, AccountType.Bank, AccountType.ChequesInHand, AccountType.Customer, AccountType.ScrapBuyer,
+            AccountType.OtherParty, AccountType.EmployeeAdvance, AccountType.Inventory, AccountType.FixedAsset, AccountType.Tax,
+        ],
+        [AccountNature.Liability] =
+        [
+            AccountType.General, AccountType.IssuedCheques, AccountType.Vendor, AccountType.Contractor, AccountType.EmployeePayable,
+            AccountType.Tax, AccountType.Loan,
+        ],
+        [AccountNature.Equity] = [AccountType.General, AccountType.Equity],
+        [AccountNature.Income] = [AccountType.General, AccountType.Income],
+        [AccountNature.Expense] = [AccountType.General, AccountType.CostOfSales, AccountType.Expense],
+    };
+
+    /// <summary>Types a group of this category may have.</summary>
+    public static IReadOnlyList<AccountType> AllowedFor(AccountNature nature) => ByNature[nature];
+
+    /// <summary>The kind of head a party's ledger account goes under.</summary>
+    public static AccountType ForParty(PartyType type) => type switch
+    {
+        PartyType.Customer => AccountType.Customer,
+        PartyType.Vendor => AccountType.Vendor,
+        PartyType.ScrapBuyer => AccountType.ScrapBuyer,
+        PartyType.Contractor => AccountType.Contractor,
+        PartyType.Employee => AccountType.EmployeePayable,
+        _ => AccountType.OtherParty,
+    };
+}
