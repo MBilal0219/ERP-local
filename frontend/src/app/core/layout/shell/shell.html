@@ -1,4 +1,5 @@
-<div hlmSidebarWrapper>
+<!-- One screen high (nexa-bee app shell): the bar stays put and only the page below it scrolls. -->
+<div hlmSidebarWrapper class="h-svh overflow-hidden print:h-auto print:overflow-visible">
   <hlm-sidebar variant="inset" collapsible="icon" [side]="side()" srOnlySheetTitle="Navigation">
     <div hlmSidebarHeader>
       <app-sidebar-org [platform]="platform()" [current]="tenant()" [options]="tenants()" [side]="side()" (switchTo)="switchTenant.emit($event)" />
@@ -12,24 +13,27 @@
     <button hlmSidebarRail aria-label="Toggle sidebar"></button>
   </hlm-sidebar>
 
-  <main hlmSidebarInset class="min-w-0">
-    <header class="border-border flex h-14 shrink-0 items-center gap-2 border-b px-4">
+  <main hlmSidebarInset class="h-svh min-h-0 min-w-0 overflow-hidden md:h-[calc(100svh-1rem)] print:h-auto print:overflow-visible">
+    <header class="bg-card sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b px-4 md:rounded-t-xl print:hidden">
       <button hlmSidebarTrigger aria-label="Toggle navigation">
         <ng-icon name="lucidePanelLeft" class="rtl:rotate-180" />
       </button>
       <hlm-separator orientation="vertical" class="me-1 h-4" />
-      <app-breadcrumbs class="min-w-0" />
+      @if (!platform()) {
+        <app-branch-switcher />
+      }
       <div class="ms-auto flex items-center gap-2">
-        @if (!platform()) {
-          <app-branch-switcher />
-        }
+        <app-search [groups]="groups()" />
         <app-live-status [state]="liveState()" />
         <app-theme-toggle />
       </div>
     </header>
 
-    <div data-slot="page-content" class="flex flex-1 flex-col gap-6 p-4 sm:p-6">
-      <ng-content />
+    <div #scroller class="flex min-h-0 flex-1 flex-col overflow-y-auto print:overflow-visible">
+      <div id="main-content" data-slot="page-content" class="flex flex-1 flex-col gap-6 p-4 sm:p-6">
+        <app-breadcrumbs class="min-w-0 print:hidden" />
+        <ng-content />
+      </div>
     </div>
   </main>
 </div>

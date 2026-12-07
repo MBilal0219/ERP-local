@@ -1,0 +1,12 @@
+import {
+  lucideBriefcase, lucideBuilding2, lucideCalendar, lucideChartLine, lucideChevronRight, lucideContact, lucideFileText, lucideFolderTree,
+  lucideLayers, lucideLayoutDashboard, lucideListTree, lucideNetwork, lucideReceiptText, lucideScrollText, lucideServerCog, lucideSettings,
+  lucideShieldCheck, lucideSlidersHorizontal, lucideStore, lucideTags, lucideUsers, lucideWaypoints,
+} from '@ng-icons/lucide';
+
+/** Every icon a menu item (menu.config.ts) can name; provided by the sidebar and the search palette alike. */
+export const MENU_ICONS = {
+  lucideBriefcase, lucideBuilding2, lucideCalendar, lucideChartLine, lucideChevronRight, lucideContact, lucideFileText, lucideFolderTree,
+  lucideLayers, lucideLayoutDashboard, lucideListTree, lucideNetwork, lucideReceiptText, lucideScrollText, lucideServerCog, lucideSettings,
+  lucideShieldCheck, lucideSlidersHorizontal, lucideStore, lucideTags, lucideUsers, lucideWaypoints,
+};

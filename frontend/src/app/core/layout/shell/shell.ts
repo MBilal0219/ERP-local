@@ -1,9 +1,13 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input, output, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter } from 'rxjs';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePanelLeft } from '@ng-icons/lucide';
 import { HlmSeparatorImports } from '@spartan-ng/helm/separator';
 import { HlmSidebarImports } from '@spartan-ng/helm/sidebar';
 import { LiveState } from '../../live/live.models';
+import { AppSearch } from '../app-search/app-search';
 import { ThemeToggle } from '../../theme/theme-toggle/theme-toggle';
 import { SidebarNav } from '../app-sidebar/sidebar-nav/sidebar-nav';
 import { SidebarOrg } from '../app-sidebar/sidebar-org/sidebar-org';
@@ -16,13 +20,14 @@ import { MenuGroup, MenuItem, TenantChoice } from '../menu.config';
 /**
  * M00 §7 application shell on spartan's sidebar pattern (https://spartan.ng/components/sidebar):
  * `hlmSidebarWrapper` › `hlm-sidebar` (inset, collapsible to icons, rail; header = organization switcher,
- * content = permission-filtered groups, footer = user menu) + `main hlmSidebarInset` (trigger · breadcrumbs · theme)
+ * content = permission-filtered groups, footer = user menu) + `main hlmSidebarInset`: a bar that stays at the top (trigger · branch · search · live · theme, nexa-bee's page bar)
+ * and the page below it, the only part that scrolls, with the breadcrumbs at its top
  * (+ live connection badge, ERP module 01 §3) and the page content (projected router-outlet). `hlm-sidebar` must stay a direct sibling of `main` — the inset
  * styling uses a CSS `peer` selector. Presentational.
  */
 @Component({
   selector: 'app-shell',
-  imports: [NgIcon, HlmSeparatorImports, HlmSidebarImports, SidebarNav, SidebarOrg, SidebarUser, BranchSwitcher, Breadcrumbs, LiveStatus, ThemeToggle],
+  imports: [NgIcon, HlmSeparatorImports, HlmSidebarImports, AppSearch, SidebarNav, SidebarOrg, SidebarUser, BranchSwitcher, Breadcrumbs, LiveStatus, ThemeToggle],
   providers: [provideIcons({ lucidePanelLeft })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',
@@ -41,4 +46,12 @@ export class Shell {
   readonly signOut = output<boolean>();
   readonly switchTenant = output<string>();
   readonly menuAction = output<NonNullable<MenuItem['action']>>();
+
+  private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
+
+  constructor() {
+    // The page scrolls inside the shell, not the window: start each new page at its top.
+    inject(Router).events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed(inject(DestroyRef)))
+      .subscribe(() => this.scroller().nativeElement.scrollTo({ top: 0 }));
+  }
 }
