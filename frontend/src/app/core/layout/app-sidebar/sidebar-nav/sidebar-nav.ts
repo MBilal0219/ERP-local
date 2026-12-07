@@ -1,12 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { IsActiveMatchOptions, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import {
-  lucideBriefcase, lucideBuilding2, lucideChartLine, lucideChevronRight, lucideContact, lucideLayoutDashboard, lucideListTree, lucideFolderTree, lucideFileText, lucideReceiptText, lucideNetwork, lucideLayers, lucideTags,
-  lucideScrollText, lucideServerCog, lucideSettings, lucideShieldCheck, lucideSlidersHorizontal, lucideUsers,
-} from '@ng-icons/lucide';
 import { HlmCollapsibleImports } from '@spartan-ng/helm/collapsible';
 import { HlmSidebarImports } from '@spartan-ng/helm/sidebar';
+import { MENU_ICONS } from '../../menu-icons';
 import { MenuGroup, MenuItem } from '../../menu.config';
 
 const EXACT: IsActiveMatchOptions = { paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored' };
@@ -17,10 +14,7 @@ const SUBSET: IsActiveMatchOptions = { paths: 'subset', queryParams: 'ignored', 
   selector: 'app-sidebar-nav',
   imports: [RouterLink, RouterLinkActive, NgIcon, HlmCollapsibleImports, HlmSidebarImports],
   providers: [
-    provideIcons({
-      lucideLayoutDashboard, lucideSettings, lucideUsers, lucideShieldCheck, lucideScrollText, lucideBuilding2, lucideBriefcase,
-      lucideServerCog, lucideChevronRight, lucideListTree, lucideFolderTree, lucideFileText, lucideNetwork, lucideLayers, lucideTags, lucideContact, lucideReceiptText, lucideChartLine, lucideSlidersHorizontal,
-    }),
+    provideIcons(MENU_ICONS),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sidebar-nav.html',
