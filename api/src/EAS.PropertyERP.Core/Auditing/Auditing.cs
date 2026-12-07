@@ -45,6 +45,11 @@ public static class AuditActions
     public const string AccountMoved = "account.moved";
     public const string AccountDeleted = "account.deleted";
     public const string AccountMappingChanged = "account.mapping.changed";
+    public const string AccountReordered = "account.reordered";
+    public const string AccountControlChanged = "account.control.changed";
+    public const string AccountStructureMigrated = "account.structure.migrated";
+    public const string AccountsRecoded = "account.structure.recoded";
+    public const string AccountMasterChanged = "account.master.changed";
     public const string PartyCreated = "party.created";
     public const string PartyUpdated = "party.updated";
     public const string PartyDeleted = "party.deleted";

@@ -141,6 +141,100 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.ToTable("UserRoles", (string)null);
                 });
 
+            modelBuilder.Entity("EAS.PropertyERP.Core.Accounts.AccountClass", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NameUr")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("AccountClasses", (string)null);
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Accounts.AccountControlSettings", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("AllowDirectAccountUnderControl")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("DayBookPrintBalance")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("MaxGroupDepth")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("MultiSalePerson")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("RequireAllEnabledLevels")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("SalePersonControlIds")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("SalePersonLabel")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<bool>("ShowExtraDetails")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("UseAccountClass")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("UseCountry")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("UseCurrency")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("UseGroup")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("UseMainGroup")
+                        .HasColumnType("bit");
+
+                    b.HasKey("TenantId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("AccountControlSettings", (string)null);
+                });
+
             modelBuilder.Entity("EAS.PropertyERP.Core.Accounts.AccountMapping", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -168,10 +262,27 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("BalanceType")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("ClassId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("ContactPerson")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<Guid?>("CountryId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
@@ -179,11 +290,26 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CreatedByUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<decimal?>("CreditLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid?>("CurrencyId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Description")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
                     b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsCoaItem")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsControl")
                         .HasColumnType("bit");
 
                     b.Property<bool>("IsFrozen")
@@ -210,11 +336,27 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<int>("Nature")
                         .HasColumnType("int");
 
+                    b.Property<string>("Ntn")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<Guid?>("ParentId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("PartyId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal?>("SalePercent")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("decimal(9,4)");
+
+                    b.Property<string>("Strn")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.Property<string>("SystemKey")
                         .HasMaxLength(50)
@@ -230,8 +372,14 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("TenantId", "ClassId");
+
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "CountryId");
+
+                    b.HasIndex("TenantId", "CurrencyId");
 
                     b.HasIndex("TenantId", "SystemKey")
                         .IsUnique()
@@ -244,6 +392,96 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasFilter("[ParentId] IS NOT NULL");
 
                     b.ToTable("AccountNodes", (string)null);
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Accounts.AccountSalePerson", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SalePersonAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.HasKey("TenantId", "AccountId", "SalePersonAccountId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "SalePersonAccountId");
+
+                    b.ToTable("AccountSalePersons", (string)null);
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Accounts.Country", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Countries", (string)null);
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Accounts.Currency", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal>("RatePkr")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("Currencies", (string)null);
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Accounts.FiscalPeriod", b =>
@@ -1486,11 +1724,46 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Accounts.AccountNode", b =>
                 {
+                    b.HasOne("EAS.PropertyERP.Core.Accounts.AccountClass", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ClassId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EAS.PropertyERP.Core.Accounts.Country", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CountryId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EAS.PropertyERP.Core.Accounts.Currency", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CurrencyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EAS.PropertyERP.Core.Accounts.AccountNode", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ParentId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Accounts.AccountSalePerson", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Accounts.AccountNode", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "AccountId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EAS.PropertyERP.Core.Accounts.AccountNode", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SalePersonAccountId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Accounts.FiscalPeriod", b =>

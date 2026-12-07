@@ -114,6 +114,37 @@ export const ACCOUNTS_ROUTES: Routes = [
     ],
   },
   {
+    path: 'control',
+    canActivate: can(P.Accounts.View),
+    data: { breadcrumb: 'Account control' },
+    children: [
+      { path: '', title: 'Account Control · EAS ERP', loadComponent: () => import('./pages/account-control/account-control').then((m) => m.AccountControlPage) },
+      {
+        path: 'designer', data: { breadcrumb: 'Structure designer' }, title: 'Account Structure Designer · EAS ERP',
+        loadComponent: () => import('./pages/structure-designer/structure-designer').then((m) => m.StructureDesignerPage),
+      },
+      {
+        path: 'levels',
+        data: { breadcrumb: 'Hierarchy levels' },
+        children: [
+          { path: '', title: 'Hierarchy levels · EAS ERP', loadComponent: () => import('./pages/levels-list/levels-list').then((m) => m.LevelsListPage) },
+          {
+            path: 'new', canActivate: can(P.Accounts.Manage), data: { breadcrumb: 'New' }, title: 'New level · EAS ERP',
+            loadComponent: () => import('./pages/level-form/level-form').then((m) => m.LevelFormPage),
+          },
+          {
+            path: ':id', canActivate: can(P.Accounts.Manage), data: { breadcrumb: 'Edit' }, title: 'Edit level · EAS ERP',
+            loadComponent: () => import('./pages/level-form/level-form').then((m) => m.LevelFormPage),
+          },
+        ],
+      },
+      {
+        path: 'masters', data: { breadcrumb: 'Types & currencies' }, title: 'Account types, countries & currencies · EAS ERP',
+        loadComponent: () => import('./pages/account-masters/account-masters').then((m) => m.AccountMastersPage),
+      },
+    ],
+  },
+  {
     path: 'mappings', canActivate: can(P.Accounts.View), data: { breadcrumb: 'Account mappings' }, title: 'Account mappings · EAS ERP',
     loadComponent: () => import('./pages/mappings/mappings').then((m) => m.MappingsPage),
   },

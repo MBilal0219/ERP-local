@@ -1,6 +1,6 @@
 import { APP_TIME_ZONE } from '../../../shared/pipes/app-date.pipe';
 import { formatMoney } from '../../../shared/pipes/money.pipe';
-import { AccountNature, AccountType, ChartNode, PartyType, VoucherType } from '../data-access/accounts.models';
+import { AccountNature, AccountRole, AccountType, ChartNode, PartyType, VoucherType } from '../data-access/accounts.models';
 
 /** Today's date in Pakistan as yyyy-MM-dd (entry dates have no time zone). */
 export function today(now: Date = new Date()): string {
@@ -133,3 +133,38 @@ export function headRows(nodes: ChartNode[]): HeadRow[] {
 }
 
 export const NATURE_LABELS: Record<AccountNature, string> = { Asset: 'Assets', Liability: 'Liabilities', Equity: 'Equity', Income: 'Income', Expense: 'Expenses' };
+
+export const ROLE_LABELS: Record<AccountRole, string> = {
+  Category: 'Category', Control: 'Control', MainGroup: 'Main group', Group: 'Group', Account: 'Account',
+};
+
+/** The level a new child of this role gets, in eas-accounts order. */
+export const NEXT_ROLE: Record<AccountRole, AccountRole[]> = {
+  Category: ['Category', 'Control'], Control: ['MainGroup', 'Account'], MainGroup: ['Group', 'Account'], Group: ['Group', 'Account'], Account: [],
+};
+
+/** "Assets › Current assets › Receivables" for every node. */
+export function chartPaths(nodes: ChartNode[]): Map<string, string> {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const paths = new Map<string, string>();
+  const pathOf = (n: ChartNode): string => {
+    const known = paths.get(n.id);
+    if (known !== undefined) return known;
+    const parent = n.parentId ? byId.get(n.parentId) : undefined;
+    const path = parent ? (pathOf(parent) ? `${pathOf(parent)} › ${parent.name}` : parent.name) : '';
+    paths.set(n.id, path);
+    return path;
+  };
+  nodes.forEach(pathOf);
+  return paths;
+}
+
+/** Ids of everything under a node (not the node itself). */
+export function descendantIds(nodes: ChartNode[], id: string): Set<string> {
+  const children = new Map<string, ChartNode[]>();
+  for (const n of nodes) if (n.parentId) children.set(n.parentId, [...(children.get(n.parentId) ?? []), n]);
+  const found = new Set<string>();
+  const visit = (pid: string) => (children.get(pid) ?? []).forEach((c) => (found.add(c.id), visit(c.id)));
+  visit(id);
+  return found;
+}

@@ -2,6 +2,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
+  AccountControl, AccountDetails, AccountMaster, AccountMasterKind, AuditCheck, ChangeHistoryItem, DashboardBalanceType, MigrationPreview,
+  MigrationTarget, SaveAccountControl, SaveAccountMaster, StructureSummary,
   AccountHeadOption, AccountMapping, AccountOption, AccountsSummary, AccountType, BalanceSheet, ChartNode, FiscalYear, Ledger, Party, PartyProfile, PartyType,
   PostVoucher, ProfitAndLoss, TrialBalance, Voucher, VoucherFilter, VoucherRow,
 } from './accounts.models';
@@ -34,11 +36,15 @@ export class AccountsApi {
   createAccount(body: {
     parentId: string; name: string; nameUr: string | null; description: string | null; isPostable: boolean; type?: AccountType | null;
     openingBalance?: number; openingDate?: string | null; branchId?: string | null;
+    isControl?: boolean | null; balanceType?: DashboardBalanceType | null; isCoaItem?: boolean; details?: AccountDetails | null;
   }): Observable<ChartNode> {
     return this.http.post<ChartNode>(`${BASE}/chart`, body);
   }
 
-  updateAccount(id: string, body: { name: string; nameUr: string | null; description: string | null; isActive: boolean; isFrozen: boolean; type?: AccountType | null }): Observable<ChartNode> {
+  updateAccount(id: string, body: {
+    name: string; nameUr: string | null; description: string | null; isActive: boolean; isFrozen: boolean; type?: AccountType | null;
+    isControl?: boolean | null; balanceType?: DashboardBalanceType | null; isCoaItem?: boolean | null; details?: AccountDetails | null;
+  }): Observable<ChartNode> {
     return this.http.put<ChartNode>(`${BASE}/chart/${id}`, body);
   }
 
@@ -48,6 +54,61 @@ export class AccountsApi {
 
   deleteAccount(id: string): Observable<void> {
     return this.http.delete<void>(`${BASE}/chart/${id}`);
+  }
+
+  /** One place up or down among its siblings (Chart of Accounts order). */
+  reorderAccount(id: string, up: boolean): Observable<void> {
+    return this.http.post<void>(`${BASE}/chart/${id}/reorder`, { up });
+  }
+
+  // account control
+  control(): Observable<AccountControl> {
+    return this.http.get<AccountControl>(`${BASE}/control`);
+  }
+
+  saveControl(body: SaveAccountControl): Observable<AccountControl> {
+    return this.http.put<AccountControl>(`${BASE}/control`, body);
+  }
+
+  structureSummary(): Observable<StructureSummary> {
+    return this.http.get<StructureSummary>(`${BASE}/control/summary`);
+  }
+
+  hierarchyAudit(): Observable<AuditCheck[]> {
+    return this.http.get<AuditCheck[]>(`${BASE}/control/audit/hierarchy`);
+  }
+
+  postingAudit(): Observable<AuditCheck[]> {
+    return this.http.get<AuditCheck[]>(`${BASE}/control/audit/postings`);
+  }
+
+  structureHistory(): Observable<ChangeHistoryItem[]> {
+    return this.http.get<ChangeHistoryItem[]>(`${BASE}/control/history`);
+  }
+
+  previewMigration(target: MigrationTarget): Observable<MigrationPreview> {
+    return this.http.post<MigrationPreview>(`${BASE}/control/migration/preview`, target);
+  }
+
+  applyMigration(target: MigrationTarget, token: string): Observable<MigrationPreview> {
+    return this.http.post<MigrationPreview>(`${BASE}/control/migration/apply`, { target, token });
+  }
+
+  // account types, countries, currencies
+  masters(kind: AccountMasterKind): Observable<AccountMaster[]> {
+    return this.http.get<AccountMaster[]>(`${BASE}/masters/${kind}`);
+  }
+
+  createMaster(kind: AccountMasterKind, body: SaveAccountMaster): Observable<AccountMaster> {
+    return this.http.post<AccountMaster>(`${BASE}/masters/${kind}`, body);
+  }
+
+  updateMaster(kind: AccountMasterKind, id: string, body: SaveAccountMaster): Observable<AccountMaster> {
+    return this.http.put<AccountMaster>(`${BASE}/masters/${kind}/${id}`, body);
+  }
+
+  deleteMaster(kind: AccountMasterKind, id: string): Observable<void> {
+    return this.http.delete<void>(`${BASE}/masters/${kind}/${id}`);
   }
 
   // mappings
@@ -90,11 +151,11 @@ export class AccountsApi {
     return this.http.get<Party>(`${BASE}/parties/${id}`);
   }
 
-  createParty(body: { type: PartyType; roles: PartyType[]; profile: PartyProfile; openingBalance: number; openingDate: string | null; headId: string | null }): Observable<Party> {
+  createParty(body: { type: PartyType; roles: PartyType[]; profile: PartyProfile; openingBalance: number; openingDate: string | null; headId: string | null; details?: AccountDetails | null }): Observable<Party> {
     return this.http.post<Party>(`${BASE}/parties`, body);
   }
 
-  updateParty(id: string, body: { roles: PartyType[]; profile: PartyProfile; isActive: boolean; headId: string | null }): Observable<Party> {
+  updateParty(id: string, body: { roles: PartyType[]; profile: PartyProfile; isActive: boolean; headId: string | null; details?: AccountDetails | null }): Observable<Party> {
     return this.http.put<Party>(`${BASE}/parties/${id}`, body);
   }
 

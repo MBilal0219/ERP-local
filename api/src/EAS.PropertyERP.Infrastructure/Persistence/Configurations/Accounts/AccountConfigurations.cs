@@ -21,7 +21,76 @@ internal sealed class AccountNodeConfiguration : IEntityTypeConfiguration<Accoun
         b.HasIndex(x => new { x.TenantId, x.ParentId, x.Name }).IsUnique();
         b.HasIndex(x => new { x.TenantId, x.SystemKey }).IsUnique().HasFilter("[SystemKey] IS NOT NULL");
         b.HasIndex(x => new { x.TenantId, x.Type });
+        b.Property(x => x.BalanceType).HasConversion<int>();
+        b.Property(x => x.IsCoaItem).HasDefaultValue(true);
+        b.Property(x => x.ContactPerson).HasMaxLength(150);
+        b.Property(x => x.Phone).HasMaxLength(50);
+        b.Property(x => x.Ntn).HasMaxLength(20);
+        b.Property(x => x.Strn).HasMaxLength(30);
+        b.Property(x => x.Address).HasMaxLength(500);
+        b.Property(x => x.CreditLimit).HasPrecision(18, 2);
+        b.Property(x => x.SalePercent).HasPrecision(9, 4);
         b.HasOne<AccountNode>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ParentId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<AccountClass>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ClassId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Country>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.CountryId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Currency>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.CurrencyId }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class AccountControlSettingsConfiguration : IEntityTypeConfiguration<AccountControlSettings>
+{
+    public void Configure(EntityTypeBuilder<AccountControlSettings> b)
+    {
+        b.ToTable("AccountControlSettings");
+        b.HasKey(x => x.TenantId);
+        b.Property(x => x.SalePersonLabel).HasMaxLength(50);
+        b.Property(x => x.SalePersonControlIds).HasMaxLength(2000);
+        b.Ignore(x => x.SalePersonControls);
+    }
+}
+
+internal sealed class AccountClassConfiguration : IEntityTypeConfiguration<AccountClass>
+{
+    public void Configure(EntityTypeBuilder<AccountClass> b)
+    {
+        b.ToTable("AccountClasses");
+        b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        b.Property(x => x.NameUr).HasMaxLength(100);
+        b.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
+    }
+}
+
+internal sealed class CountryConfiguration : IEntityTypeConfiguration<Country>
+{
+    public void Configure(EntityTypeBuilder<Country> b)
+    {
+        b.ToTable("Countries");
+        b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        b.Property(x => x.Code).HasMaxLength(3);
+        b.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
+    }
+}
+
+internal sealed class CurrencyConfiguration : IEntityTypeConfiguration<Currency>
+{
+    public void Configure(EntityTypeBuilder<Currency> b)
+    {
+        b.ToTable("Currencies");
+        b.Property(x => x.Code).HasMaxLength(3).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        b.Property(x => x.RatePkr).HasPrecision(18, 6);
+        b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+    }
+}
+
+internal sealed class AccountSalePersonConfiguration : IEntityTypeConfiguration<AccountSalePerson>
+{
+    public void Configure(EntityTypeBuilder<AccountSalePerson> b)
+    {
+        b.ToTable("AccountSalePersons");
+        b.HasKey(x => new { x.TenantId, x.AccountId, x.SalePersonAccountId });
+        b.HasOne<AccountNode>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.AccountId }).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<AccountNode>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.SalePersonAccountId }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

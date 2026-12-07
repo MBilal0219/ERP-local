@@ -1,0 +1,133 @@
+<form class="flex flex-col gap-6" (submit)="$event.preventDefault(); save()" novalidate>
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="flex min-w-0 flex-col gap-1">
+      <span class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">Account structure · {{ roleLabels[role()] }}</span>
+      <h1 class="truncate text-xl font-semibold">{{ node() ? 'Edit ' + node()!.name : 'New ' + roleLabels[role()].toLowerCase() }}</h1>
+      <p class="text-muted-foreground text-sm">
+        @switch (role()) {
+          @case ('Category') { A grouping of controls inside a category, e.g. "Regional receivables". It holds no accounts itself. }
+          @case ('Control') { A head accounts are filed under, e.g. Customers or Local vendors. }
+          @case ('MainGroup') { The first grouping under a control, e.g. Lahore customers. }
+          @default { A group (or subgroup) under a main group. }
+        }
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button hlmBtn variant="outline" type="button" (click)="back()">Cancel</button>
+      <button hlmBtn type="button" [disabled]="pending() || !nodes()" (click)="save()">
+        @if (pending()) {
+          <hlm-spinner />
+        }
+        Save
+      </button>
+    </div>
+  </div>
+
+  <app-form-error-alert [message]="error()" title="Could not save" />
+
+  @if (nodes()) {
+    <section hlmCard>
+      <div hlmCardHeader>
+        <h2 hlmCardTitle>Place</h2>
+        <p hlmCardDescription>Choose where it goes, step by step.</p>
+      </div>
+      <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+        <div hlmField [attr.data-invalid]="(touched() && !categoryId()) || null">
+          <label hlmFieldLabel for="lvl-category">Category</label>
+          <app-entity-select inputId="lvl-category" noun="category" placeholder="Select a category" searchPlaceholder="Search categories…"
+            [options]="categoryOptions()" [value]="categoryId()" [invalid]="touched() && !categoryId()" (valueChange)="pickCategory($event)" />
+          @if (touched() && !categoryId()) {
+            <hlm-field-error forceShow>Choose the category.</hlm-field-error>
+          }
+        </div>
+        @if (steps().control) {
+          <div hlmField [attr.data-invalid]="(touched() && !controlId()) || null">
+            <label hlmFieldLabel for="lvl-control">Control</label>
+            <app-entity-select inputId="lvl-control" noun="control" placeholder="Select a control" searchPlaceholder="Search controls…"
+              [options]="controlOptions()" [value]="controlId()" [invalid]="touched() && !controlId()" (valueChange)="pickControl($event)" />
+            @if (touched() && !controlId()) {
+              <hlm-field-error forceShow>Choose the control.</hlm-field-error>
+            }
+          </div>
+        }
+        @if (steps().main) {
+          <div hlmField [attr.data-invalid]="(touched() && !mainId()) || null">
+            <label hlmFieldLabel for="lvl-main">Main group</label>
+            <app-entity-select inputId="lvl-main" noun="main group" placeholder="Select a main group" searchPlaceholder="Search main groups…"
+              [options]="mainOptions()" [value]="mainId()" [invalid]="touched() && !mainId()" (valueChange)="pickMain($event)" />
+            @if (touched() && !mainId()) {
+              <hlm-field-error forceShow>Choose the main group.</hlm-field-error>
+            }
+          </div>
+        }
+        @if (steps().group) {
+          <div hlmField>
+            <label hlmFieldLabel for="lvl-group">Parent group <span class="text-muted-foreground font-normal">(optional — for a subgroup)</span></label>
+            <app-entity-select inputId="lvl-group" noun="group" placeholder="None: directly under the main group" searchPlaceholder="Search groups…"
+              [options]="groupOptions()" [value]="groupId()" (valueChange)="groupId.set($event)" />
+          </div>
+        }
+      </div>
+    </section>
+
+    <section hlmCard>
+      <div hlmCardHeader>
+        <h2 hlmCardTitle>Details</h2>
+      </div>
+      <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+        <div hlmField [attr.data-invalid]="(touched() && !name().trim()) || null">
+          <label hlmFieldLabel for="lvl-title">Title</label>
+          <input hlmInput id="lvl-title" maxlength="150" autocomplete="off" [value]="name()" (input)="name.set($any($event.target).value)" />
+          @if (touched() && !name().trim()) {
+            <hlm-field-error forceShow>Enter the title.</hlm-field-error>
+          }
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="lvl-title-ur">Urdu title <span class="text-muted-foreground font-normal">(optional)</span></label>
+          <input hlmInput id="lvl-title-ur" dir="rtl" lang="ur" maxlength="150" autocomplete="off" [value]="nameUr()" (input)="nameUr.set($any($event.target).value)" />
+        </div>
+
+        @if (role() === 'Control') {
+          <div hlmField>
+            <label hlmFieldLabel for="lvl-kind">Kind</label>
+            @if (kinds(); as list) {
+              <hlm-native-select selectId="lvl-kind" [value]="kind()" [disabled]="kindLocked()" (valueChange)="pickKind($any($event))">
+                @for (k of list; track k) {
+                  <option hlmNativeSelectOption [value]="k">{{ typeLabel(k) }}</option>
+                }
+              </hlm-native-select>
+              @if (kindLocked()) {
+                <p hlmFieldDescription>Accounts are under it, so its kind stays.</p>
+              }
+            } @else {
+              <input hlmInput id="lvl-kind" disabled [value]="parentNode() ? typeLabel(parentNode()!.type) : '—'" />
+              <p hlmFieldDescription>Taken from the category above.</p>
+            }
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="lvl-balance">Dashboard balance</label>
+            <hlm-native-select selectId="lvl-balance" [value]="balanceType()" (valueChange)="balanceType.set($any($event))">
+              <option hlmNativeSelectOption value="None">None</option>
+              <option hlmNativeSelectOption value="Receivable">Receivable</option>
+              <option hlmNativeSelectOption value="Payable">Payable</option>
+            </hlm-native-select>
+            <p hlmFieldDescription>Whether the dashboard counts its balance as receivable or payable.</p>
+          </div>
+        } @else {
+          <label class="flex items-center gap-2 text-sm" for="lvl-coa">
+            <hlm-checkbox inputId="lvl-coa" [checked]="isCoaItem()" (checkedChange)="isCoaItem.set($event)" />
+            Include in the chart of accounts (print)
+          </label>
+        }
+        @if (node()) {
+          <label class="flex items-center gap-2 text-sm" for="lvl-active">
+            <hlm-checkbox inputId="lvl-active" [checked]="isActive()" (checkedChange)="isActive.set($event)" />
+            Active
+          </label>
+        }
+      </div>
+    </section>
+  } @else {
+    <div hlmSkeleton class="h-80 w-full" aria-busy="true"></div>
+  }
+</form>

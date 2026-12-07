@@ -4,7 +4,8 @@ import { fiscalYearStart, formatSide, monthStart, previousMonth, today, typeLabe
 
 const node = (id: string, parentId: string | null, name: string, over: Partial<ChartNode> = {}): ChartNode => ({
   id, parentId, name, code: id, level: 1, nameUr: null, description: null, nature: 'Asset', type: 'General', isPostable: false, isSystem: false,
-  isActive: true, isFrozen: false, partyId: null, balance: 0, ...over,
+  isActive: true, isFrozen: false, partyId: null, balance: 0,
+  role: 'Account', isControl: false, balanceType: 'None', isCoaItem: true, details: null, ...over,
 });
 
 describe('accounts dates', () => {

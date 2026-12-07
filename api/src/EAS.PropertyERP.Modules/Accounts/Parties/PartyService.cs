@@ -5,6 +5,7 @@ using EAS.PropertyERP.Core.Company;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
 using EAS.PropertyERP.Modules.Accounts.Chart;
+using EAS.PropertyERP.Modules.Accounts.Control;
 using EAS.PropertyERP.Modules.Accounts.Mappings;
 using EAS.PropertyERP.Modules.Accounts.Posting;
 using EAS.PropertyERP.Modules.Accounts.Reports;
@@ -58,7 +59,9 @@ public sealed class PartyService(
             CreatedAt = clock.UtcNow, CreatedByUserId = ActorId,
         };
         Apply(party, profile);
-        party.LedgerAccountId = (await chart.AddAsync(head, party.Name, party.NameUr, null, true, party.Id, ct)).Id;
+        var ledger = await chart.AddAsync(head, party.Name, party.NameUr, null, true, party.Id, ct);
+        party.LedgerAccountId = ledger.Id;
+        await chart.ApplyDetailsAsync(ledger, DetailsOf(command.Details, profile), ct);
         if (command.Type == PartyType.Employee)
         {
             var advances = await mappings.ResolveAsync(AccountMappingKeys.EmployeeAdvancesHead, ct);
@@ -104,6 +107,9 @@ public sealed class PartyService(
         party.Roles = RolesOf(party.Type, command.Roles);
         party.IsActive = command.IsActive;
         foreach (var account in accounts) (account.Name, account.NameUr, account.IsActive) = (party.Name, party.NameUr, party.IsActive);
+        if (command.Details is not null) await chart.ApplyDetailsAsync(ledger, DetailsOf(command.Details, command.Profile), ct);
+        else (ledger.ContactPerson, ledger.Phone, ledger.Ntn, ledger.Strn, ledger.Address, ledger.CreditLimit) =
+            (party.ContactPerson, party.Phone, party.Ntn, party.Strn, party.Address, party.CreditLimit);
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.PartyUpdated, TenantId, ActorId, "Party", id,
             new { before, after = new { party.Name, party.Roles, party.IsActive, party.CreditLimit, party.CreditDays, Head = ledger.ParentId } }), ct);
@@ -130,11 +136,19 @@ public sealed class PartyService(
         var nodes = await db.AccountNodes.AsNoTracking().ToListAsync(ct);
         var byId = nodes.ToDictionary(n => n.Id);
         var mapped = await db.AccountMappings.AsNoTracking().Where(m => m.Key == AccountMappingKeys.HeadFor(type)).Select(m => (Guid?)m.AccountId).FirstOrDefaultAsync(ct);
-        return nodes.Where(n => IsHeadFor(n, kind))
+        var settings = await AccountControlStore.LoadAsync(db, ct);
+        var structure = new AccountStructure(nodes.Select(NodeShape.Of), settings);
+        return nodes.Where(n => IsHeadFor(n, kind) && (!settings.IsActive || structure.AccountIssueUnder(n.Id) is null))
             .OrderByDescending(n => n.Id == mapped).ThenBy(n => n.Code)
             .Select(n => new AccountHeadOption(n.Id, n.Code, n.Name, ChartService.PathOf(n, byId), n.Id == mapped))
             .ToList();
     }
+
+    /// <summary>The party's form options with its contact details from the profile, so the ledger account carries both.</summary>
+    private static AccountDetails DetailsOf(AccountDetails? d, PartyProfile p) => (d ?? new AccountDetails()) with
+    {
+        ContactPerson = p.ContactPerson, Phone = p.Phone, Ntn = p.Ntn, Strn = p.Strn, Address = p.Address, CreditLimit = p.CreditLimit,
+    };
 
     private async Task<AccountNode> HeadAsync(PartyType type, Guid headId, CancellationToken ct)
     {

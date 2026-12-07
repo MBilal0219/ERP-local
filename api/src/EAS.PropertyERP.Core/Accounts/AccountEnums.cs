@@ -80,6 +80,14 @@ public static class AccountHeadTypes
     public static IReadOnlyList<AccountType> AllowedFor(AccountNature nature) => ByNature[nature];
 
     /// <summary>The kind of head a party's ledger account goes under.</summary>
+    /// <summary>Default dashboard side of a control of this kind: what customers owe, what is owed to vendors…</summary>
+    public static DashboardBalanceType BalanceTypeOf(AccountType type) => type switch
+    {
+        AccountType.Customer or AccountType.ScrapBuyer or AccountType.OtherParty or AccountType.EmployeeAdvance => DashboardBalanceType.Receivable,
+        AccountType.Vendor or AccountType.Contractor or AccountType.EmployeePayable => DashboardBalanceType.Payable,
+        _ => DashboardBalanceType.None,
+    };
+
     public static AccountType ForParty(PartyType type) => type switch
     {
         PartyType.Customer => AccountType.Customer,

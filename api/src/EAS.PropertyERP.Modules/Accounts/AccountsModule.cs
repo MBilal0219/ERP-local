@@ -1,5 +1,6 @@
 using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Modules.Accounts.Chart;
+using EAS.PropertyERP.Modules.Accounts.Control;
 using EAS.PropertyERP.Modules.Accounts.Fiscal;
 using EAS.PropertyERP.Modules.Accounts.Mappings;
 using EAS.PropertyERP.Modules.Accounts.Parties;
@@ -21,6 +22,8 @@ public static class AccountsModule
         services.AddScoped<IModuleActivationHandler, AccountsActivation>();
         services.AddScoped<ChartSeeder>();
         services.AddScoped<ChartService>();
+        services.AddScoped<AccountControlService>();
+        services.AddScoped<AccountMastersService>();
         services.AddScoped<AccountMappingService>();
         services.AddScoped<FiscalService>();
         services.AddScoped<IPostingService, PostingService>();

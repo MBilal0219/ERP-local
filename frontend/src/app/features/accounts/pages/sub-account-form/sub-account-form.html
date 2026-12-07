@@ -103,6 +103,10 @@
         }
       </div>
     </section>
+
+    @if (showOptions()) {
+      <app-account-options [control]="control()" [nodes]="nodes() ?? []" [(value)]="details" />
+    }
   } @else {
     <div hlmSkeleton class="h-80 w-full" aria-busy="true"></div>
   }
