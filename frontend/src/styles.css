@@ -141,149 +141,136 @@
  */
 
 /*
- * EAS indigo + brass theme (2026-12-07, owner's choice). 60-30-10:
- *   60% page  — soft lavender canvas (--background)
- *   30% frame — deep indigo sidebar (--sidebar) + white cards / bar (--card)
- *   10% accent — indigo actions (--primary) and brass highlights (--brass): active menu, key figures
+ * EAS teal theme tokens (the property app's green, active again 2026-12-07; the RealTec block above is kept commented).
  * spartan's variable names are kept. This file is the ONLY place where raw color values are allowed.
- * Light = :root, dark = :root.dark (class toggled by ThemeService). The earlier teal palette is in git history.
+ * Light = :root, dark = :root.dark (class toggled by ThemeService).
  */
 :root {
   color-scheme: light;
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
   --radius: 0.5rem;
 
-  --background: #f5f6fb;
-  --foreground: #111433;
-  --text-body: #3b3f5c;
+  --background: #ffffff;
+  --foreground: #0f172a;
+  --text-body: #334155;
   --card: #ffffff;
-  --card-foreground: #111433;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #111433;
-  --surface-2: #f1f2fb; /* table header, zebra rows */
+  --popover-foreground: #0f172a;
+  --surface-2: #f0fdfa; /* table header, zebra rows */
 
-  --primary: #4f46e5; /* indigo-600 — white text passes WCAG AA */
-  --primary-hover: #4338ca;
-  --primary-foreground: #ffffff;
-  --primary-text: #4338ca;
-  --secondary: #eef0fd;
-  --secondary-foreground: #3730a3;
-  --muted: #f0f1f7;
-  --muted-foreground: #5f6480;
-  --accent: #eef0fd; /* indigo-50 hover */
-  --accent-foreground: #312e81;
+  --primary: #0f766e; /* teal-700 — white text passes WCAG AA */
+  --primary-hover: #115e59;
+  --primary-foreground: #f0fdfa;
+  --primary-text: #0f766e;
+  --secondary: #f0fdfa; /* teal-50 */
+  --secondary-foreground: #134e4a;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #ccfbf1; /* teal-100 */
+  --accent-foreground: #134e4a;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
   --destructive-soft: #fef2f2;
 
-  --brass: #c8901a; /* brass: markers and fills only (dark text on it) */
-  --brass-foreground: #1e1b4b;
-  --brass-soft: #fdf3dc;
-  --brass-text: #8a5a00;
-
-  --border: #e3e5f0;
-  --input: #d3d6e6;
-  --ring: #6366f1;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #14b8a6; /* teal-500 */
 
   --success: #15803d;
   --success-foreground: #ffffff;
-  --success-soft: #ecfdf3;
+  --success-soft: #f0fdf4;
   --warning: #b45309;
   --warning-foreground: #ffffff;
   --warning-soft: #fffbeb;
   --warning-text: #92400e;
-  --info: #2563eb;
+  --info: #0369a1;
   --info-foreground: #ffffff;
-  --info-soft: #eff6ff;
+  --info-soft: #f0f9ff;
 
-  --sidebar: #1e1b4b; /* indigo-950 */
-  --sidebar-foreground: #e0e3ff;
-  --sidebar-primary: #e7b14a; /* brass on indigo */
-  --sidebar-primary-foreground: #1e1b4b;
-  --sidebar-accent: #312e81;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #2e2a6b;
-  --sidebar-ring: #818cf8;
+  --sidebar: #f8fafc;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #0f766e;
+  --sidebar-primary-foreground: #f0fdfa;
+  --sidebar-accent: #ccfbf1;
+  --sidebar-accent-foreground: #134e4a;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #14b8a6;
 
-  --chart-1: #4f46e5;
-  --chart-2: #c8901a;
-  --chart-3: #10b981;
+  --chart-1: #0d9488;
+  --chart-2: #f59e0b;
+  --chart-3: #6366f1;
   --chart-4: #e11d48;
   --chart-5: #0ea5e9;
-  --chart-6: #a855f7;
+  --chart-6: #65a30d;
 
-  --shadow-sm: 0 1px 2px rgba(30, 27, 75, 0.06);
-  --shadow-md: 0 4px 12px rgba(30, 27, 75, 0.1);
-  --shadow-card: 0 1px 2px rgba(30, 27, 75, 0.06);
-  --shadow-primary: 0 4px 14px rgba(79, 70, 229, 0.3);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-primary: 0 4px 14px rgba(15, 118, 110, 0.25);
 }
 
 :root.dark {
   color-scheme: dark;
 
-  --background: #0d0c1f;
-  --foreground: #eceeff;
-  --text-body: #c4c7e2;
-  --card: #16152e;
-  --card-foreground: #eceeff;
-  --popover: #1b1a38;
-  --popover-foreground: #eceeff;
-  --surface-2: #1b1a38;
+  --background: #020617;
+  --foreground: #f1f5f9;
+  --text-body: #cbd5e1;
+  --card: #0f172a;
+  --card-foreground: #f1f5f9;
+  --popover: #0f172a;
+  --popover-foreground: #f1f5f9;
+  --surface-2: #0b1220;
 
-  --primary: #818cf8; /* indigo-400 */
-  --primary-hover: #a5b4fc;
-  --primary-foreground: #14123a;
-  --primary-text: #a5b4fc;
-  --secondary: #24224d;
-  --secondary-foreground: #e0e3ff;
-  --muted: #1e1d3d;
-  --muted-foreground: #9ea2c6;
-  --accent: #26245a;
-  --accent-foreground: #e0e3ff;
-  --destructive: #ef4444;
+  --primary: #2dd4bf; /* teal-400 */
+  --primary-hover: #5eead4;
+  --primary-foreground: #042f2e;
+  --primary-text: #5eead4;
+  --secondary: #134e4a;
+  --secondary-foreground: #ccfbf1;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --accent: #115e59;
+  --accent-foreground: #f0fdfa;
+  --destructive: #dc2626;
   --destructive-foreground: #ffffff;
-  --destructive-soft: rgba(239, 68, 68, 0.15);
+  --destructive-soft: rgba(220, 38, 38, 0.14);
 
-  --brass: #e7b14a;
-  --brass-foreground: #1e1b4b;
-  --brass-soft: rgba(231, 177, 74, 0.15);
-  --brass-text: #f2c76b;
-
-  --border: #2a2952;
-  --input: #3a3866;
-  --ring: #818cf8;
+  --border: #1e293b;
+  --input: #334155;
+  --ring: #2dd4bf;
 
   --success: #22c55e;
   --success-foreground: #052e16;
-  --success-soft: rgba(34, 197, 94, 0.15);
+  --success-soft: rgba(34, 197, 94, 0.14);
   --warning: #f59e0b;
   --warning-foreground: #451a03;
-  --warning-soft: rgba(245, 158, 11, 0.15);
+  --warning-soft: rgba(245, 158, 11, 0.14);
   --warning-text: #fbbf24;
-  --info: #60a5fa;
-  --info-foreground: #0b1b3a;
-  --info-soft: rgba(96, 165, 250, 0.15);
+  --info: #38bdf8;
+  --info-foreground: #082f49;
+  --info-soft: rgba(56, 189, 248, 0.14);
 
-  --sidebar: #120f30;
-  --sidebar-foreground: #e0e3ff;
-  --sidebar-primary: #e7b14a;
-  --sidebar-primary-foreground: #1e1b4b;
-  --sidebar-accent: #2b2870;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #25225a;
-  --sidebar-ring: #818cf8;
+  --sidebar: #0b1220;
+  --sidebar-foreground: #e2e8f0;
+  --sidebar-primary: #2dd4bf;
+  --sidebar-primary-foreground: #042f2e;
+  --sidebar-accent: #134e4a;
+  --sidebar-accent-foreground: #ccfbf1;
+  --sidebar-border: #1e293b;
+  --sidebar-ring: #2dd4bf;
 
-  --chart-1: #818cf8;
-  --chart-2: #e7b14a;
-  --chart-3: #34d399;
+  --chart-1: #2dd4bf;
+  --chart-2: #fbbf24;
+  --chart-3: #818cf8;
   --chart-4: #fb7185;
   --chart-5: #38bdf8;
-  --chart-6: #c084fc;
+  --chart-6: #a3e635;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-primary: 0 4px 14px rgba(129, 140, 248, 0.25);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-primary: 0 4px 14px rgba(45, 212, 191, 0.25);
 }
 
 /* EAS additions not covered by the spartan preset (use as bg-surface-2, text-primary-text, bg-success-soft ...). */
@@ -303,10 +290,6 @@
   --color-primary-hover: var(--primary-hover);
   --color-primary-text: var(--primary-text);
   --color-surface-2: var(--surface-2);
-  --color-brass: var(--brass);
-  --color-brass-foreground: var(--brass-foreground);
-  --color-brass-soft: var(--brass-soft);
-  --color-brass-text: var(--brass-text);
   --color-text-body: var(--text-body);
   --color-chart-6: var(--chart-6);
   --shadow-card: var(--shadow-card);
