@@ -10,6 +10,7 @@ import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { BranchStore } from '../../../../core/company/branch.store';
@@ -19,7 +20,7 @@ import { Permissions } from '../../../../core/permissions/permissions';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { AccountsApi } from '../../data-access/accounts.api';
-import { Party, PartyProfile, PartyType } from '../../data-access/accounts.models';
+import { AccountHeadOption, Party, PartyProfile, PartyType } from '../../data-access/accounts.models';
 import { formatSide, PARTY_TYPES, today } from '../../util/accounts.util';
 
 const text = (max: number, ...more: ValidatorFn[]) => new FormControl('', { nonNullable: true, validators: [Validators.maxLength(max), ...more] });
@@ -29,7 +30,7 @@ const text = (max: number, ...more: ValidatorFn[]) => new FormControl('', { nonN
   selector: 'app-party-form-page',
   imports: [
     ReactiveFormsModule, RouterLink, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports,
-    HlmNativeSelectImports, HlmSpinnerImports, HlmTextareaImports, FormErrorAlert, PageHeader,
+    HlmNativeSelectImports, HlmSkeletonImports, HlmSpinnerImports, HlmTextareaImports, FormErrorAlert, PageHeader,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './party-form.html',
@@ -56,6 +57,7 @@ export class PartyFormPage {
     name: text(150, Validators.required),
     nameUr: text(150),
     type: new FormControl<PartyType>('Customer', { nonNullable: true }),
+    headId: new FormControl('', { nonNullable: true }),
     branchId: new FormControl('', { nonNullable: true }),
     contactPerson: text(150),
     phone: text(50),
@@ -75,10 +77,23 @@ export class PartyFormPage {
     openingDate: new FormControl(today(), { nonNullable: true }),
   });
   protected readonly mainType = toSignal(this.form.controls.type.valueChanges, { initialValue: 'Customer' as PartyType });
+  /** Heads of the main type's kind (chart groups); the party's current head stays listed even if it was deactivated. */
+  protected readonly heads = signal<AccountHeadOption[]>([]);
+  protected readonly headOptions = computed(() => {
+    const p = this.party();
+    const list = this.heads();
+    return p && !list.some((h) => h.id === p.headId)
+      ? [{ id: p.headId, code: '', name: p.headName, path: '', isDefault: false }, ...list]
+      : list;
+  });
 
   constructor() {
     this.form.controls.type.valueChanges.subscribe((t) => {
       if (this.isNew()) this.form.controls.openingSide.setValue(t === 'Customer' || t === 'ScrapBuyer' || t === 'Other' ? 'Dr' : 'Cr');
+    });
+    effect(() => {
+      const type = this.mainType();
+      untracked(() => void this.loadHeads(type));
     });
     effect(() => {
       const id = this.id();
@@ -115,8 +130,11 @@ export class PartyFormPage {
       const id = this.id();
       const saved = await firstValueFrom(
         id
-          ? this.api.updateParty(id, { roles, profile, isActive: v.isActive })
-          : this.api.createParty({ type: v.type, roles, profile, openingBalance: (v.opening ?? 0) * (v.openingSide === 'Dr' ? 1 : -1), openingDate: v.openingDate || null }),
+          ? this.api.updateParty(id, { roles, profile, isActive: v.isActive, headId: v.headId && v.headId !== this.party()?.headId ? v.headId : null })
+          : this.api.createParty({
+              type: v.type, roles, profile, openingBalance: (v.opening ?? 0) * (v.openingSide === 'Dr' ? 1 : -1), openingDate: v.openingDate || null,
+              headId: v.headId || null,
+            }),
       );
       toast.success(`${saved.name} saved`);
       await this.back();
@@ -131,13 +149,26 @@ export class PartyFormPage {
     return this.router.navigate(['/app/accounts/parties']);
   }
 
+  private async loadHeads(type: PartyType): Promise<void> {
+    this.heads.set([]);
+    try {
+      const heads = await firstValueFrom(this.api.partyHeads(type));
+      if (this.form.controls.type.getRawValue() !== type) return;
+      this.heads.set(heads);
+      // A new party starts under the default head; an existing one keeps its own.
+      if (this.isNew()) this.form.controls.headId.setValue(heads.find((h) => h.isDefault)?.id ?? heads[0]?.id ?? '');
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    }
+  }
+
   private async load(id: string): Promise<void> {
     try {
       const p = await firstValueFrom(this.api.party(id));
       this.party.set(p);
       this.roles.set(new Set(p.roles.filter((r) => r !== p.type)));
       this.form.reset({
-        name: p.name, nameUr: p.nameUr ?? '', type: p.type, branchId: p.branchId ?? '', contactPerson: p.contactPerson ?? '', phone: p.phone ?? '',
+        name: p.name, nameUr: p.nameUr ?? '', type: p.type, headId: p.headId, branchId: p.branchId ?? '', contactPerson: p.contactPerson ?? '', phone: p.phone ?? '',
         whatsApp: p.whatsApp ?? '', email: p.email ?? '', cnic: p.cnic ?? '', ntn: p.ntn ?? '', strn: p.strn ?? '', address: p.address ?? '',
         city: p.city ?? '', creditLimit: p.creditLimit, creditDays: p.creditDays, notes: p.notes ?? '', isActive: p.isActive,
       });

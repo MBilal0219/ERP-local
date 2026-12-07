@@ -50,13 +50,14 @@ public sealed class ChartService(AppDbContext db, ITenantContext tenant, IBranch
         await AccountsLock.AcquireAsync(db, TenantId, "chart", ct);
         var parent = await db.AccountNodes.FirstOrDefaultAsync(n => n.Id == command.ParentId, ct)
             ?? throw ProblemException.BadRequest(AccountsErrors.AccountParentInvalid, "Choose a group for the account.");
-        var node = await AddAsync(parent, command.Name, command.NameUr, command.Description, command.IsPostable, null, ct);
+        var node = await AddAsync(parent, command.Name, command.NameUr, command.Description, command.IsPostable, null, ct, command.Type);
         await audit.WriteAsync(new AuditEntry(AuditActions.AccountCreated, TenantId, ActorId, "AccountNode", node.Id, Snapshot(node)), ct);
         return node.Id;
     }, ct);
 
     /// <summary>Adds a node under a group; the caller holds the chart lock. Used for party accounts too.</summary>
-    internal async Task<AccountNode> AddAsync(AccountNode parent, string name, string? nameUr, string? description, bool postable, Guid? partyId, CancellationToken ct)
+    internal async Task<AccountNode> AddAsync(AccountNode parent, string name, string? nameUr, string? description, bool postable, Guid? partyId, CancellationToken ct,
+        AccountType? type = null)
     {
         if (parent.IsPostable) throw ProblemException.BadRequest(AccountsErrors.AccountParentInvalid, "An account cannot have accounts under it. Choose a group.");
         var level = parent.Level + 1;
@@ -67,13 +68,14 @@ public sealed class ChartService(AppDbContext db, ITenantContext tenant, IBranch
         if (level > (postable ? AccountNode.MaxLevel : AccountNode.MaxLevel - 1))
             throw ProblemException.BadRequest(AccountsErrors.AccountTooDeep, $"The chart can be {AccountNode.MaxLevel} levels deep.");
         name = name.Trim();
+        var nodeType = TypeUnder(parent, postable ? null : type);
         await EnsureNameFreeAsync(parent.Id, name, null, ct);
 
         var siblings = await db.AccountNodes.AsNoTracking().Where(n => n.ParentId == parent.Id).ToListAsync(ct);
         var node = new AccountNode
         {
             Id = Uuid.New(), ParentId = parent.Id, Level = level, Code = new ChartCodes(siblings).Next(parent, postable), Name = name,
-            NameUr = Clean(nameUr), Description = Clean(description), Nature = parent.Nature, Type = parent.Type, IsPostable = postable,
+            NameUr = Clean(nameUr), Description = Clean(description), Nature = parent.Nature, Type = nodeType, IsPostable = postable,
             PartyId = partyId, CreatedAt = clock.UtcNow, CreatedByUserId = ActorId,
         };
         db.AccountNodes.Add(node);
@@ -96,6 +98,17 @@ public sealed class ChartService(AppDbContext db, ITenantContext tenant, IBranch
                 throw new ProblemException(409, AccountsErrors.AccountInUse, "Deactivate the accounts under this group first.");
         }
         if (name != node.Name) await EnsureNameFreeAsync(node.ParentId, name, id, ct);
+        if (command.Type is { } type && type != node.Type)
+        {
+            if (node.IsPostable || node.IsSystem)
+                throw ProblemException.BadRequest(AccountsErrors.AccountTypeInvalid, "Only a group you added can change its kind.");
+            var parent = await db.AccountNodes.AsNoTracking().FirstAsync(n => n.Id == node.ParentId, ct);
+            if (parent.Type != AccountType.General)
+                throw ProblemException.BadRequest(AccountsErrors.AccountTypeInvalid, "This group takes its kind from the group above it.");
+            if (await db.AccountNodes.AnyAsync(n => n.ParentId == id, ct))
+                throw new ProblemException(409, AccountsErrors.AccountInUse, "Move or delete the accounts under this group before changing its kind.");
+            node.Type = TypeUnder(parent, type);
+        }
 
         var before = Snapshot(node);
         (node.Name, node.NameUr, node.Description) = (name, Clean(command.NameUr), Clean(command.Description));
@@ -112,11 +125,16 @@ public sealed class ChartService(AppDbContext db, ITenantContext tenant, IBranch
         var byId = all.ToDictionary(n => n.Id);
         if (!byId.TryGetValue(id, out var node)) throw NotFound();
         if (node.IsSystem) throw ProblemException.BadRequest(AccountsErrors.AccountSystem, "Standard accounts cannot be moved.");
-        if (node.PartyId is not null) throw ProblemException.BadRequest(AccountsErrors.AccountParty, "A party's account stays in the group of its party type.");
         if (!byId.TryGetValue(newParentId, out var parent) || parent.IsPostable || parent.Nature != node.Nature)
             throw ProblemException.BadRequest(AccountsErrors.AccountParentInvalid, "Choose a group of the same category.");
         if (parent.Id == node.ParentId) return;
         var moving = Descendants(node, all);
+        // A group under a General group keeps its own kind; under a typed group everything takes that group's kind.
+        var newType = parent.Type == AccountType.General && !node.IsPostable ? node.Type : parent.Type;
+        if (node.PartyId is not null && parent.Type != node.Type)
+            throw ProblemException.BadRequest(AccountsErrors.AccountParty, "A party's account goes under a head of its own kind (customers under a customers head…).");
+        if (moving.Any(n => n.PartyId is not null && n.Type != newType))
+            throw ProblemException.BadRequest(AccountsErrors.AccountParty, "Parties' accounts are under this group. Move it under a head of the same kind.");
         if (moving.Contains(parent)) throw ProblemException.BadRequest(AccountsErrors.AccountParentInvalid, "A group cannot be moved under itself.");
         var level = parent.Level + 1;
         if (level < (node.IsPostable ? AccountNode.MinPostableLevel : AccountNode.MinPostableLevel - 1) || moving.Max(n => n.Level) - node.Level + level > AccountNode.MaxLevel)
@@ -131,7 +149,12 @@ public sealed class ChartService(AppDbContext db, ITenantContext tenant, IBranch
         {
             n.Code = newCode + n.Code[oldCode.Length..];
             n.Level += shift;
-            if (n.Type != parent.Type && n.PartyId is null) n.Type = parent.Type;
+        }
+        // Under a typed head everything takes its kind; a leaf under a General group becomes General. Typed groups inside keep theirs.
+        if (newType != node.Type)
+        {
+            if (newType == AccountType.General) node.Type = newType;
+            else foreach (var n in moving.Where(n => n.PartyId is null)) n.Type = newType;
         }
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.AccountMoved, TenantId, ActorId, "AccountNode", id,
@@ -150,6 +173,29 @@ public sealed class ChartService(AppDbContext db, ITenantContext tenant, IBranch
         db.AccountNodes.Remove(node);
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.AccountDeleted, TenantId, ActorId, "AccountNode", id, Snapshot(node)), ct);
+    }
+
+    /// <summary>Moves a party's leaf account under another head; the caller holds the chart lock and checks the head and the name.</summary>
+    internal async Task MoveLeafAsync(AccountNode account, AccountNode head, CancellationToken ct)
+    {
+        var siblings = await db.AccountNodes.AsNoTracking().Where(n => n.ParentId == head.Id).ToListAsync(ct);
+        (account.ParentId, account.Level, account.Code) = (head.Id, head.Level + 1, new ChartCodes(siblings).Next(head, true));
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>The kind a new node gets under this parent: chosen under a General group (groups only), inherited otherwise.</summary>
+    private static AccountType TypeUnder(AccountNode parent, AccountType? chosen)
+    {
+        if (parent.Type != AccountType.General)
+        {
+            if (chosen is { } c && c != parent.Type)
+                throw ProblemException.BadRequest(AccountsErrors.AccountTypeInvalid, "This group takes its kind from the group above it.");
+            return parent.Type;
+        }
+        var type = chosen ?? AccountType.General;
+        if (!AccountHeadTypes.AllowedFor(parent.Nature).Contains(type))
+            throw ProblemException.BadRequest(AccountsErrors.AccountTypeInvalid, $"A {parent.Nature.ToString().ToLowerInvariant()} group cannot hold {type} accounts.");
+        return type;
     }
 
     internal async Task EnsureNameFreeAsync(Guid? parentId, string name, Guid? exceptId, CancellationToken ct)
@@ -183,7 +229,7 @@ public sealed class ChartService(AppDbContext db, ITenantContext tenant, IBranch
     private static ChartNode Map(AccountNode n, decimal balance) => new(n.Id, n.ParentId, n.Level, n.Code, n.Name, n.NameUr, n.Description,
         n.Nature, n.Type, n.IsPostable, n.IsSystem, n.IsActive, n.IsFrozen, n.PartyId, balance);
 
-    private static object Snapshot(AccountNode n) => new { n.Code, n.Name, n.NameUr, n.Description, n.IsActive, n.IsFrozen };
+    private static object Snapshot(AccountNode n) => new { n.Code, n.Name, n.NameUr, n.Description, n.Type, n.IsActive, n.IsFrozen };
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     private static ProblemException NotFound() => ProblemException.NotFound(AccountsErrors.AccountNotFound, "Account not found.");
     private static ProblemException NameTaken() => new(409, AccountsErrors.AccountNameTaken, "This group already has an account with this name.");

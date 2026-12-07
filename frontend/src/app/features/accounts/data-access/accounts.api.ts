@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  AccountMapping, AccountOption, AccountsSummary, AccountType, BalanceSheet, ChartNode, FiscalYear, Ledger, Party, PartyProfile, PartyType,
+  AccountHeadOption, AccountMapping, AccountOption, AccountsSummary, AccountType, BalanceSheet, ChartNode, FiscalYear, Ledger, Party, PartyProfile, PartyType,
   PostVoucher, ProfitAndLoss, TrialBalance, Voucher, VoucherFilter, VoucherRow,
 } from './accounts.models';
 
@@ -31,11 +31,11 @@ export class AccountsApi {
     return this.http.get<AccountOption[]>(`${BASE}/chart/options`, { params });
   }
 
-  createAccount(body: { parentId: string; name: string; nameUr: string | null; description: string | null; isPostable: boolean }): Observable<ChartNode> {
+  createAccount(body: { parentId: string; name: string; nameUr: string | null; description: string | null; isPostable: boolean; type?: AccountType | null }): Observable<ChartNode> {
     return this.http.post<ChartNode>(`${BASE}/chart`, body);
   }
 
-  updateAccount(id: string, body: { name: string; nameUr: string | null; description: string | null; isActive: boolean; isFrozen: boolean }): Observable<ChartNode> {
+  updateAccount(id: string, body: { name: string; nameUr: string | null; description: string | null; isActive: boolean; isFrozen: boolean; type?: AccountType | null }): Observable<ChartNode> {
     return this.http.put<ChartNode>(`${BASE}/chart/${id}`, body);
   }
 
@@ -78,15 +78,20 @@ export class AccountsApi {
     return this.http.get<Party[]>(`${BASE}/parties`, { params: role ? { role } : {} });
   }
 
+  /** Heads a party of this type can be filed under; the default (Account mappings) first. */
+  partyHeads(type: PartyType): Observable<AccountHeadOption[]> {
+    return this.http.get<AccountHeadOption[]>(`${BASE}/parties/heads`, { params: { type } });
+  }
+
   party(id: string): Observable<Party> {
     return this.http.get<Party>(`${BASE}/parties/${id}`);
   }
 
-  createParty(body: { type: PartyType; roles: PartyType[]; profile: PartyProfile; openingBalance: number; openingDate: string | null }): Observable<Party> {
+  createParty(body: { type: PartyType; roles: PartyType[]; profile: PartyProfile; openingBalance: number; openingDate: string | null; headId: string | null }): Observable<Party> {
     return this.http.post<Party>(`${BASE}/parties`, body);
   }
 
-  updateParty(id: string, body: { roles: PartyType[]; profile: PartyProfile; isActive: boolean }): Observable<Party> {
+  updateParty(id: string, body: { roles: PartyType[]; profile: PartyProfile; isActive: boolean; headId: string | null }): Observable<Party> {
     return this.http.put<Party>(`${BASE}/parties/${id}`, body);
   }
 

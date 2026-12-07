@@ -46,9 +46,13 @@ public sealed class AccountMappingService(AppDbContext db, ITenantContext tenant
         var account = await db.AccountNodes.AsNoTracking().FirstOrDefaultAsync(a => a.Id == accountId, ct);
         if (account is null || !account.IsActive || account.IsPostable == definition.IsHead || (definition.IsHead && account.Level < AccountNode.MinPostableLevel - 1))
             throw ProblemException.BadRequest(AccountsErrors.MappingInvalid, definition.IsHead ? "Choose an active group." : "Choose an active account.");
-        var expected = await ExpectedNatureAsync(definition, ct);
-        if (expected is { } nature && account.Nature != nature)
-            throw ProblemException.BadRequest(AccountsErrors.MappingInvalid, $"\"{definition.Label}\" needs an account of category {nature}.");
+        var standard = await db.AccountNodes.AsNoTracking().Where(a => a.SystemKey == definition.DefaultNode)
+            .Select(a => new { a.Nature, a.Type }).FirstOrDefaultAsync(ct);
+        if (standard is not null && account.Nature != standard.Nature)
+            throw ProblemException.BadRequest(AccountsErrors.MappingInvalid, $"\"{definition.Label}\" needs an account of category {standard.Nature}.");
+        // A head decides what new accounts are: new customers must land under a customers head.
+        if (standard is not null && definition.IsHead && account.Type != standard.Type)
+            throw ProblemException.BadRequest(AccountsErrors.MappingInvalid, $"\"{definition.Label}\" needs a head of kind {standard.Type}.");
 
         var row = await db.AccountMappings.FirstOrDefaultAsync(m => m.Key == key, ct);
         var before = row?.AccountId;
@@ -58,8 +62,4 @@ public sealed class AccountMappingService(AppDbContext db, ITenantContext tenant
         await audit.WriteAsync(new AuditEntry(AuditActions.AccountMappingChanged, TenantId, tenant.UserId, "AccountMapping", accountId,
             new { key, before, after = accountId, account.Code, account.Name }), ct);
     }
-
-    /// <summary>The standard account's nature: a sales mapping must stay income, a customer group an asset.</summary>
-    private Task<AccountNature?> ExpectedNatureAsync(AccountMappingKey key, CancellationToken ct) =>
-        db.AccountNodes.Where(a => a.SystemKey == key.DefaultNode).Select(a => (AccountNature?)a.Nature).FirstOrDefaultAsync(ct);
 }

@@ -2,6 +2,7 @@ using EAS.PropertyERP.Api.Security;
 using EAS.PropertyERP.Core.Accounts;
 using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Security;
+using EAS.PropertyERP.Modules.Accounts.Chart;
 using EAS.PropertyERP.Modules.Accounts.Parties;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
@@ -16,9 +17,9 @@ public record PartyProfileRequest(
 }
 
 public sealed record CreatePartyRequest(
-    PartyType Type, IReadOnlyList<PartyType>? Roles, PartyProfileRequest Profile, decimal OpeningBalance = 0, DateOnly? OpeningDate = null);
+    PartyType Type, IReadOnlyList<PartyType>? Roles, PartyProfileRequest Profile, decimal OpeningBalance = 0, DateOnly? OpeningDate = null, Guid? HeadId = null);
 
-public sealed record UpdatePartyRequest(IReadOnlyList<PartyType>? Roles, PartyProfileRequest Profile, bool IsActive = true);
+public sealed record UpdatePartyRequest(IReadOnlyList<PartyType>? Roles, PartyProfileRequest Profile, bool IsActive = true, Guid? HeadId = null);
 
 public sealed class PartyProfileRequestValidator : AbstractValidator<PartyProfileRequest>
 {
@@ -71,6 +72,11 @@ public sealed class PartiesController(PartyService parties) : ControllerBase
     [HasPermission(Permissions.Parties.View)]
     public Task<IReadOnlyList<PartyItem>> List([FromQuery] PartyType? role, CancellationToken ct) => parties.ListAsync(role, ct);
 
+    /// <summary>Heads a party of this type can go under ("Local customers", "Export customers"…); the default first.</summary>
+    [HttpGet("heads")]
+    [HasPermission(Permissions.Parties.View)]
+    public Task<IReadOnlyList<AccountHeadOption>> Heads([FromQuery] PartyType type, CancellationToken ct) => parties.HeadsAsync(type, ct);
+
     [HttpGet("{id:guid}")]
     [HasPermission(Permissions.Parties.View)]
     public Task<PartyItem> Get(Guid id, CancellationToken ct) => parties.GetAsync(id, ct);
@@ -79,13 +85,13 @@ public sealed class PartiesController(PartyService parties) : ControllerBase
     [HasPermission(Permissions.Parties.Manage)]
     public async Task<IActionResult> Create(CreatePartyRequest body, CancellationToken ct) =>
         StatusCode(201, await parties.GetAsync(
-            await parties.CreateAsync(new CreatePartyCommand(body.Type, body.Roles ?? [], body.Profile.ToProfile(), body.OpeningBalance, body.OpeningDate), ct), ct));
+            await parties.CreateAsync(new CreatePartyCommand(body.Type, body.Roles ?? [], body.Profile.ToProfile(), body.OpeningBalance, body.OpeningDate, body.HeadId), ct), ct));
 
     [HttpPut("{id:guid}")]
     [HasPermission(Permissions.Parties.Manage)]
     public async Task<PartyItem> Update(Guid id, UpdatePartyRequest body, CancellationToken ct)
     {
-        await parties.UpdateAsync(id, new UpdatePartyCommand(body.Roles ?? [], body.Profile.ToProfile(), body.IsActive), ct);
+        await parties.UpdateAsync(id, new UpdatePartyCommand(body.Roles ?? [], body.Profile.ToProfile(), body.IsActive, body.HeadId), ct);
         return await parties.GetAsync(id, ct);
     }
 

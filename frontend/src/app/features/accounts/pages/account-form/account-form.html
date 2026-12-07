@@ -23,6 +23,21 @@
           <p hlmFieldDescription>Standard accounts stay where they are.</p>
         }
       </div>
+      @if (kindChoices(); as kinds) {
+        <div hlmField class="md:col-span-2">
+          <label hlmFieldLabel for="account-kind">Kind of head</label>
+          <hlm-native-select selectId="account-kind" [value]="kind_()" (valueChange)="kind_.set($any($event))">
+            @for (k of kinds; track k) {
+              <option hlmNativeSelectOption [value]="k">{{ k === 'General' ? 'General (no special kind)' : typeLabel(k) }}</option>
+            }
+          </hlm-native-select>
+          <p hlmFieldDescription>
+            What this head holds. A customers head can receive customers, a banks head bank accounts; everything under it takes this kind.
+          </p>
+        </div>
+      } @else if (isGroup() && inheritedKind(); as inherited) {
+        <p class="text-muted-foreground text-sm md:col-span-2">Kind: {{ typeLabel(inherited) }} (from the group above).</p>
+      }
       <div hlmField>
         <label hlmFieldLabel for="account-name">Name</label>
         <input hlmInput id="account-name" formControlName="name" autocomplete="off" />
