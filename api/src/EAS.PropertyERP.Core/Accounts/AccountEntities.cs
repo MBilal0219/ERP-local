@@ -34,6 +34,26 @@ public class AccountNode : ITenantOwned
     /// <summary>Frozen: visible, but refused by postings (e.g. a disputed party).</summary>
     public bool IsFrozen { get; set; }
     public Guid? PartyId { get; set; }
+    /// <summary>A control (head): the group accounts of one kind are filed under, e.g. Customers. Above it are categories, below it main groups and groups.</summary>
+    public bool IsControl { get; set; }
+    /// <summary>Controls only: whether the dashboard counts its balance as receivable or payable.</summary>
+    public DashboardBalanceType BalanceType { get; set; }
+    /// <summary>Groups only: false keeps the group out of the printed chart of accounts (it still totals).</summary>
+    public bool IsCoaItem { get; set; } = true;
+
+    // Sub account form options (Account Control): used when the company switches them on.
+    public Guid? ClassId { get; set; }
+    public Guid? CountryId { get; set; }
+    public Guid? CurrencyId { get; set; }
+    public string? ContactPerson { get; set; }
+    public string? Phone { get; set; }
+    public string? Ntn { get; set; }
+    public string? Strn { get; set; }
+    public string? Address { get; set; }
+    public decimal? CreditLimit { get; set; }
+    /// <summary>Sale person's commission on this account's sales, in percent.</summary>
+    public decimal? SalePercent { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
     public Guid CreatedByUserId { get; set; }
 }

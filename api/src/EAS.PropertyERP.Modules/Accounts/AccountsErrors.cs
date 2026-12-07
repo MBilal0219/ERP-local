@@ -13,6 +13,14 @@ public static class AccountsErrors
     public const string AccountNotPostable = "account_not_postable";
     public const string AccountTypeInvalid = "account_type_invalid";
     public const string PartyHeadInvalid = "party_head_invalid";
+    public const string AccountStructureInvalid = "account_structure_invalid";
+    public const string AccountDetailsInvalid = "account_details_invalid";
+    public const string AccountControlInvalid = "account_control_invalid";
+    public const string MigrationStale = "account_migration_stale";
+    public const string MigrationBlocked = "account_migration_blocked";
+    public const string MasterNotFound = "account_master_not_found";
+    public const string MasterNameTaken = "account_master_name_taken";
+    public const string MasterInUse = "account_master_in_use";
     public const string MappingUnknown = "mapping_unknown";
     public const string MappingInvalid = "mapping_invalid";
     public const string MappingMissing = "mapping_missing";

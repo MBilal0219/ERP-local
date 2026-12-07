@@ -119,6 +119,10 @@
     </div>
   </section>
 
+  @if (showOptions()) {
+    <app-account-options [control]="control()" [nodes]="chartNodes()" [accountId]="party()?.ledgerAccountId ?? null" [withContact]="false" [(value)]="details" />
+  }
+
   @if (isNew()) {
     <section hlmCard>
       <div hlmCardHeader>

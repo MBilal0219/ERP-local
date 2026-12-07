@@ -22,6 +22,150 @@ export interface ChartNode {
   isFrozen: boolean;
   partyId: string | null;
   balance: number;
+  /** Account Control level: Category › Control › MainGroup › Group › Account. */
+  role: AccountRole;
+  isControl: boolean;
+  balanceType: DashboardBalanceType;
+  /** Groups: false keeps it out of the printed chart of accounts. */
+  isCoaItem: boolean;
+  /** Accounts only: the sub account form options. */
+  details: AccountDetails | null;
+}
+
+export type AccountRole = 'Category' | 'Control' | 'MainGroup' | 'Group' | 'Account';
+export type DashboardBalanceType = 'None' | 'Receivable' | 'Payable';
+
+export interface AccountDetails {
+  classId: string | null;
+  countryId: string | null;
+  currencyId: string | null;
+  contactPerson: string | null;
+  phone: string | null;
+  ntn: string | null;
+  strn: string | null;
+  address: string | null;
+  creditLimit: number | null;
+  salePercent: number | null;
+  /** First = the default sale person. */
+  salePersonIds: string[];
+}
+
+/** Account Control settings (GET/PUT /control). hasSaved false = defaults shown, nothing saved yet. */
+export interface AccountControl {
+  hasSaved: boolean;
+  isActive: boolean;
+  useMainGroup: boolean;
+  useGroup: boolean;
+  maxGroupDepth: number;
+  requireAllEnabledLevels: boolean;
+  allowDirectAccountUnderControl: boolean;
+  useAccountClass: boolean;
+  showExtraDetails: boolean;
+  useCountry: boolean;
+  useCurrency: boolean;
+  salePersonLabel: string;
+  multiSalePerson: boolean;
+  salePersonControlIds: string[];
+  dayBookPrintBalance: boolean;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+export type SaveAccountControl = Omit<AccountControl, 'hasSaved' | 'updatedAt' | 'updatedBy'>;
+
+export interface LevelMetric {
+  role: AccountRole;
+  label: string;
+  count: number;
+  enabled: boolean;
+}
+
+export interface StructureSummary {
+  levels: LevelMetric[];
+  hierarchyIssues: number;
+  postingIssues: number;
+  postingAccounts: number;
+  totalBalance: number;
+  receivable: number;
+  payable: number;
+}
+
+export interface AuditRow {
+  id: string;
+  code: string;
+  name: string;
+  path: string;
+  role: AccountRole;
+  message: string;
+}
+
+export interface AuditCheck {
+  kind: string;
+  title: string;
+  description: string;
+  rows: AuditRow[];
+}
+
+export interface ChangeHistoryItem {
+  id: string;
+  at: string;
+  action: string;
+  entityId: string | null;
+  user: string | null;
+  changesJson: string | null;
+}
+
+export type MigrationMode = 'Levels' | 'Recode';
+
+export interface MigrationTarget {
+  mode: MigrationMode;
+  useMainGroup: boolean;
+  useGroup: boolean;
+  maxGroupDepth: number;
+}
+
+export interface MigrationRow {
+  id: string;
+  name: string;
+  isPostable: boolean;
+  oldCode: string;
+  newCode: string;
+  oldParent: string;
+  newParent: string;
+  /** Why the row cannot be applied; null = fine. */
+  blocked: string | null;
+}
+
+export interface MigrationPreview {
+  target: MigrationTarget;
+  token: string;
+  generatedAt: string;
+  expiresAt: string;
+  rows: MigrationRow[];
+  removedGroups: MigrationRow[];
+  affected: number;
+  blocked: number;
+}
+
+export type AccountMasterKind = 'Classes' | 'Countries' | 'Currencies';
+
+/** An account type (class), country or currency. */
+export interface AccountMaster {
+  id: string;
+  name: string;
+  nameUr: string | null;
+  code: string | null;
+  ratePkr: number | null;
+  isActive: boolean;
+  accounts: number;
+}
+
+export interface SaveAccountMaster {
+  name: string;
+  nameUr?: string | null;
+  code?: string | null;
+  ratePkr?: number | null;
+  isActive: boolean;
 }
 
 export interface AccountOption {

@@ -10,9 +10,13 @@ namespace EAS.PropertyERP.Api.Modules.Accounts.Chart;
 
 public sealed record CreateAccountRequest(
     Guid ParentId, string Name, string? NameUr, string? Description, bool IsPostable, AccountType? Type = null,
-    decimal OpeningBalance = 0, DateOnly? OpeningDate = null, Guid? BranchId = null);
-public sealed record UpdateAccountRequest(string Name, string? NameUr, string? Description, bool IsActive, bool IsFrozen, AccountType? Type = null);
+    decimal OpeningBalance = 0, DateOnly? OpeningDate = null, Guid? BranchId = null,
+    bool? IsControl = null, DashboardBalanceType? BalanceType = null, bool IsCoaItem = true, AccountDetails? Details = null);
+public sealed record UpdateAccountRequest(
+    string Name, string? NameUr, string? Description, bool IsActive, bool IsFrozen, AccountType? Type = null,
+    bool? IsControl = null, DashboardBalanceType? BalanceType = null, bool? IsCoaItem = null, AccountDetails? Details = null);
 public sealed record MoveAccountRequest(Guid ParentId);
+public sealed record ReorderAccountRequest(bool Up);
 
 public sealed class CreateAccountRequestValidator : AbstractValidator<CreateAccountRequest>
 {
@@ -66,13 +70,14 @@ public sealed class ChartController(ChartService chart) : ControllerBase
     [HasPermission(Permissions.Accounts.Manage)]
     public async Task<IActionResult> Create(CreateAccountRequest body, CancellationToken ct) =>
         StatusCode(201, await chart.GetAsync(await chart.CreateAsync(new CreateAccountCommand(body.ParentId, body.Name, body.NameUr, body.Description, body.IsPostable, body.Type,
-            body.OpeningBalance, body.OpeningDate, body.BranchId), ct), ct));
+            body.OpeningBalance, body.OpeningDate, body.BranchId, body.IsControl, body.BalanceType, body.IsCoaItem, body.Details), ct), ct));
 
     [HttpPut("{id:guid}")]
     [HasPermission(Permissions.Accounts.Manage)]
     public async Task<ChartNode> Update(Guid id, UpdateAccountRequest body, CancellationToken ct)
     {
-        await chart.UpdateAsync(id, new UpdateAccountCommand(body.Name, body.NameUr, body.Description, body.IsActive, body.IsFrozen, body.Type), ct);
+        await chart.UpdateAsync(id, new UpdateAccountCommand(body.Name, body.NameUr, body.Description, body.IsActive, body.IsFrozen, body.Type,
+            body.IsControl, body.BalanceType, body.IsCoaItem, body.Details), ct);
         return await chart.GetAsync(id, ct);
     }
 
@@ -82,6 +87,15 @@ public sealed class ChartController(ChartService chart) : ControllerBase
     {
         await chart.MoveAsync(id, body.ParentId, ct);
         return await chart.GetAsync(id, ct);
+    }
+
+    /// <summary>Moves the node one place up or down among its siblings (Chart of Accounts order).</summary>
+    [HttpPost("{id:guid}/reorder")]
+    [HasPermission(Permissions.Accounts.Manage)]
+    public async Task<IActionResult> Reorder(Guid id, ReorderAccountRequest body, CancellationToken ct)
+    {
+        await chart.ReorderAsync(id, body.Up, ct);
+        return NoContent();
     }
 
     [HttpDelete("{id:guid}")]

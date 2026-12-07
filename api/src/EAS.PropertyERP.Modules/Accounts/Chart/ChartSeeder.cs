@@ -38,6 +38,8 @@ public sealed class ChartSeeder(AppDbContext db, ITenantContext tenant, IClock c
                     Code = parent is null ? ((int)nature).ToString() : codes.Next(parent, t.IsAccount),
                     Name = taken.Contains(t.Name) ? $"{t.Name} (standard)" : t.Name, NameUr = t.NameUr, Nature = nature, Type = t.Type,
                     IsPostable = t.IsAccount, IsSystem = true, SystemKey = t.Key, CreatedAt = clock.UtcNow, CreatedByUserId = actorUserId,
+                    // The template's level-4 groups are the heads accounts are filed under: controls.
+                    IsControl = !t.IsAccount && parent?.Level == 3, BalanceType = !t.IsAccount && parent?.Level == 3 ? AccountHeadTypes.BalanceTypeOf(t.Type) : default,
                 };
                 db.AccountNodes.Add(node);
                 nodes.Add(node);

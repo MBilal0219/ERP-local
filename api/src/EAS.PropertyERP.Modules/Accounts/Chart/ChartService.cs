@@ -4,6 +4,7 @@ using EAS.PropertyERP.Core.Common;
 using EAS.PropertyERP.Core.Company;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
+using EAS.PropertyERP.Modules.Accounts.Control;
 using EAS.PropertyERP.Modules.Accounts.Mappings;
 using EAS.PropertyERP.Modules.Accounts.Posting;
 using EAS.PropertyERP.Modules.Accounts.Reports;
@@ -28,7 +29,9 @@ public sealed class ChartService(
         var access = await branches.GetAsync(ct);
         var own = await balances.ClosingAsync(asOf, access.VisibleIds, ct);
         var total = BalanceReader.RollUp(nodes, own);
-        return nodes.Select(n => Map(n, total.GetValueOrDefault(n.Id))).ToList();
+        var structure = new AccountStructure(nodes.Select(NodeShape.Of), await AccountControlStore.LoadAsync(db, ct));
+        var salePersons = (await db.AccountSalePersons.AsNoTracking().OrderBy(x => x.Position).ToListAsync(ct)).ToLookup(x => x.AccountId, x => x.SalePersonAccountId);
+        return nodes.Select(n => Map(n, total.GetValueOrDefault(n.Id), structure.PlaceOf(n.Id).Role, salePersons[n.Id].ToList())).ToList();
     }
 
     public async Task<ChartNode> GetAsync(Guid id, CancellationToken ct = default) =>
@@ -54,7 +57,18 @@ public sealed class ChartService(
         await AccountsLock.AcquireAsync(db, TenantId, "chart", ct);
         var parent = await db.AccountNodes.FirstOrDefaultAsync(n => n.Id == command.ParentId, ct)
             ?? throw ProblemException.BadRequest(AccountsErrors.AccountParentInvalid, "Choose a group for the account.");
-        var node = await AddAsync(parent, command.Name, command.NameUr, command.Description, command.IsPostable, null, ct, command.Type);
+        var node = await AddAsync(parent, command.Name, command.NameUr, command.Description, command.IsPostable, null, ct, command.Type, command.IsControl);
+        if (!node.IsPostable)
+        {
+            if (node.IsControl) node.BalanceType = command.BalanceType ?? AccountHeadTypes.BalanceTypeOf(node.Type);
+            node.IsCoaItem = command.IsCoaItem;
+        }
+        if (command.Details is not null)
+        {
+            if (!node.IsPostable) throw ProblemException.BadRequest(AccountsErrors.AccountDetailsInvalid, "Only accounts take these details.");
+            await ApplyDetailsAsync(node, command.Details, ct);
+        }
+        await db.SaveChangesAsync(ct);
         if (command.OpeningBalance != 0)
         {
             if (!command.IsPostable) throw ProblemException.BadRequest(AccountsErrors.AccountNotPostable, "A group has no balance of its own.");
@@ -73,7 +87,7 @@ public sealed class ChartService(
 
     /// <summary>Adds a node under a group; the caller holds the chart lock. Used for party accounts too.</summary>
     internal async Task<AccountNode> AddAsync(AccountNode parent, string name, string? nameUr, string? description, bool postable, Guid? partyId, CancellationToken ct,
-        AccountType? type = null)
+        AccountType? type = null, bool? isControl = null)
     {
         if (parent.IsPostable) throw ProblemException.BadRequest(AccountsErrors.AccountParentInvalid, "An account cannot have accounts under it. Choose a group.");
         var level = parent.Level + 1;
@@ -87,13 +101,20 @@ public sealed class ChartService(
         var nodeType = TypeUnder(parent, postable ? null : type);
         await EnsureNameFreeAsync(parent.Id, name, null, ct);
 
-        var siblings = await db.AccountNodes.AsNoTracking().Where(n => n.ParentId == parent.Id).ToListAsync(ct);
+        var all = await db.AccountNodes.AsNoTracking().ToListAsync(ct);
+        var settings = await AccountControlStore.LoadAsync(db, ct);
+        var shapes = all.Select(NodeShape.Of).ToList();
+        // Under a category a new group is a control (head) unless asked for a category grouping; below a control it never is.
+        var underControl = new AccountStructure(shapes, settings).PlaceOf(parent.Id).ControlId is not null;
         var node = new AccountNode
         {
-            Id = Uuid.New(), ParentId = parent.Id, Level = level, Code = new ChartCodes(siblings).Next(parent, postable), Name = name,
+            Id = Uuid.New(), ParentId = parent.Id, Level = level, Code = new ChartCodes(all.Where(n => n.ParentId == parent.Id).ToList()).Next(parent, postable), Name = name,
             NameUr = Clean(nameUr), Description = Clean(description), Nature = parent.Nature, Type = nodeType, IsPostable = postable,
-            PartyId = partyId, CreatedAt = clock.UtcNow, CreatedByUserId = ActorId,
+            IsControl = !postable && (isControl ?? !underControl), PartyId = partyId, CreatedAt = clock.UtcNow, CreatedByUserId = ActorId,
         };
+        if (node.IsControl) node.BalanceType = AccountHeadTypes.BalanceTypeOf(node.Type);
+        if (settings.IsActive && new AccountStructure(shapes.Append(NodeShape.Of(node)), settings).FirstEnforced([node.Id]) is { } problem)
+            throw ProblemException.BadRequest(AccountsErrors.AccountStructureInvalid, problem);
         db.AccountNodes.Add(node);
         await db.SaveChangesAsync(ct);
         return node;
@@ -102,6 +123,7 @@ public sealed class ChartService(
     public async Task UpdateAsync(Guid id, UpdateAccountCommand command, CancellationToken ct = default)
     {
         var node = await FindAsync(id, ct);
+        var before = Snapshot(node);
         var name = command.Name.Trim();
         if (node.PartyId is not null && (name != node.Name || command.IsActive != node.IsActive))
             throw ProblemException.BadRequest(AccountsErrors.AccountParty, "This account belongs to a party. Change its name or status on the party.");
@@ -125,8 +147,35 @@ public sealed class ChartService(
                 throw new ProblemException(409, AccountsErrors.AccountInUse, "Move or delete the accounts under this group before changing its kind.");
             node.Type = TypeUnder(parent, type);
         }
+        if (command.IsControl is { } control && control != node.IsControl)
+        {
+            if (node.IsPostable || node.IsSystem)
+                throw ProblemException.BadRequest(AccountsErrors.AccountStructureInvalid, "Only a group you added can change its level.");
+            var structure = await AccountControlStore.StructureAsync(db, ct);
+            if (control && structure.PlaceOf(node.ParentId!.Value).ControlId is not null)
+                throw ProblemException.BadRequest(AccountsErrors.AccountStructureInvalid, "A control cannot sit under another control.");
+            var settings = await AccountControlStore.LoadAsync(db, ct);
+            if (settings.IsActive)
+            {
+                var shapes = structure.Nodes.Select(n => n.Id == id ? n with { IsControl = control } : n).ToList();
+                var after = new AccountStructure(shapes, settings);
+                var subtree = shapes.Where(n => n.Id == id || IsBelow(n, id, after)).Select(n => n.Id);
+                if (after.FirstEnforced(subtree) is { } problem) throw ProblemException.BadRequest(AccountsErrors.AccountStructureInvalid, problem);
+            }
+            node.IsControl = control;
+            node.BalanceType = control ? AccountHeadTypes.BalanceTypeOf(node.Type) : DashboardBalanceType.None;
+        }
+        if (!node.IsPostable)
+        {
+            if (command.BalanceType is { } balanceType && node.IsControl) node.BalanceType = balanceType;
+            if (command.IsCoaItem is { } coa) node.IsCoaItem = coa;
+        }
+        if (command.Details is not null)
+        {
+            if (!node.IsPostable) throw ProblemException.BadRequest(AccountsErrors.AccountDetailsInvalid, "Only accounts take these details.");
+            await ApplyDetailsAsync(node, command.Details, ct);
+        }
 
-        var before = Snapshot(node);
         (node.Name, node.NameUr, node.Description) = (name, Clean(command.NameUr), Clean(command.Description));
         (node.IsActive, node.IsFrozen) = (command.IsActive, node.IsPostable && command.IsFrozen);
         await db.SaveChangesAsync(ct);
@@ -156,6 +205,12 @@ public sealed class ChartService(
         if (level < (node.IsPostable ? AccountNode.MinPostableLevel : AccountNode.MinPostableLevel - 1) || moving.Max(n => n.Level) - node.Level + level > AccountNode.MaxLevel)
             throw ProblemException.BadRequest(AccountsErrors.AccountTooDeep, "The accounts under it would be too deep or too high in the chart.");
         if (all.Any(n => n.ParentId == parent.Id && string.Equals(n.Name, node.Name, StringComparison.OrdinalIgnoreCase))) throw NameTaken();
+        var settings = await AccountControlStore.LoadAsync(db, ct);
+        if (settings.IsActive)
+        {
+            var after = new AccountStructure(all.Select(n => n.Id == id ? NodeShape.Of(n) with { ParentId = parent.Id } : NodeShape.Of(n)), settings);
+            if (after.FirstEnforced(moving.Select(n => n.Id)) is { } problem) throw ProblemException.BadRequest(AccountsErrors.AccountStructureInvalid, problem);
+        }
 
         var before = new { node.Code, parent = byId[node.ParentId!.Value].Name };
         var (oldCode, shift) = (node.Code, level - node.Level);
@@ -184,6 +239,8 @@ public sealed class ChartService(
         if (node.PartyId is not null) throw ProblemException.BadRequest(AccountsErrors.AccountParty, "This account belongs to a party. Delete the party instead.");
         if (await db.AccountNodes.AnyAsync(n => n.ParentId == id, ct)) throw new ProblemException(409, AccountsErrors.AccountInUse, "This group still has accounts under it.");
         if (await db.AccountMappings.AnyAsync(m => m.AccountId == id, ct)) throw Mapped();
+        if (await db.AccountSalePersons.AnyAsync(x => x.SalePersonAccountId == id, ct))
+            throw new ProblemException(409, AccountsErrors.AccountInUse, "Other accounts name this account as their sale person.");
         if (await db.JournalLines.AnyAsync(l => l.AccountId == id, ct))
             throw new ProblemException(409, AccountsErrors.AccountInUse, "This account has ledger entries. Deactivate it instead.");
         db.AccountNodes.Remove(node);
@@ -191,9 +248,74 @@ public sealed class ChartService(
         await audit.WriteAsync(new AuditEntry(AuditActions.AccountDeleted, TenantId, ActorId, "AccountNode", id, Snapshot(node)), ct);
     }
 
+    /// <summary>
+    /// Moves a node one place up or down among its siblings (groups among groups, accounts among accounts) by swapping
+    /// codes with its neighbour; everything under both follows. Ids and the ledger do not change.
+    /// </summary>
+    public Task ReorderAsync(Guid id, bool up, CancellationToken ct = default) => db.InTransactionAsync(async () =>
+    {
+        await AccountsLock.AcquireAsync(db, TenantId, "chart", ct);
+        var all = await db.AccountNodes.ToListAsync(ct);
+        var node = all.FirstOrDefault(n => n.Id == id) ?? throw NotFound();
+        if (node.ParentId is null) throw ProblemException.BadRequest(AccountsErrors.AccountSystem, "The categories keep their order.");
+        var siblings = all.Where(n => n.ParentId == node.ParentId && n.IsPostable == node.IsPostable).OrderBy(n => n.Code, StringComparer.Ordinal).ToList();
+        var index = siblings.IndexOf(node) + (up ? -1 : 1);
+        if (index < 0 || index >= siblings.Count) return;
+        var other = siblings[index];
+        var (codeA, codeB) = (node.Code, other.Code);
+        var a = Descendants(node, all).ToDictionary(n => n, n => n.Code);
+        var b = Descendants(other, all).ToDictionary(n => n, n => n.Code);
+        // Codes are unique: park both subtrees on temporary codes first.
+        foreach (var n in a.Keys.Concat(b.Keys)) n.Code = "~" + n.Id.ToString("N");
+        await db.SaveChangesAsync(ct);
+        foreach (var (n, old) in a) n.Code = codeB + old[codeA.Length..];
+        foreach (var (n, old) in b) n.Code = codeA + old[codeB.Length..];
+        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync(new AuditEntry(AuditActions.AccountReordered, TenantId, ActorId, "AccountNode", id,
+            new { before = new { Code = codeA }, after = new { Code = codeB }, swappedWith = other.Name }), ct);
+    }, ct);
+
+    /// <summary>Sets an account's sub account form details (class, country, currency, extra details, sale persons); the caller saves.</summary>
+    internal async Task ApplyDetailsAsync(AccountNode node, AccountDetails d, CancellationToken ct)
+    {
+        static ProblemException Invalid(string message) => ProblemException.BadRequest(AccountsErrors.AccountDetailsInvalid, message);
+        if (d.ClassId is { } classId && !await db.AccountClasses.AnyAsync(x => x.Id == classId, ct)) throw Invalid("Choose an account type from the list.");
+        if (d.CountryId is { } countryId && !await db.Countries.AnyAsync(x => x.Id == countryId, ct)) throw Invalid("Choose a country from the list.");
+        if (d.CurrencyId is { } currencyId && !await db.Currencies.AnyAsync(x => x.Id == currencyId, ct)) throw Invalid("Choose a currency from the list.");
+        if (d.CreditLimit < 0) throw Invalid("The credit limit cannot be negative.");
+        if (d.SalePercent is < 0 or > 100) throw Invalid("Sale % is between 0 and 100.");
+
+        (node.ClassId, node.CountryId, node.CurrencyId) = (d.ClassId, d.CountryId, d.CurrencyId);
+        (node.ContactPerson, node.Phone, node.Ntn, node.Strn, node.Address) = (Clean(d.ContactPerson), Clean(d.Phone), Clean(d.Ntn), Clean(d.Strn), Clean(d.Address));
+        (node.CreditLimit, node.SalePercent) = (d.CreditLimit, d.SalePercent);
+
+        var ids = (d.SalePersonIds ?? []).Distinct().ToList();
+        if (ids.Count > 0)
+        {
+            var settings = await AccountControlStore.LoadAsync(db, ct);
+            if (ids.Count > 1 && !settings.MultiSalePerson) throw Invalid("Only one sale person per account. Switch on multiple sale persons in Account Control.");
+            if (ids.Contains(node.Id)) throw Invalid("An account cannot be its own sale person.");
+            var controls = settings.SalePersonControls;
+            if (controls.Count == 0) throw Invalid("Choose in Account Control which controls hold the sale persons first.");
+            var structure = await AccountControlStore.StructureAsync(db, ct, settings);
+            foreach (var spId in ids)
+            {
+                if (!structure.Contains(spId) || !structure[spId].IsPostable || structure.PlaceOf(spId).ControlId is not { } c || !controls.Contains(c))
+                    throw Invalid("A sale person must be an account under one of the sale person controls.");
+            }
+        }
+        var existing = await db.AccountSalePersons.Where(x => x.AccountId == node.Id).ToListAsync(ct);
+        db.AccountSalePersons.RemoveRange(existing);
+        await db.SaveChangesAsync(ct);
+        db.AccountSalePersons.AddRange(ids.Select((spId, i) => new AccountSalePerson { AccountId = node.Id, SalePersonAccountId = spId, Position = i }));
+    }
+
     /// <summary>Moves a party's leaf account under another head; the caller holds the chart lock and checks the head and the name.</summary>
     internal async Task MoveLeafAsync(AccountNode account, AccountNode head, CancellationToken ct)
     {
+        var settings = await AccountControlStore.LoadAsync(db, ct);
+        if (settings.IsActive && (await AccountControlStore.StructureAsync(db, ct, settings)).AccountIssueUnder(head.Id) is { } issue)
+            throw ProblemException.BadRequest(AccountsErrors.AccountStructureInvalid, issue.Message);
         var siblings = await db.AccountNodes.AsNoTracking().Where(n => n.ParentId == head.Id).ToListAsync(ct);
         (account.ParentId, account.Level, account.Code) = (head.Id, head.Level + 1, new ChartCodes(siblings).Next(head, true));
         await db.SaveChangesAsync(ct);
@@ -242,10 +364,23 @@ public sealed class ChartService(
     private async Task<AccountNode> FindAsync(Guid id, CancellationToken ct) =>
         await db.AccountNodes.FirstOrDefaultAsync(n => n.Id == id, ct) ?? throw NotFound();
 
-    private static ChartNode Map(AccountNode n, decimal balance) => new(n.Id, n.ParentId, n.Level, n.Code, n.Name, n.NameUr, n.Description,
-        n.Nature, n.Type, n.IsPostable, n.IsSystem, n.IsActive, n.IsFrozen, n.PartyId, balance);
+    private static ChartNode Map(AccountNode n, decimal balance, AccountRole role, IReadOnlyList<Guid> salePersons) => new(n.Id, n.ParentId, n.Level, n.Code, n.Name,
+        n.NameUr, n.Description, n.Nature, n.Type, n.IsPostable, n.IsSystem, n.IsActive, n.IsFrozen, n.PartyId, balance, role, n.IsControl, n.BalanceType, n.IsCoaItem,
+        n.IsPostable ? new AccountDetails(n.ClassId, n.CountryId, n.CurrencyId, n.ContactPerson, n.Phone, n.Ntn, n.Strn, n.Address, n.CreditLimit, n.SalePercent, salePersons) : null);
 
-    private static object Snapshot(AccountNode n) => new { n.Code, n.Name, n.NameUr, n.Description, n.Type, n.IsActive, n.IsFrozen };
+    private static object Snapshot(AccountNode n) => new
+    {
+        n.Code, n.Name, n.NameUr, n.Description, n.Type, n.IsActive, n.IsFrozen, n.IsControl, n.BalanceType, n.IsCoaItem,
+        n.ClassId, n.CountryId, n.CurrencyId, n.ContactPerson, n.Phone, n.Ntn, n.Strn, n.Address, n.CreditLimit, n.SalePercent,
+    };
+
+    private static bool IsBelow(NodeShape n, Guid ancestor, AccountStructure structure)
+    {
+        var seen = new HashSet<Guid>();
+        for (var p = n.ParentId; p is { } pid && structure.Contains(pid) && seen.Add(pid); p = structure[pid].ParentId)
+            if (pid == ancestor) return true;
+        return false;
+    }
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     private static ProblemException NotFound() => ProblemException.NotFound(AccountsErrors.AccountNotFound, "Account not found.");
     private static ProblemException NameTaken() => new(409, AccountsErrors.AccountNameTaken, "This group already has an account with this name.");

@@ -1,0 +1,235 @@
+<app-page-header title="Account Structure Designer" description="Your chart by level: Category › Control › Main group › Group › Account, with audits and history.">
+  <a hlmBtn variant="outline" routerLink="/app/accounts/control">Account Control</a>
+  <button hlmBtn variant="outline" type="button" (click)="print()">Print / PDF</button>
+  <button hlmBtn variant="outline" type="button" (click)="exportCsv()">CSV</button>
+</app-page-header>
+
+<app-form-error-alert [message]="error()" title="Something went wrong" />
+
+@if (summary(); as s) {
+  <div class="grid gap-3 sm:grid-cols-3 lg:grid-cols-7">
+    @for (l of s.levels; track l.role) {
+      <div class="flex flex-col gap-1 rounded-lg border p-3">
+        <span class="text-muted-foreground text-xs">{{ l.label }}</span>
+        <span class="text-lg font-semibold tabular-nums">{{ l.count }}</span>
+        <span class="text-xs" [class.text-muted-foreground]="l.enabled" [class.text-destructive]="!l.enabled">{{ l.enabled ? 'Enabled' : 'Disabled' }}</span>
+      </div>
+    }
+    <div class="flex flex-col gap-1 rounded-lg border p-3">
+      <span class="text-muted-foreground text-xs">Data health</span>
+      <span class="text-lg font-semibold tabular-nums" [class.text-destructive]="issues() > 0">{{ issues() }}</span>
+      <span class="text-muted-foreground text-xs">{{ issues() ? 'issues to review' : 'no issues' }}</span>
+    </div>
+    <div class="flex flex-col gap-1 rounded-lg border p-3">
+      <span class="text-muted-foreground text-xs">Dashboard</span>
+      <span class="text-sm tabular-nums">Receivable {{ formatSide(s.receivable) }}</span>
+      <span class="text-sm tabular-nums">Payable {{ formatSide(-s.payable) }}</span>
+    </div>
+  </div>
+} @else {
+  <div hlmSkeleton class="h-24 w-full"></div>
+}
+
+<div role="tablist" aria-label="Structure Designer" class="bg-muted inline-flex w-fit flex-wrap gap-1 rounded-lg p-1">
+  @for (t of tabs; track t.id) {
+    <button type="button" role="tab" [attr.aria-selected]="current() === t.id"
+      class="rounded-md px-3 py-1.5 text-sm font-medium transition-colors"
+      [class]="current() === t.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
+      (click)="go(t.id)">{{ t.label }}</button>
+  }
+</div>
+
+@switch (current()) {
+  @case ('structure') {
+    @if (nodes()) {
+      <div class="grid gap-4 lg:grid-cols-5">
+        <section hlmCard class="gap-3 py-4 lg:col-span-3">
+          <div class="flex flex-wrap items-center gap-2 px-4">
+            <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search the structure…" aria-label="Search the structure"
+              [value]="search()" (input)="search.set($any($event.target).value)" />
+            <div class="flex gap-1 sm:ms-auto">
+              <button hlmBtn variant="ghost" size="sm" type="button" (click)="expandAll(true)">Expand all</button>
+              <button hlmBtn variant="ghost" size="sm" type="button" (click)="expandAll(false)">Collapse</button>
+            </div>
+          </div>
+          <ul class="max-h-[60vh] overflow-y-auto px-2" role="tree" aria-label="Account structure">
+            @for (r of rows(); track r.node.id) {
+              <li role="treeitem" [attr.aria-expanded]="r.hasChildren ? r.expanded : null" [attr.aria-selected]="selectedId() === r.node.id"
+                class="flex items-center gap-1 rounded-md pe-2 text-sm" [class.bg-muted]="selectedId() === r.node.id"
+                [style.padding-inline-start.rem]="(r.node.level - 1) * 1.1">
+                <button type="button" class="text-muted-foreground w-5 shrink-0 text-center" [class.invisible]="!r.hasChildren"
+                  [attr.aria-label]="(r.expanded ? 'Collapse ' : 'Expand ') + r.node.name" (click)="toggle(r.node.id)">{{ r.expanded ? '▾' : '▸' }}</button>
+                <button type="button" class="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-start" (click)="select(r.node.id)">
+                  <span class="truncate" [class.font-medium]="r.node.role === 'Control'" [class.opacity-60]="!r.node.isActive">{{ r.node.name }}</span>
+                  <span class="text-muted-foreground shrink-0 text-xs">{{ roleLabels[r.node.role] }}</span>
+                </button>
+                <span class="text-muted-foreground shrink-0 text-xs tabular-nums" [attr.title]="accounts(r.node.id) + ' accounts'">{{ accounts(r.node.id) }}</span>
+              </li>
+            } @empty {
+              <li class="text-muted-foreground p-4 text-sm">Nothing matches.</li>
+            }
+          </ul>
+        </section>
+
+        <section hlmCard class="lg:col-span-2">
+          @if (selected(); as n) {
+            <div hlmCardHeader>
+              <span class="text-muted-foreground text-xs">{{ selectedPath() }}</span>
+              <h2 hlmCardTitle class="flex flex-wrap items-center gap-2">
+                {{ n.name }}
+                <app-status-badge variant="info" [text]="roleLabels[n.role]" />
+                @if (!n.isActive) {
+                  <app-status-badge variant="neutral" text="Inactive" />
+                }
+              </h2>
+              @if (n.nameUr) {
+                <p class="text-muted-foreground" lang="ur" dir="rtl">{{ n.nameUr }}</p>
+              }
+            </div>
+            <div hlmCardContent>
+              <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                <dt class="text-muted-foreground">Code</dt><dd class="tabular-nums">{{ n.code }}</dd>
+                <dt class="text-muted-foreground">Level</dt><dd>{{ roleLabels[n.role] }} · L{{ n.level }}</dd>
+                <dt class="text-muted-foreground">Kind</dt><dd>{{ typeLabel(n.type) }}</dd>
+                <dt class="text-muted-foreground">Linked accounts</dt><dd class="tabular-nums">{{ linkedAccounts() }}</dd>
+                <dt class="text-muted-foreground">Children</dt><dd class="tabular-nums">{{ children().length }}</dd>
+                <dt class="text-muted-foreground">Balance</dt><dd class="tabular-nums">{{ formatSide(n.balance) }}</dd>
+                @if (n.role === 'Control') {
+                  <dt class="text-muted-foreground">Dashboard balance</dt><dd>{{ n.balanceType === 'None' ? 'None' : n.balanceType }}</dd>
+                }
+                @if (!n.isPostable) {
+                  <dt class="text-muted-foreground">In chart of accounts</dt><dd>{{ n.isCoaItem ? 'Yes' : 'No' }}</dd>
+                }
+                <dt class="text-muted-foreground">ID</dt><dd class="truncate font-mono text-xs" [attr.title]="n.id">{{ n.id }}</dd>
+              </dl>
+            </div>
+            @if (canManage()) {
+              <div hlmCardFooter class="flex-wrap gap-2">
+                @if (n.parentId) {
+                  <a hlmBtn variant="outline" size="sm" [routerLink]="editLink(n)">Edit title / details</a>
+                }
+                @for (role of nextRoles(); track role) {
+                  <a hlmBtn variant="outline" size="sm" [routerLink]="addLink(role).path" [queryParams]="addLink(role).query">+ {{ roleLabels[role] }} under this</a>
+                }
+              </div>
+            }
+            @if (children().length) {
+              <div class="border-t px-6 pt-4">
+                <h3 class="mb-2 text-sm font-medium">Directly under it</h3>
+                <ul class="flex max-h-64 flex-col gap-1 overflow-y-auto text-sm">
+                  @for (c of children(); track c.id) {
+                    <li class="flex items-center justify-between gap-2">
+                      @if (c.isPostable) {
+                        <a class="truncate hover:underline" [routerLink]="['/app/accounts/chart', c.id]">{{ c.name }}</a>
+                      } @else {
+                        <button type="button" class="truncate text-start hover:underline" (click)="select(c.id)">{{ c.name }}</button>
+                      }
+                      <span class="text-muted-foreground shrink-0 text-xs">{{ roleLabels[c.role] }}</span>
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+          } @else {
+            <div hlmCardContent class="text-muted-foreground text-sm">Choose a node in the tree.</div>
+          }
+        </section>
+      </div>
+    } @else {
+      <div hlmSkeleton class="h-96 w-full" aria-busy="true"></div>
+    }
+  }
+
+  @case ('history') {
+    @if (history(); as items) {
+      <section hlmCard class="py-0">
+        <div hlmTableContainer>
+          <table hlmTable>
+            <thead hlmTHead>
+              <tr hlmTr>
+                <th hlmTh>When (UTC)</th>
+                <th hlmTh>User</th>
+                <th hlmTh>Action</th>
+                <th hlmTh>Account</th>
+                <th hlmTh>Before / after</th>
+              </tr>
+            </thead>
+            <tbody hlmTBody>
+              @for (h of items; track h.id) {
+                <tr hlmTr>
+                  <td hlmTd class="whitespace-nowrap tabular-nums">{{ h.at | date: 'yyyy-MM-dd HH:mm' : 'UTC' }}</td>
+                  <td hlmTd>{{ h.user ?? '—' }}</td>
+                  <td hlmTd class="whitespace-nowrap">{{ h.action }}</td>
+                  <td hlmTd>{{ h.entityId && h.action.startsWith('account.control') ? 'Account Control' : entityName(h.entityId) }}</td>
+                  <td hlmTd>
+                    @if (h.changesJson) {
+                      <details>
+                        <summary class="text-primary cursor-pointer text-sm">Show</summary>
+                        <pre class="bg-muted mt-2 max-w-xl overflow-x-auto rounded p-2 text-xs">{{ changes(h.changesJson) }}</pre>
+                      </details>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr hlmTr><td hlmTd colspan="5" class="text-muted-foreground py-8 text-center">No changes yet.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <p class="text-muted-foreground text-xs">The latest 500 changes to the chart and to Account Control.</p>
+    } @else {
+      <div hlmSkeleton class="h-96 w-full" aria-busy="true"></div>
+    }
+  }
+
+  @default {
+    @if ((current() === 'hierarchy' ? hierarchy() : postings()); as checks) {
+      <div class="flex flex-col gap-4">
+        @for (c of checks; track c.kind) {
+          <section hlmCard [class.py-0]="c.rows.length > 0">
+            <div hlmCardHeader class="flex flex-row flex-wrap items-center justify-between gap-2" [class.pt-6]="c.rows.length > 0">
+              <div class="flex flex-col gap-1">
+                <h2 hlmCardTitle>{{ c.title }}</h2>
+                <p hlmCardDescription>{{ c.description }}</p>
+              </div>
+              <app-status-badge [variant]="c.rows.length ? 'danger' : 'success'" [text]="c.rows.length ? c.rows.length + ' found' : 'OK'" />
+            </div>
+            @if (c.rows.length) {
+              <div hlmTableContainer>
+                <table hlmTable>
+                  <thead hlmTHead>
+                    <tr hlmTr>
+                      <th hlmTh>Code</th>
+                      <th hlmTh>Name</th>
+                      <th hlmTh class="hidden md:table-cell">Path</th>
+                      <th hlmTh>Issue</th>
+                    </tr>
+                  </thead>
+                  <tbody hlmTBody>
+                    @for (r of c.rows; track r.id) {
+                      <tr hlmTr>
+                        <td hlmTd class="whitespace-nowrap tabular-nums">{{ r.code }}</td>
+                        <td hlmTd>
+                          <button type="button" class="text-start hover:underline" (click)="go('structure', r.id)">{{ r.name }}</button>
+                          <span class="text-muted-foreground block text-xs">{{ roleLabels[r.role] }}</span>
+                        </td>
+                        <td hlmTd class="text-muted-foreground hidden md:table-cell">{{ r.path }}</td>
+                        <td hlmTd class="text-sm">{{ r.message }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
+        }
+        @if (control() && !control()!.isActive) {
+          <p class="text-muted-foreground text-sm">Account Control is OFF: these are reported only. Fix them by moving accounts, or with Migration &amp; recode.</p>
+        }
+      </div>
+    } @else {
+      <div hlmSkeleton class="h-96 w-full" aria-busy="true"></div>
+    }
+  }
+}

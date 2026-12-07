@@ -19,8 +19,9 @@ import { PermissionService } from '../../../../core/permissions/permission.servi
 import { Permissions } from '../../../../core/permissions/permissions';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import { AccountOptions, EMPTY_DETAILS, hasFormOptions } from '../../components/account-options/account-options';
 import { AccountsApi } from '../../data-access/accounts.api';
-import { AccountHeadOption, Party, PartyProfile, PartyType } from '../../data-access/accounts.models';
+import { AccountControl, AccountDetails, AccountHeadOption, ChartNode, Party, PartyProfile, PartyType } from '../../data-access/accounts.models';
 import { formatSide, PARTY_TYPES, today } from '../../util/accounts.util';
 
 const text = (max: number, ...more: ValidatorFn[]) => new FormControl('', { nonNullable: true, validators: [Validators.maxLength(max), ...more] });
@@ -30,7 +31,7 @@ const text = (max: number, ...more: ValidatorFn[]) => new FormControl('', { nonN
   selector: 'app-party-form-page',
   imports: [
     ReactiveFormsModule, RouterLink, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports,
-    HlmNativeSelectImports, HlmSkeletonImports, HlmSpinnerImports, HlmTextareaImports, FormErrorAlert, PageHeader,
+    HlmNativeSelectImports, HlmSkeletonImports, HlmSpinnerImports, HlmTextareaImports, AccountOptions, FormErrorAlert, PageHeader,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './party-form.html',
@@ -55,6 +56,10 @@ export class PartyFormPage {
   protected readonly roles = signal<ReadonlySet<PartyType>>(new Set());
   protected readonly error = signal<string | null>(null);
   protected readonly pending = signal(false);
+  protected readonly control = signal<AccountControl | null>(null);
+  protected readonly chartNodes = signal<ChartNode[]>([]);
+  protected readonly details = signal<AccountDetails>(EMPTY_DETAILS);
+  protected readonly showOptions = computed(() => hasFormOptions(this.control(), false));
   protected readonly form = new FormGroup({
     name: text(150, Validators.required),
     nameUr: text(150),
@@ -102,7 +107,10 @@ export class PartyFormPage {
       const type = this.type();
       untracked(() => {
         if (id) void this.load(id);
-        else if (PARTY_TYPES.some((t) => t.type === type)) this.form.controls.type.setValue(type as PartyType);
+        else {
+          void this.loadOptions(null);
+          if (PARTY_TYPES.some((t) => t.type === type)) this.form.controls.type.setValue(type as PartyType);
+        }
       });
     });
   }
@@ -132,10 +140,13 @@ export class PartyFormPage {
       const id = this.id();
       const saved = await firstValueFrom(
         id
-          ? this.api.updateParty(id, { roles, profile, isActive: v.isActive, headId: v.headId && v.headId !== this.party()?.headId ? v.headId : null })
+          ? this.api.updateParty(id, {
+              roles, profile, isActive: v.isActive, headId: v.headId && v.headId !== this.party()?.headId ? v.headId : null,
+              details: this.showOptions() ? this.details() : null,
+            })
           : this.api.createParty({
               type: v.type, roles, profile, openingBalance: (v.opening ?? 0) * (v.openingSide === 'Dr' ? 1 : -1), openingDate: v.openingDate || null,
-              headId: v.headId || null,
+              headId: v.headId || null, details: this.showOptions() ? this.details() : null,
             }),
       );
       toast.success(`${saved.name} saved`);
@@ -149,6 +160,21 @@ export class PartyFormPage {
 
   protected back(): Promise<boolean> {
     return this.router.navigate(['/app/accounts/parties']);
+  }
+
+  /** Account Control form options, the chart for sale persons, and an existing party's options from its ledger account. */
+  private async loadOptions(ledgerAccountId: string | null): Promise<void> {
+    try {
+      const control = await firstValueFrom(this.api.control());
+      if (!hasFormOptions(control, false)) return;
+      const nodes = await firstValueFrom(this.api.chart());
+      this.chartNodes.set(nodes);
+      const ledger = nodes.find((n) => n.id === ledgerAccountId);
+      if (ledger?.details) this.details.set(ledger.details);
+      this.control.set(control);
+    } catch {
+      // The options are extras: the party form works without them.
+    }
   }
 
   private async loadHeads(type: PartyType): Promise<void> {
@@ -169,6 +195,7 @@ export class PartyFormPage {
     try {
       const p = await firstValueFrom(this.api.party(id));
       this.party.set(p);
+      void this.loadOptions(p.ledgerAccountId);
       this.roles.set(new Set(p.roles.filter((r) => r !== p.type)));
       this.form.reset({
         name: p.name, nameUr: p.nameUr ?? '', type: p.type, headId: p.headId, branchId: p.branchId ?? '', contactPerson: p.contactPerson ?? '', phone: p.phone ?? '',

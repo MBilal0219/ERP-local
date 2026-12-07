@@ -15,8 +15,9 @@ import { problemMessage } from '../../../../core/http/problem';
 import { EntityOption, EntitySelect } from '../../../../shared/components/entity-select/entity-select';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
+import { AccountOptions, EMPTY_DETAILS, hasFormOptions } from '../../components/account-options/account-options';
 import { AccountsApi } from '../../data-access/accounts.api';
-import { ChartNode } from '../../data-access/accounts.models';
+import { AccountControl, AccountDetails, ChartNode } from '../../data-access/accounts.models';
 import { headRows, PARTY_KIND, today, typeLabel } from '../../util/accounts.util';
 
 const MAX_LEVEL = 8;
@@ -30,7 +31,7 @@ const MAX_LEVEL = 8;
   selector: 'app-sub-account-form-page',
   imports: [
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSkeletonImports,
-    HlmSpinnerImports, EntitySelect, FormErrorAlert, StatusBadge,
+    HlmSpinnerImports, AccountOptions, EntitySelect, FormErrorAlert, StatusBadge,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sub-account-form.html',
@@ -55,11 +56,15 @@ export class SubAccountFormPage {
   protected readonly error = signal<string | null>(null);
   protected readonly pending = signal<'save' | 'new' | null>(null);
   protected readonly added = signal(0);
+  protected readonly control = signal<AccountControl | null>(null);
+  protected readonly details = signal<AccountDetails>(EMPTY_DETAILS);
+  protected readonly showOptions = computed(() => hasFormOptions(this.control(), true));
 
   /** Active heads with room for an account. Employee advance accounts come with the employee, so they are left out. */
   protected readonly heads = computed<EntityOption[]>(() =>
     headRows(this.nodes() ?? [])
       .filter((h) => h.node.isActive && h.node.level < MAX_LEVEL && h.node.type !== 'EmployeeAdvance')
+      .filter((h) => !this.control()?.isActive || h.node.role !== 'Category')
       .map((h) => ({ id: h.node.id, label: h.node.name, hint: `${h.node.code} · ${h.node.type === 'General' ? h.path : typeLabel(h.node.type)}` })),
   );
 
@@ -111,11 +116,13 @@ export class SubAccountFormPage {
       const saved = await firstValueFrom(this.api.createAccount({
         parentId: headId, name: v.name.trim(), nameUr: clean(v.nameUr), description: clean(v.description), isPostable: true,
         openingBalance: (v.opening ?? 0) * (v.openingSide === 'Dr' ? 1 : -1), openingDate: v.openingDate || null, branchId: v.branchId || null,
+        details: this.showOptions() ? this.details() : null,
       }));
       toast.success(`${saved.name} saved under ${this.headNode()?.name}`);
       if (andNew) {
         this.added.update((n) => n + 1);
         this.form.reset({ ...this.form.getRawValue(), name: '', nameUr: '', description: '', opening: null });
+        this.details.update((d) => ({ ...EMPTY_DETAILS, classId: d.classId, countryId: d.countryId, currencyId: d.currencyId, salePersonIds: d.salePersonIds }));
         this.titleInput()?.nativeElement.focus();
       } else {
         await this.back();
@@ -133,7 +140,9 @@ export class SubAccountFormPage {
 
   private async load(): Promise<void> {
     try {
-      this.nodes.set(await firstValueFrom(this.api.chart()));
+      const [nodes, control] = await Promise.all([firstValueFrom(this.api.chart()), firstValueFrom(this.api.control())]);
+      this.control.set(control);
+      this.nodes.set(nodes);
       this.headId.set(this.head() ?? null);
       setTimeout(() => (this.headId() ? this.titleInput() : undefined)?.nativeElement.focus());
     } catch (error) {

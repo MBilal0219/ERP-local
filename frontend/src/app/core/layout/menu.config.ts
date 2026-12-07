@@ -51,6 +51,10 @@ export const TENANT_MENU: MenuGroup[] = [
         children: [
           { label: 'Financial years', icon: 'lucideCalendar', route: '/app/accounts/fiscal-years', permission: Permissions.Accounts.View },
           { label: 'Account mappings', icon: 'lucideWaypoints', route: '/app/accounts/mappings', permission: Permissions.Accounts.View },
+          { label: 'Account control', icon: 'lucideShieldCheck', route: '/app/accounts/control', permission: Permissions.Accounts.View },
+          { label: 'Structure designer', icon: 'lucideNetwork', route: '/app/accounts/control/designer', permission: Permissions.Accounts.View },
+          { label: 'Hierarchy levels', icon: 'lucideLayers', route: '/app/accounts/control/levels', permission: Permissions.Accounts.View },
+          { label: 'Types & currencies', icon: 'lucideTags', route: '/app/accounts/control/masters', permission: Permissions.Accounts.View },
         ],
       },
     ],

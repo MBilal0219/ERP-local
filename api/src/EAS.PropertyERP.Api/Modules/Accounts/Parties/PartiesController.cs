@@ -17,9 +17,10 @@ public record PartyProfileRequest(
 }
 
 public sealed record CreatePartyRequest(
-    PartyType Type, IReadOnlyList<PartyType>? Roles, PartyProfileRequest Profile, decimal OpeningBalance = 0, DateOnly? OpeningDate = null, Guid? HeadId = null);
+    PartyType Type, IReadOnlyList<PartyType>? Roles, PartyProfileRequest Profile, decimal OpeningBalance = 0, DateOnly? OpeningDate = null, Guid? HeadId = null,
+    AccountDetails? Details = null);
 
-public sealed record UpdatePartyRequest(IReadOnlyList<PartyType>? Roles, PartyProfileRequest Profile, bool IsActive = true, Guid? HeadId = null);
+public sealed record UpdatePartyRequest(IReadOnlyList<PartyType>? Roles, PartyProfileRequest Profile, bool IsActive = true, Guid? HeadId = null, AccountDetails? Details = null);
 
 public sealed class PartyProfileRequestValidator : AbstractValidator<PartyProfileRequest>
 {
@@ -85,13 +86,13 @@ public sealed class PartiesController(PartyService parties) : ControllerBase
     [HasPermission(Permissions.Parties.Manage)]
     public async Task<IActionResult> Create(CreatePartyRequest body, CancellationToken ct) =>
         StatusCode(201, await parties.GetAsync(
-            await parties.CreateAsync(new CreatePartyCommand(body.Type, body.Roles ?? [], body.Profile.ToProfile(), body.OpeningBalance, body.OpeningDate, body.HeadId), ct), ct));
+            await parties.CreateAsync(new CreatePartyCommand(body.Type, body.Roles ?? [], body.Profile.ToProfile(), body.OpeningBalance, body.OpeningDate, body.HeadId, body.Details), ct), ct));
 
     [HttpPut("{id:guid}")]
     [HasPermission(Permissions.Parties.Manage)]
     public async Task<PartyItem> Update(Guid id, UpdatePartyRequest body, CancellationToken ct)
     {
-        await parties.UpdateAsync(id, new UpdatePartyCommand(body.Roles ?? [], body.Profile.ToProfile(), body.IsActive, body.HeadId), ct);
+        await parties.UpdateAsync(id, new UpdatePartyCommand(body.Roles ?? [], body.Profile.ToProfile(), body.IsActive, body.HeadId, body.Details), ct);
         return await parties.GetAsync(id, ct);
     }
 

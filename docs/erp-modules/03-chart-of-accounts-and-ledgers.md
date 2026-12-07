@@ -60,6 +60,34 @@ A head is a group with a **kind** (customers, vendors, banks, cash, inventory…
 - A plain account can be created with an opening balance (`openingBalance`, `openingDate`, `branchId` on
   create), posted against Opening balances with source `ACCOUNT_OPENING` (reversible like a party opening).
 
+
+## Account Control (built 2026-12-07)
+eas-accounts' Company Control Panel › Account Control, mapped onto our tree (owner's choice: no separate level tables).
+- **Levels** are read off the tree: a group flagged `IsControl` is a **Control** (head); everything above a control is a
+  **Category** (levels 1–2 and "category groupings"); under a control, depth 1 is the **Main group**, deeper ones are
+  **Groups/subgroups**; postable nodes are **Accounts**. The seeded level-4 groups are controls; the migration marked
+  existing charts the same way. A control has a dashboard balance type (Receivable / Payable / None).
+- **Settings** (`AccountControlSettings`, one row per company; none = defaults, "DEFAULTS · UNSAVED"): control ON/OFF
+  (OFF = legacy, rules only reported), use main group, use group, max group depth 1–10, require all enabled levels,
+  allow accounts directly under a control. Form options: account type (class), extra details, country, currency
+  (quick add), sale person label, multiple sale persons, sale person controls. Print: day book balance (stored only;
+  the day book print comes later).
+- **Rules when ON** (`AccountStructure`): no account under a category; none directly under a control unless allowed;
+  groups only as deep as the enabled levels; no control inside a control. Applied to new groups/accounts, moves, party
+  heads (the heads list hides what cannot hold accounts) and party head changes.
+- **Screens** (`/app/accounts/control`): Level configuration · Chart of accounts (order ↑↓ by swapping codes, search,
+  pager, print/PDF, CSV) · Migration & recode (preview, 30-minute token tied to the chart, confirm, apply, discard).
+  Level migration moves accounts up to the deepest allowed group (or the control) and removes emptied groups; a name
+  already there, a party of another kind, a mapped or standard group blocks the row. Flex recode renumbers every code.
+  Account ids and the ledger never change.
+- **Structure Designer** (`/control/designer`): metrics per level, data health, dashboard totals; tree with detail pane
+  and "+ next level under this"; Hierarchy audit; Change history (latest 500 audit entries); Posting account audit;
+  print/CSV.
+- **Hierarchy levels** (`/control/levels`): list per level with parent, status filter, and a form that picks the place
+  step by step (Category › Control › Main group › Parent group). **Types & currencies** (`/control/masters`): account
+  types (with a type-wise accounts report), countries, currencies with the PKR rate.
+- Sub account and party forms show the switched-on options; a party's ledger account carries them, its contact details
+  come from the profile.
 ## Tables
 
 ```
