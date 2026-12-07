@@ -14,6 +14,7 @@ public static class CompanyModule
         services.AddScoped<BranchService>();
         services.AddScoped<UserBranchService>();
         services.AddScoped<ModuleSwitchService>();
+        services.AddHostedService<NewModulesSync>();
         return services;
     }
 }

@@ -63,3 +63,16 @@ Modules: `GET/PUT /api/platform/tenants/{id}/modules[/{code}]` (platform tenant 
 `/api/users/{id}/branches`; screens Settings → Branches, branch card on the user page, branch switcher in the top bar. New tenants
 get a head office and ACCOUNTS. Business modules use `IBranchScope` (Core/Company) and `[RequireModule]`; the app refuses to start
 when a module permission is used without it. Live events stay on the tenant group (ids only; each client re-fetches its own branches).
+
+## 1a. Universal tenant (built 2026-12-07, `feature/universal-tenant`)
+EAS's own testing company, like company 7 in eas-accounts: every module goes there first, then the super admin switches it on
+for whichever client needs it, and each client's owner gives rights to their own users.
+- `tenants.ReceivesNewModules`. Platform tenant page → Modules card → "Receives new modules"
+  (`PUT /api/platform/tenants/{id}/receives-new-modules`). Turning it on switches on every available module now.
+- `NewModulesSync` (startup, every environment): for each such tenant, switches on every available module it has never had a
+  switch for. A deploy that makes a module available lands it there first. A module switched off by hand stays off, and so does
+  anything that needs it.
+- The owner role holds every permission, including future ones, so nothing else has to be granted.
+- Creation: server `EAS.PropertyERP.Api.exe seed-universal-tenant` with `UniversalTenant__Email` / `UniversalTenant__Password`;
+  development: the same keys in user-secrets (seeded at start). Tenant code `eas-universal`, organization "EAS (internal)". The
+  owner signs in without a forced password change and gets no email. Running it again changes nothing.

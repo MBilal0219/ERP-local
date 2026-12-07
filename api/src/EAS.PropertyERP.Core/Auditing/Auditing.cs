@@ -37,6 +37,7 @@ public static class AuditActions
     public const string UserBranchesChanged = "user.branches.changed";
     public const string ModuleEnabled = "tenant.module.enabled";
     public const string ModuleDisabled = "tenant.module.disabled";
+    public const string ReceivesNewModulesChanged = "tenant.modules.receives_new.changed";
 
     // ERP module 03 — accounts
     public const string AccountCreated = "account.created";

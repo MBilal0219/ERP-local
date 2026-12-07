@@ -22,4 +22,12 @@ public sealed class TenantModulesController(ModuleSwitchService modules) : Contr
         await modules.SetAsync(tenantId, code, body.Enabled, ct);
         return await modules.ListAsync(tenantId, ct);
     }
+
+    /// <summary>Universal (testing) tenant: on = every available module now and every new one at the next start.</summary>
+    [HttpPut("/api/platform/tenants/{tenantId:guid}/receives-new-modules")]
+    public async Task<IReadOnlyList<ModuleSwitch>> SetReceivesNewModules(Guid tenantId, SetModuleRequest body, CancellationToken ct)
+    {
+        await modules.SetReceivesNewModulesAsync(tenantId, body.Enabled, ct);
+        return await modules.ListAsync(tenantId, ct);
+    }
 }

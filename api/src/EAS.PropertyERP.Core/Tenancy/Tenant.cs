@@ -18,6 +18,12 @@ public class Tenant
     public string? PlanCode { get; set; }
     public bool AllowSupportAccess { get; set; }
     public DateTimeOffset? SupportAccessUntil { get; set; }
+
+    /// <summary>
+    /// EAS's own testing tenant: every available module is switched on for it, and every module that becomes available
+    /// later is switched on at the next start. A module the super admin switches off by hand stays off.
+    /// </summary>
+    public bool ReceivesNewModules { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public Guid CreatedByUserId { get; set; }
     public string? SuspensionReason { get; set; }

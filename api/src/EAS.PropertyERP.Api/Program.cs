@@ -9,6 +9,7 @@ using EAS.PropertyERP.Infrastructure;
 using EAS.PropertyERP.Infrastructure.Identity;
 using EAS.PropertyERP.Infrastructure.Seeding;
 using EAS.PropertyERP.Modules;
+using EAS.PropertyERP.Modules.Platform.UniversalTenant;
 using FluentValidation;
 using Hangfire;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -27,7 +28,11 @@ var env = builder.Environment;
 // ---------------------------------------------------------------------------------------------
 builder.Services.AddInfrastructure(config, env);
 builder.Services.AddModules();
-if (env.IsDevelopment()) builder.Services.AddHostedService<DevDataSeeder>();
+if (env.IsDevelopment())
+{
+    builder.Services.AddHostedService<DevDataSeeder>();
+    builder.Services.AddHostedService<DevUniversalTenantSeed>();   // after the dev seed: the platform admin exists
+}
 
 var dataProtection = builder.Services.AddDataProtection().SetApplicationName("EAS.PropertyERP");
 if (config["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
@@ -98,6 +103,12 @@ var app = builder.Build();
 if (args is [PlatformAdminSeedCommand.Name, ..])
 {
     Environment.ExitCode = await PlatformAdminSeedCommand.RunAsync(app.Services, Console.Out);
+    return;
+}
+// CLI: `dotnet run -- seed-universal-tenant` creates EAS's own testing tenant (every module, new ones arrive there first).
+if (args is [UniversalTenantSeeder.CommandName, ..])
+{
+    Environment.ExitCode = await UniversalTenantSeeder.RunCommandAsync(app.Services, Console.Out);
     return;
 }
 
