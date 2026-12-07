@@ -1,10 +1,10 @@
 @if (kind(); as k) {
-  <app-page-header [title]="k.label" [description]="k.hint" />
+  <app-page-header boxed [title]="k.label" [description]="k.hint" />
 
   <form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="save()" novalidate>
     <app-form-error-alert [message]="error()" title="Could not post the voucher" />
 
-    <section hlmCard>
+    <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
       <div hlmCardHeader><h2 hlmCardTitle>Voucher</h2></div>
       <div hlmCardContent class="grid gap-5 md:grid-cols-3">
         <div hlmField>
@@ -44,7 +44,7 @@
       </div>
     </section>
 
-    <section hlmCard>
+    <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
       <div hlmCardHeader>
         <h2 hlmCardTitle>{{ k.form === 'simple' ? (k.incoming ? 'Received from' : 'Paid to') : k.form === 'transfer' ? 'To' : 'Entries' }}</h2>
         @if (k.type === 'OPN') {

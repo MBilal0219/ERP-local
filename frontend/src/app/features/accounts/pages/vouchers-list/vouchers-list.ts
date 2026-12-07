@@ -36,7 +36,7 @@ const PAGE_SIZE = 50;
   providers: [provideIcons({ lucideChevronDown })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page-header title="Vouchers" description="Receipts, payments, transfers and journal entries. Posted vouchers are reversed, never edited.">
+    <app-page-header boxed title="Vouchers" description="Receipts, payments, transfers and journal entries. Posted vouchers are reversed, never edited.">
       <app-live-pulse [at]="updatedAt()" />
       <ng-container *hasPermission="Permissions.Vouchers.Create">
         <button hlmBtn type="button" [hlmDropdownMenuTrigger]="menu" align="end">New voucher <ng-icon name="lucideChevronDown" /></button>

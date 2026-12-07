@@ -1,4 +1,4 @@
-<app-page-header title="Chart of accounts" description="Every rupee goes into one account; groups add them up. Balances are for the branches you see.">
+<app-page-header boxed title="Chart of accounts" description="Every rupee goes into one account; groups add them up. Balances are for the branches you see.">
   <app-live-pulse [at]="updatedAt()" />
   <ng-container *hasPermission="Permissions.Accounts.Manage">
     <a hlmBtn variant="outline" routerLink="/app/accounts/chart/new" [queryParams]="{ kind: 'group' }">New group</a>
@@ -22,10 +22,10 @@
     <button hlmBtn variant="outline" type="button" (click)="reload()">Try again</button>
   </app-empty-state>
 } @else if (chart.data()) {
-  <section hlmCard class="py-0">
+  <section hlmCard class="shadow-card border-primary/15 rounded-2xl py-0">
     <div hlmTableContainer>
       <table hlmTable>
-        <thead hlmTHead>
+        <thead hlmTHead class="bg-primary/10 [&_th]:text-primary-text [&_th]:font-semibold">
           <tr hlmTr>
             <th hlmTh>Account</th>
             <th hlmTh class="hidden md:table-cell">Code</th>

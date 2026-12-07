@@ -22,12 +22,12 @@ import { AccountMapping, ChartNode } from '../../data-access/accounts.models';
   imports: [HlmCardImports, HlmFieldImports, HlmSkeletonImports, EntitySelect, FormErrorAlert, LivePulse, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page-header title="Account mappings" description="Where sales, purchases, wages and other documents post automatically.">
+    <app-page-header boxed title="Account mappings" description="Where sales, purchases, wages and other documents post automatically.">
       <app-live-pulse [at]="updatedAt()" />
     </app-page-header>
     <app-form-error-alert [message]="error()" title="Could not load mappings" />
     @for (group of groups(); track group.name) {
-      <section hlmCard>
+      <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
         <div hlmCardHeader><h2 hlmCardTitle>{{ group.name }}</h2></div>
         <div hlmCardContent class="grid gap-5 md:grid-cols-2">
           @for (m of group.items; track m.key) {

@@ -1,10 +1,10 @@
-<app-page-header [title]="isNew() ? (isGroup() ? 'New group' : 'New account') : 'Edit ' + (node()?.name ?? 'account')"
+<app-page-header boxed [title]="isNew() ? (isGroup() ? 'New group' : 'New account') : 'Edit ' + (node()?.name ?? 'account')"
   [description]="isGroup() ? 'A group only adds up the accounts under it.' : 'An account receives postings. Its code is assigned automatically.'" />
 
 <form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="save()" novalidate>
   <app-form-error-alert [message]="error()" title="Could not save" />
 
-  <section hlmCard>
+  <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
     <div hlmCardHeader>
       <h2 hlmCardTitle>{{ isGroup() ? 'Group' : 'Account' }}</h2>
       @if (node(); as n) {

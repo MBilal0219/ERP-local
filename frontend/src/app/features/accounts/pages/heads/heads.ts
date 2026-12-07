@@ -40,7 +40,7 @@ const NATURES: AccountNature[] = ['Asset', 'Liability', 'Equity', 'Income', 'Exp
   providers: [provideIcons({ lucideEllipsis, lucideFolderTree })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page-header title="Account heads" description="Sub accounts are created under a head. Its kind decides what goes there: customers, vendors, banks, expenses…">
+    <app-page-header boxed title="Account heads" description="Sub accounts are created under a head. Its kind decides what goes there: customers, vendors, banks, expenses…">
       <app-live-pulse [at]="updatedAt()" />
       <a hlmBtn routerLink="/app/accounts/heads/new" *hasPermission="Permissions.Accounts.Manage">New head</a>
     </app-page-header>
@@ -63,10 +63,10 @@ const NATURES: AccountNature[] = ['Asset', 'Liability', 'Equity', 'Income', 'Exp
         <button hlmBtn variant="outline" type="button" (click)="reload()">Try again</button>
       </app-empty-state>
     } @else if (chart.data()) {
-      <section hlmCard class="py-0">
+      <section hlmCard class="shadow-card border-primary/15 rounded-2xl py-0">
         <div hlmTableContainer>
           <table hlmTable>
-            <thead hlmTHead>
+            <thead hlmTHead class="bg-primary/10 [&_th]:text-primary-text [&_th]:font-semibold">
               <tr hlmTr>
                 <th hlmTh class="hidden md:table-cell">Code</th>
                 <th hlmTh>Head</th>
