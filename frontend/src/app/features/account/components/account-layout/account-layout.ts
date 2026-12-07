@@ -16,7 +16,7 @@ const SECTIONS = [{ path: 'sessions', label: 'Sessions', icon: 'lucideMonitorSma
   providers: [provideIcons({ lucideMonitorSmartphone })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="flex flex-col gap-6 md:flex-row md:items-start">
+    <div class="flex flex-col gap-4 md:flex-row md:items-start">
       <nav aria-label="My account" class="md:w-52 md:shrink-0">
         <p class="text-muted-foreground mb-2 hidden px-3 text-xs font-medium md:block">My account</p>
         <ul class="flex flex-wrap gap-1 md:flex-col">

@@ -35,14 +35,14 @@ import { fiscalYearStart, today } from '../../util/accounts.util';
     @if (report.error(); as message) {
       <app-empty-state icon="lucideCircleAlert" title="Could not load the balance sheet" [description]="message" />
     } @else if (report.data(); as r) {
-      <div class="grid gap-6 xl:grid-cols-2">
+      <div class="grid gap-4 xl:grid-cols-2">
         <section hlmCard>
           <div hlmCardContent>
             <app-statement-table title="Assets" [rows]="r.assets" totalLabel="Total assets" [total]="r.totalAssets" [from]="from()" [to]="r.asOf" />
           </div>
         </section>
         <section hlmCard>
-          <div hlmCardContent class="flex flex-col gap-6">
+          <div hlmCardContent class="flex flex-col gap-4">
             <app-statement-table title="Liabilities" [rows]="r.liabilities" totalLabel="Total liabilities" [total]="r.totalLiabilities" [from]="from()" [to]="r.asOf" />
             <app-statement-table title="Equity" [rows]="r.equity" [extra]="extra()" totalLabel="Total equity" [total]="r.totalEquity" [from]="from()" [to]="r.asOf" />
           </div>

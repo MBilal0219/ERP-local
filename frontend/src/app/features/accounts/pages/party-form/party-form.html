@@ -10,7 +10,7 @@
   }
 </app-page-header>
 
-<form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="save()" novalidate>
+<form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
   <app-form-error-alert [message]="error()" title="Could not save the party" />
 
   <section hlmCard>
@@ -18,7 +18,7 @@
       <h2 hlmCardTitle>Party</h2>
       <p hlmCardDescription>One person has one account, whatever roles they play.</p>
     </div>
-    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+    <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
       <div hlmField>
         <label hlmFieldLabel for="party-name">Name</label>
         <input hlmInput id="party-name" formControlName="name" autocomplete="off" />
@@ -89,7 +89,7 @@
 
   <section hlmCard>
     <div hlmCardHeader><h2 hlmCardTitle>Contact</h2></div>
-    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+    <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
       <div hlmField><label hlmFieldLabel for="party-contact">Contact person</label><input hlmInput id="party-contact" formControlName="contactPerson" autocomplete="off" /></div>
       <div hlmField><label hlmFieldLabel for="party-phone">Phone</label><input hlmInput id="party-phone" class="bidi-ltr" formControlName="phone" autocomplete="off" /></div>
       <div hlmField><label hlmFieldLabel for="party-whatsapp">WhatsApp</label><input hlmInput id="party-whatsapp" class="bidi-ltr" formControlName="whatsApp" autocomplete="off" /></div>
@@ -105,7 +105,7 @@
 
   <section hlmCard>
     <div hlmCardHeader><h2 hlmCardTitle>Credit and tax</h2></div>
-    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+    <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
       <div hlmField><label hlmFieldLabel for="party-limit">Credit limit (PKR)</label><input hlmInput id="party-limit" type="number" min="0" step="0.01" formControlName="creditLimit" placeholder="No limit" /></div>
       <div hlmField><label hlmFieldLabel for="party-days">Credit days</label><input hlmInput id="party-days" type="number" min="0" formControlName="creditDays" /></div>
       <div hlmField>
@@ -129,7 +129,7 @@
         <h2 hlmCardTitle>Opening balance</h2>
         <p hlmCardDescription>What was owed before you started using the ERP.</p>
       </div>
-      <div hlmCardContent class="grid gap-5 md:grid-cols-3">
+      <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-3">
         <div hlmField><label hlmFieldLabel for="party-opening">Amount (PKR)</label><input hlmInput id="party-opening" type="number" min="0" step="0.01" formControlName="opening" /></div>
         <div hlmField>
           <label hlmFieldLabel for="party-opening-side">Who owes</label>

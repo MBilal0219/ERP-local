@@ -29,7 +29,7 @@ import { AccountMapping, ChartNode } from '../../data-access/accounts.models';
     @for (group of groups(); track group.name) {
       <section hlmCard>
         <div hlmCardHeader><h2 hlmCardTitle>{{ group.name }}</h2></div>
-        <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+        <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
           @for (m of group.items; track m.key) {
             <div hlmField>
               <label hlmFieldLabel [for]="'map-' + m.key">{{ m.label }}</label>

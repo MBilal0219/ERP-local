@@ -1,4 +1,4 @@
-<form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+<form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
   <app-form-error-alert [message]="error()" title="Could not add the user" />
 
   <section hlmCard>
@@ -12,7 +12,7 @@
         <button hlmBtn size="sm" type="button" [variant]="mode() === 'password' ? 'default' : 'outline'" [attr.aria-pressed]="mode() === 'password'" (click)="mode.set('password')">Set password now</button>
       </div>
     </div>
-    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+    <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
       <div hlmField>
         <label hlmFieldLabel for="invite-email">Email</label>
         <input hlmInput id="invite-email" type="email" class="bidi-ltr" formControlName="email" autocomplete="off" />
@@ -40,7 +40,7 @@
       <h2 hlmCardTitle>Access</h2>
       <p hlmCardDescription>What this person can do. You can change it later.</p>
     </div>
-    <div hlmCardContent class="flex flex-col gap-6">
+    <div hlmCardContent class="flex flex-col gap-4">
       <app-role-checklist [roles]="roles()" [selected]="selected()" (selectedChange)="selected.set($event)" />
       @if (branches().length > 1) {
         <app-branch-checklist [branches]="branches()" [selected]="branchIds()" (selectedChange)="branchIds.set($event)" />
