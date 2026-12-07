@@ -25,6 +25,7 @@ import { EntityOption, EntitySelect } from '../../../../shared/components/entity
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
 import { Pager } from '../../../../shared/components/pager/pager';
 import { SettingCard } from '../../../../shared/components/setting-card/setting-card';
+import { PageHero } from '../../../../shared/components/page-hero/page-hero';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
 import { Switch } from '../../../../shared/components/switch/switch';
 import { downloadCsv, printTable } from '../../../../shared/util/export';
@@ -46,7 +47,7 @@ const PAGE_SIZE = 50;
   selector: 'app-account-control-page',
   imports: [
     DatePipe, RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports,
-    HlmSpinnerImports, HlmTableImports, EntitySelect, FormErrorAlert, Pager, SettingCard, StatusBadge, Switch,
+    HlmSpinnerImports, HlmTableImports, EntitySelect, FormErrorAlert, PageHero, Pager, SettingCard, StatusBadge, Switch,
   ],
   providers: [provideIcons({
     lucideArrowLeft, lucideArrowRight, lucideBuilding2, lucideCircleCheck, lucideCopy, lucideGlobe, lucideIdCard, lucideInfo, lucideLock, lucideNetwork,

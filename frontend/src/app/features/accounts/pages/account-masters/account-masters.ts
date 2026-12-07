@@ -1,3 +1,5 @@
+import { provideIcons } from '@ng-icons/core';
+import { lucideTags } from '@ng-icons/lucide';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -15,7 +17,7 @@ import { PermissionService } from '../../../../core/permissions/permission.servi
 import { Permissions } from '../../../../core/permissions/permissions';
 import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
-import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import { PageHero } from '../../../../shared/components/page-hero/page-hero';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
 import { downloadCsv, printTable } from '../../../../shared/util/export';
 import { AccountsApi } from '../../data-access/accounts.api';
@@ -36,18 +38,19 @@ const KINDS: { kind: AccountMasterKind; label: string; noun: string }[] = [
   selector: 'app-account-masters-page',
   imports: [
     RouterLink, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports,
-    HlmTableImports, FormErrorAlert, PageHeader, StatusBadge,
+    HlmTableImports, FormErrorAlert, PageHero, StatusBadge,
   ],
+  providers: [provideIcons({ lucideTags })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page-header title="Account types, countries & currencies" description="The lists the sub account form picks from, when Account Control switches them on.">
-      <a hlmBtn variant="outline" routerLink="/app/accounts/control">Account Control</a>
-    </app-page-header>
+    <app-page-hero eyebrow="Account setup" icon="lucideTags" title="Account types, countries & currencies" description="The lists the sub account form picks from, when Account Control switches them on.">
+      <a hlmBtn variant="outline" class="border-white/30 bg-white/15 text-white hover:bg-white/25 hover:text-white" routerLink="/app/accounts/control">Account Control</a>
+    </app-page-hero>
 
-    <div role="tablist" aria-label="List" class="bg-muted inline-flex w-fit flex-wrap gap-1 rounded-lg p-1">
+    <div role="tablist" aria-label="List" class="flex flex-wrap gap-2">
       @for (k of kinds; track k.kind) {
-        <button type="button" role="tab" [attr.aria-selected]="kind() === k.kind" class="rounded-md px-3 py-1.5 text-sm font-medium"
-          [class]="kind() === k.kind ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
+        <button type="button" role="tab" [attr.aria-selected]="kind() === k.kind" class="min-h-10 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors duration-150"
+          [class]="kind() === k.kind ? 'bg-primary text-primary-foreground border-primary shadow-primary' : 'bg-card text-foreground hover:bg-primary/5 border-primary/20'"
           (click)="pick(k.kind)">{{ k.label }}</button>
       }
     </div>
@@ -55,7 +58,7 @@ const KINDS: { kind: AccountMasterKind; label: string; noun: string }[] = [
     <app-form-error-alert [message]="error()" title="Something went wrong" />
 
     @if (canManage()) {
-      <section hlmCard>
+      <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
         <div hlmCardHeader>
           <h2 hlmCardTitle>{{ editing() ? 'Edit ' + editing()!.name : 'New ' + meta().noun }}</h2>
         </div>
@@ -100,10 +103,10 @@ const KINDS: { kind: AccountMasterKind; label: string; noun: string }[] = [
     }
 
     @if (items(); as list) {
-      <section hlmCard class="py-0">
+      <section hlmCard class="shadow-card border-primary/15 overflow-hidden rounded-2xl py-0">
         <div hlmTableContainer>
           <table hlmTable>
-            <thead hlmTHead>
+            <thead hlmTHead class="bg-muted/60">
               <tr hlmTr>
                 <th hlmTh>Name</th>
                 @if (kind() !== 'Classes') {
@@ -158,7 +161,7 @@ const KINDS: { kind: AccountMasterKind; label: string; noun: string }[] = [
     }
 
     @if (reportClass(); as cls) {
-      <section hlmCard class="py-0">
+      <section hlmCard class="shadow-card border-primary/15 overflow-hidden rounded-2xl py-0">
         <div hlmCardHeader class="flex flex-row flex-wrap items-center justify-between gap-2 pt-6">
           <div class="flex flex-col gap-1">
             <h2 hlmCardTitle>{{ cls.name }}: accounts</h2>
@@ -171,7 +174,7 @@ const KINDS: { kind: AccountMasterKind; label: string; noun: string }[] = [
         </div>
         <div hlmTableContainer>
           <table hlmTable>
-            <thead hlmTHead>
+            <thead hlmTHead class="bg-muted/60">
               <tr hlmTr>
                 <th hlmTh>Code</th>
                 <th hlmTh>Account</th>

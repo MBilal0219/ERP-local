@@ -19,6 +19,7 @@ import { PermissionService } from '../../../../core/permissions/permission.servi
 import { Permissions } from '../../../../core/permissions/permissions';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
+import { PageHero } from '../../../../shared/components/page-hero/page-hero';
 import { Switch } from '../../../../shared/components/switch/switch';
 import { downloadCsv, printTable } from '../../../../shared/util/export';
 import { AccountsApi } from '../../data-access/accounts.api';
@@ -68,7 +69,7 @@ interface Finding {
   selector: 'app-structure-designer-page',
   imports: [
     DatePipe, RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSkeletonImports,
-    HlmSpinnerImports, HlmTableImports, FormErrorAlert, StatusBadge, Switch,
+    HlmSpinnerImports, HlmTableImports, FormErrorAlert, PageHero, StatusBadge, Switch,
   ],
   providers: [provideIcons({ lucideArrowUpRight, lucidePencil, lucidePlus, lucidePrinter, lucideRefreshCw, lucideSearch, lucideTriangleAlert })],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -173,6 +174,25 @@ export class StructureDesignerPage {
     void this.router.navigate([], { queryParams: { tab, node: node ?? null }, replaceUrl: true });
   }
 
+  /** The category "+ Category" files under: the selected node's nearest category. */
+  protected readonly categoryParent = computed(() => {
+    const byId = this.byId();
+    let n = this.selected();
+    while (n && n.role !== 'Category') n = byId.get(n.parentId ?? '') ?? null;
+    return n;
+  });
+
+  /** Badge colours per level, from the theme. */
+  protected tone(role: AccountRole): string {
+    switch (role) {
+      case 'Category': return 'bg-chart-6/15 text-chart-6';
+      case 'Control': return 'bg-primary/15 text-primary';
+      case 'MainGroup': return 'bg-success-soft text-success';
+      case 'Group': return 'bg-warning-soft text-warning-text';
+      default: return 'bg-muted text-muted-foreground';
+    }
+  }
+
   protected accounts(id: string): number {
     return this.accountCounts().get(id) ?? 0;
   }
@@ -202,8 +222,8 @@ export class StructureDesignerPage {
   }
 
   /** "+ Add …": an account opens the sub account form; a level opens the inline editor under the selected node. */
-  protected add(role: AccountRole): void {
-    const parent = this.selected();
+  protected add(role: AccountRole, under?: ChartNode | null): void {
+    const parent = under ?? this.selected();
     if (!parent) return;
     if (role === 'Account') {
       void this.router.navigate(['/app/accounts/sub-accounts/new'], { queryParams: { head: parent.id } });
