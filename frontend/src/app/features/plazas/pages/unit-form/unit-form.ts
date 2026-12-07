@@ -15,13 +15,14 @@ import { FormErrorAlert } from '../../../../shared/components/form-error-alert/f
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { PlazasApi } from '../../data-access/plazas.api';
 import { SaveUnit, UNIT_STATUSES, UNIT_TYPES, UnitStatus, UnitType } from '../../data-access/plazas.models';
+import { FormSection } from '../../../../shared/components/form-section/form-section';
 
 const amount = () => new FormControl<number | null>(null, { validators: [Validators.min(0)] });
 
 /** /app/plazas/:id/shops/new and /app/plazas/:id/shops/:unitId — add or edit a shop / unit of a plaza. */
 @Component({
   selector: 'app-unit-form-page',
-  imports: [
+  imports: [FormSection, 
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports,
     HlmSpinnerImports, HlmTextareaImports, FormErrorAlert, PageHeader,
   ],

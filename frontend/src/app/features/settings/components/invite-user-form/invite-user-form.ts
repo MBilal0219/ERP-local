@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output, signal, model } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
@@ -12,11 +12,12 @@ import { BranchChecklist } from '../../../company/branches/components/branch-che
 import { Branch } from '../../../company/branches/data-access/branches.api';
 import { CreateUser, InviteUser, Role } from '../../data-access/settings.models';
 import { RoleChecklist } from '../role-checklist/role-checklist';
+import { FormSection } from '../../../../shared/components/form-section/form-section';
 
 /** Invite a user by email with initial roles (M03 §6). Existing EAS accounts join after entering their password. */
 @Component({
   selector: 'app-invite-user-form',
-  imports: [
+  imports: [FormSection, 
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports,
     BranchChecklist, FormErrorAlert, PasswordField, RoleChecklist,
   ],
@@ -40,7 +41,8 @@ export class InviteUserForm {
     fullName: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(200)] }),
   });
 
-  protected readonly mode = signal<'invite' | 'password'>('invite');
+  /** How they get access; the page shows it on its Save button. */
+  readonly mode = model<'invite' | 'password'>('invite');
   protected readonly passwordErrors = NEW_PASSWORD_ERRORS;
   protected readonly passwordHint = NEW_PASSWORD_HINT;
   protected readonly confirmErrors = { required: 'Repeat the password.', mismatch: 'Passwords do not match.' };

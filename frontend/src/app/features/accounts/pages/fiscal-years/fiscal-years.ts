@@ -1,3 +1,4 @@
+import { HlmItemImports } from '@spartan-ng/helm/item';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { firstValueFrom, Observable } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -22,7 +23,7 @@ import { FiscalPeriod, FiscalYear } from '../../data-access/accounts.models';
 /** /app/accounts/fiscal-years — financial years, month locks, closing a year. */
 @Component({
   selector: 'app-fiscal-years-page',
-  imports: [HlmButtonImports, HlmCardImports, HlmSkeletonImports, AppDatePipe, FormErrorAlert, LivePulse, PageHeader, StatusBadge],
+  imports: [HlmItemImports, HlmButtonImports, HlmCardImports, HlmSkeletonImports, AppDatePipe, FormErrorAlert, LivePulse, PageHeader, StatusBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Financial years" description="Lock a month when its books are checked; close a year when its accounts are final.">
@@ -43,19 +44,23 @@ import { FiscalPeriod, FiscalYear } from '../../data-access/accounts.models';
           <p hlmCardDescription>{{ y.startDate | appDate }} – {{ y.endDate | appDate }} · {{ y.vouchers }} vouchers</p>
         </div>
         <div hlmCardContent class="flex flex-col gap-4">
-          <ul class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          <ul class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
             @for (p of y.periods; track p.id) {
-              <li class="flex flex-col gap-2 rounded-lg border p-3">
-                <span class="flex flex-wrap items-center justify-between gap-1 text-sm font-medium">
-                  {{ monthName(p) }}
-                  @if (p.status === 'Locked') {
-                    <app-status-badge variant="warning" text="Locked" />
-                  }
-                </span>
+              <li hlmItem variant="outline" size="sm">
+                <div hlmItemContent>
+                  <div hlmItemTitle>
+                    {{ monthName(p) }}
+                    @if (p.status === 'Locked') {
+                      <app-status-badge variant="warning" text="Locked" />
+                    }
+                  </div>
+                </div>
                 @if (canManage() && y.status === 'Open') {
-                  <button hlmBtn variant="outline" size="sm" type="button" [disabled]="busy()" (click)="lock(p)">
-                    {{ p.status === 'Locked' ? 'Unlock' : 'Lock' }}
-                  </button>
+                  <div hlmItemActions>
+                    <button hlmBtn variant="outline" size="sm" type="button" [disabled]="busy()" (click)="lock(p)">
+                      {{ p.status === 'Locked' ? 'Unlock' : 'Lock' }}
+                    </button>
+                  </div>
                 }
               </li>
             }

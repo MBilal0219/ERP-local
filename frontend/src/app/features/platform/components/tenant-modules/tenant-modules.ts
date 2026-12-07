@@ -1,3 +1,4 @@
+import { HlmItemImports } from '@spartan-ng/helm/item';
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -18,7 +19,7 @@ import { ModuleSwitch } from '../../data-access/platform.models';
 /** Modules of one tenant with their switches (ERP module 02 §1). The tenant's open screens follow at once. */
 @Component({
   selector: 'app-tenant-modules',
-  imports: [HlmButtonImports, HlmCardImports, HlmSkeletonImports, HlmSpinnerImports, FormErrorAlert, StatusBadge],
+  imports: [HlmButtonImports, HlmCardImports, HlmItemImports, HlmSkeletonImports, HlmSpinnerImports, FormErrorAlert, StatusBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section hlmCard>
@@ -27,37 +28,39 @@ import { ModuleSwitch } from '../../data-access/platform.models';
         <p hlmCardDescription>Switching on adds what the module needs. Switching off hides it; its data is kept.</p>
       </div>
       <div hlmCardContent class="flex flex-col gap-4">
-        <div class="border-border bg-muted/40 flex flex-wrap items-center gap-3 rounded-lg border p-4">
-          <div class="flex min-w-48 flex-1 flex-col gap-1">
-            <span class="flex flex-wrap items-center gap-2 text-sm font-medium">
+        <div hlmItem variant="muted">
+          <div hlmItemContent>
+            <div hlmItemTitle>
               Receives new modules
               @if (receives()) {
                 <app-status-badge variant="success" text="On" />
               } @else {
                 <app-status-badge variant="neutral" text="Off" />
               }
-            </span>
-            <span class="text-muted-foreground text-xs">
+            </div>
+            <p hlmItemDescription>
               For EAS's own testing company: every module is switched on, and each new module arrives here first.
               Client companies get a module only when you switch it on for them.
-            </span>
+            </p>
           </div>
-          <button hlmBtn size="sm" type="button" [variant]="receives() ? 'outline' : 'default'" [disabled]="busy() !== null"
-            (click)="toggleReceives()">
-            @if (busy() === receivesKey) {
-              <hlm-spinner />
-            }
-            {{ receives() ? 'Stop' : 'Turn on' }}
-          </button>
+          <div hlmItemActions>
+            <button hlmBtn size="sm" type="button" [variant]="receives() ? 'outline' : 'default'" [disabled]="busy() !== null"
+              (click)="toggleReceives()">
+              @if (busy() === receivesKey) {
+                <hlm-spinner />
+              }
+              {{ receives() ? 'Stop' : 'Turn on' }}
+            </button>
+          </div>
         </div>
         @if (modules.error(); as message) {
           <app-form-error-alert title="Could not load modules" [message]="message" />
         } @else if (modules.data(); as list) {
-          <ul class="divide-border border-border divide-y rounded-lg border">
+          <ul hlmItemGroup class="gap-2">
             @for (m of list; track m.code) {
-              <li class="flex flex-wrap items-center gap-3 p-4">
-                <div class="flex min-w-48 flex-1 flex-col gap-1">
-                  <span class="flex flex-wrap items-center gap-2 text-sm font-medium">
+              <li hlmItem variant="outline">
+                <div hlmItemContent>
+                  <div hlmItemTitle>
                     {{ m.name }}
                     @if (m.isEnabled) {
                       <app-status-badge variant="success" text="On" />
@@ -66,17 +69,19 @@ import { ModuleSwitch } from '../../data-access/platform.models';
                     } @else {
                       <app-status-badge variant="neutral" text="Coming soon" />
                     }
-                  </span>
-                  <span class="text-muted-foreground text-xs">{{ m.description }}{{ needs(m, list) }}</span>
+                  </div>
+                  <p hlmItemDescription>{{ m.description }}{{ needs(m, list) }}</p>
                 </div>
                 @if (m.isAvailable) {
-                  <button hlmBtn size="sm" type="button" [variant]="m.isEnabled ? 'outline' : 'default'" [disabled]="busy() !== null"
-                    [attr.aria-label]="(m.isEnabled ? 'Switch off ' : 'Switch on ') + m.name" (click)="toggle(m)">
-                    @if (busy() === m.code) {
-                      <hlm-spinner />
-                    }
-                    {{ m.isEnabled ? 'Switch off' : 'Switch on' }}
-                  </button>
+                  <div hlmItemActions>
+                    <button hlmBtn size="sm" type="button" [variant]="m.isEnabled ? 'outline' : 'default'" [disabled]="busy() !== null"
+                      [attr.aria-label]="(m.isEnabled ? 'Switch off ' : 'Switch on ') + m.name" (click)="toggle(m)">
+                      @if (busy() === m.code) {
+                        <hlm-spinner />
+                      }
+                      {{ m.isEnabled ? 'Switch off' : 'Switch on' }}
+                    </button>
+                  </div>
                 }
               </li>
             }

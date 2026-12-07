@@ -1,31 +1,19 @@
 <form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
-  <!-- Title bar: what this is, and the actions within reach at the top (eas-accounts' layout). -->
-  <div class="flex flex-wrap items-start justify-between gap-3">
-    <div class="flex min-w-0 flex-col gap-1">
-      <span class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">Accounts master</span>
-      <h1 class="truncate text-xl font-semibold">{{ isNew() ? 'New account head' : 'Edit account head' }}</h1>
-      <p class="text-muted-foreground text-sm">Sub accounts are created under this head.</p>
-    </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <button hlmBtn variant="outline" type="button" (click)="back()">Cancel</button>
-      <button hlmBtn type="submit" [disabled]="pending()">
-        @if (pending()) {
-          <hlm-spinner />
-        }
-        Save
-      </button>
-    </div>
-  </div>
+  <app-page-header [title]="isNew() ? 'New account head' : 'Edit account head'" description="Sub accounts are created under this head.">
+    <button hlmBtn variant="outline" type="button" (click)="back()">Cancel</button>
+    <button hlmBtn type="submit" [disabled]="pending()">
+      @if (pending()) {
+        <hlm-spinner />
+      }
+      Save
+    </button>
+  </app-page-header>
 
   <app-form-error-alert [message]="error()" title="Could not save" />
 
   @if (nodes()) {
-    <section hlmCard>
-      <div hlmCardHeader class="flex flex-row items-center justify-between gap-2">
-        <h2 hlmCardTitle>Head information</h2>
-        <app-status-badge [variant]="isNew() ? 'info' : 'neutral'" [text]="isNew() ? 'New' : 'Edit'" />
-      </div>
-      <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-4">
+    <app-form-section title="Head information" [cols]="4">
+      <app-status-badge sectionAction [variant]="isNew() ? 'info' : 'neutral'" [text]="isNew() ? 'New' : 'Edit'" />
         <div hlmField>
           <label hlmFieldLabel for="head-code">Code</label>
           <input hlmInput id="head-code" [value]="node()?.code ?? ''" placeholder="Automatic" disabled />
@@ -83,8 +71,7 @@
           <label hlmFieldLabel for="head-notes">Notes <span class="text-muted-foreground font-normal">(optional)</span></label>
           <input hlmInput id="head-notes" formControlName="description" autocomplete="off" />
         </div>
-      </div>
-    </section>
+    </app-form-section>
   } @else {
     <div hlmSkeleton class="h-80 w-full" aria-busy="true"></div>
   }

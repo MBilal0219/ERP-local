@@ -161,7 +161,7 @@
                         <li hlmBadge variant="secondary">
                           {{ c.name }} · {{ c.code }}
                           @if (canManage()) {
-                            <button type="button" [attr.aria-label]="'Remove ' + c.name" (click)="toggleSalePersonControl(c.id, false)"><ng-icon name="lucideX" /></button>
+                            <button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Remove ' + c.name" (click)="toggleSalePersonControl(c.id, false)"><ng-icon name="lucideX" /></button>
                           }
                         </li>
                       }

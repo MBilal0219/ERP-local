@@ -18,6 +18,8 @@ import { StatusBadge } from '../../../../shared/components/status-badge/status-b
 import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountType, ChartNode, HEAD_TYPES } from '../../data-access/accounts.models';
 import { HEAD_MIN_LEVEL, headRows, NATURE_LABELS, typeLabel } from '../../util/accounts.util';
+import { FormSection } from '../../../../shared/components/form-section/form-section';
+import { PageHeader } from '../../../../shared/components/page-header/page-header';
 
 const MAX_LEVEL = 8;
 
@@ -27,7 +29,7 @@ const MAX_LEVEL = 8;
  */
 @Component({
   selector: 'app-head-form-page',
-  imports: [
+  imports: [PageHeader, FormSection, 
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports,
     HlmSkeletonImports, HlmSpinnerImports, EntitySelect, FormErrorAlert, StatusBadge,
   ],

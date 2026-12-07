@@ -23,13 +23,14 @@ import { AccountOptions, EMPTY_DETAILS, hasFormOptions } from '../../components/
 import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountControl, AccountDetails, AccountHeadOption, ChartNode, Party, PartyProfile, PartyType } from '../../data-access/accounts.models';
 import { formatSide, PARTY_TYPES, today } from '../../util/accounts.util';
+import { FormSection } from '../../../../shared/components/form-section/form-section';
 
 const text = (max: number, ...more: ValidatorFn[]) => new FormControl('', { nonNullable: true, validators: [Validators.maxLength(max), ...more] });
 
 /** /app/accounts/parties/new?type=… and /app/accounts/parties/:id. */
 @Component({
   selector: 'app-party-form-page',
-  imports: [
+  imports: [FormSection, 
     ReactiveFormsModule, RouterLink, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports,
     HlmNativeSelectImports, HlmSkeletonImports, HlmSpinnerImports, HlmTextareaImports, AccountOptions, FormErrorAlert, PageHeader,
   ],

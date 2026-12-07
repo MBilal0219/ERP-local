@@ -1,3 +1,11 @@
-<app-page-header title="Add user" description="Add a person to this organization and choose their roles and branches." />
+<app-page-header title="Add user" description="Add a person to this organization and choose their roles and branches.">
+  <button hlmBtn variant="outline" type="button" (click)="back()">Cancel</button>
+  <button hlmBtn type="submit" form="invite-user-form" [disabled]="pending()">
+    @if (pending()) {
+      <hlm-spinner />
+    }
+    {{ inviteMode() === 'invite' ? 'Send invitation' : 'Create account' }}
+  </button>
+</app-page-header>
 
-<app-invite-user-form [roles]="roles()" [branches]="branches()" [pending]="pending()" [error]="error()" (submitted)="invite($event)" (created)="create($event)" (cancelled)="back()" />
+<app-invite-user-form [(mode)]="inviteMode" [roles]="roles()" [branches]="branches()" [pending]="pending()" [error]="error()" (submitted)="invite($event)" (created)="create($event)" (cancelled)="back()" />

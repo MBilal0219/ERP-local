@@ -1,15 +1,18 @@
 <app-page-header [title]="isNew() ? 'New branch' : 'Edit ' + (branch()?.name ?? 'branch')"
-  description="A place of business with its own records, users and profit." />
+  description="A place of business with its own records, users and profit.">
+  <button hlmBtn variant="outline" type="button" (click)="back()">Cancel</button>
+  <button hlmBtn type="submit" form="branch-form" [disabled]="pending()">
+    @if (pending()) {
+      <hlm-spinner />
+    }
+    {{ isNew() ? 'Create branch' : 'Save changes' }}
+  </button>
+</app-page-header>
 
-<form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
+<form id="branch-form" class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
   <app-form-error-alert [message]="error()" title="Could not save the branch" />
 
-  <section hlmCard>
-    <div hlmCardHeader>
-      <h2 hlmCardTitle>Branch</h2>
-      <p hlmCardDescription>The short code is printed on vouchers and reports.</p>
-    </div>
-    <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
+  <app-form-section title="Branch" description="The short code is printed on vouchers and reports.">
       <div hlmField>
         <label hlmFieldLabel for="branch-name">Branch name</label>
         <input hlmInput id="branch-name" formControlName="name" autocomplete="off" />
@@ -44,16 +47,6 @@
           </div>
         </div>
       }
-    </div>
-  </section>
+  </app-form-section>
 
-  <div class="flex flex-wrap items-center gap-2">
-    <button hlmBtn type="submit" [disabled]="pending()">
-      @if (pending()) {
-        <hlm-spinner />
-      }
-      {{ isNew() ? 'Create branch' : 'Save changes' }}
-    </button>
-    <button hlmBtn variant="outline" type="button" (click)="back()">Cancel</button>
-  </div>
 </form>

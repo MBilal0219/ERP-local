@@ -21,11 +21,12 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 import { PermissionMatrix } from '../../components/permission-matrix/permission-matrix';
 import { SettingsApi } from '../../data-access/settings.api';
 import { PermissionGroup, Role } from '../../data-access/settings.models';
+import { FormSection } from '../../../../shared/components/form-section/form-section';
 
 /** Create / edit a role: name, description and the permission matrix (M03 §6, §8). */
 @Component({
   selector: 'app-role-editor-page',
-  imports: [
+  imports: [FormSection, 
     ReactiveFormsModule, RouterLink, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports,
     ChangedElsewhere, FormErrorAlert, LivePulse, PageHeader, PermissionMatrix,
   ],

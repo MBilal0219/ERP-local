@@ -1,14 +1,17 @@
-<app-page-header [title]="isNew() ? 'New shop' : 'Edit shop'" [description]="plazaName() ? 'In ' + plazaName() : null" />
+<app-page-header [title]="isNew() ? 'New shop' : 'Edit shop'" [description]="plazaName() ? 'In ' + plazaName() : null">
+  <button hlmBtn variant="outline" type="button" (click)="back()">Cancel</button>
+  <button hlmBtn type="submit" form="unit-form" [disabled]="pending()">
+    @if (pending()) {
+      <hlm-spinner />
+    }
+    {{ isNew() ? 'Add shop' : 'Save changes' }}
+  </button>
+</app-page-header>
 
-<form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
+<form id="unit-form" class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
   <app-form-error-alert [message]="error()" title="Could not save the shop" />
 
-  <section hlmCard>
-    <div hlmCardHeader>
-      <h2 hlmCardTitle>Shop</h2>
-      <p hlmCardDescription>Number, floor and type. The number must be unique within the plaza.</p>
-    </div>
-    <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
+  <app-form-section title="Shop" description="Number, floor and type. The number must be unique within the plaza.">
       <div hlmField>
         <label hlmFieldLabel for="unit-no">Shop / unit number</label>
         <input hlmInput id="unit-no" formControlName="unitNo" autocomplete="off" placeholder="e.g. G-01" />
@@ -31,15 +34,9 @@
         <input hlmInput id="unit-area" type="number" min="0" formControlName="areaSqFt" />
         <hlm-field-error validator="min">Cannot be negative.</hlm-field-error>
       </div>
-    </div>
-  </section>
+  </app-form-section>
 
-  <section hlmCard>
-    <div hlmCardHeader>
-      <h2 hlmCardTitle>Status &amp; money</h2>
-      <p hlmCardDescription>Is it available, rented or sold — and for how much (PKR).</p>
-    </div>
-    <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
+  <app-form-section title="Status &amp; money" description="Is it available, rented or sold — and for how much (PKR).">
       <div hlmField>
         <label hlmFieldLabel for="unit-status">Status</label>
         <hlm-native-select selectId="unit-status" formControlName="status">
@@ -66,16 +63,6 @@
         <label hlmFieldLabel for="unit-notes">Notes</label>
         <textarea hlmTextarea id="unit-notes" rows="3" formControlName="notes"></textarea>
       </div>
-    </div>
-  </section>
+  </app-form-section>
 
-  <div class="flex flex-wrap items-center gap-2">
-    <button hlmBtn type="submit" [disabled]="pending()">
-      @if (pending()) {
-        <hlm-spinner />
-      }
-      {{ isNew() ? 'Add shop' : 'Save changes' }}
-    </button>
-    <button hlmBtn variant="outline" type="button" (click)="back()">Cancel</button>
-  </div>
 </form>

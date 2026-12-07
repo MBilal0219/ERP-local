@@ -19,6 +19,8 @@ import { AccountOptions, EMPTY_DETAILS, hasFormOptions } from '../../components/
 import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountControl, AccountDetails, ChartNode } from '../../data-access/accounts.models';
 import { headRows, PARTY_KIND, today, typeLabel } from '../../util/accounts.util';
+import { FormSection } from '../../../../shared/components/form-section/form-section';
+import { PageHeader } from '../../../../shared/components/page-header/page-header';
 
 const MAX_LEVEL = 8;
 
@@ -29,7 +31,7 @@ const MAX_LEVEL = 8;
  */
 @Component({
   selector: 'app-sub-account-form-page',
-  imports: [
+  imports: [PageHeader, FormSection, 
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSkeletonImports,
     HlmSpinnerImports, AccountOptions, EntitySelect, FormErrorAlert, StatusBadge,
   ],

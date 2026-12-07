@@ -13,11 +13,12 @@ import { problemMessage } from '../../../../../core/http/problem';
 import { FormErrorAlert } from '../../../../../shared/components/form-error-alert/form-error-alert';
 import { PageHeader } from '../../../../../shared/components/page-header/page-header';
 import { Branch, BranchesApi } from '../../data-access/branches.api';
+import { FormSection } from '../../../../../shared/components/form-section/form-section';
 
 /** /app/settings/branches/new and /app/settings/branches/:id. */
 @Component({
   selector: 'app-branch-form-page',
-  imports: [
+  imports: [FormSection, 
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports,
     FormErrorAlert, PageHeader,
   ],

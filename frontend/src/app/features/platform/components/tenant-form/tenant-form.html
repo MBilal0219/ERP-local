@@ -1,12 +1,7 @@
-<form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+<form id="tenant-form" class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
   <app-form-error-alert [message]="error()" [title]="editing() ? 'Could not save the tenant' : 'Could not create the tenant'" />
 
-  <section hlmCard>
-    <div hlmCardHeader>
-      <h2 hlmCardTitle>Tenant</h2>
-      <p hlmCardDescription>The workspace of a customer organization. Its data is isolated from every other tenant.</p>
-    </div>
-    <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
+  <app-form-section title="Tenant" description="The workspace of a customer organization. Its data is isolated from every other tenant.">
       <div hlmField [attr.data-invalid]="organizationMissing() || null">
         <label hlmFieldLabel for="tenant-organization">Organization</label>
         <app-entity-select
@@ -39,23 +34,16 @@
         <hlm-field-error validator="required">Enter a code.</hlm-field-error>
         <hlm-field-error validator="pattern">3–64 lowercase letters, digits or single hyphens.</hlm-field-error>
       </div>
-    </div>
-  </section>
+  </app-form-section>
 
-  <section hlmCard>
-    <div hlmCardHeader>
-      <h2 hlmCardTitle>Owner</h2>
-      <p hlmCardDescription>
-        {{ editing() ? 'The owner is set when the tenant is created.' : ownerAccess() === 'invite' ? 'Gets an email invitation and has every permission in the tenant.' : 'Can sign in at once with this password, must change it the first time, and has every permission.' }}
-      </p>
-      @if (!editing()) {
-        <div class="flex flex-wrap gap-2 pt-2" role="group" aria-label="How the owner gets access">
-          <button hlmBtn size="sm" type="button" [variant]="ownerAccess() === 'invite' ? 'default' : 'outline'" [attr.aria-pressed]="ownerAccess() === 'invite'" (click)="ownerAccess.set('invite')">Send invitation</button>
-          <button hlmBtn size="sm" type="button" [variant]="ownerAccess() === 'password' ? 'default' : 'outline'" [attr.aria-pressed]="ownerAccess() === 'password'" (click)="ownerAccess.set('password')">Set password now</button>
-        </div>
-      }
-    </div>
-    <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
+  <app-form-section title="Owner"
+    [description]="editing() ? 'The owner is set when the tenant is created.' : ownerAccess() === 'invite' ? 'Gets an email invitation and has every permission in the tenant.' : 'Can sign in at once with this password, must change it the first time, and has every permission.'">
+    @if (!editing()) {
+      <div sectionHeader class="flex flex-wrap gap-2 pt-2" role="group" aria-label="How the owner gets access">
+        <button hlmBtn size="sm" type="button" [variant]="ownerAccess() === 'invite' ? 'default' : 'outline'" [attr.aria-pressed]="ownerAccess() === 'invite'" (click)="ownerAccess.set('invite')">Send invitation</button>
+        <button hlmBtn size="sm" type="button" [variant]="ownerAccess() === 'password' ? 'default' : 'outline'" [attr.aria-pressed]="ownerAccess() === 'password'" (click)="ownerAccess.set('password')">Set password now</button>
+      </div>
+    }
       <div hlmField>
         <label hlmFieldLabel for="tenant-owner-email">Owner email</label>
         <input hlmInput id="tenant-owner-email" type="email" class="bidi-ltr" formControlName="ownerEmail" autocomplete="off" />
@@ -70,15 +58,9 @@
         <app-password-field [control]="secret.controls.password" fieldId="owner-password" label="Password" autocomplete="new-password" [hint]="passwordHint" [errors]="passwordErrors" />
         <app-password-field [control]="secret.controls.confirm" fieldId="owner-confirm" label="Repeat password" autocomplete="new-password" [errors]="confirmErrors" />
       }
-    </div>
-  </section>
+  </app-form-section>
 
-  <section hlmCard>
-    <div hlmCardHeader>
-      <h2 hlmCardTitle>Plan limits</h2>
-      <p hlmCardDescription>Leave empty for no limit.</p>
-    </div>
-    <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
+  <app-form-section title="Plan limits" description="Leave empty for no limit.">
       <div hlmField>
         <label hlmFieldLabel for="tenant-max-users">Max users</label>
         <input hlmInput id="tenant-max-users" type="number" min="1" formControlName="maxUsers" placeholder="Unlimited" />
@@ -88,16 +70,6 @@
         <label hlmFieldLabel for="tenant-support">Support expires</label>
         <input hlmInput id="tenant-support" type="date" formControlName="supportExpiresOn" />
       </div>
-    </div>
-  </section>
+  </app-form-section>
 
-  <div class="flex flex-wrap items-center gap-2">
-    <button hlmBtn type="submit" [disabled]="pending() || creatingOrganization()">
-      @if (pending()) {
-        <hlm-spinner />
-      }
-      {{ editing() ? 'Save changes' : 'Create tenant' }}
-    </button>
-    <button hlmBtn variant="outline" type="button" (click)="cancelled.emit()">Cancel</button>
-  </div>
 </form>

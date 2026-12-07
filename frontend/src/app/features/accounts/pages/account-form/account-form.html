@@ -1,17 +1,19 @@
-<app-page-header [title]="isNew() ? (isGroup() ? 'New group' : 'New account') : 'Edit ' + (node()?.name ?? 'account')"
-  [description]="isGroup() ? 'A group only adds up the accounts under it.' : 'An account receives postings. Its code is assigned automatically.'" />
-
 <form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <app-page-header [title]="isNew() ? (isGroup() ? 'New group' : 'New account') : 'Edit ' + (node()?.name ?? 'account')"
+    [description]="isGroup() ? 'A group only adds up the accounts under it.' : 'An account receives postings. Its code is assigned automatically.'">
+    <button hlmBtn variant="outline" type="button" (click)="back()">Cancel</button>
+    <button hlmBtn type="submit" [disabled]="pending()">
+      @if (pending()) {
+        <hlm-spinner />
+      }
+      {{ isNew() ? 'Create' : 'Save changes' }}
+    </button>
+  </app-page-header>
+
   <app-form-error-alert [message]="error()" title="Could not save" />
 
-  <section hlmCard>
-    <div hlmCardHeader>
-      <h2 hlmCardTitle>{{ isGroup() ? 'Group' : 'Account' }}</h2>
-      @if (node(); as n) {
-        <p hlmCardDescription>{{ n.code }} · {{ typeLabel(n.type) }}{{ n.isSystem ? ' · standard' : '' }}</p>
-      }
-    </div>
-    <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
+  <app-form-section [title]="isGroup() ? 'Group' : 'Account'"
+    [description]="node() ? node()!.code + ' · ' + typeLabel(node()!.type) + (node()!.isSystem ? ' · standard' : '') : null">
       <div hlmField class="md:col-span-2" [attr.data-invalid]="parentMissing() || null">
         <label hlmFieldLabel for="account-parent">Under group</label>
         <app-entity-select inputId="account-parent" noun="group" placeholder="Select a group" searchPlaceholder="Search groups…"
@@ -69,16 +71,5 @@
           </div>
         }
       }
-    </div>
-  </section>
-
-  <div class="flex flex-wrap items-center gap-2">
-    <button hlmBtn type="submit" [disabled]="pending()">
-      @if (pending()) {
-        <hlm-spinner />
-      }
-      {{ isNew() ? 'Create' : 'Save changes' }}
-    </button>
-    <button hlmBtn variant="outline" type="button" (click)="back()">Cancel</button>
-  </div>
+  </app-form-section>
 </form>

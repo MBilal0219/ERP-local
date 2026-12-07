@@ -17,6 +17,8 @@ import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountRole, AccountType, ChartNode, DashboardBalanceType, HEAD_TYPES } from '../../data-access/accounts.models';
 import { chartPaths, ROLE_LABELS, typeLabel } from '../../util/accounts.util';
 import { LEVEL_ROLES } from '../levels-list/levels-list';
+import { FormSection } from '../../../../shared/components/form-section/form-section';
+import { PageHeader } from '../../../../shared/components/page-header/page-header';
 
 const RECEIVABLE: AccountType[] = ['Customer', 'ScrapBuyer', 'OtherParty', 'EmployeeAdvance'];
 const PAYABLE: AccountType[] = ['Vendor', 'Contractor', 'EmployeePayable'];
@@ -27,9 +29,16 @@ const balanceTypeOf = (t: AccountType): DashboardBalanceType => (RECEIVABLE.incl
  * eas-accounts' hierarchy forms: pick the place step by step (Category › Control › Main group › Parent group), then
  * title, Urdu title and status; a control also takes its kind and dashboard balance, a group whether it is printed.
  */
+const ROLE_HINTS: Partial<Record<AccountRole, string>> = {
+  Category: 'A grouping of controls inside a category, e.g. "Regional receivables". It holds no accounts itself.',
+  Control: 'A head accounts are filed under, e.g. Customers or Local vendors.',
+  MainGroup: 'The first grouping under a control, e.g. Lahore customers.',
+  Group: 'A group (or subgroup) under a main group.',
+};
+
 @Component({
   selector: 'app-level-form-page',
-  imports: [
+  imports: [PageHeader, FormSection, 
     HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSkeletonImports,
     HlmSpinnerImports, EntitySelect, FormErrorAlert,
   ],
@@ -45,6 +54,7 @@ export class LevelFormPage {
   readonly parent = input<string | undefined>(undefined);
 
   protected readonly roleLabels = ROLE_LABELS;
+  protected readonly roleHint = computed(() => ROLE_HINTS[this.role()] ?? ROLE_HINTS['Group'] ?? null);
   protected readonly typeLabel = typeLabel;
   protected readonly nodes = signal<ChartNode[] | null>(null);
   protected readonly node = computed(() => (this.nodes() ?? []).find((n) => n.id === this.id()) ?? null);
