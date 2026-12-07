@@ -1,3 +1,4 @@
+import { HlmItemImports } from '@spartan-ng/helm/item';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -23,7 +24,7 @@ import { AccountApi, AccountSession, deviceTitle } from '../../data-access/accou
  */
 @Component({
   selector: 'app-sessions-page',
-  imports: [HlmButtonImports, HlmCardImports, HlmSkeletonImports, HlmSpinnerImports, FormErrorAlert, LivePulse, PageHeader, SessionItem],
+  imports: [HlmButtonImports, HlmCardImports, HlmItemImports, HlmSkeletonImports, HlmSpinnerImports, FormErrorAlert, LivePulse, PageHeader, SessionItem],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sessions.html',
 })

@@ -1,12 +1,7 @@
-<form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+<form id="organization-form" class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
   <app-form-error-alert [message]="error()" title="Could not save the organization" />
 
-  <section hlmCard>
-    <div hlmCardHeader>
-      <h2 hlmCardTitle>Company</h2>
-      <p hlmCardDescription>How this customer is identified.</p>
-    </div>
-    <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
+  <app-form-section title="Company" description="How this customer is identified.">
       <div hlmField>
         <label hlmFieldLabel for="org-name">Organization name</label>
         <input hlmInput id="org-name" formControlName="name" autocomplete="off" />
@@ -20,15 +15,9 @@
         <label hlmFieldLabel for="org-tax">Tax number (NTN) <span class="text-muted-foreground font-normal">(optional)</span></label>
         <input hlmInput id="org-tax" formControlName="taxNumber" autocomplete="off" />
       </div>
-    </div>
-  </section>
+  </app-form-section>
 
-  <section hlmCard>
-    <div hlmCardHeader>
-      <h2 hlmCardTitle>Contact</h2>
-      <p hlmCardDescription>Who EAS talks to at this organization. All fields are optional.</p>
-    </div>
-    <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
+  <app-form-section title="Contact" description="Who EAS talks to at this organization. All fields are optional.">
       <div hlmField>
         <label hlmFieldLabel for="org-contact">Contact person</label>
         <input hlmInput id="org-contact" formControlName="contactName" autocomplete="off" />
@@ -58,16 +47,6 @@
         <label hlmFieldLabel for="org-notes">Notes</label>
         <textarea hlmTextarea id="org-notes" rows="3" formControlName="notes"></textarea>
       </div>
-    </div>
-  </section>
+  </app-form-section>
 
-  <div class="flex flex-wrap items-center gap-2">
-    <button hlmBtn type="submit" [disabled]="pending()">
-      @if (pending()) {
-        <hlm-spinner />
-      }
-      {{ value() ? 'Save changes' : 'Create organization' }}
-    </button>
-    <button hlmBtn variant="outline" type="button" (click)="cancelled.emit()">Cancel</button>
-  </div>
 </form>

@@ -10,6 +10,8 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 import { TenantForm } from '../../components/tenant-form/tenant-form';
 import { PlatformApi } from '../../data-access/platform.api';
 import { CreateTenant, TenantDetails } from '../../data-access/platform.models';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 
 /**
  * /platform/tenants/new (optionally ?organizationId=…) and /platform/tenants/:id/edit.
@@ -17,7 +19,7 @@ import { CreateTenant, TenantDetails } from '../../data-access/platform.models';
  */
 @Component({
   selector: 'app-tenant-form-page',
-  imports: [HlmSkeletonImports, FormErrorAlert, PageHeader, TenantForm],
+  imports: [HlmSpinnerImports, HlmButtonImports, HlmSkeletonImports, FormErrorAlert, PageHeader, TenantForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tenant-form.html',
 })

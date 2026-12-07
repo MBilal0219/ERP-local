@@ -1,7 +1,16 @@
 <app-page-header
   [title]="isNew() ? 'New tenant' : 'Edit ' + (tenant()?.name ?? 'tenant')"
-  [description]="isNew() ? 'Creates the tenant with its system roles, head office and owner.' : 'Change the organization, name or plan limits.'"
-/>
+  [description]="isNew() ? 'Creates the tenant with its system roles, head office and owner.' : 'Change the organization, name or plan limits.'">
+  @if (!loadError()) {
+    <button hlmBtn variant="outline" type="button" (click)="cancel()">Cancel</button>
+    <button hlmBtn type="submit" form="tenant-form" [disabled]="pending() || creatingOrganization()">
+      @if (pending()) {
+        <hlm-spinner />
+      }
+      {{ isNew() ? 'Create tenant' : 'Save changes' }}
+    </button>
+  }
+</app-page-header>
 
 @if (loadError(); as message) {
   <app-form-error-alert title="Could not load the form" [message]="message" />

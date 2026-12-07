@@ -1,18 +1,12 @@
-<form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+<form id="invite-user-form" class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
   <app-form-error-alert [message]="error()" title="Could not add the user" />
 
-  <section hlmCard>
-    <div hlmCardHeader>
-      <h2 hlmCardTitle>Person</h2>
-      <p hlmCardDescription>
-        {{ mode() === 'invite' ? 'They get an email to set their password and join this organization.' : 'They can sign in at once with the password you type and must change it the first time.' }}
-      </p>
-      <div class="flex flex-wrap gap-2 pt-2" role="group" aria-label="How they get access">
-        <button hlmBtn size="sm" type="button" [variant]="mode() === 'invite' ? 'default' : 'outline'" [attr.aria-pressed]="mode() === 'invite'" (click)="mode.set('invite')">Send invitation</button>
-        <button hlmBtn size="sm" type="button" [variant]="mode() === 'password' ? 'default' : 'outline'" [attr.aria-pressed]="mode() === 'password'" (click)="mode.set('password')">Set password now</button>
-      </div>
+  <app-form-section title="Person"
+    [description]="mode() === 'invite' ? 'They get an email to set their password and join this organization.' : 'They can sign in at once with the password you type and must change it the first time.'">
+    <div sectionHeader class="flex flex-wrap gap-2 pt-2" role="group" aria-label="How they get access">
+      <button hlmBtn size="sm" type="button" [variant]="mode() === 'invite' ? 'default' : 'outline'" [attr.aria-pressed]="mode() === 'invite'" (click)="mode.set('invite')">Send invitation</button>
+      <button hlmBtn size="sm" type="button" [variant]="mode() === 'password' ? 'default' : 'outline'" [attr.aria-pressed]="mode() === 'password'" (click)="mode.set('password')">Set password now</button>
     </div>
-    <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
       <div hlmField>
         <label hlmFieldLabel for="invite-email">Email</label>
         <input hlmInput id="invite-email" type="email" class="bidi-ltr" formControlName="email" autocomplete="off" />
@@ -32,29 +26,13 @@
         <app-password-field [control]="secret.controls.password" fieldId="new-user-password" label="Password" autocomplete="new-password" [hint]="passwordHint" [errors]="passwordErrors" />
         <app-password-field [control]="secret.controls.confirm" fieldId="new-user-confirm" label="Repeat password" autocomplete="new-password" [errors]="confirmErrors" />
       }
-    </div>
-  </section>
+  </app-form-section>
 
-  <section hlmCard>
-    <div hlmCardHeader>
-      <h2 hlmCardTitle>Access</h2>
-      <p hlmCardDescription>What this person can do. You can change it later.</p>
-    </div>
-    <div hlmCardContent class="flex flex-col gap-4">
+  <app-form-section title="Access" description="What this person can do. You can change it later." [cols]="1">
       <app-role-checklist [roles]="roles()" [selected]="selected()" (selectedChange)="selected.set($event)" />
       @if (branches().length > 1) {
         <app-branch-checklist [branches]="branches()" [selected]="branchIds()" (selectedChange)="branchIds.set($event)" />
       }
-    </div>
-  </section>
+  </app-form-section>
 
-  <div class="flex flex-wrap items-center gap-2">
-    <button hlmBtn type="submit" [disabled]="pending()">
-      @if (pending()) {
-        <hlm-spinner />
-      }
-      {{ mode() === 'invite' ? 'Send invitation' : 'Create account' }}
-    </button>
-    <button hlmBtn variant="outline" type="button" (click)="cancelled.emit()">Cancel</button>
-  </div>
 </form>

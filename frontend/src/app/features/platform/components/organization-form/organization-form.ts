@@ -8,13 +8,14 @@ import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
 import { OrganizationDetails, SaveOrganization } from '../../data-access/platform.models';
+import { FormSection } from '../../../../shared/components/form-section/form-section';
 
 const text = (max: number) => new FormControl('', { nonNullable: true, validators: [Validators.maxLength(max)] });
 
 /** Organization details form (create and edit). Presentational: emits the cleaned value. */
 @Component({
   selector: 'app-organization-form',
-  imports: [
+  imports: [FormSection, 
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports,
     HlmTextareaImports, FormErrorAlert,
   ],

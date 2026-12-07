@@ -14,11 +14,12 @@ import { FormErrorAlert } from '../../../../shared/components/form-error-alert/f
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { PlazasApi } from '../../data-access/plazas.api';
 import { Plaza } from '../../data-access/plazas.models';
+import { FormSection } from '../../../../shared/components/form-section/form-section';
 
 /** /app/plazas/new and /app/plazas/:id/edit. */
 @Component({
   selector: 'app-plaza-form-page',
-  imports: [
+  imports: [FormSection, 
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports,
     HlmTextareaImports, FormErrorAlert, PageHeader,
   ],

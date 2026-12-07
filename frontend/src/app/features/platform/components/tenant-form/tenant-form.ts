@@ -10,6 +10,7 @@ import { PasswordField } from '../../../../shared/components/password-field/pass
 import { NEW_PASSWORD_ERRORS, NEW_PASSWORD_HINT, passwordClasses, passwordsMatch } from '../../../../shared/validators/password.validators';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
 import { CreateTenant, TenantDetails } from '../../data-access/platform.models';
+import { FormSection } from '../../../../shared/components/form-section/form-section';
 
 const CODE = /^(?=.{3,64}$)[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -19,7 +20,7 @@ const CODE = /^(?=.{3,64}$)[a-z0-9]+(-[a-z0-9]+)*$/;
  */
 @Component({
   selector: 'app-tenant-form',
-  imports: [
+  imports: [FormSection, 
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports,
     EntitySelect, FormErrorAlert, PasswordField,
   ],

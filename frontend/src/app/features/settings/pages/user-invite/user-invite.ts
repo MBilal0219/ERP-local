@@ -8,11 +8,13 @@ import { Branch, BranchesApi } from '../../../company/branches/data-access/branc
 import { InviteUserForm } from '../../components/invite-user-form/invite-user-form';
 import { SettingsApi } from '../../data-access/settings.api';
 import { CreateUser, InviteUser, Role } from '../../data-access/settings.models';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 
 /** /app/settings/users/invite — invite a user on its own page (no drawers). */
 @Component({
   selector: 'app-user-invite-page',
-  imports: [PageHeader, InviteUserForm],
+  imports: [HlmSpinnerImports, HlmButtonImports, PageHeader, InviteUserForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-invite.html',
 })
@@ -24,6 +26,7 @@ export class UserInvitePage implements OnInit {
   protected readonly roles = signal<Role[]>([]);
   protected readonly branches = signal<Branch[]>([]);
   protected readonly pending = signal(false);
+  protected readonly inviteMode = signal<'invite' | 'password'>('invite');
   protected readonly error = signal<string | null>(null);
 
   ngOnInit(): void {

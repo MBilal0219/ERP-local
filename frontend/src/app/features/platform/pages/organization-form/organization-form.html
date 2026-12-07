@@ -1,7 +1,16 @@
 <app-page-header
   [title]="isNew() ? 'New organization' : 'Edit ' + (organization()?.name ?? 'organization')"
-  [description]="isNew() ? 'A customer company. You can create its tenants afterwards.' : 'Update the company and contact details.'"
-/>
+  [description]="isNew() ? 'A customer company. You can create its tenants afterwards.' : 'Update the company and contact details.'">
+  @if (!loadError()) {
+    <button hlmBtn variant="outline" type="button" (click)="cancel()">Cancel</button>
+    <button hlmBtn type="submit" form="organization-form" [disabled]="pending()">
+      @if (pending()) {
+        <hlm-spinner />
+      }
+      {{ isNew() ? 'Create organization' : 'Save changes' }}
+    </button>
+  }
+</app-page-header>
 
 @if (loadError(); as message) {
   <app-form-error-alert title="Could not load the organization" [message]="message" />

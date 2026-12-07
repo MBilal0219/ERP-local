@@ -17,13 +17,14 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountType, ChartNode, HEAD_TYPES } from '../../data-access/accounts.models';
 import { typeLabel } from '../../util/accounts.util';
+import { FormSection } from '../../../../shared/components/form-section/form-section';
 
 const MAX_LEVEL = 8;
 
 /** /app/accounts/chart/new?kind=group|account&parent=… and /app/accounts/chart/:id (rename, move, deactivate, freeze). */
 @Component({
   selector: 'app-account-form-page',
-  imports: [
+  imports: [FormSection, 
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSpinnerImports,
     EntitySelect, FormErrorAlert, PageHeader,
   ],

@@ -9,11 +9,13 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 import { OrganizationForm } from '../../components/organization-form/organization-form';
 import { PlatformApi } from '../../data-access/platform.api';
 import { OrganizationDetails, SaveOrganization } from '../../data-access/platform.models';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 
 /** /platform/organizations/new and /platform/organizations/:id/edit — data entry on its own page (no drawers). */
 @Component({
   selector: 'app-organization-form-page',
-  imports: [HlmSkeletonImports, FormErrorAlert, PageHeader, OrganizationForm],
+  imports: [HlmSpinnerImports, HlmButtonImports, HlmSkeletonImports, FormErrorAlert, PageHeader, OrganizationForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './organization-form.html',
 })

@@ -1,3 +1,6 @@
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideX } from '@ng-icons/lucide';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -26,7 +29,8 @@ export const hasFormOptions = (c: AccountControl | null, withContact: boolean) =
  */
 @Component({
   selector: 'app-account-options',
-  imports: [HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, EntitySelect],
+  imports: [NgIcon, HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, EntitySelect],
+  providers: [provideIcons({ lucideX })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (control(); as c) {
@@ -98,14 +102,16 @@ export const hasFormOptions = (c: AccountControl | null, withContact: boolean) =
               @if (c.multiSalePerson) {
                 <div class="flex flex-wrap items-center gap-2">
                   @for (id of value().salePersonIds; track id; let first = $first) {
-                    <span class="bg-muted inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm">
+                    <span hlmBadge variant="secondary">
                       {{ salePersonName(id) }}
                       @if (first) {
-                        <span class="text-muted-foreground text-xs">(default)</span>
+                        <span class="text-muted-foreground">(default)</span>
                       } @else {
-                        <button type="button" class="text-primary text-xs underline" (click)="makeDefault(id)">make default</button>
+                        <button hlmBtn variant="link" size="xs" type="button" (click)="makeDefault(id)">make default</button>
                       }
-                      <button type="button" class="text-muted-foreground ms-1" [attr.aria-label]="'Remove ' + salePersonName(id)" (click)="removeSalePerson(id)">×</button>
+                      <button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Remove ' + salePersonName(id)" (click)="removeSalePerson(id)">
+                        <ng-icon name="lucideX" />
+                      </button>
                     </span>
                   }
                 </div>
