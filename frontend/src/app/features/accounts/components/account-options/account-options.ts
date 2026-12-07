@@ -35,7 +35,7 @@ export const hasFormOptions = (c: AccountControl | null, withContact: boolean) =
           <h2 hlmCardTitle>More details</h2>
           <p hlmCardDescription>Fields your company switched on in Account Control.</p>
         </div>
-        <div hlmCardContent class="grid gap-5 md:grid-cols-4">
+        <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-4">
           @if (c.useAccountClass) {
             <div hlmField class="md:col-span-2">
               <label hlmFieldLabel for="opt-class">Account type</label>

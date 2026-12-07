@@ -28,7 +28,7 @@ import { ProfitAndLoss } from '../../data-access/accounts.models';
       <app-empty-state icon="lucideCircleAlert" title="Could not load profit and loss" [description]="message" />
     } @else if (report.data(); as r) {
       <section hlmCard>
-        <div hlmCardContent class="flex flex-col gap-6">
+        <div hlmCardContent class="flex flex-col gap-4">
           <app-statement-table title="Income" [rows]="r.income" totalLabel="Total income" [total]="r.totalIncome" [from]="r.from" [to]="r.to" />
           <app-statement-table title="Cost of sales" [rows]="r.costOfSales" totalLabel="Total cost of sales" [total]="r.totalCostOfSales" [from]="r.from" [to]="r.to" />
           <p class="bg-surface-2 flex justify-between rounded-lg p-3 font-semibold"><span>Gross profit</span><span class="tabular-nums" [class.text-destructive]="r.grossProfit < 0">{{ r.grossProfit | money }}</span></p>

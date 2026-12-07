@@ -3,7 +3,7 @@
   [description]="isNew() ? 'Add a building. You can add its shops right after.' : 'Update the plaza details.'"
 />
 
-<form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="save()" novalidate>
+<form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
   <app-form-error-alert [message]="error()" title="Could not save the plaza" />
 
   <section hlmCard>
@@ -11,7 +11,7 @@
       <h2 hlmCardTitle>Plaza</h2>
       <p hlmCardDescription>Name and location of the building.</p>
     </div>
-    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+    <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
       <div hlmField>
         <label hlmFieldLabel for="plaza-name">Plaza name</label>
         <input hlmInput id="plaza-name" formControlName="name" autocomplete="off" />

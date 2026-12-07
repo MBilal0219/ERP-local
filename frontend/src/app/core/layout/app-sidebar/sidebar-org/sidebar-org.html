@@ -4,7 +4,7 @@
       <app-logo [size]="32" />
       <div class="grid flex-1 text-start text-sm leading-tight">
         <span class="truncate font-semibold">{{ platform() ? 'EAS Platform' : (current()?.name ?? 'EAS ERP') }}</span>
-        <span class="text-muted-foreground truncate text-xs">{{ platform() ? 'Super admin' : 'EAS ERP' }}</span>
+        <span class="text-sidebar-foreground/60 truncate text-xs">{{ platform() ? 'Super admin' : 'EAS ERP' }}</span>
       </div>
     </ng-template>
 

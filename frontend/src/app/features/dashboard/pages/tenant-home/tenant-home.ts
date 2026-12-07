@@ -32,7 +32,7 @@ import { TeamOverview } from '../../components/team-overview/team-overview';
   providers: [provideIcons({ lucideArrowDownLeft, lucideArrowUpRight, lucideFilePlus2, lucideUserPlus })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tenant-home.html',
-  host: { class: 'flex flex-col gap-6' },
+  host: { class: 'flex flex-col gap-4' },
 })
 export class TenantHomePage {
   private readonly permissions = inject(PermissionService);

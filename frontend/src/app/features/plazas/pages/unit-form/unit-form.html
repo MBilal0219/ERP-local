@@ -1,6 +1,6 @@
 <app-page-header [title]="isNew() ? 'New shop' : 'Edit shop'" [description]="plazaName() ? 'In ' + plazaName() : null" />
 
-<form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="save()" novalidate>
+<form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
   <app-form-error-alert [message]="error()" title="Could not save the shop" />
 
   <section hlmCard>
@@ -8,7 +8,7 @@
       <h2 hlmCardTitle>Shop</h2>
       <p hlmCardDescription>Number, floor and type. The number must be unique within the plaza.</p>
     </div>
-    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+    <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
       <div hlmField>
         <label hlmFieldLabel for="unit-no">Shop / unit number</label>
         <input hlmInput id="unit-no" formControlName="unitNo" autocomplete="off" placeholder="e.g. G-01" />
@@ -39,7 +39,7 @@
       <h2 hlmCardTitle>Status &amp; money</h2>
       <p hlmCardDescription>Is it available, rented or sold — and for how much (PKR).</p>
     </div>
-    <div hlmCardContent class="grid gap-5 md:grid-cols-2">
+    <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
       <div hlmField>
         <label hlmFieldLabel for="unit-status">Status</label>
         <hlm-native-select selectId="unit-status" formControlName="status">
