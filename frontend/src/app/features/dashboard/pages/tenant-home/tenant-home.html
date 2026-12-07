@@ -1,43 +1,45 @@
 @if (me(); as me) {
-  <app-page-header [title]="'Welcome, ' + me.user.fullName" [description]="me.session.tenant?.name ?? null">
+  <app-page-header [title]="greeting() + ', ' + me.user.fullName" [description]="(me.session.tenant?.name ?? '') + ' · ' + today">
     <app-live-pulse [at]="updatedAt()" />
     @if (me.isOwner) {
       <app-status-badge variant="info" text="Owner" />
     }
+    @if (canPost()) {
+      <a hlmBtn variant="outline" size="sm" routerLink="/app/accounts/vouchers/new/cash-receipt">
+        <ng-icon name="lucideArrowDownLeft" />Cash receipt
+      </a>
+      <a hlmBtn variant="outline" size="sm" routerLink="/app/accounts/vouchers/new/cash-payment">
+        <ng-icon name="lucideArrowUpRight" />Cash payment
+      </a>
+    }
+    @if (canParties()) {
+      <a hlmBtn variant="outline" size="sm" routerLink="/app/accounts/parties/new">
+        <ng-icon name="lucideUserPlus" />New party
+      </a>
+    }
+    @if (canPost()) {
+      <a hlmBtn size="sm" routerLink="/app/accounts/vouchers">
+        <ng-icon name="lucideFilePlus2" />New voucher
+      </a>
+    }
   </app-page-header>
 
   @if (canAccounts()) {
-    <app-accounts-tiles />
+    <app-accounts-overview />
   }
 
-  @if (hasAny()) {
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      @if (canUsers()) {
-        <app-stat-card label="Active users" icon="lucideUsers" [value]="stats().activeUsers ?? null" [loading]="loading()"
-          hint="People who can sign in" link="/app/settings/users" />
-        <app-stat-card label="Pending invitations" icon="lucideMailPlus" [value]="stats().invited ?? null" [loading]="loading()"
-          hint="Invited, not joined yet" link="/app/settings/users" />
-      }
-      @if (canRoles()) {
-        <app-stat-card label="Roles" icon="lucideShieldCheck" [value]="stats().roles ?? null" [loading]="loading()"
-          [hint]="(stats().customRoles ?? 0) + ' custom'" link="/app/settings/roles" />
-      }
-      @if (canAudit()) {
-        <app-stat-card label="Audit events" icon="lucideActivity" [value]="stats().auditTotal ?? null" [loading]="loading()"
-          hint="All time" link="/app/settings/audit" />
-      }
-    </div>
+  @if (canTeam()) {
+    <section class="flex flex-col gap-3" aria-labelledby="team-heading">
+      <h2 id="team-heading" class="text-muted-foreground text-sm font-medium">Team &amp; access</h2>
+      <app-team-overview />
+    </section>
+  }
 
-    @if (canAudit()) {
-      <app-activity-list [rows]="activity()" link="/app/settings/audit" />
-    }
-  } @else if (!canAccounts()) {
+  @if (!canAccounts() && !canTeam()) {
     <section hlmCard>
       <div hlmCardHeader>
         <h2 hlmCardTitle>You're in</h2>
-        <p hlmCardDescription>
-          Your role doesn't include any settings yet. Sales, purchasing, stock and accounting will appear here as they are switched on for you.
-        </p>
+        <p hlmCardDescription>Your screens appear here as your role is given access to them.</p>
       </div>
     </section>
   }

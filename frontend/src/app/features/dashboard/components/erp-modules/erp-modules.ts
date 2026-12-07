@@ -5,6 +5,8 @@ import {
   lucideShoppingCart, lucideTruck, lucideWallet,
 } from '@ng-icons/lucide';
 import { HlmCardImports } from '@spartan-ng/helm/card';
+import { HlmItemImports } from '@spartan-ng/helm/item';
+import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { AuthStore } from '../../../../core/auth/data-access/auth.store';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
 
@@ -22,10 +24,10 @@ const MODULES = [
   { icon: 'lucideChartLine', code: 'REPORTS', title: 'Reports', text: 'Profit, stock value, receivables and payables — live, never re-typed.' },
 ];
 
-/** Dashboard card listing the ERP modules; each joins the dashboard with live tiles once it is built and switched on. */
+/** Compact list of the ERP modules and whether each is on; what a module does is in its tooltip. */
 @Component({
   selector: 'app-erp-modules',
-  imports: [NgIcon, HlmCardImports, StatusBadge],
+  imports: [NgIcon, HlmCardImports, HlmItemImports, HlmTooltipImports, StatusBadge],
   providers: [
     provideIcons({
       lucideBookOpenCheck, lucideLandmark, lucideBoxes, lucideTruck, lucideShoppingCart, lucideFactory, lucideRecycle,
@@ -36,36 +38,33 @@ const MODULES = [
   template: `
     <section hlmCard>
       <div hlmCardHeader>
-        <h3 hlmCardTitle>Your ERP</h3>
-        <p hlmCardDescription>Everything a trading and manufacturing business does in a day, in one set of books.</p>
+        <h3 hlmCardTitle>Modules</h3>
+        <p hlmCardDescription>{{ onCount() }} of {{ modules.length }} on</p>
       </div>
       <div hlmCardContent>
-        <ul class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          @for (m of modules; track m.title) {
-            <li class="bg-surface-2 flex gap-3 rounded-lg border p-3">
-              <span class="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg">
-                <ng-icon [name]="m.icon" />
-              </span>
-              <div class="flex min-w-0 flex-1 flex-col gap-1">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="text-sm font-medium">{{ m.title }}</span>
-                  @if (enabled().has(m.code)) {
-                    <app-status-badge variant="success" text="On" />
-                  } @else {
-                    <app-status-badge variant="neutral" text="Coming soon" />
-                  }
-                </div>
-                <span class="text-muted-foreground text-xs">{{ m.text }}</span>
+        <ul class="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+          @for (m of modules; track m.code) {
+            <li hlmItem variant="outline" size="sm" [hlmTooltip]="m.text" [class.opacity-70]="!enabled().has(m.code)">
+              <div hlmItemMedia variant="icon"><ng-icon [name]="m.icon" /></div>
+              <div hlmItemContent>
+                <div hlmItemTitle>{{ m.title }}</div>
+              </div>
+              <div hlmItemActions>
+                @if (enabled().has(m.code)) {
+                  <app-status-badge variant="success" text="On" />
+                } @else {
+                  <app-status-badge variant="neutral" text="Soon" />
+                }
               </div>
             </li>
           }
         </ul>
       </div>
     </section>
-  `,
-})
+  `,})
 export class ErpModules {
   private readonly me = inject(AuthStore).me;
   protected readonly modules = MODULES;
   protected readonly enabled = computed(() => new Set(this.me()?.modules ?? []));
+  protected readonly onCount = computed(() => MODULES.filter((m) => this.enabled().has(m.code)).length);
 }

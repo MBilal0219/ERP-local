@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import {
   AccountControl, AccountDetails, AccountMaster, AccountMasterKind, AuditCheck, ChangeHistoryItem, DashboardBalanceType, MigrationPreview,
   MigrationTarget, SaveAccountControl, SaveAccountMaster, StructureSummary,
-  AccountHeadOption, AccountMapping, AccountOption, AccountsSummary, AccountType, BalanceSheet, ChartNode, FiscalYear, Ledger, Party, PartyProfile, PartyType,
+  AccountHeadOption, AccountMapping, AccountOption, AccountsDashboard, AccountsSummary, AccountType, BalanceSheet, ChartNode, FiscalYear, Ledger, Party, PartyProfile, PartyType,
   PostVoucher, ProfitAndLoss, TrialBalance, Voucher, VoucherFilter, VoucherRow,
 } from './accounts.models';
 
@@ -204,5 +204,9 @@ export class AccountsApi {
 
   summary(): Observable<AccountsSummary> {
     return this.http.get<AccountsSummary>(`${BASE}/reports/summary`);
+  }
+
+  dashboard(): Observable<AccountsDashboard> {
+    return this.http.get<AccountsDashboard>(`${BASE}/reports/dashboard`);
   }
 }

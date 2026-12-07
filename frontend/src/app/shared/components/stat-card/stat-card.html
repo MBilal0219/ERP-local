@@ -1,13 +1,21 @@
-<section hlmCard class="from-primary/5 to-card @container/card bg-gradient-to-t">
+<section hlmCard class="from-primary/5 to-card @container/card bg-gradient-to-t" [class.border-warning]="alert()">
   <div hlmCardHeader>
     <p hlmCardDescription class="flex items-center gap-2">
-      <ng-icon [name]="icon()" class="text-primary" />
+      <ng-icon [name]="icon()" [class]="alert() ? 'text-warning' : 'text-primary'" />
       {{ label() }}
     </p>
     @if (loading()) {
-      <div hlmSkeleton class="h-8 w-16"></div>
+      <div hlmSkeleton class="h-8 w-24"></div>
     } @else {
-      <h3 hlmCardTitle class="text-3xl font-semibold tabular-nums">{{ value() ?? '—' }}</h3>
+      <h3 hlmCardTitle class="w-fit text-2xl font-semibold whitespace-nowrap tabular-nums @[250px]/card:text-3xl"
+        [hlmTooltip]="exact() ?? ''" [tooltipDisabled]="!exact()">{{ value() ?? '—' }}</h3>
+    }
+    @if (delta(); as d) {
+      <div hlmCardAction>
+        <span hlmBadge variant="outline" [class]="tones[d.tone]" [hlmTooltip]="d.baseline ?? ''" [tooltipDisabled]="!d.baseline">
+          <ng-icon [name]="arrows[d.direction]" />{{ d.text }}
+        </span>
+      </div>
     }
   </div>
   @if (hint() || link()) {
