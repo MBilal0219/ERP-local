@@ -20,14 +20,14 @@ import { ProfitAndLoss } from '../../data-access/accounts.models';
   imports: [HlmCardImports, HlmSkeletonImports, DateRange, EmptyState, LivePulse, MoneyPipe, PageHeader, StatementTable],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page-header boxed title="Profit and loss" description="What was earned, what it cost and what is left.">
+    <app-page-header title="Profit and loss" description="What was earned, what it cost and what is left.">
       <app-live-pulse [at]="updatedAt()" />
     </app-page-header>
     <app-date-range [(span)]="span" />
     @if (report.error(); as message) {
       <app-empty-state icon="lucideCircleAlert" title="Could not load profit and loss" [description]="message" />
     } @else if (report.data(); as r) {
-      <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
+      <section hlmCard>
         <div hlmCardContent class="flex flex-col gap-6">
           <app-statement-table title="Income" [rows]="r.income" totalLabel="Total income" [total]="r.totalIncome" [from]="r.from" [to]="r.to" />
           <app-statement-table title="Cost of sales" [rows]="r.costOfSales" totalLabel="Total cost of sales" [total]="r.totalCostOfSales" [from]="r.from" [to]="r.to" />

@@ -25,7 +25,7 @@ import { FiscalPeriod, FiscalYear } from '../../data-access/accounts.models';
   imports: [HlmButtonImports, HlmCardImports, HlmSkeletonImports, AppDatePipe, FormErrorAlert, LivePulse, PageHeader, StatusBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page-header boxed title="Financial years" description="Lock a month when its books are checked; close a year when its accounts are final.">
+    <app-page-header title="Financial years" description="Lock a month when its books are checked; close a year when its accounts are final.">
       <app-live-pulse [at]="updatedAt()" />
       @if (canManage()) {
         <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="add(true)">Add earlier year</button>
@@ -34,7 +34,7 @@ import { FiscalPeriod, FiscalYear } from '../../data-access/accounts.models';
     </app-page-header>
     <app-form-error-alert [message]="years.error()" title="Could not load financial years" />
     @for (y of years.data() ?? []; track y.id) {
-      <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
+      <section hlmCard>
         <div hlmCardHeader>
           <h2 hlmCardTitle class="flex flex-wrap items-center gap-2">
             {{ y.name }}

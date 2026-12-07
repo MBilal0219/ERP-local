@@ -1,5 +1,3 @@
-import { provideIcons } from '@ng-icons/core';
-import { lucideLayers } from '@ng-icons/lucide';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -9,12 +7,14 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTableImports } from '@spartan-ng/helm/table';
+import { HlmTabsImports } from '@spartan-ng/helm/tabs';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { problemMessage } from '../../../../core/http/problem';
 import { PermissionService } from '../../../../core/permissions/permission.service';
 import { Permissions } from '../../../../core/permissions/permissions';
 import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
-import { PageHero } from '../../../../shared/components/page-hero/page-hero';
+import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
 import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountRole, ChartNode } from '../../data-access/accounts.models';
@@ -31,24 +31,23 @@ type Status = 'active' | 'inactive' | 'all';
   selector: 'app-levels-list-page',
   imports: [
     RouterLink, HlmButtonImports, HlmCardImports, HlmInputImports, HlmNativeSelectImports, HlmSkeletonImports, HlmTableImports, FormErrorAlert,
-    PageHero, StatusBadge,
+    PageHeader, StatusBadge, HlmTabsImports, HlmBadgeImports,
   ],
-  providers: [provideIcons({ lucideLayers })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page-hero eyebrow="Account setup" icon="lucideLayers" [title]="roleLabels[role()] + ' list'" description="The levels of your chart, one list per level. Accounts are kept in Sub accounts and Parties.">
-      <a hlmBtn variant="outline" class="border-white/30 bg-white/15 text-white hover:bg-white/25 hover:text-white" routerLink="/app/accounts/control/designer">Structure Designer</a>
+    <app-page-header [title]="roleLabels[role()] + ' list'" description="The levels of your chart. Accounts are kept in Sub accounts and Parties.">
+      <a hlmBtn variant="outline" routerLink="/app/accounts/control/designer">Structure Designer</a>
       @if (canManage()) {
-        <a hlmBtn class="text-primary bg-white hover:bg-white/90" routerLink="/app/accounts/control/levels/new" [queryParams]="{ role: role() }">New {{ roleLabels[role()].toLowerCase() }}</a>
+        <a hlmBtn routerLink="/app/accounts/control/levels/new" [queryParams]="{ role: role() }">New {{ roleLabels[role()].toLowerCase() }}</a>
       }
-    </app-page-hero>
+    </app-page-header>
 
-    <div role="tablist" aria-label="Level" class="flex flex-wrap gap-2">
-      @for (r of roles; track r) {
-        <button type="button" role="tab" [attr.aria-selected]="role() === r" class="min-h-10 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors duration-150"
-          [class]="role() === r ? 'bg-primary text-primary-foreground border-primary shadow-primary' : 'bg-card text-foreground hover:bg-primary/5 border-primary/20'"
-          (click)="pick(r)">{{ roleLabels[r] }} <span class="tabular-nums opacity-75">{{ count(r) }}</span></button>
-      }
+    <div hlmTabs [tab]="role()" (tabActivated)="pick($any($event))">
+      <div hlmTabsList aria-label="Level">
+        @for (r of roles; track r) {
+          <button [hlmTabsTrigger]="r">{{ roleLabels[r] }} <span hlmBadge variant="secondary">{{ count(r) }}</span></button>
+        }
+      </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-3">
@@ -64,10 +63,10 @@ type Status = 'active' | 'inactive' | 'all';
     <app-form-error-alert [message]="error()" title="Could not load" />
 
     @if (nodes()) {
-      <section hlmCard class="shadow-card border-primary/15 overflow-hidden rounded-2xl py-0">
+      <section hlmCard class="py-0">
         <div hlmTableContainer>
           <table hlmTable>
-            <thead hlmTHead class="bg-muted/60">
+            <thead hlmTHead>
               <tr hlmTr>
                 <th hlmTh>Code</th>
                 <th hlmTh>Title</th>
