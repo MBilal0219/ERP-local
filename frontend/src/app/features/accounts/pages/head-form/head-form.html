@@ -1,0 +1,91 @@
+<form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <!-- Title bar: what this is, and the actions within reach at the top (eas-accounts' layout). -->
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="flex min-w-0 flex-col gap-1">
+      <span class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">Accounts master</span>
+      <h1 class="truncate text-xl font-semibold">{{ isNew() ? 'New account head' : 'Edit account head' }}</h1>
+      <p class="text-muted-foreground text-sm">Sub accounts are created under this head.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button hlmBtn variant="outline" type="button" (click)="back()">Cancel</button>
+      <button hlmBtn type="submit" [disabled]="pending()">
+        @if (pending()) {
+          <hlm-spinner />
+        }
+        Save
+      </button>
+    </div>
+  </div>
+
+  <app-form-error-alert [message]="error()" title="Could not save" />
+
+  @if (nodes()) {
+    <section hlmCard>
+      <div hlmCardHeader class="flex flex-row items-center justify-between gap-2">
+        <h2 hlmCardTitle>Head information</h2>
+        <app-status-badge [variant]="isNew() ? 'info' : 'neutral'" [text]="isNew() ? 'New' : 'Edit'" />
+      </div>
+      <div hlmCardContent class="grid gap-5 md:grid-cols-4">
+        <div hlmField>
+          <label hlmFieldLabel for="head-code">Code</label>
+          <input hlmInput id="head-code" [value]="node()?.code ?? ''" placeholder="Automatic" disabled />
+        </div>
+        <div hlmField class="md:col-span-3" [attr.data-invalid]="parentMissing() || null">
+          <label hlmFieldLabel for="head-parent">Under group</label>
+          <app-entity-select inputId="head-parent" noun="group" placeholder="Select a group" searchPlaceholder="Search groups…"
+            [options]="parents()" [(value)]="parentId" [invalid]="parentMissing()" (touched)="parentTouched.set(true)" />
+          @if (parentMissing()) {
+            <hlm-field-error forceShow>Choose a group.</hlm-field-error>
+          } @else if (parentNode(); as p) {
+            <p hlmFieldDescription>Category: {{ natureLabels[p.nature] }}{{ node()?.isSystem ? ' · standard heads stay where they are' : '' }}</p>
+          }
+        </div>
+
+        <div hlmField class="md:col-span-2">
+          <label hlmFieldLabel for="head-kind">Kind</label>
+          @if (kinds(); as list) {
+            <hlm-native-select selectId="head-kind" [value]="kind()" [disabled]="kindLocked()" (valueChange)="kind.set($any($event))">
+              @for (k of list; track k) {
+                <option hlmNativeSelectOption [value]="k">{{ k === 'General' ? 'General (no special kind)' : typeLabel(k) }}</option>
+              }
+            </hlm-native-select>
+            @if (kindLocked()) {
+              <p hlmFieldDescription>{{ accounts()!.accounts + accounts()!.groups }} account(s) or group(s) are under it, so its kind is locked.</p>
+            } @else {
+              <p hlmFieldDescription>What goes under it. A customers head receives customers, a banks head bank accounts.</p>
+            }
+          } @else {
+            <input hlmInput id="head-kind" [value]="parentNode() ? typeLabel(node()?.type ?? parentNode()!.type) : ''" disabled />
+            <p hlmFieldDescription>{{ node()?.isSystem ? 'Standard heads keep their kind.' : 'Taken from the group above.' }}</p>
+          }
+        </div>
+        <div hlmField orientation="horizontal" class="md:col-span-2 md:self-center">
+          <hlm-checkbox inputId="head-active" formControlName="isActive" />
+          <div hlmFieldContent>
+            <label hlmFieldLabel for="head-active">Active</label>
+            <p hlmFieldDescription>An inactive head is left out of new sub account forms; its history stays.</p>
+          </div>
+        </div>
+
+        <div hlmField class="md:col-span-2">
+          <label hlmFieldLabel for="head-title">Head title</label>
+          <input #titleInput hlmInput id="head-title" formControlName="name" autocomplete="off" placeholder="e.g. Export customers"
+            (keydown.enter)="onTitleEnter($event)" />
+          <hlm-field-error validator="required">Enter the head title.</hlm-field-error>
+        </div>
+        <div hlmField class="md:col-span-2">
+          <label hlmFieldLabel for="head-title-ur">Title in Urdu <span class="text-muted-foreground font-normal">(optional)</span></label>
+          <input #urduInput hlmInput id="head-title-ur" dir="rtl" lang="ur" formControlName="nameUr" autocomplete="off"
+            (keydown.enter)="onUrduEnter($event)" />
+          <p hlmFieldDescription>Enter saves.</p>
+        </div>
+        <div hlmField class="md:col-span-4">
+          <label hlmFieldLabel for="head-notes">Notes <span class="text-muted-foreground font-normal">(optional)</span></label>
+          <input hlmInput id="head-notes" formControlName="description" autocomplete="off" />
+        </div>
+      </div>
+    </section>
+  } @else {
+    <div hlmSkeleton class="h-80 w-full" aria-busy="true"></div>
+  }
+</form>

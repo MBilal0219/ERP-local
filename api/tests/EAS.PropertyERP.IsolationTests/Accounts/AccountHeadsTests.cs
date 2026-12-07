@@ -115,4 +115,21 @@ public sealed class AccountHeadsTests(ApiFactory factory)
         Assert.Equal(200, (await owner.PutAsync("/api/accounts/mappings/CUSTOMERS_HEAD", new { accountId = export })).Status);
         Assert.Equal("Export customers", (await owner.PostAsync("/api/accounts/parties", new { type = "Customer", profile = new { name = "Default goes here" } })).Str("headName"));
     }
+
+    [Fact(DisplayName = "Sub account with opening balance: posted against opening equity; a group cannot take one; the opening voucher can be reversed")]
+    public async Task SubAccountOpening()
+    {
+        var (_, owner, id) = await OpenBooksAsync();
+        var created = await owner.PostAsync("/api/accounts/chart", new { parentId = id("Banks"), name = "Meezan Bank", isPostable = true, openingBalance = 150000 });
+        Assert.Equal(201, created.Status);
+        Assert.Equal("Bank", created.Str("type"));
+        Assert.Equal(150000m, created.Body.GetProperty("balance").GetDecimal());
+
+        Assert.Equal("account_not_postable", (await owner.PostAsync("/api/accounts/chart",
+            new { parentId = id("Receivables"), name = "Group with money", isPostable = false, openingBalance = 10 })).Code);
+
+        var loan = await owner.PostAsync("/api/accounts/chart", new { parentId = id("Bank loans"), name = "Car loan", isPostable = true, openingBalance = -500000 });
+        Assert.Equal(-500000m, loan.Body.GetProperty("balance").GetDecimal());
+        Assert.Equal("account_in_use", (await owner.DeleteAsync($"/api/accounts/chart/{loan.Body.GetProperty("id").GetGuid()}")).Code);
+    }
 }

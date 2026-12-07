@@ -31,7 +31,10 @@ export class AccountsApi {
     return this.http.get<AccountOption[]>(`${BASE}/chart/options`, { params });
   }
 
-  createAccount(body: { parentId: string; name: string; nameUr: string | null; description: string | null; isPostable: boolean; type?: AccountType | null }): Observable<ChartNode> {
+  createAccount(body: {
+    parentId: string; name: string; nameUr: string | null; description: string | null; isPostable: boolean; type?: AccountType | null;
+    openingBalance?: number; openingDate?: string | null; branchId?: string | null;
+  }): Observable<ChartNode> {
     return this.http.post<ChartNode>(`${BASE}/chart`, body);
   }
 

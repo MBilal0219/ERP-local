@@ -50,6 +50,7 @@ public static class VoucherTypes
 public static class VoucherSources
 {
     public const string PartyOpening = "PARTY_OPENING";
+    public const string AccountOpening = "ACCOUNT_OPENING";
 }
 
 /// <summary>

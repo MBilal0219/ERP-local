@@ -24,6 +24,34 @@ export const ACCOUNTS_ROUTES: Routes = [
     ],
   },
   {
+    path: 'heads',
+    canActivate: can(P.Accounts.View),
+    data: { breadcrumb: 'Account heads' },
+    children: [
+      { path: '', title: 'Account heads · EAS ERP', loadComponent: () => import('./pages/heads/heads').then((m) => m.HeadsPage) },
+      {
+        path: 'new', canActivate: can(P.Accounts.Manage), data: { breadcrumb: 'New head' }, title: 'New account head · EAS ERP',
+        loadComponent: () => import('./pages/head-form/head-form').then((m) => m.HeadFormPage),
+      },
+      {
+        path: ':id', canActivate: can(P.Accounts.Manage), data: { breadcrumb: 'Edit head' }, title: 'Edit account head · EAS ERP',
+        loadComponent: () => import('./pages/head-form/head-form').then((m) => m.HeadFormPage),
+      },
+    ],
+  },
+  {
+    path: 'sub-accounts',
+    canActivate: can(P.Accounts.View),
+    data: { breadcrumb: 'Sub accounts' },
+    children: [
+      { path: '', title: 'Sub accounts · EAS ERP', loadComponent: () => import('./pages/sub-accounts/sub-accounts').then((m) => m.SubAccountsPage) },
+      {
+        path: 'new', canActivate: can(P.Accounts.Manage), data: { breadcrumb: 'New sub account' }, title: 'New sub account · EAS ERP',
+        loadComponent: () => import('./pages/sub-account-form/sub-account-form').then((m) => m.SubAccountFormPage),
+      },
+    ],
+  },
+  {
     path: 'parties',
     canActivate: can(P.Parties.View),
     data: { breadcrumb: 'Parties' },

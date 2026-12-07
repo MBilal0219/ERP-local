@@ -1,6 +1,6 @@
 import { APP_TIME_ZONE } from '../../../shared/pipes/app-date.pipe';
 import { formatMoney } from '../../../shared/pipes/money.pipe';
-import { ChartNode, PartyType, VoucherType } from '../data-access/accounts.models';
+import { AccountNature, AccountType, ChartNode, PartyType, VoucherType } from '../data-access/accounts.models';
 
 /** Today's date in Pakistan as yyyy-MM-dd (entry dates have no time zone). */
 export function today(now: Date = new Date()): string {
@@ -98,3 +98,38 @@ export function visibleRows(nodes: ChartNode[], expanded: ReadonlySet<string>, s
     .filter((n) => (term ? keep.has(n.id) : open(n)))
     .map((node) => ({ node, hasChildren: parents.has(node.id), expanded: !!term || expanded.has(node.id) }));
 }
+
+/** Lowest level of a group that can hold accounts directly (server: AccountNode.MinPostableLevel - 1). */
+export const HEAD_MIN_LEVEL = 3;
+
+/** Head kinds whose accounts are parties: a sub account there is created on the party form. */
+export const PARTY_KIND: Partial<Record<AccountType, PartyType>> = {
+  Customer: 'Customer', Vendor: 'Vendor', ScrapBuyer: 'ScrapBuyer', Contractor: 'Contractor', EmployeePayable: 'Employee', OtherParty: 'Other',
+};
+
+export interface HeadRow {
+  node: ChartNode;
+  path: string;
+  accounts: number;
+  groups: number;
+}
+
+/** Account heads: groups that can hold accounts, with their path and how many accounts and groups sit directly under them. */
+export function headRows(nodes: ChartNode[]): HeadRow[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const pathOf = (n: ChartNode) => {
+    const parts: string[] = [];
+    for (let p = n.parentId ? byId.get(n.parentId) : undefined; p; p = p.parentId ? byId.get(p.parentId) : undefined) parts.unshift(p.name);
+    return parts.join(' › ');
+  };
+  return nodes
+    .filter((n) => !n.isPostable && n.level >= HEAD_MIN_LEVEL)
+    .map((node) => ({
+      node,
+      path: pathOf(node),
+      accounts: nodes.filter((c) => c.parentId === node.id && c.isPostable).length,
+      groups: nodes.filter((c) => c.parentId === node.id && !c.isPostable).length,
+    }));
+}
+
+export const NATURE_LABELS: Record<AccountNature, string> = { Asset: 'Assets', Liability: 'Liabilities', Equity: 'Equity', Income: 'Income', Expense: 'Expenses' };

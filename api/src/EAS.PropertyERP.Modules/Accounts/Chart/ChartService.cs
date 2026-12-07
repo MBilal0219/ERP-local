@@ -4,6 +4,8 @@ using EAS.PropertyERP.Core.Common;
 using EAS.PropertyERP.Core.Company;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
+using EAS.PropertyERP.Modules.Accounts.Mappings;
+using EAS.PropertyERP.Modules.Accounts.Posting;
 using EAS.PropertyERP.Modules.Accounts.Reports;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,7 +15,9 @@ namespace EAS.PropertyERP.Modules.Accounts.Chart;
 /// The chart of accounts tree. Levels 1–2 are fixed; tenants add groups from level 3 and accounts from level 4, as
 /// deep as level 8. Type and nature come from the parent. Codes are assigned automatically.
 /// </summary>
-public sealed class ChartService(AppDbContext db, ITenantContext tenant, IBranchScope branches, BalanceReader balances, IAuditLogger audit, IClock clock)
+public sealed class ChartService(
+    AppDbContext db, ITenantContext tenant, IBranchScope branches, BalanceReader balances, IAuditLogger audit, IClock clock,
+    AccountMappingService mappings, IPostingService posting)
 {
     private Guid TenantId => tenant.TenantId ?? throw new TenantContextMissingException();
     private Guid ActorId => tenant.UserId ?? Guid.Empty;
@@ -51,7 +55,19 @@ public sealed class ChartService(AppDbContext db, ITenantContext tenant, IBranch
         var parent = await db.AccountNodes.FirstOrDefaultAsync(n => n.Id == command.ParentId, ct)
             ?? throw ProblemException.BadRequest(AccountsErrors.AccountParentInvalid, "Choose a group for the account.");
         var node = await AddAsync(parent, command.Name, command.NameUr, command.Description, command.IsPostable, null, ct, command.Type);
-        await audit.WriteAsync(new AuditEntry(AuditActions.AccountCreated, TenantId, ActorId, "AccountNode", node.Id, Snapshot(node)), ct);
+        if (command.OpeningBalance != 0)
+        {
+            if (!command.IsPostable) throw ProblemException.BadRequest(AccountsErrors.AccountNotPostable, "A group has no balance of its own.");
+            var equity = await mappings.ResolveAsync(AccountMappingKeys.OpeningBalanceEquity, ct);
+            var amount = Math.Abs(command.OpeningBalance);
+            PostLine[] lines = command.OpeningBalance > 0
+                ? [PostLine.Dr(node.Id, amount), PostLine.Cr(equity.Id, amount)]
+                : [PostLine.Dr(equity.Id, amount), PostLine.Cr(node.Id, amount)];
+            await posting.PostAsync(new PostVoucherCommand(VoucherTypes.Opening, command.BranchId, command.OpeningDate ?? BusinessDate.Of(clock.UtcNow),
+                $"Opening balance: {node.Name}", lines, SourceType: VoucherSources.AccountOpening, SourceId: node.Id), ct);
+        }
+        await audit.WriteAsync(new AuditEntry(AuditActions.AccountCreated, TenantId, ActorId, "AccountNode", node.Id,
+            new { node.Code, node.Name, node.Type, command.OpeningBalance }), ct);
         return node.Id;
     }, ct);
 
