@@ -57,6 +57,11 @@ export class PlatformApi {
     return this.http.put<ModuleSwitch[]>(`/api/platform/tenants/${tenantId}/modules/${code}`, { enabled });
   }
 
+  /** Universal (testing) tenant: every module now, and every new module at the next start. */
+  setReceivesNewModules(tenantId: string, enabled: boolean): Observable<ModuleSwitch[]> {
+    return this.http.put<ModuleSwitch[]>(`/api/platform/tenants/${tenantId}/receives-new-modules`, { enabled });
+  }
+
   organizations(search = '', page = 1, pageSize = 500): Observable<Paged<OrganizationRow>> {
     const params = new HttpParams().set('search', search).set('page', page).set('pageSize', pageSize);
     return this.http.get<Paged<OrganizationRow>>('/api/platform/organizations', { params });

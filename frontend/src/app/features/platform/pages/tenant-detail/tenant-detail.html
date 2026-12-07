@@ -22,7 +22,7 @@
 
   <app-tenant-facts [tenant]="t" />
 
-  <app-tenant-modules [tenantId]="t.id" />
+  <app-tenant-modules [tenantId]="t.id" [receivesNewModules]="t.receivesNewModules" />
 
   <app-suspend-dialog
     [open]="suspendOpen()"

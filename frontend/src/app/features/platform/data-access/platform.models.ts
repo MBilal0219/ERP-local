@@ -42,6 +42,8 @@ export interface TenantDetails extends TenantLimits {
   roles: number;
   plazas: number | null;
   units: number | null;
+  /** EAS's own testing tenant: every module, and new modules arrive here first. */
+  receivesNewModules: boolean;
 }
 
 export interface CreateTenant {

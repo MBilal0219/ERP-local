@@ -61,6 +61,16 @@ public static class ErpModules
         return ordered;
     }
 
+    /// <summary>
+    /// The available modules a tenant should get switched on, given its switch rows (code → enabled). onlyUndecided:
+    /// only modules it has never had a switch for, and never one that needs a module switched off by hand.
+    /// </summary>
+    public static IReadOnlyList<string> ToSwitchOn(IReadOnlyDictionary<string, bool> rows, bool onlyUndecided) =>
+        All.Where(m => !rows.GetValueOrDefault(m.Code))
+            .Where(m => WithDependencies(m.Code).All(c => ByCode[c].IsAvailable))
+            .Where(m => !onlyUndecided || WithDependencies(m.Code).All(c => rows.GetValueOrDefault(c, true)))
+            .Select(m => m.Code).ToList();
+
     /// <summary>Every module that needs this one, directly or through another module.</summary>
     public static IReadOnlyList<string> DependentsOf(string code) =>
         All.Where(m => m.Code != code && WithDependencies(m.Code).Contains(code)).Select(m => m.Code).ToList();

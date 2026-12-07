@@ -65,7 +65,7 @@ public sealed class TenantAdminService(
         return new TenantDetails(t.Id, t.Name, t.Code, t.OrganizationId, organization, t.Status, t.SuspensionReason, t.MaxPlazas, t.MaxUnits, t.MaxUsers,
             t.SupportExpiresOn, t.PlanCode, t.CreatedAt, owner,
             members.Count(m => m.IsActive), members.Count(m => !m.IsActive && m.DeactivatedAt == null),
-            members.Count(m => m.DeactivatedAt != null), roles, null, null);
+            members.Count(m => m.DeactivatedAt != null), roles, null, null, t.ReceivesNewModules);
     }
 
     public async Task UpdateAsync(Guid id, UpdateTenantCommand command, CancellationToken ct = default)

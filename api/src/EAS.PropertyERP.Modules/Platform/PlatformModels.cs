@@ -49,7 +49,8 @@ public sealed record TenantDetails(
     int DeactivatedUsers,
     int Roles,
     int? Plazas,
-    int? Units);
+    int? Units,
+    bool ReceivesNewModules);
 
 /// <summary>Contact and identification details of a customer company. Name is unique among live organizations.</summary>
 public sealed record SaveOrganizationCommand(
