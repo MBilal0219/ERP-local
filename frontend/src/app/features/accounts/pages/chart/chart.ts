@@ -56,7 +56,6 @@ export class ChartPage {
   protected readonly search = signal('');
   protected readonly showInactive = signal(false);
   private readonly expanded = signal<ReadonlySet<string>>(new Set());
-  private opened = false;
 
   protected readonly rows = computed(() => visibleRows(this.chart.data() ?? [], this.expanded(), this.search(), this.showInactive()));
   protected readonly updatedAt = liveRefresh([LiveTopics.accounts, LiveTopics.parties, LiveTopics.vouchers], () => this.chart.refresh(this.api.chart()));
@@ -68,11 +67,9 @@ export class ChartPage {
     });
   }
 
+  /** The tree opens collapsed (categories only); Expand all / the chevrons open it. */
   protected async reload(): Promise<void> {
     await this.chart.refresh(this.api.chart());
-    if (this.opened || !this.chart.data()) return;
-    this.opened = true;
-    this.expanded.set(new Set(this.chart.data()!.filter((n) => n.level <= 2).map((n) => n.id)));
   }
 
   protected toggle(id: string): void {
