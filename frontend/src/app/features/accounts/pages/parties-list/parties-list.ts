@@ -26,7 +26,7 @@ import { formatSide, PARTY_TYPES, partyLabel } from '../../util/accounts.util';
   imports: [RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page-header boxed title="Parties" description="Customers, vendors, employees and everyone else you owe or who owes you. Dr = they owe you.">
+    <app-page-header title="Parties" description="Customers, vendors, employees and everyone else you owe or who owes you. Dr = they owe you.">
       <app-live-pulse [at]="updatedAt()" />
       <a hlmBtn routerLink="/app/accounts/parties/new" [queryParams]="role() ? { type: role() } : {}" *hasPermission="Permissions.Parties.Manage">New party</a>
     </app-page-header>

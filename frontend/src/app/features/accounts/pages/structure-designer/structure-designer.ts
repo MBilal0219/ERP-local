@@ -2,25 +2,28 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowUpRight, lucidePencil, lucidePlus, lucidePrinter, lucideRefreshCw, lucideSearch, lucideTriangleAlert } from '@ng-icons/lucide';
+import { lucideArrowUpRight, lucideChevronDown, lucideChevronRight, lucidePencil, lucidePlus, lucidePrinter, lucideRefreshCw, lucideSearch, lucideTriangleAlert } from '@ng-icons/lucide';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmItemImports } from '@spartan-ng/helm/item';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
+import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { HlmTableImports } from '@spartan-ng/helm/table';
+import { HlmTabsImports } from '@spartan-ng/helm/tabs';
 import { AuthStore } from '../../../../core/auth/data-access/auth.store';
 import { problemMessage } from '../../../../core/http/problem';
 import { PermissionService } from '../../../../core/permissions/permission.service';
 import { Permissions } from '../../../../core/permissions/permissions';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
-import { PageHero } from '../../../../shared/components/page-hero/page-hero';
-import { Switch } from '../../../../shared/components/switch/switch';
+import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { downloadCsv, printTable } from '../../../../shared/util/export';
 import { AccountsApi } from '../../data-access/accounts.api';
 import {
@@ -69,9 +72,9 @@ interface Finding {
   selector: 'app-structure-designer-page',
   imports: [
     DatePipe, RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSkeletonImports,
-    HlmSpinnerImports, HlmTableImports, FormErrorAlert, PageHero, StatusBadge, Switch,
+    HlmSpinnerImports, HlmTableImports, FormErrorAlert, PageHeader, StatusBadge, HlmBadgeImports, HlmItemImports, HlmSwitchImports, HlmTabsImports,
   ],
-  providers: [provideIcons({ lucideArrowUpRight, lucidePencil, lucidePlus, lucidePrinter, lucideRefreshCw, lucideSearch, lucideTriangleAlert })],
+  providers: [provideIcons({ lucideArrowUpRight, lucideChevronDown, lucideChevronRight, lucidePencil, lucidePlus, lucidePrinter, lucideRefreshCw, lucideSearch, lucideTriangleAlert })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './structure-designer.html',
 })
@@ -181,17 +184,6 @@ export class StructureDesignerPage {
     while (n && n.role !== 'Category') n = byId.get(n.parentId ?? '') ?? null;
     return n;
   });
-
-  /** Badge colours per level, from the theme. */
-  protected tone(role: AccountRole): string {
-    switch (role) {
-      case 'Category': return 'bg-chart-6/15 text-chart-6';
-      case 'Control': return 'bg-primary/15 text-primary';
-      case 'MainGroup': return 'bg-success-soft text-success';
-      case 'Group': return 'bg-warning-soft text-warning-text';
-      default: return 'bg-muted text-muted-foreground';
-    }
-  }
 
   protected accounts(id: string): number {
     return this.accountCounts().get(id) ?? 0;

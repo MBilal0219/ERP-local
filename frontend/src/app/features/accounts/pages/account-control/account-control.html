@@ -1,29 +1,28 @@
-<!-- Hero: what this page is, with Back and Save Control (as in eas-accounts). -->
-<app-page-hero eyebrow="Account setup" icon="lucideNetwork" title="Account hierarchy &amp; levels"
+<app-page-header title="Account hierarchy & levels"
   description="Choose which levels your chart of accounts uses, how strictly they apply, and which extra fields the sub account form shows.">
-    <button hlmBtn variant="outline" type="button" class="border-white/30 bg-white/15 text-white hover:bg-white/25 hover:text-white" (click)="back()"><ng-icon name="lucideArrowLeft" aria-hidden="true" /> Back</button>
-    @if (canManage()) {
-      <button hlmBtn type="button" class="text-primary bg-white hover:bg-white/90" [disabled]="saving() || !draft() || current() !== 'levels'" (click)="save()"
-        [attr.title]="current() !== 'levels' ? 'Settings are saved from the Level configuration tab' : null">
-        @if (saving()) {
-          <hlm-spinner />
-        } @else {
-          <ng-icon name="lucideSave" aria-hidden="true" />
-        }
-        {{ saving() ? 'Saving…' : 'Save control' }}
-      </button>
-    }
-</app-page-hero>
+  <button hlmBtn variant="outline" type="button" (click)="back()"><ng-icon name="lucideArrowLeft" aria-hidden="true" /> Back</button>
+  @if (canManage()) {
+    <button hlmBtn type="button" [disabled]="saving() || !draft() || current() !== 'levels'" (click)="save()"
+      [attr.title]="current() !== 'levels' ? 'Settings are saved from the Level configuration tab' : null">
+      @if (saving()) {
+        <hlm-spinner />
+      } @else {
+        <ng-icon name="lucideSave" aria-hidden="true" />
+      }
+      {{ saving() ? 'Saving…' : 'Save control' }}
+    </button>
+  }
+</app-page-header>
 
-<!-- Company strip with the control state. -->
-<section class="bg-card shadow-card border-primary/15 flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3">
-  <span class="bg-primary/10 text-primary flex size-11 items-center justify-center rounded-2xl" aria-hidden="true"><ng-icon name="lucideBuilding2" size="20" /></span>
-  <div class="flex min-w-0 flex-col">
-    <span class="truncate font-semibold">{{ company() || 'Your company' }}</span>
-    <span class="text-muted-foreground text-xs">{{ branchName() ? 'Branch ' + branchName() + ' · ' : '' }}Settings apply to the whole company</span>
+<!-- Company and the control state. -->
+<div hlmItem variant="outline">
+  <div hlmItemMedia variant="icon"><ng-icon name="lucideBuilding2" aria-hidden="true" /></div>
+  <div hlmItemContent>
+    <div hlmItemTitle>{{ company() || 'Your company' }}</div>
+    <p hlmItemDescription>{{ branchName() ? 'Branch ' + branchName() + ' · ' : '' }}Settings apply to the whole company</p>
   </div>
   @if (control(); as c) {
-    <span class="ms-auto">
+    <div hlmItemActions>
       @if (!c.hasSaved) {
         <app-status-badge variant="warning" text="Defaults · unsaved" />
       } @else if (c.isActive) {
@@ -31,407 +30,420 @@
       } @else {
         <app-status-badge variant="neutral" text="Control off" />
       }
-    </span>
-  }
-</section>
-
-@if (control() && !control()!.hasSaved) {
-  <p class="text-muted-foreground text-sm">Nothing is saved for this company yet: the form shows the defaults. <b class="text-foreground">Save control</b> keeps them.</p>
-}
-
-<app-form-error-alert [message]="error()" title="Something went wrong" />
-
-<div role="tablist" aria-label="Account Control" class="flex flex-wrap gap-2">
-  @for (t of tabs; track t.id) {
-    <button type="button" role="tab" [attr.aria-selected]="current() === t.id"
-      class="min-h-10 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors duration-150"
-      [class]="current() === t.id ? 'bg-primary text-primary-foreground border-primary shadow-primary' : 'bg-card text-foreground hover:bg-primary/5 border-primary/20'"
-      (click)="go(t.id)">{{ t.label }}</button>
+    </div>
   }
 </div>
 
-@if (control() && draft(); as d) {
-  @switch (current()) {
-    @case ('levels') {
-      <!-- 1. Hierarchy levels: the five steps, left to right. -->
-      <section class="bg-card shadow-card border-primary/15 rounded-2xl border p-5">
-        <h2 class="text-lg font-semibold">Hierarchy levels</h2>
-        <p class="text-muted-foreground text-sm">Only enabled levels appear on the forms and pickers. Category, control and account are always used.</p>
-        <div class="mt-4">
-          <ol class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-5">
-            @for (l of levelCards; track l.role; let i = $index) {
-              <li class="grid min-h-24 grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-2.5 rounded-2xl border p-3 transition-colors duration-150"
-                [class]="levelOn(l.role, d) ? 'border-primary/40 bg-primary/[0.06]' : 'bg-muted/40'">
-                <span class="flex size-8 items-center justify-center rounded-[11px] text-sm font-bold"
-                  [class]="levelOn(l.role, d) ? 'bg-primary text-primary-foreground' : 'bg-muted-foreground/15 text-muted-foreground'">{{ i + 1 }}</span>
-                <span class="flex min-w-0 flex-col">
-                  <span class="leading-tight font-semibold">{{ l.title }}</span>
-                  <span class="text-muted-foreground mt-0.5 text-xs leading-snug">{{ l.hint }}</span>
-                  <span class="mt-1 text-xs font-medium tabular-nums" [class]="levelOn(l.role, d) ? 'text-primary' : 'text-muted-foreground'">
-                    {{ levelCount(l.role) }} in chart · {{ levelOn(l.role, d) ? 'Enabled' : 'Disabled' }}
-                  </span>
-                </span>
-                <span class="flex items-center">
-                  @if (l.role === 'MainGroup') {
-                    <app-switch inputId="lvl-main" ariaLabel="Use main groups" [checked]="d.useMainGroup" [disabled]="!canManage()" (checkedChange)="set('useMainGroup', $event)" />
-                  } @else if (l.role === 'Group') {
-                    <app-switch inputId="lvl-group" ariaLabel="Use groups and subgroups" [checked]="d.useGroup" [disabled]="!canManage()" (checkedChange)="set('useGroup', $event)" />
-                  } @else if (l.role === 'Account') {
-                    <ng-icon name="lucideCircleCheck" class="text-success" size="22" aria-label="Always on" />
-                  } @else {
-                    <ng-icon name="lucideLock" class="text-muted-foreground" size="16" aria-label="Always on" />
-                  }
-                </span>
-              </li>
+<app-form-error-alert [message]="error()" title="Something went wrong" />
+
+<div hlmTabs [tab]="current()" (tabActivated)="go($any($event))" class="flex flex-col gap-4">
+  <div hlmTabsList aria-label="Account Control">
+    @for (t of tabs; track t.id) {
+      <button [hlmTabsTrigger]="t.id">{{ t.label }}</button>
+    }
+  </div>
+
+  @if (control() && draft(); as d) {
+    <!-- Level configuration -->
+    <div hlmTabsContent="levels" class="flex flex-col gap-4">
+      @if (current() === 'levels') {
+        <section hlmCard>
+          <div hlmCardHeader>
+            <h2 hlmCardTitle>Hierarchy levels</h2>
+            <p hlmCardDescription>Only enabled levels appear on the forms and pickers. Category, control and account are always used.</p>
+          </div>
+          <div hlmCardContent>
+            <ol class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+              @for (l of levelCards; track l.role; let i = $index) {
+                <li hlmItem variant="outline" class="h-full flex-nowrap items-start" [class.bg-muted]="!levelOn(l.role, d)">
+                  <div hlmItemMedia>
+                    <span hlmBadge [variant]="levelOn(l.role, d) ? 'default' : 'secondary'">{{ i + 1 }}</span>
+                  </div>
+                  <div hlmItemContent>
+                    <div hlmItemTitle [id]="'lvl-' + l.role">{{ l.title }}</div>
+                    <p hlmItemDescription>{{ l.hint }}</p>
+                    <p class="text-muted-foreground text-xs tabular-nums">{{ levelCount(l.role) }} in chart · {{ levelOn(l.role, d) ? 'Enabled' : 'Disabled' }}</p>
+                  </div>
+                  <div hlmItemActions>
+                    @if (l.role === 'MainGroup') {
+                      <hlm-switch [aria-labelledby]="'lvl-' + l.role" [checked]="d.useMainGroup" [disabled]="!canManage()" (checkedChange)="set('useMainGroup', $event)" />
+                    } @else if (l.role === 'Group') {
+                      <hlm-switch [aria-labelledby]="'lvl-' + l.role" [checked]="d.useGroup" [disabled]="!canManage()" (checkedChange)="set('useGroup', $event)" />
+                    } @else {
+                      <ng-icon [name]="l.role === 'Account' ? 'lucideCircleCheck' : 'lucideLock'" class="text-muted-foreground" aria-label="Always on" />
+                    }
+                  </div>
+                </li>
+              }
+            </ol>
+          </div>
+        </section>
+
+        <section hlmCard>
+          <div hlmCardHeader>
+            <h2 hlmCardTitle>Rules</h2>
+            <p hlmCardDescription>How strictly the levels apply to new heads, accounts and moves.</p>
+          </div>
+          <div hlmCardContent class="grid gap-3 md:grid-cols-2">
+            <div hlmItem variant="outline" [class.opacity-60]="!d.useGroup">
+              <div hlmItemMedia variant="icon"><ng-icon name="lucideCopy" aria-hidden="true" /></div>
+              <div hlmItemContent>
+                <label hlmItemTitle for="max-depth">Maximum group depth</label>
+                <p hlmItemDescription>How many group / subgroup levels may sit inside a main group (1 to 10).</p>
+              </div>
+              <div hlmItemActions>
+                <input hlmInput id="max-depth" type="number" min="1" max="10" class="w-20 text-center" [value]="d.maxGroupDepth"
+                  [disabled]="!canManage() || !d.useGroup" (change)="set('maxGroupDepth', depth($event))" />
+              </div>
+            </div>
+            @for (o of ruleOptions; track o.key) {
+              <div hlmItem variant="outline">
+                <div hlmItemMedia variant="icon"><ng-icon [name]="o.icon" aria-hidden="true" /></div>
+                <div hlmItemContent>
+                  <div hlmItemTitle [id]="'opt-' + o.key">{{ o.title }}</div>
+                  <p hlmItemDescription>{{ o.description }}</p>
+                </div>
+                <div hlmItemActions>
+                  <hlm-switch [aria-labelledby]="'opt-' + o.key" [checked]="d[o.key]" [disabled]="!canManage()" (checkedChange)="set(o.key, $event)" />
+                </div>
+              </div>
             }
-          </ol>
-        </div>
-      </section>
+          </div>
+        </section>
 
-      <!-- 2. Rules. -->
-      <section class="grid gap-3 md:grid-cols-2">
-        <app-setting-card #depthCard icon="lucideCopy" title="Maximum group depth" [muted]="!d.useGroup"
-          description="How many group / subgroup levels may sit inside a main group (1 to 10).">
-          <input hlmInput type="number" min="1" max="10" class="h-9 w-20 text-center" [value]="d.maxGroupDepth" [disabled]="!canManage() || !d.useGroup"
-            [attr.aria-labelledby]="depthCard.titleId" (change)="set('maxGroupDepth', depth($event))" />
-        </app-setting-card>
-        <app-setting-card #requireCard icon="lucideSquareCheck" title="Require enabled levels" [active]="d.requireAllEnabledLevels"
-          description="Before an account is saved, every enabled level above it must be chosen.">
-          <app-switch [labelledBy]="requireCard.titleId" [checked]="d.requireAllEnabledLevels" [disabled]="!canManage()" (checkedChange)="set('requireAllEnabledLevels', $event)" />
-        </app-setting-card>
-        <app-setting-card #directCard icon="lucideSignpost" title="Direct account under control" [active]="d.allowDirectAccountUnderControl"
-          description="Allow an account straight under a control even when main groups or groups are on.">
-          <app-switch [labelledBy]="directCard.titleId" [checked]="d.allowDirectAccountUnderControl" [disabled]="!canManage()" (checkedChange)="set('allowDirectAccountUnderControl', $event)" />
-        </app-setting-card>
-        <app-setting-card #activeCard icon="lucidePower" title="Activate account control" [active]="d.isActive"
-          description="ON: new heads, accounts, moves and parties must follow the levels. OFF: works as before; problems are only listed in the audits.">
-          <app-switch [labelledBy]="activeCard.titleId" [checked]="d.isActive" [disabled]="!canManage()" (checkedChange)="set('isActive', $event)" />
-        </app-setting-card>
-      </section>
-
-      <!-- 3. Sub account form options. -->
-      <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
-        <div hlmCardHeader class="flex flex-row flex-wrap items-start justify-between gap-2">
-          <div class="flex flex-col gap-1">
+        <section hlmCard>
+          <div hlmCardHeader>
             <h2 hlmCardTitle>Sub account form options</h2>
             <p hlmCardDescription>Extra fields on the sub account and party forms only. The hierarchy, ledger and reports are not affected.</p>
+            <div hlmCardAction>
+              <a hlmBtn variant="outline" size="sm" routerLink="/app/accounts/control/masters">Types, countries &amp; currencies</a>
+            </div>
           </div>
-          <a hlmBtn variant="outline" size="sm" routerLink="/app/accounts/control/masters">Manage types, countries &amp; currencies</a>
-        </div>
-        <div hlmCardContent class="grid gap-3 md:grid-cols-2">
-          <app-setting-card #typeCard icon="lucideTags" title="Account type" [active]="d.useAccountClass"
-            description="Your own types (Knitting, Weaving…). The type-wise accounts report is built from it.">
-            <app-switch [labelledBy]="typeCard.titleId" [checked]="d.useAccountClass" [disabled]="!canManage()" (checkedChange)="set('useAccountClass', $event)" />
-          </app-setting-card>
-          <app-setting-card #extraCard icon="lucideIdCard" title="Extra details section" [active]="d.showExtraDetails"
-            description="NTN, STRN, contact person, phone, credit limit and address on the form.">
-            <app-switch [labelledBy]="extraCard.titleId" [checked]="d.showExtraDetails" [disabled]="!canManage()" (checkedChange)="set('showExtraDetails', $event)" />
-          </app-setting-card>
-          <app-setting-card #countryCard icon="lucideGlobe" title="Country" [active]="d.useCountry"
-            description="Pakistan, China, UAE…; a new country can be added straight from the form.">
-            <app-switch [labelledBy]="countryCard.titleId" [checked]="d.useCountry" [disabled]="!canManage()" (checkedChange)="set('useCountry', $event)" />
-          </app-setting-card>
-          <app-setting-card #currencyCard icon="lucideWallet" title="Currency" [active]="d.useCurrency"
-            description="PKR, USD, AED… with the current PKR rate; a new currency can be added from the form.">
-            <app-switch [labelledBy]="currencyCard.titleId" [checked]="d.useCurrency" [disabled]="!canManage()" (checkedChange)="set('useCurrency', $event)" />
-          </app-setting-card>
+          <div hlmCardContent class="grid gap-3 md:grid-cols-2">
+            @for (o of formOptions; track o.key) {
+              <div hlmItem variant="outline">
+                <div hlmItemMedia variant="icon"><ng-icon [name]="o.icon" aria-hidden="true" /></div>
+                <div hlmItemContent>
+                  <div hlmItemTitle [id]="'opt-' + o.key">{{ o.title }}</div>
+                  <p hlmItemDescription>{{ o.description }}</p>
+                </div>
+                <div hlmItemActions>
+                  <hlm-switch [aria-labelledby]="'opt-' + o.key" [checked]="d[o.key]" [disabled]="!canManage()" (checkedChange)="set(o.key, $event)" />
+                </div>
+              </div>
+            }
 
-          <app-setting-card #spCard class="md:col-span-2" icon="lucideUserRound" [title]="(d.salePersonLabel || 'Sale person') + ' accounts'"
-            [active]="d.salePersonControlIds.length > 0"
-            [description]="'Accounts under the controls you choose appear in the ' + (d.salePersonLabel || 'sale person').toLowerCase() + ' list on the form. None chosen = no such field.'">
-            <div body class="mt-3 grid gap-4 md:grid-cols-2">
-              <div hlmField>
-                <label hlmFieldLabel for="sp-label">Name on the form</label>
-                <input hlmInput id="sp-label" maxlength="50" placeholder="Sale person" [value]="d.salePersonLabel" [disabled]="!canManage()"
-                  (input)="set('salePersonLabel', $any($event.target).value)" />
-                <p hlmFieldDescription>e.g. Consignee, Broker.</p>
+            <div hlmItem variant="outline" class="md:col-span-2">
+              <div hlmItemMedia variant="icon"><ng-icon name="lucideUserRound" aria-hidden="true" /></div>
+              <div hlmItemContent>
+                <div hlmItemTitle>{{ d.salePersonLabel || 'Sale person' }} accounts</div>
+                <p hlmItemDescription>Accounts under the controls you choose appear in this list on the form. None chosen = no such field.</p>
               </div>
-              <div class="flex items-center gap-3 self-center">
-                <app-switch inputId="sp-multi" [checked]="d.multiSalePerson" [disabled]="!canManage()" (checkedChange)="set('multiSalePerson', $event)" />
-                <label for="sp-multi" class="text-sm"><span class="font-medium">Multiple per account</span><br /><span class="text-muted-foreground">The first one chosen is the default.</span></label>
-              </div>
-              <div hlmField class="md:col-span-2">
-                <label hlmFieldLabel for="sp-controls">Controls that hold them</label>
-                @if (salePersonControls().length) {
-                  <ul class="flex flex-wrap gap-2" aria-label="Chosen controls">
-                    @for (c of salePersonControls(); track c.id) {
-                      <li class="bg-secondary text-secondary-foreground inline-flex items-center gap-1 rounded-md py-1 ps-2.5 pe-1 text-sm">
-                        {{ c.name }} <span class="text-muted-foreground text-xs tabular-nums">{{ c.code }}</span>
-                        @if (canManage()) {
-                          <button type="button" class="hover:bg-background/60 inline-flex size-6 items-center justify-center rounded" [attr.aria-label]="'Remove ' + c.name"
-                            (click)="toggleSalePersonControl(c.id, false)"><ng-icon name="lucideX" size="14" /></button>
-                        }
-                      </li>
-                    }
-                  </ul>
-                }
-                @if (canManage()) {
-                  <app-entity-select inputId="sp-controls" noun="control" placeholder="Add a control…" searchPlaceholder="Search controls…"
-                    [options]="salePersonOptions()" [value]="null" (valueChange)="$event && toggleSalePersonControl($event, true)" />
-                }
+              <div hlmItemFooter class="grid gap-4 md:grid-cols-2">
+                <div hlmField>
+                  <label hlmFieldLabel for="sp-label">Name on the form</label>
+                  <input hlmInput id="sp-label" maxlength="50" placeholder="Sale person" [value]="d.salePersonLabel" [disabled]="!canManage()"
+                    (input)="set('salePersonLabel', $any($event.target).value)" />
+                  <p hlmFieldDescription>e.g. Consignee, Broker.</p>
+                </div>
+                <div hlmField orientation="horizontal" class="self-center">
+                  <hlm-switch inputId="sp-multi" [checked]="d.multiSalePerson" [disabled]="!canManage()" (checkedChange)="set('multiSalePerson', $event)" />
+                  <div hlmFieldContent>
+                    <label hlmFieldLabel for="sp-multi">Multiple per account</label>
+                    <p hlmFieldDescription>The first one chosen is the default.</p>
+                  </div>
+                </div>
+                <div hlmField class="md:col-span-2">
+                  <label hlmFieldLabel for="sp-controls">Controls that hold them</label>
+                  @if (salePersonControls().length) {
+                    <ul class="flex flex-wrap gap-2" aria-label="Chosen controls">
+                      @for (c of salePersonControls(); track c.id) {
+                        <li hlmBadge variant="secondary">
+                          {{ c.name }} · {{ c.code }}
+                          @if (canManage()) {
+                            <button type="button" [attr.aria-label]="'Remove ' + c.name" (click)="toggleSalePersonControl(c.id, false)"><ng-icon name="lucideX" /></button>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  }
+                  @if (canManage()) {
+                    <app-entity-select inputId="sp-controls" noun="control" placeholder="Add a control…" searchPlaceholder="Search controls…"
+                      [options]="salePersonOptions()" [value]="null" (valueChange)="$event && toggleSalePersonControl($event, true)" />
+                  }
+                </div>
               </div>
             </div>
-          </app-setting-card>
-        </div>
-      </section>
+          </div>
+        </section>
 
-      <!-- 4. Print options. -->
-      <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
-        <div hlmCardHeader>
-          <h2 hlmCardTitle>Print options</h2>
-          <p hlmCardDescription>What voucher prints show. The ledger is not affected.</p>
-        </div>
-        <div hlmCardContent class="grid gap-3 md:grid-cols-2">
-          <app-setting-card #dayCard icon="lucidePrinter" title="Day book print: party balance" [active]="d.dayBookPrintBalance"
-            description="ON: each party on a day book print shows its balance to date (Dr / Cr).">
-            <app-switch [labelledBy]="dayCard.titleId" [checked]="d.dayBookPrintBalance" [disabled]="!canManage()" (checkedChange)="set('dayBookPrintBalance', $event)" />
-          </app-setting-card>
-        </div>
-      </section>
+        <section hlmCard>
+          <div hlmCardHeader>
+            <h2 hlmCardTitle>Print options</h2>
+            <p hlmCardDescription>What voucher prints show. The ledger is not affected.</p>
+          </div>
+          <div hlmCardContent class="grid gap-3 md:grid-cols-2">
+            <div hlmItem variant="outline">
+              <div hlmItemMedia variant="icon"><ng-icon name="lucidePrinter" aria-hidden="true" /></div>
+              <div hlmItemContent>
+                <div hlmItemTitle id="opt-daybook">Day book print: party balance</div>
+                <p hlmItemDescription>Each party on a day book print shows its balance to date (Dr / Cr).</p>
+              </div>
+              <div hlmItemActions>
+                <hlm-switch aria-labelledby="opt-daybook" [checked]="d.dayBookPrintBalance" [disabled]="!canManage()" (checkedChange)="set('dayBookPrintBalance', $event)" />
+              </div>
+            </div>
+          </div>
+        </section>
 
-      <!-- 5. Structure Designer. -->
-      <section hlmCard class="shadow-card border-primary/15 flex-row flex-wrap items-center justify-between gap-4 rounded-2xl px-6">
-        <div class="flex flex-col gap-1">
-          <h2 class="font-semibold">Account Structure Designer</h2>
-          <p class="text-muted-foreground text-sm">Look after categories, controls, main groups and groups in one tree, with audits and history.</p>
-        </div>
-        <a hlmBtn variant="outline" routerLink="/app/accounts/control/designer">Open Account Structure Designer <ng-icon name="lucideArrowRight" aria-hidden="true" class="rtl:rotate-180" /></a>
-      </section>
+        <a hlmItem variant="outline" routerLink="/app/accounts/control/designer">
+          <div hlmItemMedia variant="icon"><ng-icon name="lucideNetwork" aria-hidden="true" /></div>
+          <div hlmItemContent>
+            <div hlmItemTitle>Account Structure Designer</div>
+            <p hlmItemDescription>Look after categories, controls, main groups and groups in one tree, with audits and history.</p>
+          </div>
+          <div hlmItemActions><ng-icon name="lucideArrowRight" aria-hidden="true" class="rtl:rotate-180" /></div>
+        </a>
 
-      <!-- 6. Runtime impact. -->
-      <section class="bg-primary/5 border-primary/25 flex gap-3 rounded-2xl border p-4 text-sm" role="note">
-        <ng-icon name="lucideInfo" size="18" class="text-primary mt-0.5 shrink-0" aria-hidden="true" />
-        <div class="flex flex-col gap-1">
-          <b>Runtime impact</b>
-          <p class="text-muted-foreground">This applies to the whole company. Existing accounts are not deleted or moved: the settings govern what the forms show and allow from now on.
-            Use <b class="text-foreground">Migration &amp; recode</b> to make the existing chart fit.</p>
-          @if (control()!.updatedAt) {
-            <p class="text-muted-foreground">Last saved {{ control()!.updatedAt | date: 'medium' }}{{ control()!.updatedBy ? ' by ' + control()!.updatedBy : '' }}.</p>
-          }
-        </div>
-      </section>
-
-      <!-- Unsaved changes bar. -->
-      @if (canManage() && dirty()) {
-        <div class="bg-background/95 sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-xl border p-3 shadow-lg backdrop-blur" role="status">
-          <span class="text-sm font-medium">{{ control()!.hasSaved ? 'You have unsaved changes.' : 'These defaults are not saved yet.' }}</span>
-          <div class="ms-auto flex gap-2">
-            @if (control()!.hasSaved) {
-              <button hlmBtn variant="outline" size="sm" type="button" (click)="reset()">Discard</button>
-            }
-            <button hlmBtn size="sm" type="button" [disabled]="saving()" (click)="save()">
-              @if (saving()) {
-                <hlm-spinner />
+        <div hlmItem variant="muted" role="note">
+          <div hlmItemMedia variant="icon"><ng-icon name="lucideInfo" aria-hidden="true" /></div>
+          <div hlmItemContent>
+            <div hlmItemTitle>Runtime impact</div>
+            <p hlmItemDescription class="line-clamp-none">
+              This applies to the whole company. Existing accounts are not deleted or moved: the settings govern what the forms show and allow from now on.
+              Use Migration &amp; recode to make the existing chart fit.
+              @if (control()!.updatedAt) {
+                Last saved {{ control()!.updatedAt | date: 'medium' }}{{ control()!.updatedBy ? ' by ' + control()!.updatedBy : '' }}.
               }
-              Save control
-            </button>
+            </p>
           </div>
         </div>
-      }
-    }
 
-    @case ('chart') {
-      <section hlmCard class="shadow-card border-primary/15 gap-4 rounded-2xl">
-        <div hlmCardHeader class="flex flex-row flex-wrap items-start justify-between gap-3">
-          <div class="flex flex-col gap-1">
+        @if (canManage() && dirty()) {
+          <div hlmItem variant="outline" class="bg-background sticky bottom-4 z-20 shadow-lg" role="status">
+            <div hlmItemContent>
+              <div hlmItemTitle>{{ control()!.hasSaved ? 'You have unsaved changes.' : 'These defaults are not saved yet.' }}</div>
+            </div>
+            <div hlmItemActions>
+              @if (control()!.hasSaved) {
+                <button hlmBtn variant="outline" size="sm" type="button" (click)="reset()">Discard</button>
+              }
+              <button hlmBtn size="sm" type="button" [disabled]="saving()" (click)="save()">
+                @if (saving()) {
+                  <hlm-spinner />
+                }
+                Save control
+              </button>
+            </div>
+          </div>
+        }
+      }
+    </div>
+
+    <!-- Chart of accounts -->
+    <div hlmTabsContent="chart">
+      @if (current() === 'chart') {
+        <section hlmCard>
+          <div hlmCardHeader>
             <h2 hlmCardTitle>Chart of accounts</h2>
             <p hlmCardDescription>The hierarchy in order, with codes and balances. ↑ ↓ move a row among its siblings.</p>
+            <div hlmCardAction class="flex flex-wrap gap-2">
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="refresh()">Refresh</button>
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="print()"><ng-icon name="lucidePrinter" aria-hidden="true" /> Print / PDF</button>
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="exportCsv()">Export CSV</button>
+            </div>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <button hlmBtn variant="outline" size="sm" type="button" (click)="refresh()">Refresh</button>
-            <button hlmBtn variant="outline" size="sm" type="button" (click)="print()"><ng-icon name="lucidePrinter" aria-hidden="true" /> Print / PDF</button>
-            <button hlmBtn variant="outline" size="sm" type="button" (click)="exportCsv()">Export CSV</button>
-          </div>
-        </div>
-        <div class="flex flex-wrap items-center gap-3 px-6">
-          <span class="bg-muted rounded-md px-3 py-1.5 text-sm"><b class="tabular-nums">{{ postingCount() }}</b> posting accounts</span>
-          <span class="bg-muted rounded-md px-3 py-1.5 text-sm">Signed balance: <b class="tabular-nums">{{ formatSide(totalBalance()) }}</b></span>
-          <input hlmInput type="search" class="w-full sm:ms-auto sm:w-72" placeholder="Search account, code…" aria-label="Search the chart"
-            [value]="search()" (input)="search.set($any($event.target).value)" />
-        </div>
-        @if (nodes()) {
-          <div hlmTableContainer class="max-h-[65vh] overflow-auto border-t">
-            <table hlmTable>
-              <thead hlmTHead class="bg-primary sticky top-0 z-10 [&_th]:text-primary-foreground">
-                <tr hlmTr>
-                  <th hlmTh>Hierarchy code</th>
-                  <th hlmTh>Account / group</th>
-                  <th hlmTh class="hidden md:table-cell">Level</th>
-                  <th hlmTh class="hidden sm:table-cell">Status</th>
-                  <th hlmTh class="text-end">Balance</th>
-                  @if (canManage()) {
-                    <th hlmTh class="w-24 text-center">Order</th>
-                  }
-                </tr>
-              </thead>
-              <tbody hlmTBody>
-                @for (n of coaPage(); track n.id) {
-                  <tr hlmTr [class]="n.isPostable ? '' : 'bg-primary/[0.06] font-semibold'">
-                    <td hlmTd class="text-muted-foreground whitespace-nowrap tabular-nums">{{ n.code }}</td>
-                    <td hlmTd>
-                      <span [style.padding-inline-start.rem]="(n.level - 1) * 1" [class.font-semibold]="!n.isPostable">{{ n.name }}</span>
-                    </td>
-                    <td hlmTd class="text-muted-foreground hidden whitespace-nowrap md:table-cell">{{ levelOf(n) }}</td>
-                    <td hlmTd class="hidden sm:table-cell">
-                      @if (n.isPostable) {
-                        <app-status-badge [variant]="statusOf(n).variant" [text]="statusOf(n).text" />
+          <div hlmCardContent class="flex flex-col gap-4">
+            <div class="flex flex-wrap items-center gap-2">
+              <span hlmBadge variant="secondary">{{ postingCount() }} posting accounts</span>
+              <span hlmBadge variant="secondary">Signed balance: {{ formatSide(totalBalance()) }}</span>
+              <input hlmInput type="search" class="w-full sm:ms-auto sm:w-72" placeholder="Search account, code…" aria-label="Search the chart"
+                [value]="search()" (input)="search.set($any($event.target).value)" />
+            </div>
+            @if (nodes()) {
+              <div hlmTableContainer class="rounded-md border">
+                <table hlmTable>
+                  <thead hlmTHead>
+                    <tr hlmTr>
+                      <th hlmTh>Hierarchy code</th>
+                      <th hlmTh>Account / group</th>
+                      <th hlmTh class="hidden md:table-cell">Level</th>
+                      <th hlmTh class="hidden sm:table-cell">Status</th>
+                      <th hlmTh class="text-end">Balance</th>
+                      @if (canManage()) {
+                        <th hlmTh class="w-24 text-center">Order</th>
                       }
-                    </td>
-                    <td hlmTd class="text-end whitespace-nowrap tabular-nums">{{ formatSide(n.balance) }}</td>
-                    @if (canManage()) {
-                      <td hlmTd class="text-center whitespace-nowrap">
-                        <button hlmBtn variant="ghost" size="icon-sm" type="button" [disabled]="!canMove(n, true) || moving() === n.id" (click)="reorder(n, true)"
-                          [attr.aria-label]="'Move ' + n.name + ' up'">↑</button>
-                        <button hlmBtn variant="ghost" size="icon-sm" type="button" [disabled]="!canMove(n, false) || moving() === n.id" (click)="reorder(n, false)"
-                          [attr.aria-label]="'Move ' + n.name + ' down'">↓</button>
-                      </td>
+                    </tr>
+                  </thead>
+                  <tbody hlmTBody>
+                    @for (n of coaPage(); track n.id) {
+                      <tr hlmTr [class.bg-muted]="!n.isPostable">
+                        <td hlmTd class="text-muted-foreground whitespace-nowrap tabular-nums">{{ n.code }}</td>
+                        <td hlmTd>
+                          <span [style.padding-inline-start.rem]="(n.level - 1) * 1" [class.font-medium]="!n.isPostable">{{ n.name }}</span>
+                        </td>
+                        <td hlmTd class="text-muted-foreground hidden whitespace-nowrap md:table-cell">{{ levelOf(n) }}</td>
+                        <td hlmTd class="hidden sm:table-cell">
+                          @if (n.isPostable) {
+                            <app-status-badge [variant]="statusOf(n).variant" [text]="statusOf(n).text" />
+                          }
+                        </td>
+                        <td hlmTd class="text-end whitespace-nowrap tabular-nums">{{ formatSide(n.balance) }}</td>
+                        @if (canManage()) {
+                          <td hlmTd class="text-center whitespace-nowrap">
+                            <button hlmBtn variant="ghost" size="icon-sm" type="button" [disabled]="!canMove(n, true) || moving() === n.id" (click)="reorder(n, true)"
+                              [attr.aria-label]="'Move ' + n.name + ' up'">↑</button>
+                            <button hlmBtn variant="ghost" size="icon-sm" type="button" [disabled]="!canMove(n, false) || moving() === n.id" (click)="reorder(n, false)"
+                              [attr.aria-label]="'Move ' + n.name + ' down'">↓</button>
+                          </td>
+                        }
+                      </tr>
+                    } @empty {
+                      <tr hlmTr><td hlmTd colspan="6" class="text-muted-foreground py-8 text-center">No account matches.</td></tr>
                     }
-                  </tr>
-                } @empty {
-                  <tr hlmTr><td hlmTd colspan="6" class="text-muted-foreground py-8 text-center">No account matches.</td></tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          <div class="px-6"><app-pager [page]="page()" [pageSize]="pageSize" [total]="coaTotal()" (pageChange)="page.set($event)" /></div>
-        } @else {
-          <div hlmSkeleton class="mx-6 h-96" aria-busy="true"></div>
-        }
-      </section>
-    }
-
-    @case ('migration') {
-      <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
-        <div hlmCardHeader>
-          <h2 hlmCardTitle>Controlled migration</h2>
-          <p hlmCardDescription>Preview first. Apply moves accounts and updates codes together. Account ids and the ledger never change.</p>
-        </div>
-        <div hlmCardContent class="flex flex-col gap-4">
-          <ol class="text-muted-foreground flex flex-wrap gap-x-6 gap-y-1 text-sm" aria-label="Steps">
-            <li><b class="text-foreground">1.</b> Choose the target levels</li>
-            <li><b class="text-foreground">2.</b> Preview</li>
-            <li><b class="text-foreground">3.</b> Check and confirm</li>
-            <li><b class="text-foreground">4.</b> Apply</li>
-          </ol>
-          <div class="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border p-4">
-            <div class="flex items-center gap-2">
-              <app-switch inputId="mig-main" [checked]="target().useMainGroup" [disabled]="!!preview()" (checkedChange)="setTarget({ useMainGroup: $event })" />
-              <label for="mig-main" class="text-sm font-medium">Main group enabled</label>
-            </div>
-            <div class="flex items-center gap-2">
-              <app-switch inputId="mig-group" [checked]="target().useGroup" [disabled]="!!preview()" (checkedChange)="setTarget({ useGroup: $event })" />
-              <label for="mig-group" class="text-sm font-medium">Group / subgroup enabled</label>
-            </div>
-            <label class="flex items-center gap-2 text-sm font-medium" for="mig-depth">
-              Maximum group depth
-              <input hlmInput id="mig-depth" type="number" min="1" max="10" class="h-9 w-20 text-center" [value]="target().maxGroupDepth"
-                [disabled]="!target().useGroup || !!preview()" (change)="setTarget({ maxGroupDepth: depth($event) })" />
-            </label>
-            @if (canManage()) {
-              <div class="flex flex-wrap gap-2 md:ms-auto">
-                <button hlmBtn type="button" [disabled]="previewing() !== null || !!preview()" (click)="runPreview('Levels')">
-                  @if (previewing() === 'Levels') {
-                    <hlm-spinner />
-                  }
-                  Preview level migration
-                </button>
-                <button hlmBtn variant="outline" type="button" [disabled]="previewing() !== null || !!preview()" (click)="runPreview('Recode')">
-                  @if (previewing() === 'Recode') {
-                    <hlm-spinner />
-                  }
-                  Preview flex recode
-                </button>
+                  </tbody>
+                </table>
               </div>
+              <app-pager [page]="page()" [pageSize]="pageSize" [total]="coaTotal()" (pageChange)="page.set($event)" />
+            } @else {
+              <div hlmSkeleton class="h-96" aria-busy="true"></div>
             }
           </div>
-          <ul class="text-muted-foreground list-disc space-y-1 ps-5 text-sm">
-            <li>Turn off main groups and groups together to move accounts directly under their control.</li>
-            <li>Subgroups deeper than the maximum depth are flattened into the deepest allowed group; emptied groups are removed.</li>
-            <li>Turning a level on does not invent groups or file accounts into one.</li>
-            <li>Flex recode renumbers every code in tree order, closing gaps left by moves and deletes.</li>
-          </ul>
-        </div>
-      </section>
+        </section>
+      }
+    </div>
 
-      @if (preview(); as p) {
-        <section hlmCard class="shadow-card border-primary/15 gap-4 rounded-2xl">
-          <div hlmCardHeader class="flex flex-row flex-wrap items-start justify-between gap-2">
-            <div class="flex flex-col gap-1">
+    <!-- Migration & recode -->
+    <div hlmTabsContent="migration" class="flex flex-col gap-4">
+      @if (current() === 'migration') {
+        <section hlmCard>
+          <div hlmCardHeader>
+            <h2 hlmCardTitle>Controlled migration</h2>
+            <p hlmCardDescription>Choose the target levels, preview, check and confirm, then apply. Account ids and the ledger never change.</p>
+          </div>
+          <div hlmCardContent class="flex flex-col gap-4">
+            <div hlmItem variant="outline">
+              <div hlmItemContent class="flex-row flex-wrap items-center gap-x-6 gap-y-3">
+                <div hlmField orientation="horizontal" class="w-auto">
+                  <hlm-switch inputId="mig-main" [checked]="target().useMainGroup" [disabled]="!!preview()" (checkedChange)="setTarget({ useMainGroup: $event })" />
+                  <label hlmFieldLabel for="mig-main">Main group enabled</label>
+                </div>
+                <div hlmField orientation="horizontal" class="w-auto">
+                  <hlm-switch inputId="mig-group" [checked]="target().useGroup" [disabled]="!!preview()" (checkedChange)="setTarget({ useGroup: $event })" />
+                  <label hlmFieldLabel for="mig-group">Group / subgroup enabled</label>
+                </div>
+                <div hlmField orientation="horizontal" class="w-auto">
+                  <label hlmFieldLabel for="mig-depth">Maximum group depth</label>
+                  <input hlmInput id="mig-depth" type="number" min="1" max="10" class="w-20 text-center" [value]="target().maxGroupDepth"
+                    [disabled]="!target().useGroup || !!preview()" (change)="setTarget({ maxGroupDepth: depth($event) })" />
+                </div>
+              </div>
+              @if (canManage()) {
+                <div hlmItemActions>
+                  <button hlmBtn type="button" [disabled]="previewing() !== null || !!preview()" (click)="runPreview('Levels')">
+                    @if (previewing() === 'Levels') {
+                      <hlm-spinner />
+                    }
+                    Preview level migration
+                  </button>
+                  <button hlmBtn variant="outline" type="button" [disabled]="previewing() !== null || !!preview()" (click)="runPreview('Recode')">
+                    @if (previewing() === 'Recode') {
+                      <hlm-spinner />
+                    }
+                    Preview flex recode
+                  </button>
+                </div>
+              }
+            </div>
+            <ul class="text-muted-foreground list-disc space-y-1 ps-5 text-sm">
+              <li>Turn off main groups and groups together to move accounts directly under their control.</li>
+              <li>Subgroups deeper than the maximum depth are flattened into the deepest allowed group; emptied groups are removed.</li>
+              <li>Turning a level on does not invent groups or file accounts into one.</li>
+              <li>Flex recode renumbers every code in tree order, closing gaps left by moves and deletes.</li>
+            </ul>
+          </div>
+        </section>
+
+        @if (preview(); as p) {
+          <section hlmCard>
+            <div hlmCardHeader>
               <h2 hlmCardTitle>{{ p.target.mode === 'Levels' ? 'Level migration' : 'Flex recode' }} preview · {{ p.affected }} affected</h2>
               <p hlmCardDescription>
                 @if (p.target.mode === 'Levels') {
-                  Target: main group {{ p.target.useMainGroup ? 'ON' : 'OFF' }} · groups {{ p.target.useGroup ? 'ON' : 'OFF' }} · maximum depth {{ p.target.maxGroupDepth }} ·
+                  Target: main group {{ p.target.useMainGroup ? 'on' : 'off' }} · groups {{ p.target.useGroup ? 'on' : 'off' }} · maximum depth {{ p.target.maxGroupDepth }} ·
                 }
                 Expires at {{ p.expiresAt | date: 'shortTime' }}. Any change to the chart needs a new preview.
               </p>
-            </div>
-            @if (p.blocked) {
-              <app-status-badge variant="danger" [text]="p.blocked + ' blocked — fix and preview again'" />
-            }
-          </div>
-          <div hlmTableContainer class="max-h-[65vh] overflow-auto border-t">
-            <table hlmTable>
-              <thead hlmTHead class="bg-primary sticky top-0 z-10 [&_th]:text-primary-foreground">
-                <tr hlmTr>
-                  <th hlmTh>Account / group</th>
-                  <th hlmTh>Old code</th>
-                  <th hlmTh>New code</th>
-                  <th hlmTh class="hidden md:table-cell">Parent: old → new</th>
-                  <th hlmTh>Note</th>
-                </tr>
-              </thead>
-              <tbody hlmTBody>
-                @for (r of previewPageRows(); track r.id) {
-                  <tr hlmTr [class]="r.blocked ? 'bg-destructive/5' : ''">
-                    <td hlmTd [class.font-semibold]="!r.isPostable">{{ r.name }}</td>
-                    <td hlmTd class="text-muted-foreground whitespace-nowrap tabular-nums">{{ r.oldCode }}</td>
-                    <td hlmTd class="whitespace-nowrap tabular-nums">{{ r.newCode || 'removed' }}</td>
-                    <td hlmTd class="text-muted-foreground hidden md:table-cell">{{ r.oldParent }}{{ r.newParent && r.newParent !== r.oldParent ? ' → ' + r.newParent : '' }}</td>
-                    <td hlmTd class="text-sm">
-                      @if (r.blocked) {
-                        <span class="text-destructive">{{ r.blocked }}</span>
-                      } @else if (!r.newCode) {
-                        <span class="text-muted-foreground">Emptied group, removed</span>
-                      }
-                    </td>
-                  </tr>
-                } @empty {
-                  <tr hlmTr><td hlmTd colspan="5" class="text-muted-foreground py-8 text-center">Nothing to change: the chart already fits.</td></tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          @if (previewRows().length > 100) {
-            <div class="px-6"><app-pager [page]="previewPage()" [pageSize]="100" [total]="previewRows().length" (pageChange)="previewPage.set($event)" /></div>
-          }
-          @if (canManage()) {
-            <div class="flex flex-wrap items-center gap-3 border-t px-6 pt-4">
-              @if (p.affected) {
-                <label class="flex items-center gap-2 text-sm" for="mig-confirm">
-                  <hlm-checkbox inputId="mig-confirm" [checked]="confirmed()" [disabled]="p.blocked > 0 || applying()" (checkedChange)="confirmed.set($event)" />
-                  I have checked these {{ p.affected }} changes and want to apply them.
-                </label>
+              @if (p.blocked) {
+                <div hlmCardAction><app-status-badge variant="danger" [text]="p.blocked + ' blocked — fix and preview again'" /></div>
               }
-              <div class="flex gap-2 md:ms-auto">
-                <button hlmBtn variant="outline" type="button" [disabled]="applying()" (click)="discard()">Discard preview</button>
-                @if (p.affected) {
-                  <button hlmBtn type="button" [disabled]="!confirmed() || applying() || p.blocked > 0" (click)="applyMigration()">
-                    @if (applying()) {
-                      <hlm-spinner />
-                    }
-                    {{ applying() ? 'Applying…' : p.target.mode === 'Levels' ? 'Apply migration' : 'Apply recode' }}
-                  </button>
-                }
-              </div>
             </div>
-          }
-        </section>
+            <div hlmCardContent class="flex flex-col gap-4">
+              <div hlmTableContainer class="rounded-md border">
+                <table hlmTable>
+                  <thead hlmTHead>
+                    <tr hlmTr>
+                      <th hlmTh>Account / group</th>
+                      <th hlmTh>Old code</th>
+                      <th hlmTh>New code</th>
+                      <th hlmTh class="hidden md:table-cell">Parent: old → new</th>
+                      <th hlmTh>Note</th>
+                    </tr>
+                  </thead>
+                  <tbody hlmTBody>
+                    @for (r of previewPageRows(); track r.id) {
+                      <tr hlmTr [class]="r.blocked ? 'bg-destructive/5' : ''">
+                        <td hlmTd [class.font-medium]="!r.isPostable">{{ r.name }}</td>
+                        <td hlmTd class="text-muted-foreground whitespace-nowrap tabular-nums">{{ r.oldCode }}</td>
+                        <td hlmTd class="whitespace-nowrap tabular-nums">{{ r.newCode || 'removed' }}</td>
+                        <td hlmTd class="text-muted-foreground hidden md:table-cell">{{ r.oldParent }}{{ r.newParent && r.newParent !== r.oldParent ? ' → ' + r.newParent : '' }}</td>
+                        <td hlmTd>
+                          @if (r.blocked) {
+                            <span class="text-destructive">{{ r.blocked }}</span>
+                          } @else if (!r.newCode) {
+                            <span class="text-muted-foreground">Emptied group, removed</span>
+                          }
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr hlmTr><td hlmTd colspan="5" class="text-muted-foreground py-8 text-center">Nothing to change: the chart already fits.</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              @if (previewRows().length > 100) {
+                <app-pager [page]="previewPage()" [pageSize]="100" [total]="previewRows().length" (pageChange)="previewPage.set($event)" />
+              }
+            </div>
+            @if (canManage()) {
+              <div hlmCardFooter class="flex flex-wrap items-center gap-3 border-t">
+                @if (p.affected) {
+                  <div hlmField orientation="horizontal" class="w-auto">
+                    <hlm-checkbox inputId="mig-confirm" [checked]="confirmed()" [disabled]="p.blocked > 0 || applying()" (checkedChange)="confirmed.set($event)" />
+                    <label hlmFieldLabel for="mig-confirm">I have checked these {{ p.affected }} changes and want to apply them.</label>
+                  </div>
+                }
+                <div class="flex gap-2 md:ms-auto">
+                  <button hlmBtn variant="outline" type="button" [disabled]="applying()" (click)="discard()">Discard preview</button>
+                  @if (p.affected) {
+                    <button hlmBtn type="button" [disabled]="!confirmed() || applying() || p.blocked > 0" (click)="applyMigration()">
+                      @if (applying()) {
+                        <hlm-spinner />
+                      }
+                      {{ applying() ? 'Applying…' : p.target.mode === 'Levels' ? 'Apply migration' : 'Apply recode' }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </section>
+        }
       }
-    }
+    </div>
+  } @else if (!error()) {
+    <div class="flex flex-col gap-3" aria-busy="true" aria-label="Loading Account Control">
+      <div hlmSkeleton class="h-40 w-full"></div>
+      <div hlmSkeleton class="h-32 w-full"></div>
+    </div>
   }
-} @else if (!error()) {
-  <div class="flex flex-col gap-3" aria-busy="true" aria-label="Loading Account Control">
-    <div hlmSkeleton class="h-40 w-full"></div>
-    <div hlmSkeleton class="h-32 w-full"></div>
-  </div>
-}
+</div>

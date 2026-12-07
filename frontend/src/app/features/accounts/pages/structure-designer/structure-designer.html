@@ -1,388 +1,370 @@
-<div class="flex flex-col gap-4">
-<!-- Header -->
-<app-page-hero eyebrow="EAS · Financial foundation" title="Account Structure Designer"
-  [description]="company() + ' · ' + (summary()?.levels?.length ?? 5) + '-level chart · pick a node, then add its next level or edit it'">
-  <a hlmBtn variant="outline" size="sm" class="border-white/30 bg-white/15 text-white hover:bg-white/25 hover:text-white" routerLink="/app/accounts/sub-accounts">Sub accounts <ng-icon name="lucideArrowUpRight" /></a>
-  <a hlmBtn variant="outline" size="sm" class="border-white/30 bg-white/15 text-white hover:bg-white/25 hover:text-white" routerLink="/app/accounts/control">Level settings</a>
-  <a hlmBtn variant="outline" size="sm" class="border-white/30 bg-white/15 text-white hover:bg-white/25 hover:text-white" routerLink="/app/accounts/control" [queryParams]="{ tab: 'chart' }">COA &amp; balances</a>
-</app-page-hero>
+<app-page-header title="Account Structure Designer"
+  [description]="company() + ' · ' + (summary()?.levels?.length ?? 5) + '-level chart. Pick a node, then add its next level or edit it.'">
+  <a hlmBtn variant="outline" routerLink="/app/accounts/sub-accounts">Sub accounts</a>
+  <a hlmBtn variant="outline" routerLink="/app/accounts/control">Level settings</a>
+  <a hlmBtn variant="outline" routerLink="/app/accounts/control" [queryParams]="{ tab: 'chart' }">COA &amp; balances</a>
+</app-page-header>
 
 <!-- Level metrics + data health -->
 <section class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-label="Levels">
   @if (summary(); as s) {
     @for (l of s.levels; track l.role) {
-      <div class="bg-card shadow-card flex flex-col gap-1 rounded-xl border px-5 py-4" [class]="l.enabled ? '' : 'bg-muted/50 opacity-60'">
-        <span class="text-muted-foreground text-[0.65rem] font-bold tracking-widest uppercase">Level {{ levelNumber[l.role] }}</span>
-        <strong class="text-3xl font-semibold tabular-nums">{{ l.count }}</strong>
-        <span class="text-sm font-semibold">{{ l.label }}</span>
-        <small class="text-muted-foreground text-xs">{{ l.enabled ? 'Enabled' : 'Disabled for this company' }}</small>
+      <div hlmCard [class.opacity-60]="!l.enabled">
+        <div hlmCardHeader>
+          <p hlmCardDescription>Level {{ levelNumber[l.role] }} · {{ l.label }}</p>
+          <h2 hlmCardTitle class="text-2xl tabular-nums">{{ l.count }}</h2>
+        </div>
+        <div hlmCardContent>
+          <app-status-badge [variant]="l.enabled ? 'success' : 'neutral'" [text]="l.enabled ? 'Enabled' : 'Disabled'" />
+        </div>
       </div>
     }
-    <div class="bg-card shadow-card flex flex-col gap-1 rounded-xl border border-t-4 px-5 py-4" [class]="issues() ? 'border-t-warning' : 'border-t-success'">
-      <span class="text-muted-foreground text-[0.65rem] font-bold tracking-widest uppercase">Data health</span>
-      <strong class="text-3xl font-semibold tabular-nums">{{ issues() }}</strong>
-      <span class="text-sm font-semibold">{{ issues() === 1 ? 'Row needs' : 'Rows need' }} review</span>
-      <button type="button" class="text-warning-text self-start text-xs font-semibold hover:underline"
-        (click)="go(s.hierarchyIssues || !s.postingIssues ? 'hierarchy' : 'postings')">Open audit →</button>
+    <div hlmCard>
+      <div hlmCardHeader>
+        <p hlmCardDescription>Data health</p>
+        <h2 hlmCardTitle class="text-2xl tabular-nums">{{ issues() }}</h2>
+      </div>
+      <div hlmCardContent>
+        <button hlmBtn variant="link" size="sm" class="h-auto p-0" type="button" (click)="go(s.hierarchyIssues || !s.postingIssues ? 'hierarchy' : 'postings')">
+          {{ issues() === 1 ? 'Row needs' : 'Rows need' }} review →
+        </button>
+      </div>
     </div>
   } @else {
     @for (i of [1, 2, 3, 4, 5, 6]; track i) {
-      <hlm-skeleton class="h-32 rounded-xl" />
+      <div hlmSkeleton class="h-28"></div>
     }
   }
 </section>
 
 <app-form-error-alert [message]="error()" />
 
-<!-- Tabs + tools -->
-<nav class="bg-card shadow-card flex flex-wrap items-center gap-1 rounded-xl border p-2" aria-label="Designer sections">
-  <div role="tablist" class="flex flex-wrap gap-1">
-    @for (t of tabs(); track t.id) {
-      <button type="button" role="tab" [attr.aria-selected]="current() === t.id" (click)="go(t.id)"
-        class="flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors duration-150"
-        [class]="current() === t.id ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground'">
-        {{ t.label }}
-        @if (t.count) {
-          <b class="bg-warning-soft text-warning-text rounded-full px-1.5 text-[0.65rem]">{{ t.count }}</b>
-        }
-      </button>
-    }
+<div hlmTabs [tab]="current()" (tabActivated)="go($any($event))" class="flex flex-col gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div hlmTabsList aria-label="Designer sections">
+      @for (t of tabs(); track t.id) {
+        <button [hlmTabsTrigger]="t.id">
+          {{ t.label }}
+          @if (t.count) {
+            <span hlmBadge variant="secondary">{{ t.count }}</span>
+          }
+        </button>
+      }
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button hlmBtn variant="outline" size="sm" type="button" (click)="refresh()" [disabled]="busy()"><ng-icon name="lucideRefreshCw" /> Refresh</button>
+      <button hlmBtn variant="outline" size="sm" type="button" (click)="print()"><ng-icon name="lucidePrinter" /> Print / PDF</button>
+      <button hlmBtn variant="outline" size="sm" type="button" (click)="exportCsv()">Export CSV</button>
+    </div>
   </div>
-  <div class="ms-auto flex flex-wrap gap-1.5">
-    <button hlmBtn variant="outline" size="sm" type="button" (click)="refresh()" [disabled]="busy()">
-      <ng-icon name="lucideRefreshCw" [class]="busy() ? 'animate-spin' : ''" /> Refresh
-    </button>
-    <button hlmBtn variant="outline" size="sm" type="button" (click)="print()"><ng-icon name="lucidePrinter" /> Print / PDF</button>
-    <button hlmBtn variant="outline" size="sm" type="button" (click)="exportCsv()">Export CSV</button>
-  </div>
-</nav>
 
-@switch (current()) {
-  @case ('structure') {
-    <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(330px,1fr)]">
-      <!-- Tree pane -->
-      <section class="bg-card shadow-card overflow-hidden rounded-xl border" aria-label="Account hierarchy">
-        <div class="flex flex-wrap gap-2 border-b p-3.5">
-          <div class="relative min-w-0 flex-1">
-            <ng-icon name="lucideSearch" class="text-muted-foreground absolute top-1/2 left-2.5 -translate-y-1/2" />
+  <!-- Structure -->
+  <div hlmTabsContent="structure">
+    @if (current() === 'structure') {
+      <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(20rem,1fr)]">
+        <!-- Tree -->
+        <section hlmCard class="gap-0 py-0" aria-label="Account hierarchy">
+          <div class="flex flex-wrap gap-2 border-b p-4">
             <label for="tree-search" class="sr-only">Search the hierarchy</label>
-            <input hlmInput id="tree-search" type="search" class="w-full pl-8" placeholder="Search name, code or path…" [value]="search()"
+            <input hlmInput id="tree-search" type="search" class="min-w-0 flex-1" placeholder="Search name or code…" [value]="search()"
               (input)="search.set($any($event.target).value)" />
-          </div>
-          @if (canManage()) {
-            <button hlmBtn type="button" [disabled]="!categoryParent()" (click)="add('Category', categoryParent())"
-              [attr.title]="categoryParent() ? 'New category under ' + categoryParent()!.name : 'Pick a category in the tree first'">
-              <ng-icon name="lucidePlus" /> Category
-            </button>
-          }
-        </div>
-        <div class="bg-muted/50 text-muted-foreground flex items-center justify-between px-4 py-3 text-[0.65rem] font-bold tracking-widest uppercase">
-          <span>Account hierarchy</span>
-          <span class="flex items-center gap-2 tracking-normal normal-case">
-            <span class="text-xs font-medium">{{ rows().length }} visible nodes</span>
-            <span aria-hidden="true">·</span>
-            <button type="button" class="hover:text-foreground text-xs font-semibold" (click)="expandAll(true)">Expand all</button>
-            <button type="button" class="hover:text-foreground text-xs font-semibold" (click)="expandAll(false)">Collapse</button>
-          </span>
-        </div>
-        <div class="h-[58vh] min-h-80 overflow-y-auto">
-          @if (nodes() === null) {
-            @for (i of [1, 2, 3, 4, 5, 6]; track i) {
-              <hlm-skeleton class="m-2 h-11" />
-            }
-          } @else {
-            <ul role="tree">
-              @for (r of rows(); track r.node.id) {
-                <li role="treeitem" [attr.aria-expanded]="r.hasChildren ? r.expanded : null" [attr.aria-selected]="selectedId() === r.node.id"
-                  class="flex min-h-14 items-center gap-1.5 border-b py-2 pr-3.5 transition-colors duration-150"
-                  [class]="selectedId() === r.node.id ? 'bg-primary/10 shadow-[inset_3px_0_0_var(--primary)]' : 'hover:bg-muted/60'"
-                  [style.padding-left.px]="10 + (r.node.level - 1) * 22">
-                  <button type="button" class="text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded text-xs"
-                    [attr.aria-label]="(r.expanded ? 'Collapse ' : 'Expand ') + r.node.name" [disabled]="!r.hasChildren" (click)="toggle(r.node.id)">
-                    {{ r.hasChildren ? (r.expanded ? '▾' : '▸') : '·' }}
-                  </button>
-                  <button type="button" class="flex min-w-0 flex-1 items-center gap-2.5 text-left" (click)="go('structure', r.node.id)">
-                    <span class="flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-bold" [class]="tone(r.node.role)"
-                      [attr.title]="roleLabels[r.node.role]">{{ levelNumber[r.node.role] }}</span>
-                    <span class="min-w-0">
-                      <strong class="block text-sm font-semibold break-words" [class]="r.node.isActive ? '' : 'text-muted-foreground line-through'">{{ r.node.name }}</strong>
-                      <small class="text-muted-foreground mt-0.5 block text-xs">{{ roleLabels[r.node.role] }} · {{ r.node.code }}{{ r.node.isActive ? '' : ' · Inactive' }}</small>
-                    </span>
-                  </button>
-                  <span class="bg-muted text-muted-foreground shrink-0 rounded-md px-2 py-1 text-xs tabular-nums" title="Linked posting accounts">{{ accounts(r.node.id) }}</span>
-                </li>
-              } @empty {
-                <li class="text-muted-foreground p-10 text-center text-sm">No node matches "{{ search() }}".</li>
-              }
-            </ul>
-          }
-        </div>
-        <footer class="text-muted-foreground border-t px-4 py-3 text-xs">{{ chain() }}</footer>
-      </section>
-
-      <!-- Detail pane -->
-      <aside class="bg-card shadow-card min-h-[30rem] rounded-xl border p-6 lg:sticky lg:top-4" aria-live="polite">
-        @if (draft(); as d) {
-          <!-- Inline editor -->
-          <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); save()">
-            <div>
-              <p class="text-primary text-[0.65rem] font-bold tracking-widest uppercase">{{ d.id ? 'Edit' : 'New' }} {{ roleLabels[d.role] }}</p>
-              <h2 class="mt-1 text-xl font-semibold">{{ d.id ? d.name || roleLabels[d.role] : 'Add a ' + roleLabels[d.role].toLowerCase() }}</h2>
-            </div>
-            <div class="bg-muted/50 rounded-lg border px-4 py-3">
-              <span class="text-muted-foreground block text-[0.6rem] font-bold tracking-widest uppercase">Selected parent</span>
-              <strong class="mt-1 block text-sm">{{ d.parent.name }} <span class="text-muted-foreground font-normal">· {{ roleLabels[d.parent.role] }} · {{ d.parent.code }}</span></strong>
-            </div>
-            <div hlmField>
-              <label hlmFieldLabel for="draft-name">Account title <span class="text-destructive">*</span></label>
-              <input hlmInput id="draft-name" required maxlength="200" placeholder="A clear heading" [value]="d.name" (input)="patch({ name: $any($event.target).value })" autocomplete="off" />
-            </div>
-            <div hlmField>
-              <label hlmFieldLabel for="draft-ur">Urdu / alternate title</label>
-              <input hlmInput id="draft-ur" dir="auto" maxlength="200" [value]="d.nameUr" (input)="patch({ nameUr: $any($event.target).value })" autocomplete="off" />
-            </div>
-            @if (draftKinds(); as kinds) {
-              <div hlmField>
-                <label hlmFieldLabel for="draft-kind">Kind</label>
-                <select hlmNativeSelect id="draft-kind" (change)="pickKind($any($event.target).value)">
-                  @for (k of kinds; track k) {
-                    <option [value]="k" [selected]="k === d.kind">{{ typeLabel(k) }}</option>
-                  }
-                </select>
-                <p hlmFieldDescription>Decides which screens use its accounts (customers, vendors, banks …).</p>
-              </div>
-            }
-            @if (d.role === 'Control') {
-              <div hlmField>
-                <label hlmFieldLabel for="draft-balance">Dashboard balance type</label>
-                <select hlmNativeSelect id="draft-balance" (change)="patch({ balanceType: $any($event.target).value })">
-                  <option value="None" [selected]="d.balanceType === 'None'">None — not on the receivable / payable dashboard</option>
-                  <option value="Receivable" [selected]="d.balanceType === 'Receivable'">Receivable</option>
-                  <option value="Payable" [selected]="d.balanceType === 'Payable'">Payable</option>
-                </select>
-                <p hlmFieldDescription>Where the balances of the accounts under it show on the dashboard.</p>
-              </div>
-            } @else if (d.role !== 'Category') {
-              <div class="flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
-                <div>
-                  <p id="draft-coa" class="text-sm font-medium">Include in chart of accounts</p>
-                  <p class="text-muted-foreground text-xs">Off hides it from the printed chart; its accounts still post.</p>
-                </div>
-                <app-switch labelledBy="draft-coa" [checked]="d.isCoaItem" (checkedChange)="patch({ isCoaItem: $event })" />
-              </div>
-            }
-            @if (d.id) {
-              <div class="flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
-                <div>
-                  <p id="draft-active" class="text-sm font-medium">Active</p>
-                  <p class="text-muted-foreground text-xs">An inactive node takes no new accounts.</p>
-                </div>
-                <app-switch labelledBy="draft-active" [checked]="d.isActive" (checkedChange)="patch({ isActive: $event })" />
-              </div>
-            }
-            <p class="bg-muted/50 text-muted-foreground rounded-lg px-4 py-3 text-xs leading-relaxed">
-              The parent stays fixed here. Use Level settings → Migration to move many nodes at once.
-            </p>
-            <div class="flex justify-end gap-2">
-              <button hlmBtn variant="outline" type="button" (click)="draft.set(null)" [disabled]="saving()">Cancel</button>
-              <button hlmBtn type="submit" [disabled]="saving() || !d.name.trim()">
-                @if (saving()) {
-                  <hlm-spinner />
-                }
-                {{ saving() ? 'Saving…' : 'Save ' + roleLabels[d.role].toLowerCase() }}
-              </button>
-            </div>
-          </form>
-        } @else if (selected(); as s) {
-          <!-- Node detail -->
-          <div class="flex flex-col">
-            <div class="flex items-start justify-between gap-3">
-              <p class="text-primary text-[0.65rem] font-bold tracking-widest uppercase">Level {{ levelNumber[s.role] }} · {{ roleLabels[s.role] }}</p>
-              <app-status-badge [variant]="s.isActive ? 'success' : 'neutral'" [text]="s.isActive ? 'Active' : 'Inactive'" />
-            </div>
-            <h2 class="mt-1 text-xl font-semibold break-words">{{ s.name }}</h2>
-            @if (s.nameUr) {
-              <p class="text-muted-foreground text-sm" dir="auto">{{ s.nameUr }}</p>
-            }
-            <div class="bg-muted/50 mt-4 rounded-lg border px-4 py-3">
-              <span class="text-muted-foreground block text-[0.6rem] font-bold tracking-widest uppercase">Full path</span>
-              <strong class="mt-1 block text-sm leading-relaxed font-medium break-words">{{ selectedPath() }}</strong>
-            </div>
-            <dl class="my-5 grid grid-cols-2 gap-4">
-              <div><dt class="text-muted-foreground text-xs">Code</dt><dd class="mt-1 font-mono text-base font-semibold">{{ s.code }}</dd></div>
-              <div><dt class="text-muted-foreground text-xs">Kind</dt><dd class="mt-1 text-base font-semibold">{{ typeLabel(s.type) }}</dd></div>
-              <div><dt class="text-muted-foreground text-xs">Linked accounts</dt><dd class="mt-1 text-base font-semibold tabular-nums">{{ accounts(s.id) }}</dd></div>
-              <div><dt class="text-muted-foreground text-xs">Children</dt><dd class="mt-1 text-base font-semibold tabular-nums">{{ children().length }}</dd></div>
-              <div class="col-span-2"><dt class="text-muted-foreground text-xs">Balance</dt><dd class="mt-1 text-base font-semibold tabular-nums">{{ formatSide(s.balance) }}</dd></div>
-            </dl>
-            @if (s.role === 'Control') {
-              <div class="bg-muted/50 mb-4 rounded-lg border px-4 py-3">
-                <span class="text-muted-foreground block text-[0.6rem] font-bold tracking-widest uppercase">Dashboard balance type</span>
-                <strong class="mt-1 block text-sm">{{ s.balanceType }}</strong>
-              </div>
-            }
-
             @if (canManage()) {
-              <div class="flex flex-col gap-2">
-                @for (r of nextRoles(); track r; let first = $first) {
-                  <button hlmBtn type="button" class="w-full" [variant]="first ? 'default' : 'outline'" (click)="add(r)">
-                    <ng-icon name="lucidePlus" /> Add {{ roleLabels[r].toLowerCase() }} under this node
-                  </button>
-                }
-                @if (s.parentId) {
-                  <button hlmBtn variant="outline" type="button" class="w-full" (click)="edit()"><ng-icon name="lucidePencil" /> Edit title / details</button>
-                }
-                <a hlmBtn variant="outline" class="w-full" routerLink="/app/accounts/control" [queryParams]="{ tab: 'migration' }">
-                  Ordering &amp; flex migration <ng-icon name="lucideArrowUpRight" />
-                </a>
-              </div>
+              <button hlmBtn type="button" [disabled]="!categoryParent()" (click)="add('Category', categoryParent())"
+                [attr.title]="categoryParent() ? 'New category under ' + categoryParent()!.name : 'Pick a category in the tree first'">
+                <ng-icon name="lucidePlus" /> Category
+              </button>
             }
-
-            @if (children().length) {
-              <p class="text-muted-foreground mt-6 mb-2 text-[0.65rem] font-bold tracking-widest uppercase">Directly under it · {{ children().length }}</p>
-              <ul class="divide-y rounded-lg border">
-                @for (c of children(); track c.id) {
-                  <li>
-                    <button type="button" class="hover:bg-muted flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm"
-                      (click)="c.isPostable ? openAccount(c.id) : go('structure', c.id)">
-                      <span class="min-w-0 truncate"><span class="text-muted-foreground font-mono text-xs">{{ c.code }}</span> {{ c.name }}</span>
-                      <span class="text-muted-foreground shrink-0 text-xs">{{ roleLabels[c.role] }} · {{ formatSide(c.balance) }}</span>
+          </div>
+          <div class="bg-muted/50 text-muted-foreground flex items-center justify-between border-b px-4 py-2 text-xs">
+            <span class="font-medium">Account hierarchy · {{ rows().length }} visible</span>
+            <span class="flex gap-1">
+              <button hlmBtn variant="ghost" size="xs" type="button" (click)="expandAll(true)">Expand all</button>
+              <button hlmBtn variant="ghost" size="xs" type="button" (click)="expandAll(false)">Collapse</button>
+            </span>
+          </div>
+          <div class="h-[58vh] min-h-80 overflow-y-auto">
+            @if (nodes() === null) {
+              @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+                <div hlmSkeleton class="m-2 h-10"></div>
+              }
+            } @else {
+              <ul role="tree" class="divide-y">
+                @for (r of rows(); track r.node.id) {
+                  <li role="treeitem" [attr.aria-expanded]="r.hasChildren ? r.expanded : null" [attr.aria-selected]="selectedId() === r.node.id"
+                    class="flex items-center gap-2 py-2 pe-4 transition-colors"
+                    [class]="selectedId() === r.node.id ? 'bg-accent' : 'hover:bg-muted/50'"
+                    [style.padding-inline-start.rem]="0.5 + (r.node.level - 1) * 1.25">
+                    <button hlmBtn variant="ghost" size="icon-xs" type="button" [disabled]="!r.hasChildren"
+                      [attr.aria-label]="(r.expanded ? 'Collapse ' : 'Expand ') + r.node.name" (click)="toggle(r.node.id)">
+                      @if (r.hasChildren) {
+                        <ng-icon [name]="r.expanded ? 'lucideChevronDown' : 'lucideChevronRight'" />
+                      }
                     </button>
+                    <button type="button" class="flex min-w-0 flex-1 items-center gap-3 text-start" (click)="go('structure', r.node.id)">
+                      <span hlmBadge [variant]="r.node.role === 'Category' ? 'default' : r.node.role === 'Control' ? 'secondary' : 'outline'"
+                        [attr.title]="roleLabels[r.node.role]">{{ levelNumber[r.node.role] }}</span>
+                      <span class="min-w-0">
+                        <span class="block truncate text-sm font-medium" [class.text-muted-foreground]="!r.node.isActive">{{ r.node.name }}</span>
+                        <span class="text-muted-foreground block text-xs">{{ roleLabels[r.node.role] }} · {{ r.node.code }}{{ r.node.isActive ? '' : ' · Inactive' }}</span>
+                      </span>
+                    </button>
+                    <span hlmBadge variant="outline" class="tabular-nums" title="Linked posting accounts">{{ accounts(r.node.id) }}</span>
                   </li>
+                } @empty {
+                  <li class="text-muted-foreground p-10 text-center text-sm">No node matches "{{ search() }}".</li>
                 }
               </ul>
             }
-            <p class="text-muted-foreground mt-5 text-xs leading-relaxed">
-              Sub accounts stay posting accounts in their own form; this screen keeps their parents. Seeded heads (receivables, payables, cash …)
-              can be renamed or deactivated but not moved or deleted.
+          </div>
+          <p class="text-muted-foreground border-t px-4 py-3 text-xs">{{ chain() }}</p>
+        </section>
+
+        <!-- Detail -->
+        <section hlmCard class="lg:sticky lg:top-4" aria-live="polite">
+          @if (draft(); as d) {
+            <div hlmCardHeader>
+              <p hlmCardDescription>{{ d.id ? 'Edit' : 'New' }} {{ roleLabels[d.role].toLowerCase() }}</p>
+              <h2 hlmCardTitle>{{ d.id ? d.name || roleLabels[d.role] : 'Add a ' + roleLabels[d.role].toLowerCase() }}</h2>
+            </div>
+            <form hlmCardContent class="flex flex-col gap-4" (submit)="$event.preventDefault(); save()">
+              <div hlmItem variant="muted" size="sm">
+                <div hlmItemContent>
+                  <p hlmItemDescription>Under</p>
+                  <div hlmItemTitle>{{ d.parent.name }} · {{ roleLabels[d.parent.role] }} · {{ d.parent.code }}</div>
+                </div>
+              </div>
+              <div hlmField>
+                <label hlmFieldLabel for="draft-name">Title</label>
+                <input hlmInput id="draft-name" required maxlength="200" [value]="d.name" (input)="patch({ name: $any($event.target).value })" autocomplete="off" />
+              </div>
+              <div hlmField>
+                <label hlmFieldLabel for="draft-ur">Urdu title</label>
+                <input hlmInput id="draft-ur" dir="auto" maxlength="200" [value]="d.nameUr" (input)="patch({ nameUr: $any($event.target).value })" autocomplete="off" />
+              </div>
+              @if (draftKinds(); as kinds) {
+                <div hlmField>
+                  <label hlmFieldLabel for="draft-kind">Kind</label>
+                  <select hlmNativeSelect id="draft-kind" (change)="pickKind($any($event.target).value)">
+                    @for (k of kinds; track k) {
+                      <option [value]="k" [selected]="k === d.kind">{{ typeLabel(k) }}</option>
+                    }
+                  </select>
+                  <p hlmFieldDescription>Decides which screens use its accounts (customers, vendors, banks …).</p>
+                </div>
+              }
+              @if (d.role === 'Control') {
+                <div hlmField>
+                  <label hlmFieldLabel for="draft-balance">Dashboard balance type</label>
+                  <select hlmNativeSelect id="draft-balance" (change)="patch({ balanceType: $any($event.target).value })">
+                    <option value="None" [selected]="d.balanceType === 'None'">None</option>
+                    <option value="Receivable" [selected]="d.balanceType === 'Receivable'">Receivable</option>
+                    <option value="Payable" [selected]="d.balanceType === 'Payable'">Payable</option>
+                  </select>
+                  <p hlmFieldDescription>Where the balances of its accounts show on the dashboard.</p>
+                </div>
+              } @else if (d.role !== 'Category') {
+                <div hlmField orientation="horizontal">
+                  <div hlmFieldContent>
+                    <label hlmFieldLabel for="draft-coa">Include in chart of accounts</label>
+                    <p hlmFieldDescription>Off hides it from the printed chart; its accounts still post.</p>
+                  </div>
+                  <hlm-switch inputId="draft-coa" [checked]="d.isCoaItem" (checkedChange)="patch({ isCoaItem: $event })" />
+                </div>
+              }
+              @if (d.id) {
+                <div hlmField orientation="horizontal">
+                  <div hlmFieldContent>
+                    <label hlmFieldLabel for="draft-active">Active</label>
+                    <p hlmFieldDescription>An inactive node takes no new accounts.</p>
+                  </div>
+                  <hlm-switch inputId="draft-active" [checked]="d.isActive" (checkedChange)="patch({ isActive: $event })" />
+                </div>
+              }
+              <p class="text-muted-foreground text-sm">The parent stays fixed here. Use Level settings → Migration to move many nodes at once.</p>
+              <div class="flex justify-end gap-2">
+                <button hlmBtn variant="outline" type="button" (click)="draft.set(null)" [disabled]="saving()">Cancel</button>
+                <button hlmBtn type="submit" [disabled]="saving() || !d.name.trim()">
+                  @if (saving()) {
+                    <hlm-spinner />
+                  }
+                  Save {{ roleLabels[d.role].toLowerCase() }}
+                </button>
+              </div>
+            </form>
+          } @else if (selected(); as s) {
+            <div hlmCardHeader>
+              <p hlmCardDescription>Level {{ levelNumber[s.role] }} · {{ roleLabels[s.role] }}</p>
+              <h2 hlmCardTitle>{{ s.name }}</h2>
+              <div hlmCardAction><app-status-badge [variant]="s.isActive ? 'success' : 'neutral'" [text]="s.isActive ? 'Active' : 'Inactive'" /></div>
+            </div>
+            <div hlmCardContent class="flex flex-col gap-4">
+              <div hlmItem variant="muted" size="sm">
+                <div hlmItemContent>
+                  <p hlmItemDescription>Full path</p>
+                  <div hlmItemTitle>{{ selectedPath() }}</div>
+                </div>
+              </div>
+              <dl class="grid grid-cols-2 gap-4 text-sm">
+                <div><dt class="text-muted-foreground">Code</dt><dd class="font-medium tabular-nums">{{ s.code }}</dd></div>
+                <div><dt class="text-muted-foreground">Kind</dt><dd class="font-medium">{{ typeLabel(s.type) }}</dd></div>
+                <div><dt class="text-muted-foreground">Linked accounts</dt><dd class="font-medium tabular-nums">{{ accounts(s.id) }}</dd></div>
+                <div><dt class="text-muted-foreground">Children</dt><dd class="font-medium tabular-nums">{{ children().length }}</dd></div>
+                <div><dt class="text-muted-foreground">Balance</dt><dd class="font-medium tabular-nums">{{ formatSide(s.balance) }}</dd></div>
+                @if (s.role === 'Control') {
+                  <div><dt class="text-muted-foreground">Dashboard balance</dt><dd class="font-medium">{{ s.balanceType }}</dd></div>
+                }
+              </dl>
+              @if (canManage()) {
+                <div class="flex flex-col gap-2">
+                  @for (r of nextRoles(); track r; let first = $first) {
+                    <button hlmBtn type="button" [variant]="first ? 'default' : 'outline'" (click)="add(r)">
+                      <ng-icon name="lucidePlus" /> Add {{ roleLabels[r].toLowerCase() }} under this node
+                    </button>
+                  }
+                  @if (s.parentId) {
+                    <button hlmBtn variant="outline" type="button" (click)="edit()"><ng-icon name="lucidePencil" /> Edit title / details</button>
+                  }
+                  <a hlmBtn variant="outline" routerLink="/app/accounts/control" [queryParams]="{ tab: 'migration' }">
+                    Ordering &amp; flex migration <ng-icon name="lucideArrowUpRight" />
+                  </a>
+                </div>
+              }
+              @if (children().length) {
+                <div hlmItemGroup class="rounded-md border">
+                  @for (c of children(); track c.id; let last = $last) {
+                    <button hlmItem size="sm" type="button" class="text-start" (click)="c.isPostable ? openAccount(c.id) : go('structure', c.id)">
+                      <div hlmItemContent>
+                        <div hlmItemTitle>{{ c.name }}</div>
+                        <p hlmItemDescription>{{ c.code }} · {{ roleLabels[c.role] }}</p>
+                      </div>
+                      <div hlmItemActions class="text-muted-foreground text-sm tabular-nums">{{ formatSide(c.balance) }}</div>
+                    </button>
+                    @if (!last) {
+                      <div hlmItemSeparator></div>
+                    }
+                  }
+                </div>
+              }
+              <p class="text-muted-foreground text-sm">
+                Sub accounts stay posting accounts in their own form; this screen keeps their parents. Seeded heads can be renamed or deactivated, not moved or deleted.
+              </p>
+            </div>
+          } @else {
+            <div hlmCardHeader>
+              <h2 hlmCardTitle>Build a clear financial structure</h2>
+              <p hlmCardDescription>Select a node on the left to see its path, linked accounts and the level you can add under it.</p>
+            </div>
+            <div hlmCardContent>
+              <ol class="text-muted-foreground list-decimal space-y-2 ps-5 text-sm">
+                <li>Select the correct parent.</li>
+                <li>Add its child heading.</li>
+                <li>Choose those headings in the sub account form.</li>
+              </ol>
+            </div>
+          }
+        </section>
+      </div>
+    }
+  </div>
+
+  <!-- Change history -->
+  <div hlmTabsContent="history">
+    @if (current() === 'history') {
+      <section hlmCard>
+        <div hlmCardHeader>
+          <h2 hlmCardTitle>Change history</h2>
+          <p hlmCardDescription>The latest 500 changes to the chart and its control settings, with the user and time.</p>
+        </div>
+        <div hlmCardContent>
+          @if (history(); as items) {
+            <div hlmTableContainer class="max-h-[65vh] rounded-md border">
+              <table hlmTable>
+                <thead hlmTHead>
+                  <tr hlmTr><th hlmTh>Time</th><th hlmTh>User</th><th hlmTh>Action / node</th><th hlmTh>Before</th><th hlmTh>After</th></tr>
+                </thead>
+                <tbody hlmTBody>
+                  @for (h of items; track h.id) {
+                    @let ba = beforeAfter(h.changesJson);
+                    <tr hlmTr class="align-top">
+                      <td hlmTd class="whitespace-nowrap">{{ h.at | date: 'dd MMM yyyy, HH:mm' }}</td>
+                      <td hlmTd>{{ h.user ?? 'System' }}</td>
+                      <td hlmTd><span class="font-medium">{{ typeLabel(h.action) }}</span><br /><span class="text-muted-foreground">{{ entityName(h.entityId) }}</span></td>
+                      <td hlmTd>
+                        @if (ba.before) {
+                          <details><summary class="text-primary cursor-pointer">View previous values</summary><pre class="mt-1 max-w-sm text-xs whitespace-pre-wrap">{{ ba.before }}</pre></details>
+                        } @else {
+                          <span class="text-muted-foreground">New entry</span>
+                        }
+                      </td>
+                      <td hlmTd>
+                        @if (ba.after) {
+                          <details><summary class="text-primary cursor-pointer">View saved values</summary><pre class="mt-1 max-w-sm text-xs whitespace-pre-wrap">{{ ba.after }}</pre></details>
+                        } @else {
+                          —
+                        }
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr hlmTr><td hlmTd colspan="5" class="text-muted-foreground py-10 text-center">No changes recorded yet.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <div hlmSkeleton class="h-64"></div>
+          }
+        </div>
+      </section>
+    }
+  </div>
+
+  <!-- Audits -->
+  @for (audit of ['hierarchy', 'postings']; track audit) {
+    <div [hlmTabsContent]="audit">
+      @if (current() === audit) {
+        <section hlmCard>
+          <div hlmCardHeader>
+            <h2 hlmCardTitle>{{ audit === 'postings' ? 'Posting account audit' : 'Hierarchy audit' }}</h2>
+            <p hlmCardDescription>
+              {{ audit === 'postings' ? 'Accounts you post to whose parent or level is wrong.' : 'Nodes that break the level rules: wrong parent, disabled level, cycles.' }}
+              Read-only: click a row to open it in the tree, or fix many at once with Migration.
             </p>
           </div>
-        } @else {
-          <!-- Welcome -->
-          <div class="flex flex-col py-4">
-            <span class="bg-primary/10 text-primary flex size-14 items-center justify-center rounded-2xl text-2xl" aria-hidden="true">◈</span>
-            <h2 class="mt-4 text-xl font-semibold">Build a clear financial structure</h2>
-            <p class="text-muted-foreground mt-2 text-sm leading-relaxed">Select a node on the left to see its path, linked accounts and the level you can add under it.</p>
-            <ol class="text-muted-foreground mt-4 list-decimal space-y-2 ps-5 text-sm">
-              <li>Select the correct parent.</li>
-              <li>Add its child heading.</li>
-              <li>Choose those headings in the sub account form.</li>
-            </ol>
-            <p class="text-muted-foreground mt-6 text-xs">Company and branch come from your session. Disabled levels are left out of the tree's add buttons.</p>
-          </div>
-        }
-      </aside>
-    </div>
-  }
-
-  @case ('history') {
-    <section class="bg-card shadow-card overflow-hidden rounded-xl border">
-      <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-5">
-        <div>
-          <h2 class="text-lg font-semibold">Designer change history</h2>
-          <p class="text-muted-foreground text-sm">The latest 500 changes to the chart and its control settings, with the user and time.</p>
-        </div>
-        <button hlmBtn variant="outline" size="sm" type="button" (click)="print()"><ng-icon name="lucidePrinter" /> Print history</button>
-      </div>
-      @if (history(); as items) {
-        <div class="max-h-[65vh] overflow-auto border-t">
-          <table hlmTable>
-            <thead hlmTHead class="bg-muted/60 sticky top-0 z-10">
-              <tr hlmTr><th hlmTh>Time</th><th hlmTh>User</th><th hlmTh>Action / node</th><th hlmTh>Before</th><th hlmTh>After</th></tr>
-            </thead>
-            <tbody hlmTBody>
-              @for (h of items; track h.id) {
-                @let ba = beforeAfter(h.changesJson);
-                <tr hlmTr class="align-top">
-                  <td hlmTd class="whitespace-nowrap">{{ h.at | date: 'dd MMM yyyy, HH:mm' }}</td>
-                  <td hlmTd>{{ h.user ?? 'System' }}</td>
-                  <td hlmTd><span class="font-medium">{{ typeLabel(h.action) }}</span><br /><span class="text-muted-foreground text-xs">{{ entityName(h.entityId) }}</span></td>
-                  <td hlmTd>
-                    <details>
-                      <summary class="text-primary cursor-pointer text-xs">{{ ba.before ? 'View previous values' : 'New entry' }}</summary>
-                      @if (ba.before) {
-                        <pre class="mt-1 max-w-sm text-[0.65rem] break-words whitespace-pre-wrap">{{ ba.before }}</pre>
-                      }
-                    </details>
-                  </td>
-                  <td hlmTd>
-                    @if (ba.after) {
-                      <details>
-                        <summary class="text-primary cursor-pointer text-xs">View saved values</summary>
-                        <pre class="mt-1 max-w-sm text-[0.65rem] break-words whitespace-pre-wrap">{{ ba.after }}</pre>
-                      </details>
-                    } @else {
-                      —
-                    }
-                  </td>
-                </tr>
-              } @empty {
-                <tr hlmTr><td hlmTd colspan="5" class="text-muted-foreground py-10 text-center">No changes recorded yet.</td></tr>
+          <div hlmCardContent class="flex flex-col gap-4">
+            @if (auditChecks(); as checks) {
+              @if (checks.length) {
+                <div class="flex flex-wrap gap-2">
+                  @for (c of checks; track c.kind) {
+                    <span hlmBadge variant="outline" [attr.title]="c.description">{{ c.title }} · {{ c.rows.length }}</span>
+                  }
+                </div>
               }
-            </tbody>
-          </table>
-        </div>
-      } @else {
-        <div class="space-y-2 p-4">
-          @for (i of [1, 2, 3, 4]; track i) {
-            <hlm-skeleton class="h-8" />
-          }
-        </div>
-      }
-    </section>
-  }
-
-  @default {
-    <!-- Hierarchy audit / posting account audit -->
-    <section class="bg-card shadow-card overflow-hidden rounded-xl border">
-      <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-5">
-        <div>
-          <h2 class="text-lg font-semibold">{{ current() === 'postings' ? 'Posting account integrity' : 'Hierarchy integrity audit' }}</h2>
-          <p class="text-muted-foreground text-sm">
-            {{ current() === 'postings' ? 'Accounts you post to whose parent or level is wrong.' : 'Nodes that break the level rules: wrong parent, disabled level, cycles.' }}
-          </p>
-        </div>
-        <button hlmBtn variant="outline" size="sm" type="button" (click)="print()"><ng-icon name="lucidePrinter" /> Print audit</button>
-      </div>
-      @if (auditChecks(); as checks) {
-        @if (checks.length) {
-          <div class="flex flex-wrap gap-2 px-6 pb-4">
-            @for (c of checks; track c.kind) {
-              <span class="rounded-full border px-3 py-1 text-xs" [attr.title]="c.description">{{ c.title }} · <b class="tabular-nums">{{ c.rows.length }}</b></span>
+              <div hlmTableContainer class="max-h-[65vh] rounded-md border">
+                <table hlmTable>
+                  <thead hlmTHead>
+                    <tr hlmTr><th hlmTh>Level / code</th><th hlmTh>Title</th><th hlmTh>Parent path</th><th hlmTh>Finding</th><th hlmTh class="text-end">Linked accounts</th></tr>
+                  </thead>
+                  <tbody hlmTBody>
+                    @for (f of findings(); track f.check + f.id) {
+                      <tr hlmTr class="cursor-pointer align-top" (click)="go('structure', f.id)">
+                        <td hlmTd class="whitespace-nowrap">{{ roleLabels[f.role] }} · {{ f.code }}</td>
+                        <td hlmTd class="font-medium">{{ f.name }}</td>
+                        <td hlmTd class="text-muted-foreground">{{ f.path }}</td>
+                        <td hlmTd><app-status-badge variant="warning" [text]="f.message" /></td>
+                        <td hlmTd class="text-end tabular-nums">{{ accounts(f.id) }}</td>
+                      </tr>
+                    } @empty {
+                      <tr hlmTr><td hlmTd colspan="5" class="text-muted-foreground py-10 text-center">No findings — the chart follows the level rules.</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <div hlmSkeleton class="h-64"></div>
             }
           </div>
-        }
-        <div class="max-h-[65vh] overflow-auto border-t">
-          <table hlmTable>
-            <thead hlmTHead class="bg-muted/60 sticky top-0 z-10">
-              <tr hlmTr><th hlmTh>Level / code</th><th hlmTh>Title</th><th hlmTh>Parent path</th><th hlmTh>Finding</th><th hlmTh class="text-end">Linked accounts</th></tr>
-            </thead>
-            <tbody hlmTBody>
-              @for (f of findings(); track f.check + f.id) {
-                <tr hlmTr class="hover:bg-muted/50 cursor-pointer align-top" (click)="go('structure', f.id)">
-                  <td hlmTd class="whitespace-nowrap">{{ roleLabels[f.role] }} / <span class="font-mono text-xs">{{ f.code }}</span></td>
-                  <td hlmTd class="font-medium">{{ f.name }}</td>
-                  <td hlmTd class="text-muted-foreground text-sm">{{ f.path }}</td>
-                  <td hlmTd><span class="bg-warning-soft text-warning-text inline-block rounded-md px-2 py-1 text-xs font-medium">{{ f.message }}</span></td>
-                  <td hlmTd class="text-end tabular-nums">{{ accounts(f.id) }}</td>
-                </tr>
-              } @empty {
-                <tr hlmTr><td hlmTd colspan="5" class="text-muted-foreground py-10 text-center">No findings — the chart follows the level rules.</td></tr>
-              }
-            </tbody>
-          </table>
-        </div>
-        <p class="bg-muted/50 text-muted-foreground m-4 rounded-lg px-4 py-3 text-xs leading-relaxed">
-          Read-only audit: nothing is merged, deleted or moved automatically. Click a row to open it in the tree, or fix many at once with Level settings → Migration.
-        </p>
-      } @else {
-        <div class="space-y-2 p-4">
-          @for (i of [1, 2, 3, 4]; track i) {
-            <hlm-skeleton class="h-8" />
-          }
-        </div>
+        </section>
       }
-    </section>
+    </div>
   }
-}
 </div>

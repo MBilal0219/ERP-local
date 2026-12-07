@@ -27,7 +27,7 @@ import { formatAmount, formatSide } from '../../util/accounts.util';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page-header boxed [title]="ledger.data()?.name ?? 'Ledger'" [description]="subtitle()">
+    <app-page-header [title]="ledger.data()?.name ?? 'Ledger'" [description]="subtitle()">
       <app-live-pulse [at]="updatedAt()" />
     </app-page-header>
     <div class="flex flex-wrap items-end gap-3">
@@ -41,10 +41,10 @@ import { formatAmount, formatSide } from '../../util/accounts.util';
     } @else if (ledger.error(); as message) {
       <app-empty-state icon="lucideCircleAlert" title="Could not load the ledger" [description]="message" />
     } @else if (ledger.data(); as l) {
-      <section hlmCard class="shadow-card border-primary/15 rounded-2xl py-0">
+      <section hlmCard class="py-0">
         <div hlmTableContainer>
           <table hlmTable>
-            <thead hlmTHead class="bg-primary/10 [&_th]:text-primary-text [&_th]:font-semibold">
+            <thead hlmTHead>
               <tr hlmTr>
                 <th hlmTh>Date</th><th hlmTh>Voucher</th><th hlmTh>Particulars</th>
                 <th hlmTh class="text-end">Debit</th><th hlmTh class="text-end">Credit</th><th hlmTh class="text-end">Balance</th>

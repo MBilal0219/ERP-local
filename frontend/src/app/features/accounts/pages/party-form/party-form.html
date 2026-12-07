@@ -1,4 +1,4 @@
-<app-page-header boxed [title]="isNew() ? 'New party' : (party()?.name ?? 'Party')"
+<app-page-header [title]="isNew() ? 'New party' : (party()?.name ?? 'Party')"
   [description]="isNew() ? 'Its ledger account is created automatically.' : (party() ? party()!.code + ' · ' + formatSide(party()!.balance) : null)">
   @if (party(); as p) {
     @if (canLedger()) {
@@ -13,7 +13,7 @@
 <form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="save()" novalidate>
   <app-form-error-alert [message]="error()" title="Could not save the party" />
 
-  <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
+  <section hlmCard>
     <div hlmCardHeader>
       <h2 hlmCardTitle>Party</h2>
       <p hlmCardDescription>One person has one account, whatever roles they play.</p>
@@ -87,7 +87,7 @@
     </div>
   </section>
 
-  <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
+  <section hlmCard>
     <div hlmCardHeader><h2 hlmCardTitle>Contact</h2></div>
     <div hlmCardContent class="grid gap-5 md:grid-cols-2">
       <div hlmField><label hlmFieldLabel for="party-contact">Contact person</label><input hlmInput id="party-contact" formControlName="contactPerson" autocomplete="off" /></div>
@@ -103,7 +103,7 @@
     </div>
   </section>
 
-  <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
+  <section hlmCard>
     <div hlmCardHeader><h2 hlmCardTitle>Credit and tax</h2></div>
     <div hlmCardContent class="grid gap-5 md:grid-cols-2">
       <div hlmField><label hlmFieldLabel for="party-limit">Credit limit (PKR)</label><input hlmInput id="party-limit" type="number" min="0" step="0.01" formControlName="creditLimit" placeholder="No limit" /></div>
@@ -124,7 +124,7 @@
   }
 
   @if (isNew()) {
-    <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
+    <section hlmCard>
       <div hlmCardHeader>
         <h2 hlmCardTitle>Opening balance</h2>
         <p hlmCardDescription>What was owed before you started using the ERP.</p>

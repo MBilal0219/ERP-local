@@ -40,7 +40,7 @@ import { formatAmount, today, voucherLabel } from '../../util/accounts.util';
         <a hlmBtn variant="outline" routerLink="/app/accounts/vouchers">Back to vouchers</a>
       </app-empty-state>
     } @else if (voucher.data(); as v) {
-      <app-page-header boxed [title]="v.voucherNo" [description]="label(v.voucherType)">
+      <app-page-header [title]="v.voucherNo" [description]="label(v.voucherType)">
         <app-live-pulse [at]="updatedAt()" />
         <a hlmBtn variant="outline" routerLink="/app/accounts/vouchers">Back</a>
         @if (v.canReverse && canReverse() && !reversing()) {
@@ -49,7 +49,7 @@ import { formatAmount, today, voucherLabel } from '../../util/accounts.util';
       </app-page-header>
 
       @if (reversing()) {
-        <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
+        <section hlmCard>
           <div hlmCardHeader>
             <h2 hlmCardTitle>Reverse {{ v.voucherNo }}</h2>
             <p hlmCardDescription>Posts the opposite entry. Both vouchers stay in the books.</p>
@@ -79,7 +79,7 @@ import { formatAmount, today, voucherLabel } from '../../util/accounts.util';
         </section>
       }
 
-      <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
+      <section hlmCard>
         <div hlmCardHeader>
           <h2 hlmCardTitle class="flex flex-wrap items-center gap-2">
             {{ v.amount | money }}
@@ -105,7 +105,7 @@ import { formatAmount, today, voucherLabel } from '../../util/accounts.util';
         <div hlmCardContent>
           <div hlmTableContainer>
             <table hlmTable>
-              <thead hlmTHead class="bg-primary/10 [&_th]:text-primary-text [&_th]:font-semibold">
+              <thead hlmTHead>
                 <tr hlmTr><th hlmTh>Account</th><th hlmTh>Note</th><th hlmTh class="text-end">Debit</th><th hlmTh class="text-end">Credit</th></tr>
               </thead>
               <tbody hlmTBody>

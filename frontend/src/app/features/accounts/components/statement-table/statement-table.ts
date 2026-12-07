@@ -12,7 +12,7 @@ import { StatementRow } from '../../data-access/accounts.models';
   template: `
     <div hlmTableContainer>
       <table hlmTable>
-        <thead hlmTHead class="bg-primary/10 [&_th]:text-primary-text [&_th]:font-semibold">
+        <thead hlmTHead>
           <tr hlmTr>
             <th hlmTh>{{ title() }}</th>
             <th hlmTh class="text-end">Amount</th>

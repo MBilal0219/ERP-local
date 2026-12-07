@@ -13,9 +13,13 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmItemImports } from '@spartan-ng/helm/item';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
+import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { HlmTableImports } from '@spartan-ng/helm/table';
+import { HlmTabsImports } from '@spartan-ng/helm/tabs';
 import { AuthStore } from '../../../../core/auth/data-access/auth.store';
 import { BranchStore } from '../../../../core/company/branch.store';
 import { problemMessage } from '../../../../core/http/problem';
@@ -24,10 +28,8 @@ import { Permissions } from '../../../../core/permissions/permissions';
 import { EntityOption, EntitySelect } from '../../../../shared/components/entity-select/entity-select';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
 import { Pager } from '../../../../shared/components/pager/pager';
-import { SettingCard } from '../../../../shared/components/setting-card/setting-card';
-import { PageHero } from '../../../../shared/components/page-hero/page-hero';
+import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
-import { Switch } from '../../../../shared/components/switch/switch';
 import { downloadCsv, printTable } from '../../../../shared/util/export';
 import { AccountsApi } from '../../data-access/accounts.api';
 import {
@@ -47,7 +49,7 @@ const PAGE_SIZE = 50;
   selector: 'app-account-control-page',
   imports: [
     DatePipe, RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports,
-    HlmSpinnerImports, HlmTableImports, EntitySelect, FormErrorAlert, PageHero, Pager, SettingCard, StatusBadge, Switch,
+    HlmSpinnerImports, HlmTableImports, EntitySelect, FormErrorAlert, PageHeader, Pager, StatusBadge, HlmItemImports, HlmBadgeImports, HlmSwitchImports, HlmTabsImports,
   ],
   providers: [provideIcons({
     lucideArrowLeft, lucideArrowRight, lucideBuilding2, lucideCircleCheck, lucideCopy, lucideGlobe, lucideIdCard, lucideInfo, lucideLock, lucideNetwork,
@@ -82,6 +84,19 @@ export class AccountControlPage {
     { role: 'MainGroup', title: 'Main group', hint: 'First grouping inside a control, e.g. Lahore customers' },
     { role: 'Group', title: 'Group / subgroup', hint: 'Groups inside a main group, as deep as allowed' },
     { role: 'Account', title: 'Account / sub account', hint: 'The posting account (always available)' },
+  ];
+  /** The on/off rules, shown as items with a switch. */
+  protected readonly ruleOptions: { key: 'requireAllEnabledLevels' | 'allowDirectAccountUnderControl' | 'isActive'; icon: string; title: string; description: string }[] = [
+    { key: 'requireAllEnabledLevels', icon: 'lucideSquareCheck', title: 'Require enabled levels', description: 'Before an account is saved, every enabled level above it must be chosen.' },
+    { key: 'allowDirectAccountUnderControl', icon: 'lucideSignpost', title: 'Direct account under control', description: 'Allow an account straight under a control even when main groups or groups are on.' },
+    { key: 'isActive', icon: 'lucidePower', title: 'Activate account control', description: 'On: new heads, accounts, moves and parties must follow the levels. Off: problems are only listed in the audits.' },
+  ];
+  /** The extra fields of the sub account form. */
+  protected readonly formOptions: { key: 'useAccountClass' | 'showExtraDetails' | 'useCountry' | 'useCurrency'; icon: string; title: string; description: string }[] = [
+    { key: 'useAccountClass', icon: 'lucideTags', title: 'Account type', description: 'Your own types (Knitting, Weaving…). The type-wise accounts report is built from it.' },
+    { key: 'showExtraDetails', icon: 'lucideIdCard', title: 'Extra details section', description: 'NTN, STRN, contact person, phone, credit limit and address on the form.' },
+    { key: 'useCountry', icon: 'lucideGlobe', title: 'Country', description: 'Pakistan, China, UAE…; a new country can be added straight from the form.' },
+    { key: 'useCurrency', icon: 'lucideWallet', title: 'Currency', description: 'PKR, USD, AED… with the current PKR rate; a new currency can be added from the form.' },
   ];
   protected readonly current = computed<Tab>(() => (['levels', 'chart', 'migration'].includes(this.tab() ?? '') ? (this.tab() as Tab) : 'levels'));
 
