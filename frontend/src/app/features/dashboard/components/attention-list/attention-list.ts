@@ -35,7 +35,7 @@ interface Attention {
       </div>
       <div hlmCardContent>
         @if (items().length === 0) {
-          <div hlmItem variant="muted" size="sm">
+          <div hlmItem variant="muted">
             <div hlmItemMedia variant="icon" class="text-success"><ng-icon name="lucideCircleCheck" /></div>
             <div hlmItemContent>
               <div hlmItemTitle>All clear</div>
@@ -45,7 +45,7 @@ interface Attention {
         } @else {
           <div hlmItemGroup class="gap-2">
             @for (a of items(); track a.title) {
-              <div hlmItem variant="outline" size="sm" [class.border-warning]="a.urgent">
+              <div hlmItem variant="outline" [class.border-warning]="a.urgent">
                 <div hlmItemMedia variant="icon" [class]="a.urgent ? 'text-warning' : 'text-muted-foreground'"><ng-icon [name]="a.icon" /></div>
                 <div hlmItemContent>
                   <div hlmItemTitle>{{ a.title }}</div>

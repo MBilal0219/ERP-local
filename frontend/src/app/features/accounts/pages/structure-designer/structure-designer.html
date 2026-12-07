@@ -127,7 +127,7 @@
               <h2 hlmCardTitle>{{ d.id ? d.name || roleLabels[d.role] : 'Add a ' + roleLabels[d.role].toLowerCase() }}</h2>
             </div>
             <form hlmCardContent class="flex flex-col gap-4" (submit)="$event.preventDefault(); save()">
-              <div hlmItem variant="muted" size="sm">
+              <div hlmItem variant="muted">
                 <div hlmItemContent>
                   <p hlmItemDescription>Under</p>
                   <div hlmItemTitle>{{ d.parent.name }} · {{ roleLabels[d.parent.role] }} · {{ d.parent.code }}</div>
@@ -198,7 +198,7 @@
               <div hlmCardAction><app-status-badge [variant]="s.isActive ? 'success' : 'neutral'" [text]="s.isActive ? 'Active' : 'Inactive'" /></div>
             </div>
             <div hlmCardContent class="flex flex-col gap-4">
-              <div hlmItem variant="muted" size="sm">
+              <div hlmItem variant="muted">
                 <div hlmItemContent>
                   <p hlmItemDescription>Full path</p>
                   <div hlmItemTitle>{{ selectedPath() }}</div>
@@ -232,7 +232,7 @@
               @if (children().length) {
                 <div hlmItemGroup class="rounded-md border">
                   @for (c of children(); track c.id; let last = $last) {
-                    <button hlmItem size="sm" type="button" class="text-start" (click)="c.isPostable ? openAccount(c.id) : go('structure', c.id)">
+                    <button hlmItem type="button" class="text-start" (click)="c.isPostable ? openAccount(c.id) : go('structure', c.id)">
                       <div hlmItemContent>
                         <div hlmItemTitle>{{ c.name }}</div>
                         <p hlmItemDescription>{{ c.code }} · {{ roleLabels[c.role] }}</p>
