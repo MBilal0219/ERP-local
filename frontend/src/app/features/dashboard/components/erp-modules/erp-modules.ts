@@ -44,7 +44,7 @@ const MODULES = [
       <div hlmCardContent>
         <ul class="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
           @for (m of modules; track m.code) {
-            <li hlmItem variant="outline" size="sm" [hlmTooltip]="m.text" [class.opacity-70]="!enabled().has(m.code)">
+            <li hlmItem variant="outline" [hlmTooltip]="m.text" [class.opacity-70]="!enabled().has(m.code)">
               <div hlmItemMedia variant="icon"><ng-icon [name]="m.icon" /></div>
               <div hlmItemContent>
                 <div hlmItemTitle>{{ m.title }}</div>

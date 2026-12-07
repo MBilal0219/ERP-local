@@ -46,7 +46,7 @@ import { FiscalPeriod, FiscalYear } from '../../data-access/accounts.models';
         <div hlmCardContent class="flex flex-col gap-4">
           <ul class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
             @for (p of y.periods; track p.id) {
-              <li hlmItem variant="outline" size="sm">
+              <li hlmItem variant="outline">
                 <div hlmItemContent>
                   <div hlmItemTitle>
                     {{ monthName(p) }}
