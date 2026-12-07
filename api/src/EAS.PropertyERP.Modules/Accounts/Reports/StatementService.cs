@@ -31,6 +31,21 @@ public sealed record AccountsSummary(
     decimal Cash, decimal Bank, decimal ChequesInHand, decimal Receivable, decimal Payable, DateOnly MonthStart,
     decimal MonthIncome, decimal MonthExpense, decimal MonthProfit, int TodayVouchers);
 
+/// <summary>Income and costs (cost of sales + expenses) of one calendar month.</summary>
+public sealed record DashboardMonth(DateOnly Month, decimal Income, decimal Expense);
+
+/// <summary>Balance is positive: what the party owes (receivables) or is owed (payables).</summary>
+public sealed record DashboardParty(Guid Id, string Code, string Name, PartyType Type, decimal Balance, decimal? CreditLimit);
+
+/// <summary>
+/// The owner's dashboard: the summary, last month to the same day (the baseline), the last six months,
+/// and the parties with the biggest balances on each side.
+/// </summary>
+public sealed record AccountsDashboard(
+    AccountsSummary Summary, DateOnly PreviousFrom, DateOnly PreviousTo, decimal PreviousIncome, decimal PreviousExpense,
+    IReadOnlyList<DashboardMonth> Months, int ReceivableParties, int PayableParties, int OverCreditLimit,
+    IReadOnlyList<DashboardParty> TopReceivables, IReadOnlyList<DashboardParty> TopPayables);
+
 /// <summary>Trial balance, profit and loss, balance sheet and the dashboard figures — one tree, one set of lines.</summary>
 public sealed class StatementService(AppDbContext db, IBranchScope branches, BalanceReader balances, IClock clock)
 {
@@ -114,6 +129,63 @@ public sealed class StatementService(AppDbContext db, IBranchScope branches, Bal
         var vouchers = await db.JournalEntries.CountAsync(e => e.EntryDate == today && visible.Contains(e.BranchId), ct);
         return new AccountsSummary(OfType(AccountType.Cash), OfType(AccountType.Bank), OfType(AccountType.ChequesInHand),
             parties.Where(b => b > 0).Sum(), -parties.Where(b => b < 0).Sum(), monthStart, income, expense, income - expense, vouchers);
+    }
+
+    public async Task<AccountsDashboard> DashboardAsync(CancellationToken ct = default)
+    {
+        const int months = 6, top = 5;
+        var summary = await SummaryAsync(ct);
+        var today = BusinessDate.Of(clock.UtcNow);
+        var visible = (await branches.GetAsync(ct)).VisibleIds;
+        var nodes = await NodesAsync(ct);
+        var nature = nodes.Where(n => n.IsPostable && n.Nature is AccountNature.Income or AccountNature.Expense)
+            .ToDictionary(n => n.Id, n => n.Nature);
+        var resultIds = nature.Keys.ToList();
+
+        // Income and costs per month, last six months including this one.
+        var first = summary.MonthStart.AddMonths(1 - months);
+        var perMonth = await db.JournalLines.AsNoTracking()
+            .Where(l => visible.Contains(l.BranchId) && resultIds.Contains(l.AccountId) && l.EntryDate >= first && l.EntryDate <= today)
+            .GroupBy(l => new { l.EntryDate.Year, l.EntryDate.Month, l.AccountId })
+            .Select(g => new { g.Key.Year, g.Key.Month, g.Key.AccountId, Net = g.Sum(l => l.Debit - l.Credit) })
+            .ToListAsync(ct);
+        var trend = Enumerable.Range(0, months).Select(i => first.AddMonths(i)).Select(m =>
+        {
+            var rows = perMonth.Where(r => r.Year == m.Year && r.Month == m.Month).ToList();
+            return new DashboardMonth(m,
+                -rows.Where(r => nature[r.AccountId] == AccountNature.Income).Sum(r => r.Net),
+                rows.Where(r => nature[r.AccountId] == AccountNature.Expense).Sum(r => r.Net));
+        }).ToList();
+
+        // Baseline: last month up to the same day (clamped to its last day).
+        var previousFrom = summary.MonthStart.AddMonths(-1);
+        var previousTo = previousFrom.AddDays(Math.Min(today.Day, DateTime.DaysInMonth(previousFrom.Year, previousFrom.Month)) - 1);
+        var previous = await db.JournalLines.AsNoTracking()
+            .Where(l => visible.Contains(l.BranchId) && resultIds.Contains(l.AccountId) && l.EntryDate >= previousFrom && l.EntryDate <= previousTo)
+            .GroupBy(l => l.AccountId)
+            .Select(g => new { g.Key, Net = g.Sum(l => l.Debit - l.Credit) })
+            .ToListAsync(ct);
+
+        // Party balances (debit positive) up to today.
+        var parties = await db.Parties.AsNoTracking()
+            .Where(p => p.IsActive && (p.BranchId == null || visible.Contains(p.BranchId.Value)))
+            .Select(p => new { p.Id, p.Code, p.Name, p.Type, p.CreditLimit, p.LedgerAccountId })
+            .ToListAsync(ct);
+        var ledgerIds = parties.Select(p => p.LedgerAccountId).ToList();
+        var balances = await db.JournalLines.AsNoTracking()
+            .Where(l => visible.Contains(l.BranchId) && ledgerIds.Contains(l.AccountId) && l.EntryDate <= today)
+            .GroupBy(l => l.AccountId)
+            .Select(g => new { g.Key, Balance = g.Sum(l => l.Debit - l.Credit) })
+            .ToDictionaryAsync(x => x.Key, x => x.Balance, ct);
+        var rows = parties.Select(p => new DashboardParty(p.Id, p.Code, p.Name, p.Type, balances.GetValueOrDefault(p.LedgerAccountId), p.CreditLimit)).ToList();
+        var owing = rows.Where(p => p.Balance > 0).OrderByDescending(p => p.Balance).ToList();
+        var owed = rows.Where(p => p.Balance < 0).Select(p => p with { Balance = -p.Balance }).OrderByDescending(p => p.Balance).ToList();
+
+        return new AccountsDashboard(summary, previousFrom, previousTo,
+            -previous.Where(r => nature[r.Key] == AccountNature.Income).Sum(r => r.Net),
+            previous.Where(r => nature[r.Key] == AccountNature.Expense).Sum(r => r.Net),
+            trend, owing.Count, owed.Count, owing.Count(p => p.CreditLimit is > 0 && p.Balance > p.CreditLimit),
+            owing.Take(top).ToList(), owed.Take(top).ToList());
     }
 
     private Task<List<AccountNode>> NodesAsync(CancellationToken ct) => db.AccountNodes.AsNoTracking().OrderBy(n => n.Code).ToListAsync(ct);

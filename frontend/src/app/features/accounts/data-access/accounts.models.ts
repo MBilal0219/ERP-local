@@ -424,3 +424,35 @@ export interface AccountsSummary {
   monthProfit: number;
   todayVouchers: number;
 }
+
+/** Income and costs (cost of sales + expenses) of one calendar month; `month` is its first day. */
+export interface DashboardMonth {
+  month: string;
+  income: number;
+  expense: number;
+}
+
+/** Balance is positive: what the party owes you (receivables) or what you owe it (payables). */
+export interface DashboardParty {
+  id: string;
+  code: string;
+  name: string;
+  type: PartyType;
+  balance: number;
+  creditLimit: number | null;
+}
+
+/** GET /api/accounts/reports/dashboard — the summary plus last month to the same day, six months and top parties. */
+export interface AccountsDashboard {
+  summary: AccountsSummary;
+  previousFrom: string;
+  previousTo: string;
+  previousIncome: number;
+  previousExpense: number;
+  months: DashboardMonth[];
+  receivableParties: number;
+  payableParties: number;
+  overCreditLimit: number;
+  topReceivables: DashboardParty[];
+  topPayables: DashboardParty[];
+}

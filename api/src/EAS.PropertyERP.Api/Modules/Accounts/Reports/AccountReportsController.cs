@@ -46,6 +46,10 @@ public sealed class AccountReportsController(LedgerService ledger, StatementServ
     [HasPermission(Permissions.AccountReports.View)]
     public Task<AccountsSummary> Summary(CancellationToken ct) => statements.SummaryAsync(ct);
 
+    [HttpGet("reports/dashboard")]
+    [HasPermission(Permissions.AccountReports.View)]
+    public Task<AccountsDashboard> Dashboard(CancellationToken ct) => statements.DashboardAsync(ct);
+
     private DateOnly Today => BusinessDate.Of(clock.UtcNow);
 
     /// <summary>Default: this month so far.</summary>

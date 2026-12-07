@@ -1,87 +1,55 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideArrowDownLeft, lucideArrowUpRight, lucideFilePlus2, lucideUserPlus } from '@ng-icons/lucide';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { AuthStore } from '../../../../core/auth/data-access/auth.store';
 import { liveRefresh } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
 import { PermissionService } from '../../../../core/permissions/permission.service';
 import { Permissions } from '../../../../core/permissions/permissions';
-import { ActivityList, ActivityRow } from '../../../../shared/components/activity-list/activity-list';
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
-import { StatCard } from '../../../../shared/components/stat-card/stat-card';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
-import { SettingsApi } from '../../../settings/data-access/settings.api';
-import { AccountsTiles } from '../../components/accounts-tiles/accounts-tiles';
+import { AccountsOverview } from '../../components/accounts-overview/accounts-overview';
 import { ErpModules } from '../../components/erp-modules/erp-modules';
-
-interface Stats {
-  activeUsers: number;
-  invited: number;
-  roles: number;
-  customRoles: number;
-  auditTotal: number;
-}
+import { TeamOverview } from '../../components/team-overview/team-overview';
 
 /**
- * Tenant dashboard: KPI cards + recent activity, each shown only when the session has the permission.
- * Updates live: any `*.changed` event (incl. dashboard.changed) re-fetches the tiles quietly, with an "updated" pulse.
- * Sales, purchasing, cash and stock tiles join here with the ERP modules (docs/erp-modules/15-reports.md).
+ * Tenant dashboard. Each part shows only with its permission:
+ *   header — who, which company, today, and the everyday actions (receipt, payment, voucher, party)
+ *   money  — AccountsOverview (cash, parties, profit, trend, what needs attention)
+ *   team   — TeamOverview (users, roles, activity) for admins
+ *   modules — what is switched on
+ * Sales, purchasing, stock and production join as their modules are built (docs/erp-modules/15-reports.md).
  */
 @Component({
   selector: 'app-tenant-home-page',
-  imports: [HlmCardImports, AccountsTiles, ActivityList, ErpModules, LivePulse, PageHeader, StatCard, StatusBadge],
+  imports: [
+    RouterLink, NgIcon, HlmButtonImports, HlmCardImports, AccountsOverview, ErpModules, LivePulse, PageHeader, StatusBadge, TeamOverview,
+  ],
+  providers: [provideIcons({ lucideArrowDownLeft, lucideArrowUpRight, lucideFilePlus2, lucideUserPlus })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tenant-home.html',
+  host: { class: 'flex flex-col gap-6' },
 })
-export class TenantHomePage implements OnInit {
-  private readonly api = inject(SettingsApi);
+export class TenantHomePage {
   private readonly permissions = inject(PermissionService);
 
   protected readonly me = inject(AuthStore).me;
-  protected readonly canUsers = this.permissions.can(Permissions.Users.View);
-  protected readonly canRoles = this.permissions.can(Permissions.Roles.View);
   protected readonly canAccounts = this.permissions.can(Permissions.AccountReports.View);
-  protected readonly canAudit = this.permissions.can(Permissions.Audit.View);
-  protected readonly hasAny = computed(() => this.canUsers() || this.canRoles() || this.canAudit());
+  protected readonly canPost = this.permissions.can(Permissions.Vouchers.Create);
+  protected readonly canParties = this.permissions.can(Permissions.Parties.Manage);
+  private readonly canUsers = this.permissions.can(Permissions.Users.View);
+  private readonly canRoles = this.permissions.can(Permissions.Roles.View);
+  private readonly canAudit = this.permissions.can(Permissions.Audit.View);
+  protected readonly canTeam = computed(() => this.canUsers() || this.canRoles() || this.canAudit());
+  protected readonly updatedAt = liveRefresh([LiveTopics.anyChange], () => Promise.resolve());
 
-  protected readonly loading = signal(true);
-  protected readonly stats = signal<Partial<Stats>>({});
-  protected readonly activity = signal<ActivityRow[] | null>(null);
-  protected readonly updatedAt = liveRefresh([LiveTopics.anyChange], () => this.loadAll());
-
-  async ngOnInit(): Promise<void> {
-    await this.loadAll();
-    this.loading.set(false);
-  }
-
-  private loadAll(): Promise<unknown> {
-    return Promise.all([this.loadUsers(), this.loadRoles(), this.loadAudit()]);
-  }
-
-  private async loadUsers(): Promise<void> {
-    if (!this.canUsers()) return;
-    const users = await firstValueFrom(this.api.users()).catch(() => null);
-    if (!users) return;
-    this.stats.update((s) => ({
-      ...s,
-      activeUsers: users.items.filter((u) => u.status === 'Active').length,
-      invited: users.items.filter((u) => u.status === 'Invited').length,
-    }));
-  }
-
-  private async loadRoles(): Promise<void> {
-    if (!this.canRoles()) return;
-    const roles = await firstValueFrom(this.api.roles()).catch(() => null);
-    if (roles) this.stats.update((s) => ({ ...s, roles: roles.length, customRoles: roles.filter((r) => !r.isSystem).length }));
-  }
-
-  private async loadAudit(): Promise<void> {
-    if (!this.canAudit()) return;
-    const page = await firstValueFrom(this.api.audit({ page: 1, pageSize: 6 })).catch(() => null);
-    this.stats.update((s) => ({ ...s, auditTotal: page?.total }));
-    this.activity.set(
-      (page?.items ?? []).map((a) => ({ id: a.id, at: a.at, action: a.action, who: a.userName ?? a.userEmail ?? 'System' })),
-    );
-  }
+  protected readonly greeting = computed(() => {
+    const hour = new Date().getHours();
+    return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  });
+  protected readonly today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }

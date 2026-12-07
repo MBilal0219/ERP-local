@@ -286,6 +286,29 @@ public sealed class AccountsTests(ApiFactory factory)
         Assert.Equal((14200m, 1200m), (summary.GetProperty("cash").GetDecimal(), summary.GetProperty("monthProfit").GetDecimal()));
     }
 
+    [Fact(DisplayName = "Dashboard: six months of income and costs, biggest receivables first, parties over their credit limit counted")]
+    public async Task Dashboard()
+    {
+        var b = await OpenBooksAsync();
+        Guid Id(string n) => b.Id(n + "#account");
+        foreach (var (name, opening, limit) in new[] { ("Ali Traders", 4000m, 1000m), ("Bilal Metals", 2500m, 0m) })
+            Assert.Equal(201, (await b.Owner.PostAsync("/api/accounts/parties", new
+            {
+                type = "Customer", profile = new { name, creditLimit = limit == 0 ? (decimal?)null : limit }, openingBalance = opening,
+            })).Status);
+        await PostAsync(b.Owner, "CRV", Id("Main cash"), Id("Sales"), 5000);
+        await PostAsync(b.Owner, "CPV", Id("Rent"), Id("Main cash"), 800);
+
+        var d = (await b.Owner.GetAsync("/api/accounts/reports/dashboard")).Body;
+        var months = d.GetProperty("months").EnumerateArray().ToList();
+        Assert.Equal(6, months.Count);
+        Assert.Equal((5000m, 800m), (months[^1].GetProperty("income").GetDecimal(), months[^1].GetProperty("expense").GetDecimal()));
+        Assert.Equal((2, 1), (d.GetProperty("receivableParties").GetInt32(), d.GetProperty("overCreditLimit").GetInt32()));
+        var first = d.GetProperty("topReceivables")[0];
+        Assert.Equal(("Ali Traders", 4000m), (first.GetProperty("name").GetString(), first.GetProperty("balance").GetDecimal()));
+        Assert.Equal(4200m, d.GetProperty("summary").GetProperty("monthProfit").GetDecimal());
+    }
+
     [Fact(DisplayName = "Mapping can be pointed at another account of the same category only; a mapped account cannot be deactivated")]
     public async Task Mappings()
     {
