@@ -27,7 +27,7 @@ import { formatAmount } from '../../util/accounts.util';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page-header title="Trial balance" description="Opening, movement and closing of every account. Debits always equal credits.">
+    <app-page-header boxed title="Trial balance" description="Opening, movement and closing of every account. Debits always equal credits.">
       <app-live-pulse [at]="updatedAt()" />
       @if (report.data(); as t) {
         <app-status-badge [variant]="t.isBalanced ? 'success' : 'danger'" [text]="t.isBalanced ? 'Balanced' : 'Not balanced'" />
@@ -46,10 +46,10 @@ import { formatAmount } from '../../util/accounts.util';
     @if (report.error(); as message) {
       <app-empty-state icon="lucideCircleAlert" title="Could not load the trial balance" [description]="message" />
     } @else if (report.data(); as t) {
-      <section hlmCard class="py-0">
+      <section hlmCard class="shadow-card border-primary/15 rounded-2xl py-0">
         <div hlmTableContainer>
           <table hlmTable>
-            <thead hlmTHead>
+            <thead hlmTHead class="bg-primary/10 [&_th]:text-primary-text [&_th]:font-semibold">
               <tr hlmTr>
                 <th hlmTh rowspan="2">Account</th>
                 <th hlmTh colspan="2" class="text-center">Opening</th><th hlmTh colspan="2" class="text-center">Movement</th><th hlmTh colspan="2" class="text-center">Closing</th>

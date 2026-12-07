@@ -30,7 +30,7 @@ export const hasFormOptions = (c: AccountControl | null, withContact: boolean) =
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (control(); as c) {
-      <section hlmCard>
+      <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
         <div hlmCardHeader>
           <h2 hlmCardTitle>More details</h2>
           <p hlmCardDescription>Fields your company switched on in Account Control.</p>

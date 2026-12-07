@@ -20,7 +20,7 @@
   <app-form-error-alert [message]="error()" title="Could not save" />
 
   @if (nodes()) {
-    <section hlmCard>
+    <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
       <div hlmCardHeader class="flex flex-row items-center justify-between gap-2">
         <h2 hlmCardTitle>Head information</h2>
         <app-status-badge [variant]="isNew() ? 'info' : 'neutral'" [text]="isNew() ? 'New' : 'Edit'" />

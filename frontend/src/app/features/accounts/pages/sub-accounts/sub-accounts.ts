@@ -39,7 +39,7 @@ import { formatSide, headRows, typeLabel } from '../../util/accounts.util';
   providers: [provideIcons({ lucideEllipsis })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page-header title="Sub accounts" description="The accounts money is posted to, filed under their heads. Dr = they owe you / you hold it.">
+    <app-page-header boxed title="Sub accounts" description="The accounts money is posted to, filed under their heads. Dr = they owe you / you hold it.">
       <app-live-pulse [at]="updatedAt()" />
       @if (canManage()) {
         <a hlmBtn routerLink="/app/accounts/sub-accounts/new" [queryParams]="headId() ? { head: headId() } : {}">New sub account</a>
@@ -64,7 +64,7 @@ import { formatSide, headRows, typeLabel } from '../../util/accounts.util';
     </div>
 
     @if (head(); as h) {
-      <section hlmCard class="flex-row flex-wrap items-center gap-x-8 gap-y-2 px-6 py-4">
+      <section hlmCard class="shadow-card border-primary/15 rounded-2xl flex-row flex-wrap items-center gap-x-8 gap-y-2 px-6 py-4">
         <div class="flex flex-col">
           <span class="text-muted-foreground text-xs">Head</span>
           <span class="font-medium">{{ h.node.name }} <span class="text-muted-foreground text-xs tabular-nums">{{ h.node.code }}</span></span>
@@ -92,10 +92,10 @@ import { formatSide, headRows, typeLabel } from '../../util/accounts.util';
         <button hlmBtn variant="outline" type="button" (click)="reload()">Try again</button>
       </app-empty-state>
     } @else if (chart.data()) {
-      <section hlmCard class="py-0">
+      <section hlmCard class="shadow-card border-primary/15 rounded-2xl py-0">
         <div hlmTableContainer>
           <table hlmTable>
-            <thead hlmTHead>
+            <thead hlmTHead class="bg-primary/10 [&_th]:text-primary-text [&_th]:font-semibold">
               <tr hlmTr>
                 <th hlmTh class="hidden md:table-cell">Code</th>
                 <th hlmTh>Title</th>

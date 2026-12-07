@@ -30,7 +30,7 @@
   <app-form-error-alert [message]="error()" title="Could not save" />
 
   @if (nodes()) {
-    <section hlmCard>
+    <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
       <div hlmCardHeader class="flex flex-row items-center justify-between gap-2">
         <h2 hlmCardTitle>Account information</h2>
         <app-status-badge variant="info" text="New" />
@@ -68,7 +68,7 @@
       </div>
     </section>
 
-    <section hlmCard>
+    <section hlmCard class="shadow-card border-primary/15 rounded-2xl">
       <div hlmCardHeader>
         <h2 hlmCardTitle>Opening balance</h2>
         <p hlmCardDescription>What the account held on the day you start. Leave empty for none; it is posted against Opening balances.</p>
