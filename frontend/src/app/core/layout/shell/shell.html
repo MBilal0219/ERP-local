@@ -10,7 +10,6 @@
     <div hlmSidebarFooter>
       <app-sidebar-user [name]="userName()" [email]="userEmail()" [side]="side()" (signOut)="signOut.emit($event)" />
     </div>
-    <button hlmSidebarRail aria-label="Toggle sidebar"></button>
   </hlm-sidebar>
 
   <main hlmSidebarInset class="h-svh min-h-0 min-w-0 overflow-hidden md:h-[calc(100svh-1rem)] print:h-auto print:overflow-visible">
@@ -18,7 +17,7 @@
       <button hlmSidebarTrigger aria-label="Toggle navigation">
         <ng-icon name="lucidePanelLeft" class="rtl:rotate-180" />
       </button>
-      <hlm-separator orientation="vertical" class="me-1 h-4" />
+      <div class="me-1 flex h-4" aria-hidden="true"><hlm-separator orientation="vertical" /></div>
       @if (!platform()) {
         <app-branch-switcher />
       }
