@@ -37,6 +37,18 @@ cheque_events  id, cheque_id, status, date, note, journal_entry_id
 | Passing a received cheque on to a vendor (endorse) | **Yes**: Dr Vendor / Cr Cheques in hand; the cheque leaves "in hand" and records the vendor |
 | Bank charges on a bounced cheque | **Asked every time**: amount, and whether it goes to the party's account or to Bank charges expense |
 
+## Taken from eas-accounts (its cheque lifecycle, `ChequeLifecycleController`, cheque clearance and cheque books)
+- **Statuses**: eas-accounts uses Issued → Presented → Cleared / Dishonoured. Here: received In hand → Deposited
+  (eas "Presented") → Cleared / Bounced (eas "Dishonoured"), plus Endorsed and Cancelled; issued Issued → Cleared /
+  Bounced / Cancelled.
+- **Transition check**: a status can only move to its allowed next ones, checked on the server.
+- **Timeline**: every cheque shows its history (date, status, note, voucher).
+- **Bounce reasons**: a small list the company keeps (insufficient funds, signature differs…), picked when bouncing.
+- **Clearing several at once**: tick the cheques on a bank statement date and clear them together (eas "cheque
+  clearance"), each still its own voucher.
+- **Cheque books** (later step): our own cheque books per bank account, suggesting the next cheque number.
+- Not copied: fixed account ids (12 Cheque in hand, 13 PDC) — we find accounts by type and mapping.
+
 ## Postings
 | Event | Dr | Cr |
 |---|---|---|
