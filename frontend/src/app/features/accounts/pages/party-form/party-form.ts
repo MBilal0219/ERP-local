@@ -27,7 +27,7 @@ import { FormSection } from '../../../../shared/components/form-section/form-sec
 
 const text = (max: number, ...more: ValidatorFn[]) => new FormControl('', { nonNullable: true, validators: [Validators.maxLength(max), ...more] });
 
-/** /app/accounts/parties/new?type=… and /app/accounts/parties/:id. */
+/** /app/accounts/chart/parties/new?type=… and /app/accounts/chart/parties/:id. */
 @Component({
   selector: 'app-party-form-page',
   imports: [FormSection, 
@@ -160,7 +160,7 @@ export class PartyFormPage {
   }
 
   protected back(): Promise<boolean> {
-    return this.router.navigate(['/app/accounts/parties']);
+    return this.router.navigate(['/app/accounts/chart/parties']);
   }
 
   /** Account Control form options, the chart for sale persons, and an existing party's options from its ledger account. */

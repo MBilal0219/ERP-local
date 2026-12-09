@@ -25,7 +25,7 @@ const PAYABLE: AccountType[] = ['Vendor', 'Contractor', 'EmployeePayable'];
 const balanceTypeOf = (t: AccountType): DashboardBalanceType => (RECEIVABLE.includes(t) ? 'Receivable' : PAYABLE.includes(t) ? 'Payable' : 'None');
 
 /**
- * /app/accounts/control/levels/new?role=…&parent=… and /levels/:id — a category, control, main group or group, as in
+ * /app/accounts/setup/levels/new?role=…&parent=… and /levels/:id — a category, control, main group or group, as in
  * eas-accounts' hierarchy forms: pick the place step by step (Category › Control › Main group › Parent group), then
  * title, Urdu title and status; a control also takes its kind and dashboard balance, a group whether it is printed.
  */
@@ -183,7 +183,7 @@ export class LevelFormPage {
   }
 
   protected back(): Promise<boolean> {
-    return this.router.navigate(['/app/accounts/control/levels'], { queryParams: { role: this.role() } });
+    return this.router.navigate(['/app/accounts/setup/levels'], { queryParams: { role: this.role() } });
   }
 
   private isUnder(id: string, ancestor: string): boolean {

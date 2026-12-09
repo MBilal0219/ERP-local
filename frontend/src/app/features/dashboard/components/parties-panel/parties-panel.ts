@@ -27,7 +27,7 @@ const DOT_COLOURS = ['bg-chart-3', 'bg-chart-1', 'bg-chart-2', 'bg-chart-6'];
       <div hlmCardHeader>
         <h3 hlmCardTitle>Parties</h3>
         <div hlmCardAction>
-          <a hlmBtn variant="outline" size="sm" routerLink="/app/accounts/parties">All parties</a>
+          <a hlmBtn variant="outline" size="sm" routerLink="/app/accounts/chart/parties">All parties</a>
         </div>
       </div>
       <div hlmCardContent class="flex flex-1 flex-col gap-4">
@@ -77,7 +77,7 @@ const DOT_COLOURS = ['bg-chart-3', 'bg-chart-1', 'bg-chart-2', 'bg-chart-6'];
             <ul class="flex flex-col gap-1.5 text-sm">
               @for (p of payables(); track p.id) {
                 <li>
-                  <a [routerLink]="['/app/accounts/parties', p.id]" class="flex items-center gap-2 hover:underline">
+                  <a [routerLink]="['/app/accounts/chart/parties', p.id]" class="flex items-center gap-2 hover:underline">
                     <span class="truncate">{{ p.name }}</span>
                     <span class="ms-auto font-medium tabular-nums" [hlmTooltip]="p.exact">{{ p.amount }}</span>
                   </a>

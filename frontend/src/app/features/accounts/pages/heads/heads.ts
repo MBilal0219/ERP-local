@@ -28,7 +28,7 @@ import { formatSide, HeadRow, headRows, NATURE_LABELS, typeLabel } from '../../u
 const NATURES: AccountNature[] = ['Asset', 'Liability', 'Equity', 'Income', 'Expense'];
 
 /**
- * /app/accounts/heads — every head (a group that can hold accounts) with its kind, account count and balance.
+ * /app/accounts/chart/heads — every head (a group that can hold accounts) with its kind, account count and balance.
  * Same idea as eas-accounts' Account Heads list: pick a head to see or add its sub accounts.
  */
 @Component({
@@ -42,7 +42,7 @@ const NATURES: AccountNature[] = ['Asset', 'Liability', 'Equity', 'Income', 'Exp
   template: `
     <app-page-header title="Account heads" description="Sub accounts are created under a head. Its kind decides what goes there: customers, vendors, banks, expenses…">
       <app-live-pulse [at]="updatedAt()" />
-      <a hlmBtn routerLink="/app/accounts/heads/new" *hasPermission="Permissions.Accounts.Manage">New head</a>
+      <a hlmBtn routerLink="/app/accounts/chart/heads/new" *hasPermission="Permissions.Accounts.Manage">New head</a>
     </app-page-header>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -83,7 +83,7 @@ const NATURES: AccountNature[] = ['Asset', 'Liability', 'Equity', 'Income', 'Exp
                   <td hlmTd>
                     <div class="flex min-w-0 flex-col">
                       <span class="flex flex-wrap items-center gap-2 font-medium">
-                        <a class="hover:underline" [routerLink]="['/app/accounts/sub-accounts']" [queryParams]="{ head: row.node.id }" (click)="$event.stopPropagation()">
+                        <a class="hover:underline" [routerLink]="['/app/accounts/chart/sub-accounts']" [queryParams]="{ head: row.node.id }" (click)="$event.stopPropagation()">
                           {{ row.node.name }}
                         </a>
                         @if (row.node.nameUr) {
@@ -169,18 +169,18 @@ export class HeadsPage {
   }
 
   protected open(node: ChartNode): void {
-    void this.router.navigate(['/app/accounts/sub-accounts'], { queryParams: { head: node.id } });
+    void this.router.navigate(['/app/accounts/chart/sub-accounts'], { queryParams: { head: node.id } });
   }
 
   protected actionsFor(row: HeadRow): RowAction[] {
     const go = (path: unknown[], queryParams?: Record<string, string>) => void this.router.navigate(path, { queryParams });
     const actions: RowAction[] = [{ label: 'Sub accounts', run: () => this.open(row.node) }];
     if (this.canManage()) {
-      if (row.node.isActive) actions.push({ label: 'New sub account', run: () => go(['/app/accounts/sub-accounts/new'], { head: row.node.id }) });
-      actions.push({ label: 'Edit head', run: () => go(['/app/accounts/heads', row.node.id]) });
-      if (row.node.isActive) actions.push({ label: 'New head under it', run: () => go(['/app/accounts/heads/new'], { parent: row.node.id }) });
+      if (row.node.isActive) actions.push({ label: 'New sub account', run: () => go(['/app/accounts/chart/sub-accounts/new'], { head: row.node.id }) });
+      actions.push({ label: 'Edit head', run: () => go(['/app/accounts/chart/heads', row.node.id]) });
+      if (row.node.isActive) actions.push({ label: 'New head under it', run: () => go(['/app/accounts/chart/heads/new'], { parent: row.node.id }) });
     }
-    if (this.canLedger()) actions.push({ label: 'Ledger', run: () => go(['/app/accounts/ledger', row.node.id]) });
+    if (this.canLedger()) actions.push({ label: 'Ledger', run: () => go(['/app/accounts/transactions/ledger', row.node.id]) });
     return actions;
   }
 }

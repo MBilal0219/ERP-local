@@ -2,9 +2,9 @@
   [description]="isNew() ? 'Its ledger account is created automatically.' : (party() ? party()!.code + ' · ' + formatSide(party()!.balance) : null)">
   @if (party(); as p) {
     @if (canLedger()) {
-      <a hlmBtn variant="outline" [routerLink]="['/app/accounts/ledger', p.ledgerAccountId]">Ledger</a>
+      <a hlmBtn variant="outline" [routerLink]="['/app/accounts/transactions/ledger', p.ledgerAccountId]">Ledger</a>
       @if (p.advanceAccountId) {
-        <a hlmBtn variant="outline" [routerLink]="['/app/accounts/ledger', p.advanceAccountId]">Advances</a>
+        <a hlmBtn variant="outline" [routerLink]="['/app/accounts/transactions/ledger', p.advanceAccountId]">Advances</a>
       }
     }
   }

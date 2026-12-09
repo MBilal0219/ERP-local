@@ -44,7 +44,7 @@ type Side = 'owes' | 'owe';
           <ul class="grid gap-3 sm:grid-cols-3">
             @for (p of parties(); track p.id) {
               <li>
-                <a [routerLink]="['/app/accounts/parties', p.id]"
+                <a [routerLink]="['/app/accounts/chart/parties', p.id]"
                   class="bg-surface-2 hover:border-primary/40 focus-visible:ring-ring/50 group flex h-full flex-col gap-3 rounded-lg border p-3 transition-colors outline-none focus-visible:ring-3">
                   <div class="flex items-start justify-between gap-2">
                     <hlm-avatar>

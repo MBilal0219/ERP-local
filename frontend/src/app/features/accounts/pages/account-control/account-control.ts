@@ -41,7 +41,7 @@ type Tab = 'levels' | 'chart' | 'migration';
 const PAGE_SIZE = 50;
 
 /**
- * /app/accounts/control?tab=levels|chart|migration — Account Control as in eas-accounts' Company Control Panel:
+ * /app/accounts/setup/control?tab=levels|chart|migration — Account Control as in eas-accounts' Company Control Panel:
  * which levels the chart uses and their rules, the sub account form options, the chart of accounts in order, and the
  * level migration / flex recode that make an existing chart fit.
  */

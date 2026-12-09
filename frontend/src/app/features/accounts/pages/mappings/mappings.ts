@@ -16,7 +16,7 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountMapping, ChartNode } from '../../data-access/accounts.models';
 
-/** /app/accounts/mappings — which account every automatic posting uses. Each choice saves at once. */
+/** /app/accounts/setup/mappings — which account every automatic posting uses. Each choice saves at once. */
 @Component({
   selector: 'app-mappings-page',
   imports: [HlmCardImports, HlmFieldImports, HlmSkeletonImports, EntitySelect, FormErrorAlert, LivePulse, PageHeader],

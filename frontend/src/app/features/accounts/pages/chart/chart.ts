@@ -91,13 +91,13 @@ export class ChartPage {
   protected actionsFor(node: ChartNode): RowAction[] {
     const go = (path: unknown[], queryParams?: Record<string, string>) => void this.router.navigate(path, { queryParams });
     const actions: RowAction[] = [];
-    if (this.canLedger()) actions.push({ label: 'Ledger', run: () => go(['/app/accounts/ledger', node.id]) });
+    if (this.canLedger()) actions.push({ label: 'Ledger', run: () => go(['/app/accounts/transactions/ledger', node.id]) });
     if (!this.canManage()) return actions;
     if (!node.isPostable) {
       if (node.level >= 2 && node.level < MAX_LEVEL - 1) actions.push({ label: 'Add group under it', run: () => go(['/app/accounts/chart/new'], { kind: 'group', parent: node.id }) });
-      if (node.level >= 3 && node.type !== 'EmployeeAdvance') actions.push({ label: 'Add account under it', run: () => go(['/app/accounts/sub-accounts/new'], { head: node.id }) });
+      if (node.level >= 3 && node.type !== 'EmployeeAdvance') actions.push({ label: 'Add account under it', run: () => go(['/app/accounts/chart/sub-accounts/new'], { head: node.id }) });
     }
-    if (node.partyId) actions.push({ label: 'Open party', run: () => go(['/app/accounts/parties', node.partyId]) });
+    if (node.partyId) actions.push({ label: 'Open party', run: () => go(['/app/accounts/chart/parties', node.partyId]) });
     else actions.push({ label: 'Edit', run: () => go(['/app/accounts/chart', node.id]) });
     if (!node.isSystem && !node.partyId) actions.push({ label: 'Delete', destructive: true, run: () => void this.remove(node) });
     return actions;

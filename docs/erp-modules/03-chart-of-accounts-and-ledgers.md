@@ -52,9 +52,9 @@ A head is a group with a **kind** (customers, vendors, banks, cash, inventory…
   where they keep their kind.
 - Account mappings: a "new … go under" key accepts only a head of that kind.
 - API: `GET /api/accounts/parties/heads?type=Customer`, `headId` on create/update party, `type` on create/update group.
-- Screens (eas-accounts' flow in this app's look): **Account heads** (`/app/accounts/heads`: every group that can
+- Screens (eas-accounts' flow in this app's look): **Account heads** (`/app/accounts/chart/heads`: every group that can
   hold accounts, kind, account count, balance; head form with Save/Cancel on top, Enter moves on, Enter on the last
-  field saves) and **Sub accounts** (`/app/accounts/sub-accounts?head=`: pick a head, see its accounts and balances,
+  field saves) and **Sub accounts** (`/app/accounts/chart/sub-accounts?head=`: pick a head, see its accounts and balances,
   open a statement; "New sub account" with opening balance Dr/Cr and Save and new). A party head (customers,
   vendors…) sends the user to the party form with that head chosen.
 - A plain account can be created with an opening balance (`openingBalance`, `openingDate`, `branchId` on
@@ -75,7 +75,7 @@ eas-accounts' Company Control Panel › Account Control, mapped onto our tree (o
 - **Rules when ON** (`AccountStructure`): no account under a category; none directly under a control unless allowed;
   groups only as deep as the enabled levels; no control inside a control. Applied to new groups/accounts, moves, party
   heads (the heads list hides what cannot hold accounts) and party head changes.
-- **Screens** (`/app/accounts/control`): Level configuration · Chart of accounts (order ↑↓ by swapping codes, search,
+- **Screens** (`/app/accounts/setup/control`): Level configuration · Chart of accounts (order ↑↓ by swapping codes, search,
   pager, print/PDF, CSV) · Migration & recode (preview, 30-minute token tied to the chart, confirm, apply, discard).
   Level migration moves accounts up to the deepest allowed group (or the control) and removes emptied groups; a name
   already there, a party of another kind, a mapped or standard group blocks the row. Flex recode renumbers every code.

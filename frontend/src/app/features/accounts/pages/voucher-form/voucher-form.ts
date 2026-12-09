@@ -26,7 +26,7 @@ import { today, VOUCHER_KINDS } from '../../util/accounts.util';
 import { buildLines, DraftLine, newLine, sumLines } from './voucher-lines';
 import { FormSection } from '../../../../shared/components/form-section/form-section';
 
-/** /app/accounts/vouchers/new/:kind — one form for receipts, payments, transfers, journals and opening balances. */
+/** /app/accounts/transactions/vouchers/new/:kind — one form for receipts, payments, transfers, journals and opening balances. */
 @Component({
   selector: 'app-voucher-form-page',
   imports: [FormSection, 
@@ -122,7 +122,7 @@ export class VoucherFormPage {
         lines: result.lines,
       }));
       toast.success(`${saved.voucherNo} posted`);
-      await this.router.navigate(['/app/accounts/vouchers', saved.id]);
+      await this.router.navigate(['/app/accounts/transactions/vouchers', saved.id]);
     } catch (error) {
       this.error.set(problemMessage(error));
     } finally {
@@ -131,7 +131,7 @@ export class VoucherFormPage {
   }
 
   protected cancel(): void {
-    void this.router.navigate(['/app/accounts/vouchers']);
+    void this.router.navigate(['/app/accounts/transactions/vouchers']);
   }
 
   private reset(): void {

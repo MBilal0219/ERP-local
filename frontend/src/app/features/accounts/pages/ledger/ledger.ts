@@ -19,7 +19,7 @@ import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountOption, Ledger } from '../../data-access/accounts.models';
 import { formatAmount, formatSide } from '../../util/accounts.util';
 
-/** /app/accounts/ledger/:accountId?from&to — one account, or everything under a group, with a running balance. */
+/** /app/accounts/transactions/ledger/:accountId?from&to — one account, or everything under a group, with a running balance. */
 @Component({
   selector: 'app-ledger-page',
   imports: [
@@ -58,7 +58,7 @@ import { formatAmount, formatSide } from '../../util/accounts.util';
               @for (r of l.rows; track $index) {
                 <tr hlmTr [class.text-muted-foreground]="r.isReversed">
                   <td hlmTd class="whitespace-nowrap">{{ r.date | appDate }}</td>
-                  <td hlmTd class="whitespace-nowrap"><a class="underline" [routerLink]="['/app/accounts/vouchers', r.entryId]">{{ r.voucherNo }}</a></td>
+                  <td hlmTd class="whitespace-nowrap"><a class="underline" [routerLink]="['/app/accounts/transactions/vouchers', r.entryId]">{{ r.voucherNo }}</a></td>
                   <td hlmTd class="min-w-52 whitespace-normal">
                     {{ l.isGroup ? r.accountName + ' — ' : '' }}{{ r.against }}
                     @if (r.narration || r.reference) {
@@ -131,11 +131,11 @@ export class LedgerPage {
   }
 
   protected pick(id: string | null): void {
-    if (id) void this.router.navigate(['/app/accounts/ledger', id], { queryParams: this.span() });
+    if (id) void this.router.navigate(['/app/accounts/transactions/ledger', id], { queryParams: this.span() });
   }
 
   protected setSpan(span: DateSpan): void {
     const id = this.accountId();
-    void this.router.navigate(id ? ['/app/accounts/ledger', id] : ['/app/accounts/ledger'], { queryParams: span });
+    void this.router.navigate(id ? ['/app/accounts/transactions/ledger', id] : ['/app/accounts/transactions/ledger'], { queryParams: span });
   }
 }

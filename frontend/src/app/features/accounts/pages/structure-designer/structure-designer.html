@@ -1,8 +1,8 @@
 <app-page-header title="Account Structure Designer"
   [description]="company() + ' · ' + (summary()?.levels?.length ?? 5) + '-level chart. Pick a node, then add its next level or edit it.'">
-  <a hlmBtn variant="outline" routerLink="/app/accounts/sub-accounts">Sub accounts</a>
-  <a hlmBtn variant="outline" routerLink="/app/accounts/control">Level settings</a>
-  <a hlmBtn variant="outline" routerLink="/app/accounts/control" [queryParams]="{ tab: 'chart' }">COA &amp; balances</a>
+  <a hlmBtn variant="outline" routerLink="/app/accounts/chart/sub-accounts">Sub accounts</a>
+  <a hlmBtn variant="outline" routerLink="/app/accounts/setup/control">Level settings</a>
+  <a hlmBtn variant="outline" routerLink="/app/accounts/setup/control" [queryParams]="{ tab: 'chart' }">COA &amp; balances</a>
 </app-page-header>
 
 <!-- Level metrics + data health -->
@@ -224,7 +224,7 @@
                   @if (s.parentId) {
                     <button hlmBtn variant="outline" type="button" (click)="edit()"><ng-icon name="lucidePencil" /> Edit title / details</button>
                   }
-                  <a hlmBtn variant="outline" routerLink="/app/accounts/control" [queryParams]="{ tab: 'migration' }">
+                  <a hlmBtn variant="outline" routerLink="/app/accounts/setup/control" [queryParams]="{ tab: 'migration' }">
                     Ordering &amp; flex migration <ng-icon name="lucideArrowUpRight" />
                   </a>
                 </div>

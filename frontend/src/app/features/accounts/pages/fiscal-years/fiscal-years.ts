@@ -20,7 +20,7 @@ import { ResourceState } from '../../../../shared/util/resource-state';
 import { AccountsApi } from '../../data-access/accounts.api';
 import { FiscalPeriod, FiscalYear } from '../../data-access/accounts.models';
 
-/** /app/accounts/fiscal-years — financial years, month locks, closing a year. */
+/** /app/accounts/setup/financial-years — financial years, month locks, closing a year. */
 @Component({
   selector: 'app-fiscal-years-page',
   imports: [HlmItemImports, HlmButtonImports, HlmCardImports, HlmSkeletonImports, AppDatePipe, FormErrorAlert, LivePulse, PageHeader, StatusBadge],

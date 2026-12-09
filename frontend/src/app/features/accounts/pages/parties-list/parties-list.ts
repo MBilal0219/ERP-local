@@ -20,7 +20,7 @@ import { AccountsApi } from '../../data-access/accounts.api';
 import { Party, PartyType } from '../../data-access/accounts.models';
 import { formatSide, PARTY_TYPES, partyLabel } from '../../util/accounts.util';
 
-/** /app/accounts/parties — customers, vendors, employees … with their live balance. */
+/** /app/accounts/chart/parties — customers, vendors, employees … with their live balance. */
 @Component({
   selector: 'app-parties-list-page',
   imports: [RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
@@ -28,7 +28,7 @@ import { formatSide, PARTY_TYPES, partyLabel } from '../../util/accounts.util';
   template: `
     <app-page-header title="Parties" description="Customers, vendors, employees and everyone else you owe or who owes you. Dr = they owe you.">
       <app-live-pulse [at]="updatedAt()" />
-      <a hlmBtn routerLink="/app/accounts/parties/new" [queryParams]="role() ? { type: role() } : {}" *hasPermission="Permissions.Parties.Manage">New party</a>
+      <a hlmBtn routerLink="/app/accounts/chart/parties/new" [queryParams]="role() ? { type: role() } : {}" *hasPermission="Permissions.Parties.Manage">New party</a>
     </app-page-header>
     <div class="flex flex-wrap items-center gap-2">
       <button hlmBtn size="sm" type="button" [variant]="role() ? 'outline' : 'default'" (click)="role.set(null)">All</button>
@@ -95,12 +95,12 @@ export class PartiesListPage {
   }
 
   protected open(party: Party): void {
-    void this.router.navigate(['/app/accounts/parties', party.id]);
+    void this.router.navigate(['/app/accounts/chart/parties', party.id]);
   }
 
   private actionsFor(party: Party): RowAction[] {
     const actions: RowAction[] = [{ label: this.canManage() ? 'Edit' : 'View', run: () => this.open(party) }];
-    if (this.canLedger()) actions.push({ label: 'Ledger', run: () => void this.router.navigate(['/app/accounts/ledger', party.ledgerAccountId]) });
+    if (this.canLedger()) actions.push({ label: 'Ledger', run: () => void this.router.navigate(['/app/accounts/transactions/ledger', party.ledgerAccountId]) });
     if (this.canManage()) actions.push({ label: 'Delete', destructive: true, run: () => void this.remove(party) });
     return actions;
   }

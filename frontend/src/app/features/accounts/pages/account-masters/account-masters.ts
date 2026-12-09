@@ -31,7 +31,7 @@ const KINDS: { kind: AccountMasterKind; label: string; noun: string }[] = [
 ];
 
 /**
- * /app/accounts/control/masters?kind=… — the lists the sub account form picks from (Account Control form options):
+ * /app/accounts/setup/types-currencies?kind=… — the lists the sub account form picks from (Account Control form options):
  * account types with their type-wise accounts report, countries, and currencies with the current PKR rate.
  */
 @Component({
@@ -43,7 +43,7 @@ const KINDS: { kind: AccountMasterKind; label: string; noun: string }[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Account types, countries & currencies" description="The lists the sub account form picks from, when Account Control switches them on.">
-      <a hlmBtn variant="outline" routerLink="/app/accounts/control">Account Control</a>
+      <a hlmBtn variant="outline" routerLink="/app/accounts/setup/control">Account Control</a>
     </app-page-header>
 
     <div hlmTabs [tab]="kind()" (tabActivated)="pick($any($event))">
