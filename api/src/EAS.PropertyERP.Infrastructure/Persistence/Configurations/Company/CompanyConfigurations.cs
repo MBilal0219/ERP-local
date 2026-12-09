@@ -55,3 +55,34 @@ internal sealed class UserBranchConfiguration : IEntityTypeConfiguration<UserBra
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class DocumentSeriesConfiguration : IEntityTypeConfiguration<DocumentSeries>
+{
+    public void Configure(EntityTypeBuilder<DocumentSeries> b)
+    {
+        b.ToTable("DocumentSeries", t => t.HasCheckConstraint("CK_DocumentSeries_Digits", "[Digits] BETWEEN 3 AND 8"));
+        b.Property(x => x.DocumentType).HasMaxLength(10).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        b.Property(x => x.Prefix).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Suffix).HasMaxLength(20);
+        b.Property(x => x.Reset).HasConversion<int>();
+        b.Property(x => x.Remarks).HasMaxLength(300);
+        // One active series per type and branch; NULL (every branch) gets its own index, as NULLs are not compared there.
+        b.HasIndex(x => new { x.TenantId, x.DocumentType, x.BranchId }, "UX_DocumentSeries_ActiveBranch").IsUnique()
+            .HasFilter("[IsActive] = 1 AND [BranchId] IS NOT NULL");
+        b.HasIndex(x => new { x.TenantId, x.DocumentType }, "UX_DocumentSeries_ActiveAll").IsUnique()
+            .HasFilter("[IsActive] = 1 AND [BranchId] IS NULL");
+        b.HasOne<Branch>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BranchId }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class DocumentSeriesCounterConfiguration : IEntityTypeConfiguration<DocumentSeriesCounter>
+{
+    public void Configure(EntityTypeBuilder<DocumentSeriesCounter> b)
+    {
+        b.ToTable("DocumentSeriesCounters");
+        b.HasKey(x => new { x.TenantId, x.SeriesId, x.PeriodKey });
+        b.Property(x => x.PeriodKey).HasMaxLength(10);
+        b.HasOne<DocumentSeries>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.SeriesId }).OnDelete(DeleteBehavior.Cascade);
+    }
+}

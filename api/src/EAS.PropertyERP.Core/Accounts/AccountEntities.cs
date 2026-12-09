@@ -172,7 +172,7 @@ public class JournalLine : ITenantOwned
     public string? Narration { get; set; }
 }
 
-/// <summary>Next voucher number per type and financial year (locked while a number is taken — no MAX + 1).</summary>
+/// <summary>Legacy: voucher counters from before the series engine. Read once, when a voucher type gets its default series; never written now.</summary>
 public class VoucherSequence : ITenantOwned
 {
     public Guid TenantId { get; set; }

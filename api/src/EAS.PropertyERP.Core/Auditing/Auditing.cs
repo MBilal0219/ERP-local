@@ -59,6 +59,9 @@ public static class AuditActions
     public const string ChequeReceived = "cheque.received";
     public const string ChequeIssued = "cheque.issued";
     public const string ChequeStatusChanged = "cheque.status.changed";
+    public const string SeriesCreated = "series.created";
+    public const string SeriesUpdated = "series.updated";
+    public const string SeriesDeleted = "series.deleted";
     public const string FiscalYearCreated = "fiscal.year.created";
     public const string FiscalYearClosed = "fiscal.year.closed";
     public const string FiscalYearReopened = "fiscal.year.reopened";

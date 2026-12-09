@@ -56,6 +56,12 @@ export const SETTINGS_ROUTES: Routes = [
     loadChildren: () => import('../company/branches/branches.routes').then((m) => m.BRANCHES_ROUTES),
   },
   {
+    path: 'numbering',
+    canActivate: [permissionGuard(Permissions.Settings.Manage)],
+    data: { breadcrumb: 'Document numbering' },
+    loadChildren: () => import('../company/series/series.routes').then((m) => m.SERIES_ROUTES),
+  },
+  {
     path: 'audit',
     canActivate: [permissionGuard(Permissions.Audit.View)],
     data: { breadcrumb: 'Audit log' },

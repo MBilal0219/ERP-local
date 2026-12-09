@@ -30,6 +30,7 @@ public static class LiveTopics
     public const string PartiesChanged = "parties.changed";
     public const string VouchersChanged = "vouchers.changed";
     public const string ChequesChanged = "cheques.changed";
+    public const string SeriesChanged = "series.changed";
     public const string FiscalChanged = "fiscal.changed";
     public const string AuditChanged = "audit.changed";
     /// <summary>A role's permissions or the tenant's roles changed: every member re-reads its own permissions.</summary>
