@@ -2,7 +2,7 @@
   <app-live-pulse [at]="updatedAt()" />
   <ng-container *hasPermission="Permissions.Accounts.Manage">
     <a hlmBtn variant="outline" routerLink="/app/accounts/chart/new" [queryParams]="{ kind: 'group' }">New group</a>
-    <a hlmBtn routerLink="/app/accounts/chart/new">New account</a>
+    <a hlmBtn routerLink="/app/accounts/sub-accounts/new">New account</a>
   </ng-container>
 </app-page-header>
 
