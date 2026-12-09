@@ -54,12 +54,17 @@ cheque_events  id, cheque_id, status, date, note, journal_entry_id
 |---|---|---|
 | 1 | Cash & bank page, bank details, branch default cash | Done 2026-12-09 |
 | 2 | Cheque records and register: receive (voucher CQR), issue (voucher CQI), register with due / overdue cards, cheque page with timeline | Done 2026-12-10 |
-| 3 | Cheque actions: deposit, clear, bounce (reason + charges asked), endorse, cancel; server transition check; clear several at once | Next |
-| 4 | Cash book, bank book, cheques due this week, bounced cheques by party | |
+| 3 | Cheque actions: deposit, clear, bounce (reason + charges asked), endorse, cancel; server transition check; clear several at once | Done 2026-12-10 |
+| 4 | Cash book, bank book, cheques due this week, bounced cheques by party | Next |
 | 5 | Day book print | |
 
 Cheque vouchers carry `SourceType = CHEQUE` and the cheque id, so they cannot be reversed from the voucher screen:
-a mistake is undone through the cheque (cancel, part 3).
+a mistake is undone through the cheque (cancel, part 3). Cancel reverses the cheque's own voucher.
+
+Part 3 notes: deposit and clear are refused before the cheque's date; a deposited cheque clears into the bank it was
+deposited to. Bounce reasons are a fixed list for now (insufficient funds, signature differs, payment stopped,
+account closed, words and figures differ, overwriting, stale or post-dated, other); a company-kept list can come
+later. A bounced cheque is final; presenting it again means recording a new cheque.
 
 ## Postings
 | Event | Dr | Cr |

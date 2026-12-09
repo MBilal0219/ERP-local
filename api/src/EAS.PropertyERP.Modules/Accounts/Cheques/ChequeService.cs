@@ -14,7 +14,7 @@ namespace EAS.PropertyERP.Modules.Accounts.Cheques;
 /// Module 04 — the cheque register. A cheque received posts Dr Cheques in hand / Cr party; a cheque issued posts
 /// Dr party / Cr Issued cheques (the bank moves only when it clears). Each step is its own voucher and timeline event.
 /// </summary>
-public sealed class ChequeService(
+public sealed partial class ChequeService(
     AppDbContext db, ITenantContext tenant, IBranchScope branches, IPostingService posting, AccountMappingService mappings,
     IAuditLogger audit, IClock clock)
 {
@@ -134,7 +134,7 @@ public sealed class ChequeService(
             party.Id, party.Code, party.Name, x.PartyId, x.BankAccountId, x.BankAccountId is { } k ? accounts.GetValueOrDefault(k)?.Name : null,
             x.EndorsedToAccountId, x.EndorsedToAccountId is { } t ? accounts.GetValueOrDefault(t)?.Name : null, x.BranchId, branch,
             x.Narration, x.Reference, x.JournalEntryId, vouchers.GetValueOrDefault(x.JournalEntryId, ""),
-            users.GetValueOrDefault(x.CreatedByUserId), x.CreatedAt, events);
+            users.GetValueOrDefault(x.CreatedByUserId), x.CreatedAt, events, ChequeFlow.Allowed(x.Direction, x.Status));
     }
 
     private async Task<ChequeSummary> SummaryAsync(IQueryable<Cheque> all, CancellationToken ct)
