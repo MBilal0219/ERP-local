@@ -86,4 +86,39 @@ public sealed class CashBankTests(ApiFactory factory)
         var branch = me.Body.GetProperty("branches").EnumerateArray().Single(b => b.GetProperty("id").GetGuid() == branchId);
         Assert.Equal(petty, branch.GetProperty("defaultCashAccountId").GetGuid());
     }
+
+    [Fact(DisplayName = "Cash book: opening, day by day receipts and payments with the other side, closing; one account or all")]
+    public async Task CashBook()
+    {
+        var t = await data.TwoTenantsAsync();
+        await data.EnableModuleAsync(t.A.Id, ErpModules.Accounts);
+        var owner = await LoginAsync(t.OwnerA.Email!);
+        var mainCash = await NodeAsync(owner, "Main cash", true);
+        var customer = (await owner.PostAsync("/api/accounts/parties", new { type = "Customer", profile = new { name = "Gujranwala Brass" } })).Body.GetProperty("ledgerAccountId").GetGuid();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5));
+        string D(int days) => today.AddDays(days).ToString("yyyy-MM-dd");
+
+        Assert.Equal(201, (await owner.PostAsync("/api/accounts/vouchers", new
+        {
+            voucherType = "CRV", date = D(-2), lines = new[] { new { accountId = mainCash, debit = 1000m, credit = 0m }, new { accountId = customer, debit = 0m, credit = 1000m } },
+        })).Status);
+        Assert.Equal(201, (await owner.PostAsync("/api/accounts/vouchers", new
+        {
+            voucherType = "CPV", date = D(0), lines = new[] { new { accountId = customer, debit = 300m, credit = 0m }, new { accountId = mainCash, debit = 0m, credit = 300m } },
+        })).Status);
+
+        var book = await owner.GetAsync($"/api/accounts/cash-bank/book?kind=Cash&from={D(-1)}&to={D(0)}");
+        Assert.Equal(200, book.Status);
+        Assert.Equal((1000m, 0m, 300m, 700m), (book.Body.GetProperty("opening").GetDecimal(), book.Body.GetProperty("receipts").GetDecimal(),
+            book.Body.GetProperty("payments").GetDecimal(), book.Body.GetProperty("closing").GetDecimal()));
+        var day = Assert.Single(book.Body.GetProperty("days").EnumerateArray());
+        Assert.Equal((1000m, 700m), (day.GetProperty("opening").GetDecimal(), day.GetProperty("closing").GetDecimal()));
+        var line = Assert.Single(day.GetProperty("lines").EnumerateArray());
+        Assert.Equal(("Gujranwala Brass", 300m, 700m), (line.GetProperty("against").GetString(), line.GetProperty("payment").GetDecimal(), line.GetProperty("balance").GetDecimal()));
+
+        var petty = await NodeAsync(owner, "Petty cash", true);
+        Assert.Empty((await owner.GetAsync($"/api/accounts/cash-bank/book?kind=Cash&accountId={petty}&from={D(-5)}&to={D(0)}")).Body.GetProperty("days").EnumerateArray());
+        Assert.Equal(404, (await owner.GetAsync($"/api/accounts/cash-bank/book?kind=Bank&accountId={mainCash}")).Status);
+        Assert.Equal(400, (await owner.GetAsync("/api/accounts/cash-bank/book?kind=Customer")).Status);
+    }
 }

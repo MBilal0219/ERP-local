@@ -117,6 +117,10 @@ public sealed class ChequesController(ChequeService cheques) : ControllerBase
     [HasPermission(Permissions.Vouchers.View)]
     public Task<ChequeRegister> List([FromQuery] ChequeListQuery query, CancellationToken ct) => cheques.ListAsync(query.ToFilter(), ct);
 
+    [HttpGet("bounced-by-party")]
+    [HasPermission(Permissions.Vouchers.View)]
+    public Task<IReadOnlyList<BouncedByParty>> BouncedByParty(CancellationToken ct) => cheques.BouncedByPartyAsync(ct);
+
     [HttpGet("{id:guid}")]
     [HasPermission(Permissions.Vouchers.View)]
     public Task<ChequeDetails> Get(Guid id, CancellationToken ct) => cheques.GetAsync(id, ct);

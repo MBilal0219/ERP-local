@@ -35,6 +35,7 @@ public static class AccountsModule
         services.AddScoped<LedgerService>();
         services.AddScoped<StatementService>();
         services.AddScoped<CashBankService>();
+        services.AddScoped<CashBookService>();
         services.AddScoped<ChequeService>();
         return services;
     }

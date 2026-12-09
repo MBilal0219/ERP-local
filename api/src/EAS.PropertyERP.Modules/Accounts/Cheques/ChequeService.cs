@@ -112,6 +112,24 @@ public sealed partial class ChequeService(
         return new ChequeRegister(new PagedResult<ChequeListItem>(rows, total, page.Number, page.Size), await SummaryAsync(all, ct));
     }
 
+    /// <summary>Bounced cheques grouped by party, most first (module 04 report).</summary>
+    public async Task<IReadOnlyList<BouncedByParty>> BouncedByPartyAsync(CancellationToken ct = default)
+    {
+        var visible = (await branches.GetAsync(ct)).VisibleIds;
+        var rows = await (
+                from x in db.Cheques.AsNoTracking().Where(x => x.Status == ChequeStatus.Bounced && visible.Contains(x.BranchId))
+                join a in db.AccountNodes on new { x.TenantId, x.AccountId } equals new { a.TenantId, AccountId = a.Id }
+                group new { x, a } by new { a.Id, a.Code, a.Name, x.Direction } into g
+                select new
+                {
+                    g.Key.Id, g.Key.Code, g.Key.Name, g.Key.Direction, Count = g.Count(), Amount = g.Sum(r => r.x.Amount),
+                    Last = g.SelectMany(r => r.x.Events).Where(e => e.Status == ChequeStatus.Bounced).Max(e => (DateOnly?)e.Date),
+                })
+            .ToListAsync(ct);
+        return rows.OrderByDescending(r => r.Amount).ThenBy(r => r.Name)
+            .Select(r => new BouncedByParty(r.Id, r.Code, r.Name, r.Direction, r.Count, r.Amount, r.Last ?? DateOnly.MinValue)).ToList();
+    }
+
     public async Task<ChequeDetails> GetAsync(Guid id, CancellationToken ct = default)
     {
         var x = await db.Cheques.AsNoTracking().Include(c => c.Events).FirstOrDefaultAsync(c => c.Id == id, ct) ?? throw NotFound();
