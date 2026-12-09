@@ -78,9 +78,6 @@ internal sealed class ChartCodes
         return parent.Code + number.ToString(new string('0', Width));
     }
 
-    /// <summary>The node's own part of a flex code: "007" of 1001001001007, the nature digit of a root.</summary>
-    public static string OwnPart(string code) => code.Length <= Width ? code : code[^Width..];
-
     private void Remember(Guid parent, string code)
     {
         if (code.Length <= Width || !int.TryParse(code[^Width..], out var number)) return;
