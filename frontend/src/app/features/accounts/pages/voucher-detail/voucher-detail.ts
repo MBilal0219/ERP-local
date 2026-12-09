@@ -25,14 +25,18 @@ import { ResourceState } from '../../../../shared/util/resource-state';
 import { AccountsApi } from '../../data-access/accounts.api';
 import { Voucher } from '../../data-access/accounts.models';
 import { formatAmount, today, voucherLabel } from '../../util/accounts.util';
+import { openPrintWindow, writeVoucherPrint } from '../../util/voucher-print';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucidePrinter } from '@ng-icons/lucide';
 
 /** /app/accounts/transactions/vouchers/:id — a posted voucher and, with the right, its reversal. */
 @Component({
   selector: 'app-voucher-detail-page',
   imports: [
-    RouterLink, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
+    NgIcon, RouterLink, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
     AppDatePipe, EmptyState, FormErrorAlert, LivePulse, MoneyPipe, PageHeader, StatusBadge,
   ],
+  providers: [provideIcons({ lucidePrinter })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (voucher.error(); as message) {
@@ -43,6 +47,7 @@ import { formatAmount, today, voucherLabel } from '../../util/accounts.util';
       <app-page-header [title]="v.voucherNo" [description]="label(v.voucherType)">
         <app-live-pulse [at]="updatedAt()" />
         <a hlmBtn variant="outline" routerLink="/app/accounts/transactions/vouchers">Back</a>
+        <button hlmBtn variant="outline" type="button" [disabled]="printing()" (click)="print(v)"><ng-icon name="lucidePrinter" /> Print</button>
         @if (v.canReverse && canReverse() && !reversing()) {
           <button hlmBtn variant="destructive" type="button" (click)="reversing.set(true)">Reverse</button>
         }
@@ -166,6 +171,23 @@ export class VoucherDetailPage {
       this.reversing.set(false);
       void this.voucher.load(this.api.voucher(id));
     });
+  }
+
+  protected readonly printing = signal(false);
+
+  /** A4 voucher print (eas-accounts' day book voucher print). */
+  protected async print(v: Voucher): Promise<void> {
+    const win = openPrintWindow();
+    if (!win) return void toast.error('The browser blocked the print window. Allow pop-ups for this site.');
+    this.printing.set(true);
+    try {
+      writeVoucherPrint(win, await firstValueFrom(this.api.voucherPrint(v.id)));
+    } catch (error) {
+      win.close();
+      toast.error(problemMessage(error));
+    } finally {
+      this.printing.set(false);
+    }
   }
 
   protected async reverse(v: Voucher): Promise<void> {

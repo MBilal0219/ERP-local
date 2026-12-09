@@ -20,3 +20,9 @@ public sealed record VoucherDetails(
 
 public sealed record SaveVoucherCommand(
     string VoucherType, Guid? BranchId, DateOnly Date, string? Narration, string? Reference, IReadOnlyList<PostLine> Lines);
+
+/// <param name="Balances">Each line account's balance till today (debit positive), only when Account Control's
+/// "Day Book print: party balance" is on (as in eas-accounts); otherwise empty.</param>
+public sealed record VoucherPrint(
+    string CompanyName, string BranchName, string? BranchAddress, string? BranchPhone, VoucherDetails Voucher, bool ShowBalance,
+    IReadOnlyDictionary<Guid, decimal> Balances);

@@ -85,6 +85,10 @@ public sealed class VouchersController(VoucherService vouchers) : ControllerBase
     [HasPermission(Permissions.Vouchers.View)]
     public Task<VoucherDetails> Get(Guid id, CancellationToken ct) => vouchers.GetAsync(id, ct);
 
+    [HttpGet("{id:guid}/print")]
+    [HasPermission(Permissions.Vouchers.View)]
+    public Task<VoucherPrint> Print(Guid id, CancellationToken ct) => vouchers.PrintAsync(id, ct);
+
     [HttpPost]
     [HasPermission(Permissions.Vouchers.Create)]
     public async Task<IActionResult> Post(PostVoucherRequest body, CancellationToken ct) =>

@@ -121,4 +121,40 @@ public sealed class CashBankTests(ApiFactory factory)
         Assert.Equal(404, (await owner.GetAsync($"/api/accounts/cash-bank/book?kind=Bank&accountId={mainCash}")).Status);
         Assert.Equal(400, (await owner.GetAsync("/api/accounts/cash-bank/book?kind=Customer")).Status);
     }
+
+    [Fact(DisplayName = "Voucher print: company, branch and lines; balances only when Account Control's day book print balance is on")]
+    public async Task VoucherPrint()
+    {
+        var t = await data.TwoTenantsAsync();
+        await data.EnableModuleAsync(t.A.Id, ErpModules.Accounts);
+        var owner = await LoginAsync(t.OwnerA.Email!);
+        var mainCash = await NodeAsync(owner, "Main cash", true);
+        var customer = (await owner.PostAsync("/api/accounts/parties", new { type = "Customer", profile = new { name = "Wazirabad Brass" } })).Body.GetProperty("ledgerAccountId").GetGuid();
+        var voucher = await owner.PostAsync("/api/accounts/vouchers", new
+        {
+            voucherType = "CRV", date = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5)).ToString("yyyy-MM-dd"),
+            lines = new[] { new { accountId = mainCash, debit = 2500m, credit = 0m }, new { accountId = customer, debit = 0m, credit = 2500m } },
+        });
+        var id = voucher.Str("id");
+
+        var print = await owner.GetAsync($"/api/accounts/vouchers/{id}/print");
+        Assert.Equal(200, print.Status);
+        Assert.Equal((t.A.Name, "Head office", false), (print.Str("companyName"), print.Str("branchName"), print.Body.GetProperty("showBalance").GetBoolean()));
+        Assert.Equal(2, print.Body.GetProperty("voucher").GetProperty("lines").GetArrayLength());
+        Assert.Empty(print.Body.GetProperty("balances").EnumerateObject());
+
+        Assert.Equal(200, (await owner.PutAsync("/api/accounts/control", new
+        {
+            isActive = false, useMainGroup = true, useGroup = true, maxGroupDepth = 3, requireAllEnabledLevels = false, allowDirectAccountUnderControl = true,
+            useAccountClass = false, showExtraDetails = false, useCountry = false, useCurrency = false, salePersonLabel = (string?)null,
+            multiSalePerson = false, salePersonControlIds = Array.Empty<Guid>(), dayBookPrintBalance = true,
+        })).Status);
+        print = await owner.GetAsync($"/api/accounts/vouchers/{id}/print");
+        Assert.True(print.Body.GetProperty("showBalance").GetBoolean());
+        Assert.Equal(-2500m, print.Body.GetProperty("balances").GetProperty(customer.ToString()).GetDecimal());
+
+        await data.EnableModuleAsync(t.B.Id, ErpModules.Accounts);
+        var ownerB = await LoginAsync(t.OwnerB.Email!);
+        Assert.Equal(404, (await ownerB.GetAsync($"/api/accounts/vouchers/{id}/print")).Status);
+    }
 }
