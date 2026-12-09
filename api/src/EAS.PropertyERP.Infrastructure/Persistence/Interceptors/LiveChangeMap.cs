@@ -90,6 +90,11 @@ public static partial class LiveChangeMap
                 break;
             case ChequeEvent:
                 break;   // always written together with its Cheque
+            case DocumentSeries ds:
+                set.Tenant(ds.TenantId, LiveTopics.SeriesChanged, ds.Id);
+                break;
+            case DocumentSeriesCounter:
+                break;   // changes with every document; that document's own topic is enough
             case JournalLine or VoucherSequence:
                 break;   // always written together with their JournalEntry
             case AuditLog a:

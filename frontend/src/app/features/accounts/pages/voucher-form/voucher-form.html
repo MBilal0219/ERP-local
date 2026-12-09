@@ -13,6 +13,16 @@
     <app-form-error-alert [message]="error()" title="Could not post the voucher" />
 
     <app-form-section title="Voucher" [cols]="3">
+        @if (nextNo(); as n) {
+          <div sectionAction class="flex items-center gap-2 text-sm">
+            @if (n.text) {
+              <span class="text-muted-foreground">Voucher no.</span>
+              <span class="bidi-ltr font-mono font-medium tabular-nums" data-testid="next-voucher-no">{{ n.text }}</span>
+            } @else {
+              <span class="text-destructive">{{ n.error }}</span>
+            }
+          </div>
+        }
         <div hlmField>
           <label hlmFieldLabel for="voucher-date">Date</label>
           <input hlmInput id="voucher-date" type="date" formControlName="date" />

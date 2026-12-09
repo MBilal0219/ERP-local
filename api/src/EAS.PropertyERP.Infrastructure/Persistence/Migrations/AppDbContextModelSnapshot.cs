@@ -1157,6 +1157,98 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.ToTable("Branches", (string)null);
                 });
 
+            modelBuilder.Entity("EAS.PropertyERP.Core.Company.DocumentSeries", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Digits")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("Reset")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Suffix")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "BranchId");
+
+                    b.HasIndex(new[] { "TenantId", "DocumentType" }, "UX_DocumentSeries_ActiveAll")
+                        .IsUnique()
+                        .HasFilter("[IsActive] = 1 AND [BranchId] IS NULL");
+
+                    b.HasIndex(new[] { "TenantId", "DocumentType", "BranchId" }, "UX_DocumentSeries_ActiveBranch")
+                        .IsUnique()
+                        .HasFilter("[IsActive] = 1 AND [BranchId] IS NOT NULL");
+
+                    b.ToTable("DocumentSeries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DocumentSeries_Digits", "[Digits] BETWEEN 3 AND 8");
+                        });
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Company.DocumentSeriesCounter", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SeriesId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PeriodKey")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int>("LastNumber")
+                        .HasColumnType("int");
+
+                    b.HasKey("TenantId", "SeriesId", "PeriodKey");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("DocumentSeriesCounters", (string)null);
+                });
+
             modelBuilder.Entity("EAS.PropertyERP.Core.Company.UserBranch", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -2086,6 +2178,25 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "DefaultCashAccountId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Company.DocumentSeries", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Company.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BranchId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Company.DocumentSeriesCounter", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Company.DocumentSeries", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SeriesId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Company.UserBranch", b =>

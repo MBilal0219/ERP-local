@@ -39,6 +39,7 @@ public static class AccountsErrors
     public const string VoucherAlreadyReversed = "voucher_already_reversed";
     public const string VoucherIsReversal = "voucher_is_reversal";
     public const string VoucherFromDocument = "voucher_from_document";
+    public const string VoucherNumberTaken = "voucher_number_taken";
     public const string ChequeNotFound = "cheque_not_found";
     public const string ChequeInvalid = "cheque_invalid";
     public const string ChequeDuplicate = "cheque_duplicate";

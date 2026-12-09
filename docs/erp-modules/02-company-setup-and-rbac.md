@@ -76,3 +76,20 @@ for whichever client needs it, and each client's owner gives rights to their own
 - Creation: server `EAS.PropertyERP.Api.exe seed-universal-tenant` with `UniversalTenant__Email` / `UniversalTenant__Password`;
   development: the same keys in user-secrets (seeded at start). Tenant code `eas-universal`, organization "EAS (internal)". The
   owner signs in without a forced password change and gets no email. Running it again changes nothing.
+
+## 6. Document numbering — series engine (built 2026-12-10, `feature/series-setup`)
+
+One numbering engine for every document of every module (eas-accounts' `INV_SeriesSetup`, but shared instead of one table per module, and with its reset / branch columns actually honoured).
+
+| Part | What |
+|---|---|
+| Tables | `DocumentSeries` (type, branch or all branches, name, prefix, suffix, digits 3–8, reset, active, remarks) and `DocumentSeriesCounters` (series + period key → last number). RLS script `008_series_tables.sql` |
+| Number | `Prefix + zero-padded counter + Suffix`. Prefix/suffix tokens: `{FY}` (2627), `{YYYY}`, `{YY}`, `{MM}` from the document date |
+| Reset | Never / every financial year (pattern needs `{FY}`) / every month (needs `{MM}` and a year), so a reset can never repeat a number |
+| Which series | The branch's own active series, else the one for all branches. One active series per type and branch. None active → the document is refused (`series_missing`), never a typed-in number |
+| Taking a number | `SeriesService.NextAsync` inside the document's transaction, under an app lock on the series: no gaps, no duplicates. `GET /api/series/next?type=&branchId=&date=` only previews (the voucher form shows it) |
+| Guards | Prefix + suffix unique across series (numbers cannot clash); a used series cannot be deleted or change its reset (turn it off, add a new one) |
+| Defaults | A type with no series gets `TYPE-{FY}-00000`, every financial year — the old voucher format. Voucher types carry on from the old `VoucherSequences` counters (now read-only) |
+| Types | `DocumentTypes` in Core: the nine voucher types now; each module adds its own (sales invoice, GRN, …) |
+| Screen | Settings → Document numbering (`Settings.Manage`): list with next number, form with token buttons and a live sample |
+| Tests | `SeriesTests` (defaults + preview + tenant isolation; branch series, monthly reset, guards, fallback, refusal) |
