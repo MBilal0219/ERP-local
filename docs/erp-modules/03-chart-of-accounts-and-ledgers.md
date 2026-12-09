@@ -92,7 +92,7 @@ eas-accounts' Company Control Panel › Account Control, mapped onto our tree (o
 
 ```
 account_nodes
-  id, tenant_id, parent_id (null for level 1), level (1..5), code, name, name_ur,
+  id, tenant_id, parent_id (null for level 1), level (1..5), code (flex code: digits only, parent code + own 3 digits, e.g. 1001001001002), name, name_ur,
   nature (ASSET | LIABILITY | EQUITY | INCOME | EXPENSE)  -- inherited from level 1
   type (see account types above), is_postable (true only for leaf accounts), is_system, is_active, is_frozen,
   party_id (null unless this account belongs to a party), created_at, created_by

@@ -174,7 +174,7 @@ public sealed class AccountControlTests(ApiFactory factory)
         Assert.Contains(preview.Body.GetProperty("rows").EnumerateArray(), r => r.GetProperty("id").GetGuid() == b);
         Assert.Equal(200, (await owner.PostAsync("/api/accounts/control/migration/apply", new { target, token = preview.Str("token") })).Status);
         Assert.Equal(codeA, (await NodeAsync(owner, c)).GetProperty("code").GetString());
-        Assert.Equal(codeC[..^4] + "0002", (await NodeAsync(owner, b)).GetProperty("code").GetString());
+        Assert.Equal(codeC[..^3] + "002", (await NodeAsync(owner, b)).GetProperty("code").GetString());
     }
 
     [Fact(DisplayName = "Form options: account type, currency and a sale person from the chosen control; one only unless multiple is on; masters stay per tenant")]

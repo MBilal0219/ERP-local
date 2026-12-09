@@ -6,6 +6,7 @@ public static class AccountsErrors
     public const string AccountNameTaken = "account_name_taken";
     public const string AccountParentInvalid = "account_parent_invalid";
     public const string AccountTooDeep = "account_too_deep";
+    public const string AccountCodesFull = "account_codes_full";
     public const string AccountSystem = "account_system_locked";
     public const string AccountInUse = "account_in_use";
     public const string AccountParty = "account_belongs_to_party";

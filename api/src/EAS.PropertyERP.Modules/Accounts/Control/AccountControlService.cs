@@ -235,7 +235,7 @@ public sealed class AccountControlService(
         return new Plan(rows, removedRows, newParents);
     }
 
-    /// <summary>Renumbers every code in tree order (groups 01, 02…; accounts 0001, 0002…), closing the gaps left by moves and deletes.</summary>
+    /// <summary>Renumbers every flex code in tree order (001, 002… under each parent), closing the gaps left by moves and deletes.</summary>
     private static Plan RecodePlan(IReadOnlyList<AccountNode> all)
     {
         var children = all.ToLookup(n => n.ParentId);
@@ -244,10 +244,10 @@ public sealed class AccountControlService(
         void Visit(AccountNode parent, string code)
         {
             var kids = children[parent.Id].OrderBy(n => n.Code, StringComparer.Ordinal).ToList();
-            var (groups, accounts) = (0, 0);
+            var number = 0;
             foreach (var n in kids)
             {
-                var next = n.IsPostable ? $"{code}-{++accounts:0000}" : $"{code}-{++groups:00}";
+                var next = $"{code}{++number:000}";
                 if (next != n.Code)
                     rows.Add(new MigrationRow(n.Id, n.Name, n.IsPostable, n.Code, next, byId[parent.Id].Name, byId[parent.Id].Name, null));
                 Visit(n, next);
