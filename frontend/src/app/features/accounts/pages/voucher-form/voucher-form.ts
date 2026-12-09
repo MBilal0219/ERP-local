@@ -21,6 +21,7 @@ import { FormErrorAlert } from '../../../../shared/components/form-error-alert/f
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
 import { AccountSelect } from '../../components/account-select/account-select';
+import { SeriesApi } from '../../../company/series/data-access/series.api';
 import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountOption } from '../../data-access/accounts.models';
 import { today, VOUCHER_KINDS } from '../../util/accounts.util';
@@ -42,6 +43,7 @@ export class VoucherFormPage {
   private readonly api = inject(AccountsApi);
   private readonly router = inject(Router);
   private readonly branchStore = inject(BranchStore);
+  private readonly seriesApi = inject(SeriesApi);
 
   readonly kindSlug = input.required<string>({ alias: 'kind' });
 
@@ -54,6 +56,8 @@ export class VoucherFormPage {
   protected readonly submitted = signal(false);
   protected readonly pending = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** The number this voucher will most likely get (the series engine takes the real one on posting). */
+  protected readonly nextNo = signal<{ text?: string; error?: string } | null>(null);
   protected readonly abs = Math.abs;
 
   protected readonly minLines = computed(() => (this.kind()?.form === 'journal' && this.kind()?.type !== 'OPN' ? 2 : 1));
@@ -91,6 +95,9 @@ export class VoucherFormPage {
       if (this.autoMoney) this.money.set(null);
       this.pickDefaultMoney();
     });
+    this.form.controls.date.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => void this.loadNextNo());
+    this.form.controls.branchId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => void this.loadNextNo());
+    liveRefresh([LiveTopics.vouchers, LiveTopics.series], () => this.loadNextNo());
     liveRefresh([LiveTopics.accounts, LiveTopics.parties], () => this.loadOptions());
     void this.loadOptions();
   }
@@ -140,7 +147,20 @@ export class VoucherFormPage {
     void this.router.navigate(['/app/accounts/transactions/vouchers']);
   }
 
+  private async loadNextNo(): Promise<void> {
+    const type = untracked(this.kind)?.type;
+    const { date, branchId } = this.form.getRawValue();
+    if (!type || !date) return this.nextNo.set(null);
+    try {
+      const preview = await firstValueFrom(this.seriesApi.next(type, branchId || null, date));
+      this.nextNo.set({ text: preview.text });
+    } catch (error) {
+      this.nextNo.set({ error: problemMessage(error) });
+    }
+  }
+
   private reset(): void {
+    void this.loadNextNo();
     this.lines.set(Array.from({ length: this.minLines() }, newLine));
     this.money.set(null);
     this.submitted.set(false);

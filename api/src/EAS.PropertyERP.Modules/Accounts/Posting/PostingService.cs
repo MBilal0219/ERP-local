@@ -5,13 +5,14 @@ using EAS.PropertyERP.Core.Company;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
 using EAS.PropertyERP.Modules.Accounts.Fiscal;
+using EAS.PropertyERP.Modules.Company.Series;
 using Microsoft.EntityFrameworkCore;
 
 namespace EAS.PropertyERP.Modules.Accounts.Posting;
 
 /// <summary>See <see cref="IPostingService"/>.</summary>
 public sealed class PostingService(
-    AppDbContext db, ITenantContext tenant, IBranchScope branches, FiscalService fiscal, IAuditLogger audit, IClock clock) : IPostingService
+    AppDbContext db, ITenantContext tenant, IBranchScope branches, FiscalService fiscal, SeriesService series, IAuditLogger audit, IClock clock) : IPostingService
 {
     private Guid TenantId => tenant.TenantId ?? throw new TenantContextMissingException();
     private Guid ActorId => tenant.UserId ?? Guid.Empty;
@@ -22,7 +23,7 @@ public sealed class PostingService(
         var lines = Normalize(command.Lines);
         var accounts = await LoadAccountsAsync(lines.Select(l => l.AccountId), requireActive: true, ct);
         var entry = await AddEntryAsync(command.VoucherType, branchId, command.Date, command.Narration, command.Reference, command.SourceType, command.SourceId, lines, accounts, ct);
-        await db.SaveChangesAsync(ct);
+        await SaveEntryAsync(entry, ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.VoucherPosted, TenantId, ActorId, "JournalEntry", entry.Id,
             new { entry.VoucherNo, entry.EntryDate, entry.Amount, entry.SourceType }), ct);
         return entry.Id;
@@ -45,7 +46,7 @@ public sealed class PostingService(
             original.Reference, original.SourceType, original.SourceId, lines, accounts, ct);
         reversal.ReversalOfId = original.Id;
         reversal.ReversalReason = reason.Trim();
-        await db.SaveChangesAsync(ct);
+        await SaveEntryAsync(reversal, ct);
         original.Status = JournalStatus.Reversed;
         original.ReversedById = reversal.Id;
         original.ReversalReason = reason.Trim();
@@ -60,11 +61,11 @@ public sealed class PostingService(
         IReadOnlyList<PostLine> lines, IReadOnlyDictionary<Guid, AccountNode> accounts, CancellationToken ct)
     {
         var year = await fiscal.EnsureOpenAsync(date, ct);
-        var number = await NextNumberAsync(type, year.Id, ct);
+        var number = await series.NextAsync(type, branchId, date, ct);
         var entry = new JournalEntry
         {
-            Id = Uuid.New(), BranchId = branchId, FiscalYearId = year.Id, VoucherType = type, Number = number,
-            VoucherNo = $"{type}-{year.StartDate.Year % 100:00}{year.EndDate.Year % 100:00}-{number:00000}", EntryDate = date,
+            Id = Uuid.New(), BranchId = branchId, FiscalYearId = year.Id, VoucherType = type, Number = number.Number,
+            VoucherNo = number.Text, EntryDate = date,
             Narration = Clean(narration), Reference = Clean(reference), SourceType = sourceType, SourceId = sourceId,
             Amount = lines.Sum(l => l.Debit), CreatedAt = clock.UtcNow, CreatedByUserId = ActorId,
         };
@@ -103,14 +104,18 @@ public sealed class PostingService(
         return found;
     }
 
-    /// <summary>The sequence row stays locked until commit, so numbers have no gaps and no duplicates.</summary>
-    private async Task<int> NextNumberAsync(string type, Guid yearId, CancellationToken ct)
+    /// <summary>A series edited onto a pattern that was used before can hand out a number that already exists.</summary>
+    private async Task SaveEntryAsync(JournalEntry entry, CancellationToken ct)
     {
-        await AccountsLock.AcquireAsync(db, TenantId, $"seq:{type}:{yearId:N}", ct);
-        var row = await db.VoucherSequences.FirstOrDefaultAsync(s => s.VoucherType == type && s.FiscalYearId == yearId, ct);
-        if (row is null) db.VoucherSequences.Add(row = new VoucherSequence { VoucherType = type, FiscalYearId = yearId });
-        else await db.Entry(row).ReloadAsync(ct);
-        return ++row.LastNumber;
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 } sql && sql.Message.Contains("VoucherNo"))
+        {
+            throw new ProblemException(409, AccountsErrors.VoucherNumberTaken,
+                $"Voucher number {entry.VoucherNo} is already used. Check the {entry.VoucherType} series in Settings → Document numbering.");
+        }
     }
 
     private static decimal Money(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);

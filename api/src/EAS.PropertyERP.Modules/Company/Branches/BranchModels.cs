@@ -22,4 +22,10 @@ public static class CompanyErrors
     public const string ModuleNotAvailable = "module_not_available";
     public const string ModuleRequired = "module_required_by_others";
     public const string ModuleDisabled = "module_disabled";
+    public const string SeriesNotFound = "series_not_found";
+    public const string SeriesInvalid = "series_invalid";
+    public const string SeriesActiveExists = "series_active_exists";
+    public const string SeriesPrefixTaken = "series_prefix_taken";
+    public const string SeriesInUse = "series_in_use";
+    public const string SeriesMissing = "series_missing";
 }
