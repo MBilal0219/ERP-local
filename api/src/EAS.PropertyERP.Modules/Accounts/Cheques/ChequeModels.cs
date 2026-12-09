@@ -54,3 +54,7 @@ public sealed record ChequeActionCommand(
 
 /// <summary>Clear several cheques on one bank statement date; each still gets its own voucher.</summary>
 public sealed record ClearChequesCommand(IReadOnlyList<Guid> Ids, DateOnly Date, Guid? BankAccountId);
+
+/// <summary>Bounced cheques of one party (received ones: who gave us bad cheques; issued ones: ours that bounced).</summary>
+public sealed record BouncedByParty(
+    Guid AccountId, string AccountCode, string AccountName, ChequeDirection Direction, int Count, decimal Amount, DateOnly LastBounced);

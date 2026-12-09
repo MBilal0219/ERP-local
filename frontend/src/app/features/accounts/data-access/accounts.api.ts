@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  AccountControl, AccountDetails, Cheque, ChequeAction, ChequeActionBody, ChequeFilter, ChequeRegister, SaveCheque, AccountMaster, CashBankOverview, AccountMasterKind, AuditCheck, ChangeHistoryItem, DashboardBalanceType, MigrationPreview,
+  AccountControl, AccountDetails, BouncedByParty, CashBook, Cheque, ChequeAction, ChequeActionBody, ChequeFilter, ChequeRegister, SaveCheque, AccountMaster, CashBankOverview, AccountMasterKind, AuditCheck, ChangeHistoryItem, DashboardBalanceType, MigrationPreview,
   MigrationTarget, SaveAccountControl, SaveAccountMaster, StructureSummary,
   AccountHeadOption, AccountMapping, AccountOption, AccountsDashboard, AccountsSummary, AccountType, BalanceSheet, ChartNode, FiscalYear, Ledger, Party, PartyProfile, PartyType,
   PostVoucher, ProfitAndLoss, TrialBalance, Voucher, VoucherFilter, VoucherRow,
@@ -118,6 +118,16 @@ export class AccountsApi {
 
   setDefaultCash(branchId: string, accountId: string | null): Observable<CashBankOverview> {
     return this.http.put<CashBankOverview>(`${BASE}/cash-bank/branches/${branchId}/default-cash`, { accountId });
+  }
+
+  cashBook(kind: 'Cash' | 'Bank', accountId: string | null, from: string, to: string): Observable<CashBook> {
+    const params: Record<string, string> = { kind, from, to };
+    if (accountId) params['accountId'] = accountId;
+    return this.http.get<CashBook>(`${BASE}/cash-bank/book`, { params });
+  }
+
+  bouncedByParty(): Observable<BouncedByParty[]> {
+    return this.http.get<BouncedByParty[]>(`${BASE}/cheques/bounced-by-party`);
   }
 
   cheques(filter: ChequeFilter): Observable<ChequeRegister> {

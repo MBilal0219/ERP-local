@@ -56,6 +56,7 @@ export const TENANT_MENU: MenuGroup[] = [
         children: [
           { label: 'Cash & bank accounts', icon: 'lucideLandmark', route: '/app/accounts/cash-bank', permission: Permissions.Accounts.View },
           { label: 'Cheques', icon: 'lucideWallet', route: '/app/accounts/cash-bank/cheques', permission: Permissions.Vouchers.View },
+          { label: 'Cash & bank book', icon: 'lucideBookOpen', route: '/app/accounts/cash-bank/book', permission: Permissions.AccountReports.View },
         ],
       },
       {

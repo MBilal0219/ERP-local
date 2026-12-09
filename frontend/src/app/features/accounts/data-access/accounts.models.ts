@@ -620,3 +620,53 @@ export interface SaveCheque {
   narration: string | null;
   reference: string | null;
 }
+
+// cash & bank book (module 04)
+export interface BookLine {
+  entryId: string;
+  voucherNo: string;
+  voucherType: string;
+  accountId: string;
+  accountName: string;
+  against: string;
+  narration: string | null;
+  reference: string | null;
+  receipt: number;
+  payment: number;
+  balance: number;
+  isReversed: boolean;
+}
+
+export interface BookDay {
+  date: string;
+  opening: number;
+  receipts: number;
+  payments: number;
+  closing: number;
+  lines: BookLine[];
+}
+
+/** GET /cash-bank/book — cash or bank book, day by day. */
+export interface CashBook {
+  kind: 'Cash' | 'Bank';
+  accountId: string | null;
+  from: string;
+  to: string;
+  accounts: { id: string; code: string; name: string }[];
+  opening: number;
+  receipts: number;
+  payments: number;
+  closing: number;
+  days: BookDay[];
+  isTruncated: boolean;
+}
+
+export interface BouncedByParty {
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  direction: ChequeDirection;
+  count: number;
+  amount: number;
+  lastBounced: string;
+}

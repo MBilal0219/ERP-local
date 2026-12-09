@@ -1,5 +1,8 @@
 using EAS.PropertyERP.Api.Security;
+using EAS.PropertyERP.Core.Accounts;
+using EAS.PropertyERP.Core.Common;
 using EAS.PropertyERP.Core.Modules;
+using EAS.PropertyERP.Modules.Accounts;
 using EAS.PropertyERP.Core.Security;
 using EAS.PropertyERP.Modules.Accounts.CashBank;
 using Microsoft.AspNetCore.Mvc;
@@ -13,8 +16,17 @@ public sealed record SetDefaultCashRequest(Guid? AccountId);
 [ApiController]
 [Route("api/accounts/cash-bank")]
 [RequireModule(ErpModules.Accounts)]
-public sealed class CashBankController(CashBankService cashBank) : ControllerBase
+public sealed class CashBankController(CashBankService cashBank, CashBookService book, IClock clock) : ControllerBase
 {
+    /// <summary>Cash book (kind=Cash) or bank book (kind=Bank) of every account of that kind, or one; this month by default.</summary>
+    [HttpGet("book")]
+    [HasPermission(Permissions.AccountReports.View)]
+    public Task<CashBook> Book([FromQuery] AccountType kind, [FromQuery] Guid? accountId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct)
+    {
+        var today = BusinessDate.Of(clock.UtcNow);
+        return book.GetAsync(kind, accountId, from ?? new DateOnly(today.Year, today.Month, 1), to ?? today, ct);
+    }
+
     [HttpGet]
     [HasPermission(Permissions.Accounts.View)]
     public Task<CashBankOverview> Overview(CancellationToken ct) => cashBank.OverviewAsync(ct);
