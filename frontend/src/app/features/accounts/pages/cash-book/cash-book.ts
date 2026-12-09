@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowDownLeft, lucideArrowUpRight, lucideHistory, lucideWallet } from '@ng-icons/lucide';
+import { lucideArrowDownLeft, lucideArrowUpRight, lucideHistory, lucidePrinter, lucideWallet } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
@@ -17,6 +17,8 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
 import { AppDatePipe } from '../../../../shared/pipes/app-date.pipe';
 import { ResourceState } from '../../../../shared/util/resource-state';
+import { printTable } from '../../../../shared/util/export';
+import { formatAppDate } from '../../../../shared/pipes/app-date.pipe';
 import { DateRange, DateSpan, thisMonth } from '../../components/date-range/date-range';
 import { AccountsApi } from '../../data-access/accounts.api';
 import { CashBook } from '../../data-access/accounts.models';
@@ -35,11 +37,12 @@ type Kind = 'Cash' | 'Bank';
     RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmNativeSelectImports, HlmSkeletonImports, HlmTableImports, HlmTabsImports,
     AppDatePipe, DateRange, EmptyState, LivePulse, PageHeader, StatusBadge,
   ],
-  providers: [provideIcons({ lucideArrowDownLeft, lucideArrowUpRight, lucideHistory, lucideWallet })],
+  providers: [provideIcons({ lucideArrowDownLeft, lucideArrowUpRight, lucideHistory, lucidePrinter, lucideWallet })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header [title]="kind() === 'Cash' ? 'Cash book' : 'Bank book'" description="Opening, what came in and went out each day, and closing.">
       <app-live-pulse [at]="updatedAt()" />
+      <button hlmBtn variant="outline" type="button" [disabled]="!book.data()?.days?.length" (click)="print()"><ng-icon name="lucidePrinter" /> Print</button>
     </app-page-header>
 
     <div class="flex flex-wrap items-end gap-3">
@@ -190,6 +193,20 @@ export class CashBookPage {
     if (kind === this.kind()) return;
     this.accountId.set('');
     this.kind.set(kind);
+  }
+
+  /** The book as a printable table: a line per day (opening and closing), then its vouchers. */
+  protected print(): void {
+    const b = this.book.data();
+    if (!b) return;
+    const account = b.accounts.find((a) => a.id === b.accountId)?.name ?? (b.kind === 'Cash' ? 'All cash accounts' : 'All bank accounts');
+    const rows = b.days.flatMap((d) => [
+      [formatAppDate(d.date), `Opening ${formatSide(d.opening)}`, '', '', '', formatAmount(d.receipts), formatAmount(d.payments), formatSide(d.closing)],
+      ...d.lines.map((l) => ['', l.voucherNo, l.accountName, l.against, l.narration ?? '', formatAmount(l.receipt), formatAmount(l.payment), formatSide(l.balance)]),
+    ]);
+    printTable(`${b.kind === 'Cash' ? 'Cash book' : 'Bank book'} · ${account}`,
+      `${formatAppDate(b.from)} to ${formatAppDate(b.to)} · Opening ${formatSide(b.opening)} · Received ${formatAmount(b.receipts) || '0'} · Paid ${formatAmount(b.payments) || '0'} · Closing ${formatSide(b.closing)}`,
+      ['Date', 'Voucher', 'Account', 'From / to', 'Narration', 'Receipt', 'Payment', 'Balance'], rows, [5, 6, 7]);
   }
 
   protected load(): Promise<void> {

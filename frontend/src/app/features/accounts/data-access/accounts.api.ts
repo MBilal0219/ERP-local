@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  AccountControl, AccountDetails, BouncedByParty, CashBook, Cheque, ChequeAction, ChequeActionBody, ChequeFilter, ChequeRegister, SaveCheque, AccountMaster, CashBankOverview, AccountMasterKind, AuditCheck, ChangeHistoryItem, DashboardBalanceType, MigrationPreview,
+  AccountControl, AccountDetails, BouncedByParty, CashBook, Cheque, ChequeAction, ChequeActionBody, VoucherPrint, ChequeFilter, ChequeRegister, SaveCheque, AccountMaster, CashBankOverview, AccountMasterKind, AuditCheck, ChangeHistoryItem, DashboardBalanceType, MigrationPreview,
   MigrationTarget, SaveAccountControl, SaveAccountMaster, StructureSummary,
   AccountHeadOption, AccountMapping, AccountOption, AccountsDashboard, AccountsSummary, AccountType, BalanceSheet, ChartNode, FiscalYear, Ledger, Party, PartyProfile, PartyType,
   PostVoucher, ProfitAndLoss, TrialBalance, Voucher, VoucherFilter, VoucherRow,
@@ -220,6 +220,10 @@ export class AccountsApi {
 
   voucher(id: string): Observable<Voucher> {
     return this.http.get<Voucher>(`${BASE}/vouchers/${id}`);
+  }
+
+  voucherPrint(id: string): Observable<VoucherPrint> {
+    return this.http.get<VoucherPrint>(`${BASE}/vouchers/${id}/print`);
   }
 
   postVoucher(body: PostVoucher): Observable<Voucher> {

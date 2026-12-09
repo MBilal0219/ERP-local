@@ -4,12 +4,15 @@ using EAS.PropertyERP.Core.Company;
 using EAS.PropertyERP.Infrastructure.Persistence;
 using EAS.PropertyERP.Modules.Accounts.Mappings;
 using EAS.PropertyERP.Modules.Accounts.Posting;
+using EAS.PropertyERP.Modules.Accounts.Reports;
+using EAS.PropertyERP.Core.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace EAS.PropertyERP.Modules.Accounts.Vouchers;
 
 /// <summary>Vouchers typed by users, and reading every voucher. All writing goes through <see cref="IPostingService"/>.</summary>
-public sealed class VoucherService(AppDbContext db, IBranchScope branches, IPostingService posting, AccountMappingService mappings)
+public sealed class VoucherService(
+    AppDbContext db, IBranchScope branches, IPostingService posting, AccountMappingService mappings, ITenantContext tenant, BalanceReader balances)
 {
     public async Task<PagedResult<VoucherListItem>> ListAsync(VoucherFilter filter, CancellationToken ct = default)
     {
@@ -54,6 +57,24 @@ public sealed class VoucherService(AppDbContext db, IBranchScope branches, IPost
             links.FirstOrDefault(l => l.Id == e.ReversalOfId), links.FirstOrDefault(l => l.Id == e.ReversedById), e.ReversalReason,
             e.Status == JournalStatus.Posted && e.ReversalOfId is null && IsUserReversible(e.SourceType),
             e.Lines.OrderBy(l => l.LineNo).Select(l => new VoucherLine(l.LineNo, l.AccountId, accounts[l.AccountId].Code, accounts[l.AccountId].Name, l.Debit, l.Credit, l.Narration)).ToList());
+    }
+
+    /// <summary>Everything the A4 voucher print needs (eas-accounts' day book voucher print).</summary>
+    public async Task<VoucherPrint> PrintAsync(Guid id, CancellationToken ct = default)
+    {
+        var voucher = await GetAsync(id, ct);
+        var tenantId = tenant.TenantId ?? throw new TenantContextMissingException();
+        var company = await db.Tenants.AsNoTracking().Where(t => t.Id == tenantId).Select(t => t.Name).FirstOrDefaultAsync(ct) ?? "";
+        var branch = await db.Branches.AsNoTracking().FirstAsync(b => b.Id == voucher.BranchId, ct);
+        var showBalance = await db.AccountControlSettings.AsNoTracking().Select(s => s.DayBookPrintBalance).FirstOrDefaultAsync(ct);
+        IReadOnlyDictionary<Guid, decimal> lineBalances = new Dictionary<Guid, decimal>();
+        if (showBalance)
+        {
+            var all = await balances.ClosingAsync(null, (await branches.GetAsync(ct)).AllowedIds, ct);
+            lineBalances = voucher.Lines.Select(l => l.AccountId).Distinct().ToDictionary(a => a, a => all.GetValueOrDefault(a));
+        }
+        var address = string.Join(", ", new[] { branch.Address, branch.City }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        return new VoucherPrint(company, branch.Name, address.Length > 0 ? address : null, branch.Phone, voucher, showBalance, lineBalances);
     }
 
     public async Task<Guid> PostAsync(SaveVoucherCommand command, CancellationToken ct = default)
