@@ -17,7 +17,10 @@ public class AccountNode : ITenantOwned
     public Guid TenantId { get; set; }
     public Guid? ParentId { get; set; }
     public int Level { get; set; }
-    /// <summary>Built from the parent: 1 · 1-01 · 1-01-03 · 1-01-03-02 · 1-01-03-02-0007. Unique per tenant.</summary>
+    /// <summary>
+    /// Flex code (eas-accounts' AccFlexCode): digits only, the parent's code plus this node's own three digits,
+    /// e.g. 1 · 1001 · 1001003 · 1001003002 · 1001003002007. Unique per tenant; its prefix is always the parent.
+    /// </summary>
     public string Code { get; set; } = default!;
     public string Name { get; set; } = default!;
     public string? NameUr { get; set; }

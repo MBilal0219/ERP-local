@@ -50,26 +50,40 @@ public sealed class ChartSeeder(AppDbContext db, ITenantContext tenant, IClock c
     }, ct);
 }
 
-/// <summary>Hands out child codes: groups two digits (1-01-03), accounts four (1-01-03-02-0007).</summary>
+/// <summary>
+/// Hands out flex codes, eas-accounts style: digits only, the parent's code plus the child's own three digits
+/// (Assets 1 · 1001 · 1001001 · 1001001001 · 1001001001007). Groups and accounts under one parent share one
+/// sequence, so every code has the same width at its level and a code's prefix is always its parent.
+/// </summary>
 internal sealed class ChartCodes
 {
-    private readonly Dictionary<(Guid Parent, bool Account), int> last = [];
+    /// <summary>Digits of a node's own part of the code (roots are the one-digit nature).</summary>
+    public const int Width = 3;
+    private const int Max = 999;
+
+    private readonly Dictionary<Guid, int> last = [];
 
     public ChartCodes(IEnumerable<AccountNode> nodes)
     {
-        foreach (var n in nodes.Where(n => n.ParentId is not null)) Remember(n.ParentId!.Value, n.IsPostable, n.Code);
+        foreach (var n in nodes.Where(n => n.ParentId is not null)) Remember(n.ParentId!.Value, n.Code);
     }
 
-    public string Next(AccountNode parent, bool account)
+    public string Next(AccountNode parent, bool account = false)
     {
-        var number = last.GetValueOrDefault((parent.Id, account)) + 1;
-        last[(parent.Id, account)] = number;
-        return $"{parent.Code}-{number.ToString(account ? "0000" : "00")}";
+        var number = last.GetValueOrDefault(parent.Id) + 1;
+        if (number > Max)
+            throw new ProblemException(409, AccountsErrors.AccountCodesFull,
+                $"{parent.Name} already holds {Max} groups and accounts. Add a group under it and file the new ones there.");
+        last[parent.Id] = number;
+        return parent.Code + number.ToString(new string('0', Width));
     }
 
-    private void Remember(Guid parent, bool account, string code)
+    /// <summary>The node's own part of a flex code: "007" of 1001001001007, the nature digit of a root.</summary>
+    public static string OwnPart(string code) => code.Length <= Width ? code : code[^Width..];
+
+    private void Remember(Guid parent, string code)
     {
-        if (!int.TryParse(code[(code.LastIndexOf('-') + 1)..], out var number)) return;
-        if (number > last.GetValueOrDefault((parent, account))) last[(parent, account)] = number;
+        if (code.Length <= Width || !int.TryParse(code[^Width..], out var number)) return;
+        if (number > last.GetValueOrDefault(parent)) last[parent] = number;
     }
 }

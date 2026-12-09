@@ -80,7 +80,7 @@ public sealed class StatementService(AppDbContext db, IBranchScope branches, Bal
             .ToDictionary(m => m.Key, m => m.Value.Debit - m.Value.Credit);
         var totals = BalanceReader.RollUp(nodes, own);
         var costRoot = nodes.FirstOrDefault(n => n.SystemKey == CostOfSalesKey);
-        bool IsCost(AccountNode n) => costRoot is not null && (n.Id == costRoot.Id || n.Code.StartsWith(costRoot.Code + "-", StringComparison.Ordinal));
+        bool IsCost(AccountNode n) => costRoot is not null && (n.Id == costRoot.Id || n.Code.StartsWith(costRoot.Code, StringComparison.Ordinal));
 
         var income = Rows(nodes.Where(n => n.Nature == AccountNature.Income), totals, -1);
         var cost = Rows(nodes.Where(n => n.Nature == AccountNature.Expense && IsCost(n)), totals, 1);

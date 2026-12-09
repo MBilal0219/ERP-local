@@ -90,19 +90,22 @@ public sealed class AccountsTests(ApiFactory factory)
     public async Task ChartDepth()
     {
         var b = await OpenBooksAsync();
-        var parent = b.Id("Banks");
+        var (parent, parentCode) = (b.Id("Banks"), b.ByName["Banks"].GetProperty("code").GetString()!);
         for (var level = 5; level <= 7; level++)
         {
             var group = await b.Owner.PostAsync("/api/accounts/chart", new { parentId = parent, name = $"Group {level}", isPostable = false });
             Assert.Equal(201, group.Status);
             Assert.Equal(level, group.Body.GetProperty("level").GetInt32());
             Assert.Equal("Bank", group.Str("type"));   // inherited all the way down
-            parent = group.Body.GetProperty("id").GetGuid();
+            Assert.Equal(parentCode.Length + 3, group.Str("code").Length);
+            (parent, parentCode) = (group.Body.GetProperty("id").GetGuid(), group.Str("code"));
         }
         Assert.Equal("account_too_deep", (await b.Owner.PostAsync("/api/accounts/chart", new { parentId = parent, name = "Too deep", isPostable = false })).Code);
         var account = await b.Owner.PostAsync("/api/accounts/chart", new { parentId = parent, name = "Meezan", isPostable = true });
         Assert.Equal((201, 8), (account.Status, account.Body.GetProperty("level").GetInt32()));
-        Assert.StartsWith(b.ByName["Banks"].GetProperty("code").GetString() + "-", account.Str("code"));
+        // Flex code, eas-accounts style: digits only, the parent's code plus the account's own three digits.
+        Assert.Matches("^[0-9]+$", account.Str("code"));
+        Assert.Equal(parentCode + "001", account.Str("code"));
 
         Assert.Equal("account_name_taken", (await b.Owner.PostAsync("/api/accounts/chart", new { parentId = parent, name = "meezan", isPostable = true })).Code);
         Assert.Equal("account_parent_invalid", (await b.Owner.PostAsync("/api/accounts/chart", new { parentId = account.Str("id"), name = "X", isPostable = true })).Code);
@@ -120,7 +123,8 @@ public sealed class AccountsTests(ApiFactory factory)
         var moved = await b.Owner.PostAsync($"/api/accounts/chart/{group.Str("id")}/move", new { parentId = b.Id("Cash in hand") });
         Assert.Equal(200, moved.Status);
         var after = await b.Owner.GetAsync($"/api/accounts/chart/{account.Str("id")}");
-        Assert.StartsWith(moved.Str("code") + "-", after.Str("code"));
+        Assert.StartsWith(moved.Str("code"), after.Str("code"));
+        Assert.Equal(moved.Str("code").Length + 3, after.Str("code").Length);
         Assert.Equal("Cash", after.Str("type"));
     }
 

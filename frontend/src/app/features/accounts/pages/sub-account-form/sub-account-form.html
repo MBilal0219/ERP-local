@@ -28,12 +28,13 @@
           @if (headMissing()) {
             <hlm-field-error forceShow>Choose the head it goes under.</hlm-field-error>
           } @else if (headNode(); as h) {
-            <p hlmFieldDescription>Kind: {{ h.type === 'General' ? 'General' : typeLabel(h.type) }} · code {{ h.code }}</p>
+            <p hlmFieldDescription>Kind: {{ h.type === 'General' ? 'General' : typeLabel(h.type) }} · flex code {{ h.code }}</p>
           }
         </div>
         <div hlmField>
-          <label hlmFieldLabel for="sub-code">Code</label>
-          <input hlmInput id="sub-code" placeholder="Automatic" disabled />
+          <label hlmFieldLabel for="sub-code">Flex code</label>
+          <input hlmInput id="sub-code" [placeholder]="headNode() ? headNode()!.code + '···' : 'Assigned on save'" disabled />
+          <p hlmFieldDescription>Assigned on save</p>
         </div>
 
         <div hlmField class="md:col-span-2">
