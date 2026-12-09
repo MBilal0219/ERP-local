@@ -9,6 +9,8 @@ const quiet = (proxy) => {
 };
 
 export default {
-  '/api': { target, secure: false, changeOrigin: false, configure: quiet },
+  // ws: the live hub (/api/hubs/live) is a websocket; without it the upgrade is never passed on and the badge
+  // stays on "Connecting".
+  '/api': { target, secure: false, changeOrigin: false, ws: true, configure: quiet },
   '/jobs': { target, secure: false, changeOrigin: false, configure: quiet },
 };

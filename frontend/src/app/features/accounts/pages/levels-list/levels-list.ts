@@ -35,7 +35,7 @@ type Status = 'active' | 'inactive' | 'all';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page-header [title]="roleLabels[role()] + ' list'" description="The levels of your chart. Accounts are kept in Sub accounts and Parties.">
+    <app-page-header title="Hierarchy levels" description="The levels of your chart. Accounts are kept in Sub accounts and Parties.">
       <a hlmBtn variant="outline" routerLink="/app/accounts/setup/designer">Structure Designer</a>
       @if (canManage()) {
         <a hlmBtn routerLink="/app/accounts/setup/levels/new" [queryParams]="{ role: role() }">New {{ roleLabels[role()].toLowerCase() }}</a>
