@@ -1,6 +1,7 @@
 import { APP_TIME_ZONE } from '../../../shared/pipes/app-date.pipe';
 import { formatMoney } from '../../../shared/pipes/money.pipe';
-import { AccountNature, AccountRole, AccountType, ChartNode, PartyType, VoucherType } from '../data-access/accounts.models';
+import { AccountNature, AccountRole, AccountType, ChartNode, ChequeStatus, PartyType, VoucherType } from '../data-access/accounts.models';
+import { StatusVariant } from '../../../shared/components/status-badge/status-badge';
 
 /** Today's date in Pakistan as yyyy-MM-dd (entry dates have no time zone). */
 export function today(now: Date = new Date()): string {
@@ -53,7 +54,36 @@ export const VOUCHER_KINDS: VoucherKind[] = [
   { type: 'OPN', slug: 'opening', label: 'Opening balances', hint: 'The other side goes to opening balances automatically', form: 'journal' },
 ];
 
-export const voucherLabel = (type: string) => VOUCHER_KINDS.find((k) => k.type === type)?.label ?? type;
+/** Vouchers posted by the cheque register (module 04), not typed on the voucher screen. */
+export const CHEQUE_VOUCHERS: { type: VoucherType; label: string; direction: 'received' | 'issued'; hint: string }[] = [
+  { type: 'CQR', label: 'Cheque received', direction: 'received', hint: 'A customer\'s cheque, held until it clears' },
+  { type: 'CQI', label: 'Cheque issued', direction: 'issued', hint: 'Our cheque to a vendor; the bank pays when it clears' },
+];
+
+/** Every voucher type a list can filter by. */
+export const VOUCHER_TYPES: { type: VoucherType; label: string }[] = [...VOUCHER_KINDS, ...CHEQUE_VOUCHERS];
+
+export const voucherLabel = (type: string) => VOUCHER_TYPES.find((k) => k.type === type)?.label ?? type;
+
+export const CHEQUE_STATUSES: { status: ChequeStatus; label: string; variant: StatusVariant }[] = [
+  { status: 'InHand', label: 'In hand', variant: 'info' },
+  { status: 'Deposited', label: 'Deposited', variant: 'info' },
+  { status: 'Issued', label: 'Issued', variant: 'info' },
+  { status: 'Cleared', label: 'Cleared', variant: 'success' },
+  { status: 'Bounced', label: 'Bounced', variant: 'danger' },
+  { status: 'Endorsed', label: 'Endorsed', variant: 'neutral' },
+  { status: 'Cancelled', label: 'Cancelled', variant: 'neutral' },
+];
+
+export const chequeStatus = (status: ChequeStatus) => CHEQUE_STATUSES.find((s) => s.status === status)!;
+
+/** Still waiting for the bank. */
+export const isChequePending = (status: ChequeStatus) => status === 'InHand' || status === 'Deposited' || status === 'Issued';
+
+/** Days from `from` to `to` (yyyy-MM-dd); negative when `to` is earlier. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
 
 export const PARTY_TYPES: { type: PartyType; label: string }[] = [
   { type: 'Customer', label: 'Customer' },

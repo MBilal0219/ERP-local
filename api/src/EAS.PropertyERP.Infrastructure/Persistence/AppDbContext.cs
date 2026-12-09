@@ -52,6 +52,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
     public DbSet<JournalLine> JournalLines => Set<JournalLine>();
     public DbSet<VoucherSequence> VoucherSequences => Set<VoucherSequence>();
+    public DbSet<Cheque> Cheques => Set<Cheque>();
+    public DbSet<ChequeEvent> ChequeEvents => Set<ChequeEvent>();
     public DbSet<UserPlazaAccess> UserPlazaAccess => Set<UserPlazaAccess>();
     public DbSet<Plaza> Plazas => Set<Plaza>();
     public DbSet<Unit> Units => Set<Unit>();
