@@ -8,3 +8,6 @@ Thumbs.db
 
 # Archives are never committed
 *.zip
+
+# Local Claude Code skills and settings (not part of the project)
+.claude/
