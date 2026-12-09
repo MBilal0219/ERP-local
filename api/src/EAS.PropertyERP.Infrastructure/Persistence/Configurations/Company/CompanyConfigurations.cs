@@ -1,3 +1,4 @@
+using EAS.PropertyERP.Core.Accounts;
 using EAS.PropertyERP.Core.Company;
 using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Tenancy;
@@ -31,6 +32,7 @@ internal sealed class BranchConfiguration : IEntityTypeConfiguration<Branch>
         b.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
         b.HasIndex(x => x.TenantId, "UX_Branches_OneHeadOffice").IsUnique().HasFilter("[IsHeadOffice] = 1");
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<AccountNode>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.DefaultCashAccountId }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

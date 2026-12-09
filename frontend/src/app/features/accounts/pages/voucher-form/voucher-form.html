@@ -41,9 +41,9 @@
             <label hlmFieldLabel for="voucher-money">
               {{ k.form === 'transfer' ? 'From' : k.incoming ? 'Received in' : 'Paid from' }}
             </label>
-            <app-account-select inputId="voucher-money" [options]="moneyOptions()" [(value)]="money" [invalid]="moneyMissing()" />
+            <app-account-select inputId="voucher-money" [options]="moneyOptions()" [value]="money()" (valueChange)="chooseMoney($event)" [invalid]="moneyMissing()" />
             @if (moneyOptions().length === 0 && loaded()) {
-              <p hlmFieldDescription>No {{ k.money === 'Bank' ? 'bank' : 'cash' }} account yet. Add one in the chart of accounts.</p>
+              <p hlmFieldDescription>No {{ k.money === 'Bank' ? 'bank' : 'cash' }} account yet. <a routerLink="/app/accounts/cash-bank" class="underline">Add one in Cash &amp; bank</a>.</p>
             }
           </div>
         }

@@ -27,6 +27,11 @@ public sealed class ChartSeeder(AppDbContext db, ITenantContext tenant, IClock c
             db.AccountMappings.Add(new AccountMapping { Key = key.Key, AccountId = byKey[key.DefaultNode].Id });
         await db.SaveChangesAsync(ct);
 
+        // Module 04: a branch without a default cash account starts with Main cash.
+        foreach (var branch in await db.Branches.Where(b => b.DefaultCashAccountId == null).ToListAsync(ct))
+            branch.DefaultCashAccountId = byKey["CASH_MAIN"].Id;
+        await db.SaveChangesAsync(ct);
+
         void Add(TemplateNode t, AccountNode? parent, AccountNature nature)
         {
             if (!byKey.TryGetValue(t.Key, out var node))

@@ -269,6 +269,14 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<int>("BalanceType")
                         .HasColumnType("int");
 
+                    b.Property<string>("BankAccountNo")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("BankBranch")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
                     b.Property<Guid?>("ClassId")
                         .HasColumnType("uniqueidentifier");
 
@@ -300,6 +308,10 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<string>("Description")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Iban")
+                        .HasMaxLength(34)
+                        .HasColumnType("nvarchar(34)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -968,6 +980,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CreatedByUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("DefaultCashAccountId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -992,6 +1007,8 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "DefaultCashAccountId");
 
                     b.HasIndex("TenantId", "Name")
                         .IsUnique();
@@ -1868,6 +1885,12 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("EAS.PropertyERP.Core.Accounts.AccountNode", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DefaultCashAccountId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Company.UserBranch", b =>

@@ -57,6 +57,12 @@ public class AccountNode : ITenantOwned
     /// <summary>Sale person's commission on this account's sales, in percent.</summary>
     public decimal? SalePercent { get; set; }
 
+    // Bank accounts only (module 04): where the account is kept. The bank's name is the account's own name.
+    public string? BankBranch { get; set; }
+    public string? BankAccountNo { get; set; }
+    /// <summary>Stored without spaces, upper case (PK36SCBL0000001123456702).</summary>
+    public string? Iban { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
     public Guid CreatedByUserId { get; set; }
 }

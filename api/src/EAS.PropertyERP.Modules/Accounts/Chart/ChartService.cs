@@ -8,6 +8,7 @@ using EAS.PropertyERP.Modules.Accounts.Control;
 using EAS.PropertyERP.Modules.Accounts.Mappings;
 using EAS.PropertyERP.Modules.Accounts.Posting;
 using EAS.PropertyERP.Modules.Accounts.Reports;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 
 namespace EAS.PropertyERP.Modules.Accounts.Chart;
@@ -16,7 +17,7 @@ namespace EAS.PropertyERP.Modules.Accounts.Chart;
 /// The chart of accounts tree. Levels 1–2 are fixed; tenants add groups from level 3 and accounts from level 4, as
 /// deep as level 8. Type and nature come from the parent. Codes are assigned automatically.
 /// </summary>
-public sealed class ChartService(
+public sealed partial class ChartService(
     AppDbContext db, ITenantContext tenant, IBranchScope branches, BalanceReader balances, IAuditLogger audit, IClock clock,
     AccountMappingService mappings, IPostingService posting)
 {
@@ -289,6 +290,10 @@ public sealed class ChartService(
         (node.ContactPerson, node.Phone, node.Ntn, node.Strn, node.Address) = (Clean(d.ContactPerson), Clean(d.Phone), Clean(d.Ntn), Clean(d.Strn), Clean(d.Address));
         (node.CreditLimit, node.SalePercent) = (d.CreditLimit, d.SalePercent);
 
+        var iban = Clean(d.Iban)?.Replace(" ", "").ToUpperInvariant();
+        if (iban is not null && !IbanShape().IsMatch(iban)) throw Invalid("An IBAN is 15 to 34 letters and digits and starts with the country, e.g. PK36SCBL0000001123456702.");
+        (node.BankBranch, node.BankAccountNo, node.Iban) = node.Type == AccountType.Bank ? (Clean(d.BankBranch), Clean(d.BankAccountNo), iban) : (null, null, null);
+
         var ids = (d.SalePersonIds ?? []).Distinct().ToList();
         if (ids.Count > 0)
         {
@@ -366,13 +371,18 @@ public sealed class ChartService(
 
     private static ChartNode Map(AccountNode n, decimal balance, AccountRole role, IReadOnlyList<Guid> salePersons) => new(n.Id, n.ParentId, n.Level, n.Code, n.Name,
         n.NameUr, n.Description, n.Nature, n.Type, n.IsPostable, n.IsSystem, n.IsActive, n.IsFrozen, n.PartyId, balance, role, n.IsControl, n.BalanceType, n.IsCoaItem,
-        n.IsPostable ? new AccountDetails(n.ClassId, n.CountryId, n.CurrencyId, n.ContactPerson, n.Phone, n.Ntn, n.Strn, n.Address, n.CreditLimit, n.SalePercent, salePersons) : null);
+        n.IsPostable ? new AccountDetails(n.ClassId, n.CountryId, n.CurrencyId, n.ContactPerson, n.Phone, n.Ntn, n.Strn, n.Address, n.CreditLimit, n.SalePercent, salePersons,
+            n.BankBranch, n.BankAccountNo, n.Iban) : null);
 
     private static object Snapshot(AccountNode n) => new
     {
         n.Code, n.Name, n.NameUr, n.Description, n.Type, n.IsActive, n.IsFrozen, n.IsControl, n.BalanceType, n.IsCoaItem,
         n.ClassId, n.CountryId, n.CurrencyId, n.ContactPerson, n.Phone, n.Ntn, n.Strn, n.Address, n.CreditLimit, n.SalePercent,
+        n.BankBranch, n.BankAccountNo, n.Iban,
     };
+
+    [GeneratedRegex("^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$")]
+    private static partial Regex IbanShape();
 
     private static bool IsBelow(NodeShape n, Guid ancestor, AccountStructure structure)
     {

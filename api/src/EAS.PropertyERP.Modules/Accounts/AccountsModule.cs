@@ -1,4 +1,5 @@
 using EAS.PropertyERP.Core.Modules;
+using EAS.PropertyERP.Modules.Accounts.CashBank;
 using EAS.PropertyERP.Modules.Accounts.Chart;
 using EAS.PropertyERP.Modules.Accounts.Control;
 using EAS.PropertyERP.Modules.Accounts.Fiscal;
@@ -32,6 +33,7 @@ public static class AccountsModule
         services.AddScoped<BalanceReader>();
         services.AddScoped<LedgerService>();
         services.AddScoped<StatementService>();
+        services.AddScoped<CashBankService>();
         return services;
     }
 }

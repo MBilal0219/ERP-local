@@ -48,6 +48,49 @@ export interface AccountDetails {
   salePercent: number | null;
   /** First = the default sale person. */
   salePersonIds: string[];
+  /** Bank accounts only (module 04). The bank's name is the account's own name. */
+  bankBranch?: string | null;
+  bankAccountNo?: string | null;
+  iban?: string | null;
+}
+
+/** Module 04 (GET /cash-bank): cash boxes and bank accounts with balances, the heads they go under, branch defaults. */
+export interface CashBankAccount {
+  id: string;
+  code: string;
+  name: string;
+  type: 'Cash' | 'Bank';
+  headId: string;
+  headName: string;
+  /** Debit positive, for the branches the user sees. */
+  balance: number;
+  isActive: boolean;
+  isFrozen: boolean;
+  bankBranch: string | null;
+  bankAccountNo: string | null;
+  iban: string | null;
+  /** Branches whose cash vouchers start with this account. */
+  defaultFor: string[];
+}
+
+export interface CashBankHead {
+  id: string;
+  code: string;
+  name: string;
+  type: 'Cash' | 'Bank';
+}
+
+export interface BranchCash {
+  branchId: string;
+  name: string;
+  isHeadOffice: boolean;
+  defaultCashAccountId: string | null;
+}
+
+export interface CashBankOverview {
+  accounts: CashBankAccount[];
+  heads: CashBankHead[];
+  branches: BranchCash[];
 }
 
 /** Account Control settings (GET/PUT /control). hasSaved false = defaults shown, nothing saved yet. */

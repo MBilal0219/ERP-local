@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  AccountControl, AccountDetails, AccountMaster, AccountMasterKind, AuditCheck, ChangeHistoryItem, DashboardBalanceType, MigrationPreview,
+  AccountControl, AccountDetails, AccountMaster, CashBankOverview, AccountMasterKind, AuditCheck, ChangeHistoryItem, DashboardBalanceType, MigrationPreview,
   MigrationTarget, SaveAccountControl, SaveAccountMaster, StructureSummary,
   AccountHeadOption, AccountMapping, AccountOption, AccountsDashboard, AccountsSummary, AccountType, BalanceSheet, ChartNode, FiscalYear, Ledger, Party, PartyProfile, PartyType,
   PostVoucher, ProfitAndLoss, TrialBalance, Voucher, VoucherFilter, VoucherRow,
@@ -109,6 +109,15 @@ export class AccountsApi {
 
   deleteMaster(kind: AccountMasterKind, id: string): Observable<void> {
     return this.http.delete<void>(`${BASE}/masters/${kind}/${id}`);
+  }
+
+  // cash & bank (module 04)
+  cashBank(): Observable<CashBankOverview> {
+    return this.http.get<CashBankOverview>(`${BASE}/cash-bank`);
+  }
+
+  setDefaultCash(branchId: string, accountId: string | null): Observable<CashBankOverview> {
+    return this.http.put<CashBankOverview>(`${BASE}/cash-bank/branches/${branchId}/default-cash`, { accountId });
   }
 
   // mappings

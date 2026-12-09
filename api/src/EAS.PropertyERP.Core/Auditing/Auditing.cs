@@ -45,6 +45,7 @@ public static class AuditActions
     public const string AccountMoved = "account.moved";
     public const string AccountDeleted = "account.deleted";
     public const string AccountMappingChanged = "account.mapping.changed";
+    public const string BranchDefaultCashChanged = "branch.default_cash.changed";
     public const string AccountReordered = "account.reordered";
     public const string AccountControlChanged = "account.control.changed";
     public const string AccountStructureMigrated = "account.structure.migrated";

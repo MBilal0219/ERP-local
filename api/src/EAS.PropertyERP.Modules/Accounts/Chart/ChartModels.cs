@@ -11,10 +11,14 @@ public sealed record ChartNode(
     AccountRole Role = AccountRole.Account, bool IsControl = false, DashboardBalanceType BalanceType = DashboardBalanceType.None, bool IsCoaItem = true,
     AccountDetails? Details = null);
 
-/// <summary>Sub account form options (Account Control): class, country, currency, extra details and sale persons (first = default).</summary>
+/// <summary>
+/// Sub account form options (Account Control): class, country, currency, extra details and sale persons (first = default).
+/// Bank details (branch, account number, IBAN) are kept for bank accounts only.
+/// </summary>
 public sealed record AccountDetails(
     Guid? ClassId = null, Guid? CountryId = null, Guid? CurrencyId = null, string? ContactPerson = null, string? Phone = null, string? Ntn = null,
-    string? Strn = null, string? Address = null, decimal? CreditLimit = null, decimal? SalePercent = null, IReadOnlyList<Guid>? SalePersonIds = null);
+    string? Strn = null, string? Address = null, decimal? CreditLimit = null, decimal? SalePercent = null, IReadOnlyList<Guid>? SalePersonIds = null,
+    string? BankBranch = null, string? BankAccountNo = null, string? Iban = null);
 
 /// <summary>An account to pick on a form.</summary>
 public sealed record AccountOption(Guid Id, string Code, string Name, AccountType Type, AccountNature Nature, string Path, Guid? PartyId);

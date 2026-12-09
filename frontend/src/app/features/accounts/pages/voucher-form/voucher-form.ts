@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
 import { firstValueFrom } from 'rxjs';
@@ -31,7 +32,7 @@ import { FormSection } from '../../../../shared/components/form-section/form-sec
   selector: 'app-voucher-form-page',
   imports: [FormSection, 
     ReactiveFormsModule, NgIcon, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSpinnerImports,
-    AccountSelect, EmptyState, FormErrorAlert, MoneyPipe, PageHeader,
+    AccountSelect, EmptyState, RouterLink, FormErrorAlert, MoneyPipe, PageHeader,
   ],
   providers: [provideIcons({ lucidePlus, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -84,6 +85,11 @@ export class VoucherFormPage {
     effect(() => {
       const branch = this.branchStore.forNewRecords();
       if (branch) this.form.controls.branchId.setValue(branch.id);
+    });
+    // Another branch: its own default cash account, unless the user picked one by hand.
+    this.form.controls.branchId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (this.autoMoney) this.money.set(null);
+      this.pickDefaultMoney();
     });
     liveRefresh([LiveTopics.accounts, LiveTopics.parties], () => this.loadOptions());
     void this.loadOptions();
@@ -139,21 +145,37 @@ export class VoucherFormPage {
     this.money.set(null);
     this.submitted.set(false);
     this.error.set(null);
-    this.pickOnlyMoney();
+    this.pickDefaultMoney();
   }
 
   private async loadOptions(): Promise<void> {
     try {
       this.options.set(await firstValueFrom(this.api.options()));
       this.loaded.set(true);
-      this.pickOnlyMoney();
+      this.pickDefaultMoney();
     } catch (error) {
       this.error.set(problemMessage(error));
     }
   }
 
-  /** A single cash box (or bank) needs no choice. */
-  private pickOnlyMoney(): void {
-    if (!this.money() && this.kind()?.form === 'simple' && this.moneyOptions().length === 1) this.money.set(this.moneyOptions()[0].id);
+  /** Whether the money account was filled in for the user (so a branch change may replace it). */
+  private autoMoney = false;
+
+  protected chooseMoney(id: string | null): void {
+    this.money.set(id);
+    this.autoMoney = false;
+  }
+
+  /** Cash vouchers start with the branch's default cash account (module 04); a single cash box or bank needs no choice. */
+  private pickDefaultMoney(): void {
+    if (this.money() || this.kind()?.form !== 'simple') return;
+    const options = this.moneyOptions();
+    const branch = this.branches().find((b) => b.id === this.form.controls.branchId.value);
+    const preferred = this.kind()?.money === 'Cash' ? options.find((o) => o.id === branch?.defaultCashAccountId) : undefined;
+    const pick = preferred ?? (options.length === 1 ? options[0] : undefined);
+    if (pick) {
+      this.money.set(pick.id);
+      this.autoMoney = true;
+    }
   }
 }

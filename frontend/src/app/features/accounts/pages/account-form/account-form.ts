@@ -18,13 +18,15 @@ import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountType, ChartNode, HEAD_TYPES } from '../../data-access/accounts.models';
 import { typeLabel } from '../../util/accounts.util';
 import { FormSection } from '../../../../shared/components/form-section/form-section';
+import { EMPTY_DETAILS } from '../../components/account-options/account-options';
+import { BankDetails, BankDetailsSection, EMPTY_BANK } from '../../components/bank-details/bank-details';
 
 const MAX_LEVEL = 8;
 
 /** /app/accounts/chart/new?kind=group|account&parent=… and /app/accounts/chart/:id (rename, move, deactivate, freeze). */
 @Component({
   selector: 'app-account-form-page',
-  imports: [FormSection, 
+  imports: [FormSection, BankDetailsSection, 
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSpinnerImports,
     EntitySelect, FormErrorAlert, PageHeader,
   ],
@@ -43,6 +45,9 @@ export class AccountFormPage {
   protected readonly nodes = signal<ChartNode[]>([]);
   protected readonly isNew = computed(() => !this.id());
   protected readonly node = computed(() => this.nodes().find((n) => n.id === this.id()) ?? null);
+  /** Bank accounts (module 04) also edit where the account is kept. */
+  protected readonly isBank = computed(() => !!this.node()?.isPostable && this.node()?.type === 'Bank');
+  protected readonly bank = signal<BankDetails>(EMPTY_BANK);
   protected readonly isGroup = computed(() => (this.isNew() ? this.kind() === 'group' : this.node()?.isPostable === false));
   protected readonly parentId = signal<string | null>(null);
   protected readonly parentTouched = signal(false);
@@ -118,7 +123,9 @@ export class AccountFormPage {
       if (node) {
         if (parentId && parentId !== node.parentId) await firstValueFrom(this.api.moveAccount(node.id, parentId));
         const type = this.kindChoices() && this.kind_() !== node.type ? this.kind_() : null;
-        await firstValueFrom(this.api.updateAccount(node.id, { ...common, isActive: v.isActive, isFrozen: v.isFrozen, type }));
+        // Details are sent whole, so a bank account keeps its other options and gets the new bank details.
+        const details = this.isBank() ? { ...(node.details ?? EMPTY_DETAILS), ...this.bank() } : null;
+        await firstValueFrom(this.api.updateAccount(node.id, { ...common, isActive: v.isActive, isFrozen: v.isFrozen, type, details }));
       } else {
         await firstValueFrom(this.api.createAccount({ ...common, parentId: parentId!, isPostable: !this.isGroup(), type: this.kindChoices() ? this.kind_() : null }));
       }
@@ -143,6 +150,8 @@ export class AccountFormPage {
       if (node) this.kind_.set(node.type);
       if (node) {
         this.form.reset({ name: node.name, nameUr: node.nameUr ?? '', description: node.description ?? '', isActive: node.isActive, isFrozen: node.isFrozen });
+        const d = node.details;
+        this.bank.set({ bankBranch: d?.bankBranch ?? null, bankAccountNo: d?.bankAccountNo ?? null, iban: d?.iban ?? null });
         if (node.partyId) this.form.controls.name.disable();
       }
     } catch (error) {
