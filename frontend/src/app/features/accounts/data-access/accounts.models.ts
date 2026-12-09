@@ -266,7 +266,7 @@ export interface FiscalYear {
   periods: FiscalPeriod[];
 }
 
-export type VoucherType = 'JV' | 'CRV' | 'CPV' | 'BRV' | 'BPV' | 'CTV' | 'OPN';
+export type VoucherType = 'JV' | 'CRV' | 'CPV' | 'BRV' | 'BPV' | 'CTV' | 'OPN' | 'CQR' | 'CQI';
 
 export interface VoucherRow {
   id: string;
@@ -498,4 +498,111 @@ export interface AccountsDashboard {
   overCreditLimit: number;
   topReceivables: DashboardParty[];
   topPayables: DashboardParty[];
+}
+
+// cheques (module 04)
+export type ChequeDirection = 'Received' | 'Issued';
+export type ChequeStatus = 'InHand' | 'Deposited' | 'Cleared' | 'Bounced' | 'Endorsed' | 'Cancelled' | 'Issued';
+
+export interface ChequeRow {
+  id: string;
+  direction: ChequeDirection;
+  status: ChequeStatus;
+  chequeNo: string;
+  bankName: string;
+  chequeDate: string;
+  entryDate: string;
+  amount: number;
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  bankAccountId: string | null;
+  bankAccountName: string | null;
+  branchId: string;
+  branchName: string;
+  journalEntryId: string;
+  voucherNo: string;
+}
+
+/** Totals over the visible branches, whatever the filter. "Due" = cheque date within the next 7 days. */
+export interface ChequeSummary {
+  inHandCount: number;
+  inHandAmount: number;
+  dueCount: number;
+  dueAmount: number;
+  overdueCount: number;
+  overdueAmount: number;
+  issuedCount: number;
+  issuedAmount: number;
+  bouncedCount: number;
+  bouncedAmount: number;
+}
+
+export interface ChequeRegister {
+  page: { items: ChequeRow[]; total: number; page: number; pageSize: number };
+  summary: ChequeSummary;
+}
+
+export interface ChequeFilter {
+  direction: ChequeDirection | '';
+  status: ChequeStatus | '';
+  pending: boolean;
+  dueFrom: string;
+  dueTo: string;
+  search: string;
+  page: number;
+  pageSize: number;
+}
+
+export interface ChequeEvent {
+  id: string;
+  status: ChequeStatus;
+  date: string;
+  note: string | null;
+  journalEntryId: string | null;
+  voucherNo: string | null;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export interface Cheque {
+  id: string;
+  direction: ChequeDirection;
+  status: ChequeStatus;
+  chequeNo: string;
+  bankName: string;
+  chequeDate: string;
+  entryDate: string;
+  amount: number;
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  partyId: string | null;
+  bankAccountId: string | null;
+  bankAccountName: string | null;
+  endorsedToAccountId: string | null;
+  endorsedToName: string | null;
+  branchId: string;
+  branchName: string;
+  narration: string | null;
+  reference: string | null;
+  journalEntryId: string;
+  voucherNo: string;
+  createdBy: string | null;
+  createdAt: string;
+  events: ChequeEvent[];
+}
+
+/** POST /cheques/received (bankName = drawer's bank) or /cheques/issued (bankAccountId = our bank). */
+export interface SaveCheque {
+  branchId: string | null;
+  accountId: string;
+  chequeNo: string;
+  bankName?: string;
+  bankAccountId?: string;
+  chequeDate: string;
+  entryDate: string;
+  amount: number;
+  narration: string | null;
+  reference: string | null;
 }

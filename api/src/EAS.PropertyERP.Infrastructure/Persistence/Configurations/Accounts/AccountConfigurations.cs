@@ -217,3 +217,41 @@ internal sealed class VoucherSequenceConfiguration : IEntityTypeConfiguration<Vo
         b.HasOne<FiscalYear>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.FiscalYearId }).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class ChequeConfiguration : IEntityTypeConfiguration<Cheque>
+{
+    public void Configure(EntityTypeBuilder<Cheque> b)
+    {
+        b.ToTable("Cheques", t => t.HasCheckConstraint("CK_Cheques_Amount", "[Amount] > 0"));
+        b.Property(x => x.Direction).HasConversion<int>();
+        b.Property(x => x.Status).HasConversion<int>();
+        b.Property(x => x.ChequeNo).HasMaxLength(30).IsRequired();
+        b.Property(x => x.BankName).HasMaxLength(150).IsRequired();
+        b.Property(x => x.Amount).HasPrecision(18, 2);
+        b.Property(x => x.Narration).HasMaxLength(500);
+        b.Property(x => x.Reference).HasMaxLength(100);
+        b.HasIndex(x => new { x.TenantId, x.Direction, x.Status, x.ChequeDate });
+        b.HasIndex(x => new { x.TenantId, x.ChequeNo });
+        b.HasIndex(x => new { x.TenantId, x.AccountId });
+        b.HasOne<Branch>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BranchId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<AccountNode>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.AccountId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<AccountNode>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BankAccountId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<AccountNode>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.EndorsedToAccountId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Party>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.PartyId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<JournalEntry>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.JournalEntryId }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class ChequeEventConfiguration : IEntityTypeConfiguration<ChequeEvent>
+{
+    public void Configure(EntityTypeBuilder<ChequeEvent> b)
+    {
+        b.ToTable("ChequeEvents");
+        b.Property(x => x.Status).HasConversion<int>();
+        b.Property(x => x.Note).HasMaxLength(300);
+        b.HasIndex(x => new { x.TenantId, x.ChequeId });
+        b.HasOne<Cheque>().WithMany(c => c.Events).HasForeignKey(x => new { x.TenantId, x.ChequeId })
+            .HasPrincipalKey(c => new { c.TenantId, c.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<JournalEntry>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.JournalEntryId }).OnDelete(DeleteBehavior.Restrict);
+    }
+}

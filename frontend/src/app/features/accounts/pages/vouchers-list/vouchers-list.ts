@@ -22,7 +22,7 @@ import { ResourceState } from '../../../../shared/util/resource-state';
 import { DateRange, DateSpan, thisMonth } from '../../components/date-range/date-range';
 import { AccountsApi } from '../../data-access/accounts.api';
 import { VoucherRow } from '../../data-access/accounts.models';
-import { formatAmount, VOUCHER_KINDS, voucherLabel } from '../../util/accounts.util';
+import { CHEQUE_VOUCHERS, formatAmount, VOUCHER_KINDS, VOUCHER_TYPES, voucherLabel } from '../../util/accounts.util';
 
 const PAGE_SIZE = 50;
 
@@ -47,6 +47,12 @@ const PAGE_SIZE = 50;
                 <span class="flex flex-col items-start"><span>{{ k.label }}</span><span class="text-muted-foreground text-xs">{{ k.hint }}</span></span>
               </button>
             }
+            <div hlmDropdownMenuSeparator></div>
+            @for (k of chequeKinds; track k.type) {
+              <button hlmDropdownMenuItem (triggered)="cheque(k.direction)">
+                <span class="flex flex-col items-start"><span>{{ k.label }}</span><span class="text-muted-foreground text-xs">{{ k.hint }}</span></span>
+              </button>
+            }
           </hlm-dropdown-menu>
         </ng-template>
       </ng-container>
@@ -55,7 +61,7 @@ const PAGE_SIZE = 50;
       <app-date-range [(span)]="span" />
       <hlm-native-select selectId="voucher-type" [value]="type()" (valueChange)="type.set($any($event) ?? '')">
         <option hlmNativeSelectOption value="">All types</option>
-        @for (k of kinds; track k.type) {
+        @for (k of types; track k.type) {
           <option hlmNativeSelectOption [value]="k.type">{{ k.label }}</option>
         }
       </hlm-native-select>
@@ -76,6 +82,8 @@ export class VouchersListPage {
 
   protected readonly Permissions = Permissions;
   protected readonly kinds = VOUCHER_KINDS;
+  protected readonly chequeKinds = CHEQUE_VOUCHERS;
+  protected readonly types = VOUCHER_TYPES;
   protected readonly pageSize = PAGE_SIZE;
   protected readonly span = signal<DateSpan>(thisMonth());
   protected readonly type = signal('');
@@ -117,6 +125,10 @@ export class VouchersListPage {
 
   protected create(slug: string): void {
     void this.router.navigate(['/app/accounts/transactions/vouchers/new', slug]);
+  }
+
+  protected cheque(direction: 'received' | 'issued'): void {
+    void this.router.navigate(['/app/accounts/cash-bank/cheques/new', direction]);
   }
 
   protected open(v: VoucherRow): void {
