@@ -24,7 +24,7 @@ export const LEVEL_ROLES: AccountRole[] = ['Category', 'Control', 'MainGroup', '
 type Status = 'active' | 'inactive' | 'all';
 
 /**
- * /app/accounts/control/levels?role=… — the hierarchy masters of eas-accounts (categories, controls, main groups,
+ * /app/accounts/setup/levels?role=… — the hierarchy masters of eas-accounts (categories, controls, main groups,
  * groups): one list per level with its parent and status, search and an active / inactive / all filter.
  */
 @Component({
@@ -36,9 +36,9 @@ type Status = 'active' | 'inactive' | 'all';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header [title]="roleLabels[role()] + ' list'" description="The levels of your chart. Accounts are kept in Sub accounts and Parties.">
-      <a hlmBtn variant="outline" routerLink="/app/accounts/control/designer">Structure Designer</a>
+      <a hlmBtn variant="outline" routerLink="/app/accounts/setup/designer">Structure Designer</a>
       @if (canManage()) {
-        <a hlmBtn routerLink="/app/accounts/control/levels/new" [queryParams]="{ role: role() }">New {{ roleLabels[role()].toLowerCase() }}</a>
+        <a hlmBtn routerLink="/app/accounts/setup/levels/new" [queryParams]="{ role: role() }">New {{ roleLabels[role()].toLowerCase() }}</a>
       }
     </app-page-header>
 
@@ -98,7 +98,7 @@ type Status = 'active' | 'inactive' | 'all';
                   @if (canManage()) {
                     <td hlmTd class="text-end whitespace-nowrap">
                       @if (n.parentId && n.level > 2) {
-                        <a hlmBtn variant="ghost" size="sm" [routerLink]="['/app/accounts/control/levels', n.id]">Edit</a>
+                        <a hlmBtn variant="ghost" size="sm" [routerLink]="['/app/accounts/setup/levels', n.id]">Edit</a>
                       }
                       @if (!n.isSystem && !hasChildren(n.id)) {
                         <button hlmBtn variant="ghost" size="sm" type="button" class="text-destructive" (click)="remove(n)">Delete</button>

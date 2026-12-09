@@ -20,13 +20,13 @@ export function attentionItems(d: AccountsDashboard, canPost: boolean): Attentio
   if (d.overCreditLimit > 0) {
     list.push({
       icon: 'lucideUserX', title: 'Over credit limit', fact: `${d.overCreditLimit} ${d.overCreditLimit === 1 ? 'party' : 'parties'}`,
-      urgent: true, action: 'Review parties', link: '/app/accounts/parties',
+      urgent: true, action: 'Review parties', link: '/app/accounts/chart/parties',
     });
   }
   if (s.chequesInHand > 0) {
     list.push({
       icon: 'lucideReceiptText', title: 'Cheques in hand', fact: formatWhole(s.chequesInHand), urgent: true,
-      action: canPost ? 'Deposit' : 'View', link: canPost ? '/app/accounts/vouchers/new/transfer' : '/app/accounts/chart',
+      action: canPost ? 'Deposit' : 'View', link: canPost ? '/app/accounts/transactions/vouchers/new/transfer' : '/app/accounts/chart',
     });
   }
   if (s.monthProfit < 0) {
@@ -45,7 +45,7 @@ export function attentionItems(d: AccountsDashboard, canPost: boolean): Attentio
   if (s.todayVouchers === 0 && canPost) {
     list.push({
       icon: 'lucideFileWarning', title: 'No vouchers today', fact: '0 posted', urgent: false,
-      action: 'Post one', link: '/app/accounts/vouchers',
+      action: 'Post one', link: '/app/accounts/transactions/vouchers',
     });
   }
   return list;

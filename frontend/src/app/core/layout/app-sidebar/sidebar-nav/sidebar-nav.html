@@ -22,11 +22,8 @@
                         <a
                           hlmSidebarMenuSubButton
                           [routerLink]="child.route"
-                          routerLinkActive
-                          #rla="routerLinkActive"
-                          [routerLinkActiveOptions]="subset"
-                          [isActive]="rla.isActive"
-                          [attr.aria-current]="rla.isActive ? 'page' : null"
+                          [isActive]="isActive(child)"
+                          [attr.aria-current]="isActive(child) ? 'page' : null"
                         >
                           <span>{{ child.label }}</span>
                         </a>
@@ -43,11 +40,8 @@
                   hlmSidebarMenuButton
                   [tooltip]="item.label"
                   [routerLink]="item.route"
-                  routerLinkActive
-                  #rla="routerLinkActive"
-                  [routerLinkActiveOptions]="item.exact ? exact : subset"
-                  [isActive]="rla.isActive"
-                  [attr.aria-current]="rla.isActive ? 'page' : null"
+                  [isActive]="isActive(item)"
+                  [attr.aria-current]="isActive(item) ? 'page' : null"
                 >
                   <ng-icon [name]="item.icon" />
                   <span>{{ item.label }}</span>

@@ -26,7 +26,7 @@ import { formatAmount, VOUCHER_KINDS, voucherLabel } from '../../util/accounts.u
 
 const PAGE_SIZE = 50;
 
-/** /app/accounts/vouchers — every voucher of the visible branches (the day book). */
+/** /app/accounts/transactions/vouchers — every voucher of the visible branches (the day book). */
 @Component({
   selector: 'app-vouchers-list-page',
   imports: [
@@ -116,11 +116,11 @@ export class VouchersListPage {
   }
 
   protected create(slug: string): void {
-    void this.router.navigate(['/app/accounts/vouchers/new', slug]);
+    void this.router.navigate(['/app/accounts/transactions/vouchers/new', slug]);
   }
 
   protected open(v: VoucherRow): void {
-    void this.router.navigate(['/app/accounts/vouchers', v.id]);
+    void this.router.navigate(['/app/accounts/transactions/vouchers', v.id]);
   }
 
   private request() {

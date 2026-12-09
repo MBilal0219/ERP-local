@@ -64,7 +64,7 @@ interface Finding {
 }
 
 /**
- * /app/accounts/control/designer?tab=…&node=… — the Account Structure Designer, laid out as in eas-accounts: level
+ * /app/accounts/setup/designer?tab=…&node=… — the Account Structure Designer, laid out as in eas-accounts: level
  * metrics, then the tree on the left and the selected node on the right, where its next level is added or it is
  * edited in place; plus the hierarchy audit, change history and posting account audit.
  */
@@ -218,7 +218,7 @@ export class StructureDesignerPage {
     const parent = under ?? this.selected();
     if (!parent) return;
     if (role === 'Account') {
-      void this.router.navigate(['/app/accounts/sub-accounts/new'], { queryParams: { head: parent.id } });
+      void this.router.navigate(['/app/accounts/chart/sub-accounts/new'], { queryParams: { head: parent.id } });
       return;
     }
     const kind = parent.type;

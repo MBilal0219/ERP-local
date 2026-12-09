@@ -64,7 +64,7 @@ import { formatAmount } from '../../util/accounts.util';
               @for (r of rows(); track r.id) {
                 <tr hlmTr>
                   <td hlmTd [style.padding-inline-start.rem]="depth() === 'accounts' ? 0.5 : 0.5 + (r.level - 1) * 1.1" [class.font-medium]="!r.isPostable">
-                    <a class="hover:underline" [routerLink]="['/app/accounts/ledger', r.id]" [queryParams]="span()">{{ r.name }}</a>
+                    <a class="hover:underline" [routerLink]="['/app/accounts/transactions/ledger', r.id]" [queryParams]="span()">{{ r.name }}</a>
                     <span class="text-muted-foreground ms-1 text-xs">{{ r.code }}</span>
                   </td>
                   @for (v of cells(r); track $index) {

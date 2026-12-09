@@ -89,7 +89,7 @@ export class AccountFormPage {
     effect(() => {
       if (!this.isNew() || this.kind() === 'group') return;
       const head = this.parent();
-      untracked(() => void this.router.navigate(['/app/accounts/sub-accounts/new'], { queryParams: head ? { head } : {}, replaceUrl: true }));
+      untracked(() => void this.router.navigate(['/app/accounts/chart/sub-accounts/new'], { queryParams: head ? { head } : {}, replaceUrl: true }));
     });
     // A new group under another category starts as General (always the first choice).
     effect(() => {

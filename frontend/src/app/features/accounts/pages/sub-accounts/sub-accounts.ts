@@ -27,7 +27,7 @@ import { ChartNode } from '../../data-access/accounts.models';
 import { formatSide, headRows, typeLabel } from '../../util/accounts.util';
 
 /**
- * /app/accounts/sub-accounts?head=… — the accounts under one head (or all of them), with their balances. Like
+ * /app/accounts/chart/sub-accounts?head=… — the accounts under one head (or all of them), with their balances. Like
  * eas-accounts' Sub Accounts: choose the head, see its accounts, open a statement, add the next one.
  */
 @Component({
@@ -42,7 +42,7 @@ import { formatSide, headRows, typeLabel } from '../../util/accounts.util';
     <app-page-header title="Sub accounts" description="The accounts money is posted to, filed under their heads. Dr = they owe you / you hold it.">
       <app-live-pulse [at]="updatedAt()" />
       @if (canManage()) {
-        <a hlmBtn routerLink="/app/accounts/sub-accounts/new" [queryParams]="headId() ? { head: headId() } : {}">New sub account</a>
+        <a hlmBtn routerLink="/app/accounts/chart/sub-accounts/new" [queryParams]="headId() ? { head: headId() } : {}">New sub account</a>
       }
     </app-page-header>
 
@@ -82,7 +82,7 @@ import { formatSide, headRows, typeLabel } from '../../util/accounts.util';
           <span class="font-medium tabular-nums">{{ formatSide(h.node.balance) }}</span>
         </div>
         @if (canManage()) {
-          <a hlmBtn variant="outline" size="sm" class="ms-auto" [routerLink]="['/app/accounts/heads', h.node.id]">Edit head</a>
+          <a hlmBtn variant="outline" size="sm" class="ms-auto" [routerLink]="['/app/accounts/chart/heads', h.node.id]">Edit head</a>
         }
       </section>
     }
@@ -227,8 +227,8 @@ export class SubAccountsPage {
   protected actionsFor(node: ChartNode): RowAction[] {
     const go = (path: unknown[]) => void this.router.navigate(path);
     const actions: RowAction[] = [];
-    if (this.canLedger()) actions.push({ label: 'Statement', run: () => go(['/app/accounts/ledger', node.id]) });
-    if (node.partyId) actions.push({ label: 'Open party', run: () => go(['/app/accounts/parties', node.partyId]) });
+    if (this.canLedger()) actions.push({ label: 'Statement', run: () => go(['/app/accounts/transactions/ledger', node.id]) });
+    if (node.partyId) actions.push({ label: 'Open party', run: () => go(['/app/accounts/chart/parties', node.partyId]) });
     else if (this.canManage()) {
       actions.push({ label: 'Edit', run: () => go(['/app/accounts/chart', node.id]) });
       if (!node.isSystem) actions.push({ label: 'Delete', destructive: true, run: () => void this.remove(node) });

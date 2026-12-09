@@ -26,7 +26,7 @@ import { AccountsApi } from '../../data-access/accounts.api';
 import { Voucher } from '../../data-access/accounts.models';
 import { formatAmount, today, voucherLabel } from '../../util/accounts.util';
 
-/** /app/accounts/vouchers/:id — a posted voucher and, with the right, its reversal. */
+/** /app/accounts/transactions/vouchers/:id — a posted voucher and, with the right, its reversal. */
 @Component({
   selector: 'app-voucher-detail-page',
   imports: [
@@ -37,12 +37,12 @@ import { formatAmount, today, voucherLabel } from '../../util/accounts.util';
   template: `
     @if (voucher.error(); as message) {
       <app-empty-state icon="lucideCircleAlert" title="Could not load the voucher" [description]="message">
-        <a hlmBtn variant="outline" routerLink="/app/accounts/vouchers">Back to vouchers</a>
+        <a hlmBtn variant="outline" routerLink="/app/accounts/transactions/vouchers">Back to vouchers</a>
       </app-empty-state>
     } @else if (voucher.data(); as v) {
       <app-page-header [title]="v.voucherNo" [description]="label(v.voucherType)">
         <app-live-pulse [at]="updatedAt()" />
-        <a hlmBtn variant="outline" routerLink="/app/accounts/vouchers">Back</a>
+        <a hlmBtn variant="outline" routerLink="/app/accounts/transactions/vouchers">Back</a>
         @if (v.canReverse && canReverse() && !reversing()) {
           <button hlmBtn variant="destructive" type="button" (click)="reversing.set(true)">Reverse</button>
         }
@@ -85,10 +85,10 @@ import { formatAmount, today, voucherLabel } from '../../util/accounts.util';
             {{ v.amount | money }}
             <app-status-badge [variant]="v.status === 'Reversed' ? 'warning' : 'success'" [text]="v.status" />
             @if (v.reversalOf; as r) {
-              <a class="text-sm font-normal underline" [routerLink]="['/app/accounts/vouchers', r.id]">Reversal of {{ r.voucherNo }}</a>
+              <a class="text-sm font-normal underline" [routerLink]="['/app/accounts/transactions/vouchers', r.id]">Reversal of {{ r.voucherNo }}</a>
             }
             @if (v.reversedBy; as r) {
-              <a class="text-sm font-normal underline" [routerLink]="['/app/accounts/vouchers', r.id]">Reversed by {{ r.voucherNo }}</a>
+              <a class="text-sm font-normal underline" [routerLink]="['/app/accounts/transactions/vouchers', r.id]">Reversed by {{ r.voucherNo }}</a>
             }
           </h2>
           <p hlmCardDescription>
@@ -113,7 +113,7 @@ import { formatAmount, today, voucherLabel } from '../../util/accounts.util';
                   <tr hlmTr>
                     <td hlmTd>
                       @if (canLedger()) {
-                        <a class="hover:underline" [routerLink]="['/app/accounts/ledger', l.accountId]">{{ l.accountName }}</a>
+                        <a class="hover:underline" [routerLink]="['/app/accounts/transactions/ledger', l.accountId]">{{ l.accountName }}</a>
                       } @else {
                         {{ l.accountName }}
                       }
@@ -174,7 +174,7 @@ export class VoucherDetailPage {
     try {
       const reversal = await firstValueFrom(this.api.reverseVoucher(v.id, this.date(), this.reason().trim()));
       toast.success(`${v.voucherNo} reversed by ${reversal.voucherNo}`);
-      await this.router.navigate(['/app/accounts/vouchers', reversal.id]);
+      await this.router.navigate(['/app/accounts/transactions/vouchers', reversal.id]);
     } catch (error) {
       this.error.set(problemMessage(error));
     } finally {

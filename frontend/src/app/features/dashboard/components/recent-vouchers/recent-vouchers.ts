@@ -25,7 +25,7 @@ import { voucherLabel } from '../../../accounts/util/accounts.util';
       <div hlmCardHeader>
         <h3 hlmCardTitle>Latest vouchers</h3>
         <div hlmCardAction>
-          <a hlmBtn variant="ghost" size="icon-sm" routerLink="/app/accounts/vouchers" aria-label="All vouchers">
+          <a hlmBtn variant="ghost" size="icon-sm" routerLink="/app/accounts/transactions/vouchers" aria-label="All vouchers">
             <ng-icon name="lucideArrowUpRight" />
           </a>
         </div>
@@ -51,7 +51,7 @@ import { voucherLabel } from '../../../accounts/util/accounts.util';
                 <tbody hlmTBody>
                   @for (v of list; track v.id) {
                     <tr hlmTr>
-                      <td hlmTd><a [routerLink]="['/app/accounts/vouchers', v.id]" class="font-medium hover:underline">{{ v.voucherNo }}</a></td>
+                      <td hlmTd><a [routerLink]="['/app/accounts/transactions/vouchers', v.id]" class="font-medium hover:underline">{{ v.voucherNo }}</a></td>
                       <td hlmTd>{{ label(v.voucherType) }}</td>
                       <td hlmTd class="text-muted-foreground whitespace-nowrap">{{ v.date | appDate }}</td>
                       <td hlmTd class="hidden md:table-cell">{{ v.branchName }}</td>

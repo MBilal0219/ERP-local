@@ -25,7 +25,7 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 const MAX_LEVEL = 8;
 
 /**
- * /app/accounts/sub-accounts/new?head=… — a new account under a head, with its opening balance. Customers, vendors
+ * /app/accounts/chart/sub-accounts/new?head=… — a new account under a head, with its opening balance. Customers, vendors
  * and other party heads go to the party form (contact details, credit) with the head already chosen. Save and new keeps
  * the head for the next entry, as data entry in eas-accounts does.
  */
@@ -86,7 +86,7 @@ export class SubAccountFormPage {
     effect(() => {
       const head = this.headNode();
       const party = head ? PARTY_KIND[head.type] : undefined;
-      if (head && party) untracked(() => void this.router.navigate(['/app/accounts/parties/new'], { queryParams: { type: party, head: head.id }, replaceUrl: true }));
+      if (head && party) untracked(() => void this.router.navigate(['/app/accounts/chart/parties/new'], { queryParams: { type: party, head: head.id }, replaceUrl: true }));
     });
     // Liabilities, equity and income usually open on the credit side.
     effect(() => {
@@ -137,7 +137,7 @@ export class SubAccountFormPage {
   }
 
   protected back(): Promise<boolean> {
-    return this.router.navigate(['/app/accounts/sub-accounts'], { queryParams: this.headId() ? { head: this.headId() } : {} });
+    return this.router.navigate(['/app/accounts/chart/sub-accounts'], { queryParams: this.headId() ? { head: this.headId() } : {} });
   }
 
   private async load(): Promise<void> {

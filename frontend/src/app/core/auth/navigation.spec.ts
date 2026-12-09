@@ -22,4 +22,12 @@ describe('landingUrl', () => {
     expect(landingUrl(true, '/app/units')).toBe('/platform');
     expect(landingUrl(true, '/platform/tenants')).toBe('/platform/tenants');
   });
+
+  it('lands on the dashboard when the return URL is a sign-in screen or outside the app', () => {
+    expect(landingUrl(false, '/login?returnUrl=%2Fapp')).toBe('/app');
+    expect(landingUrl(false, '/select-tenant')).toBe('/app');
+    expect(landingUrl(false, '/')).toBe('/app');
+    expect(landingUrl(false, '/application')).toBe('/app');
+    expect(landingUrl(true, '/login')).toBe('/platform');
+  });
 });

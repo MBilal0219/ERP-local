@@ -24,7 +24,7 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 const MAX_LEVEL = 8;
 
 /**
- * /app/accounts/heads/new?parent=… and /app/accounts/heads/:id — one account head. Laid out like eas-accounts'
+ * /app/accounts/chart/heads/new?parent=… and /app/accounts/chart/heads/:id — one account head. Laid out like eas-accounts'
  * Account Head form (Save / Cancel on top, Enter moves on, Enter on the last field saves) in this app's look.
  */
 @Component({
@@ -142,7 +142,7 @@ export class HeadFormPage {
   }
 
   protected back(): Promise<boolean> {
-    return this.router.navigate(['/app/accounts/heads']);
+    return this.router.navigate(['/app/accounts/chart/heads']);
   }
 
   private async load(id: string | undefined): Promise<void> {

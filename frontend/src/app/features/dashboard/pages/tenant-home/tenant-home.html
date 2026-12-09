@@ -5,20 +5,20 @@
       <app-status-badge variant="info" text="Owner" />
     }
     @if (canPost()) {
-      <a hlmBtn variant="outline" size="sm" routerLink="/app/accounts/vouchers/new/cash-receipt">
+      <a hlmBtn variant="outline" size="sm" routerLink="/app/accounts/transactions/vouchers/new/cash-receipt">
         <ng-icon name="lucideArrowDownLeft" />Cash receipt
       </a>
-      <a hlmBtn variant="outline" size="sm" routerLink="/app/accounts/vouchers/new/cash-payment">
+      <a hlmBtn variant="outline" size="sm" routerLink="/app/accounts/transactions/vouchers/new/cash-payment">
         <ng-icon name="lucideArrowUpRight" />Cash payment
       </a>
     }
     @if (canParties()) {
-      <a hlmBtn variant="outline" size="sm" routerLink="/app/accounts/parties/new">
+      <a hlmBtn variant="outline" size="sm" routerLink="/app/accounts/chart/parties/new">
         <ng-icon name="lucideUserPlus" />New party
       </a>
     }
     @if (canPost()) {
-      <a hlmBtn size="sm" routerLink="/app/accounts/vouchers">
+      <a hlmBtn size="sm" routerLink="/app/accounts/transactions/vouchers">
         <ng-icon name="lucideFilePlus2" />New voucher
       </a>
     }

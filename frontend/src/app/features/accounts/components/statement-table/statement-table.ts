@@ -22,7 +22,7 @@ import { StatementRow } from '../../data-access/accounts.models';
           @for (row of rows(); track row.id) {
             <tr hlmTr>
               <td hlmTd [style.padding-inline-start.rem]="0.5 + (row.level - 1) * 1.1" [class.font-medium]="!row.isPostable">
-                <a class="hover:underline" [routerLink]="['/app/accounts/ledger', row.id]" [queryParams]="{ from: from(), to: to() }">{{ row.name }}</a>
+                <a class="hover:underline" [routerLink]="['/app/accounts/transactions/ledger', row.id]" [queryParams]="{ from: from(), to: to() }">{{ row.name }}</a>
               </td>
               <td hlmTd class="text-end tabular-nums" [class.font-medium]="!row.isPostable" [class.text-destructive]="row.amount < 0">
                 {{ row.amount | money: '' : false }}

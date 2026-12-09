@@ -28,33 +28,47 @@ export const TENANT_MENU: MenuGroup[] = [
   },
   {
     // Visible only with the ACCOUNTS module on: its permissions do not exist otherwise.
+    // Each parent is one part of the work and owns one URL segment: /app/accounts/<chart|transactions|reports|setup>/...
     label: 'Accounts',
     items: [
-      { label: 'Chart of accounts', icon: 'lucideListTree', route: '/app/accounts/chart', permission: Permissions.Accounts.View },
-      { label: 'Account heads', icon: 'lucideFolderTree', route: '/app/accounts/heads', permission: Permissions.Accounts.View },
-      { label: 'Sub accounts', icon: 'lucideFileText', route: '/app/accounts/sub-accounts', permission: Permissions.Accounts.View },
-      { label: 'Parties', icon: 'lucideContact', route: '/app/accounts/parties', permission: Permissions.Parties.View },
-      { label: 'Vouchers', icon: 'lucideReceiptText', route: '/app/accounts/vouchers', permission: Permissions.Vouchers.View },
+      {
+        label: 'Chart of accounts',
+        icon: 'lucideListTree',
+        children: [
+          { label: 'Account tree', icon: 'lucideListTree', route: '/app/accounts/chart', permission: Permissions.Accounts.View },
+          { label: 'Account heads', icon: 'lucideFolderTree', route: '/app/accounts/chart/heads', permission: Permissions.Accounts.View },
+          { label: 'Sub accounts', icon: 'lucideFileText', route: '/app/accounts/chart/sub-accounts', permission: Permissions.Accounts.View },
+          { label: 'Parties', icon: 'lucideContact', route: '/app/accounts/chart/parties', permission: Permissions.Parties.View },
+        ],
+      },
+      {
+        label: 'Transactions',
+        icon: 'lucideReceiptText',
+        children: [
+          { label: 'Vouchers', icon: 'lucideReceiptText', route: '/app/accounts/transactions/vouchers', permission: Permissions.Vouchers.View },
+          { label: 'Ledger', icon: 'lucideScrollText', route: '/app/accounts/transactions/ledger', permission: Permissions.AccountReports.View },
+        ],
+      },
       {
         label: 'Reports',
         icon: 'lucideChartLine',
         children: [
-          { label: 'Ledger', icon: 'lucideScrollText', route: '/app/accounts/ledger', permission: Permissions.AccountReports.View },
           { label: 'Trial balance', icon: 'lucideScrollText', route: '/app/accounts/reports/trial-balance', permission: Permissions.AccountReports.View },
           { label: 'Profit and loss', icon: 'lucideScrollText', route: '/app/accounts/reports/profit-and-loss', permission: Permissions.AccountReports.View },
           { label: 'Balance sheet', icon: 'lucideScrollText', route: '/app/accounts/reports/balance-sheet', permission: Permissions.AccountReports.View },
         ],
       },
       {
+        // In the order a new company is set up.
         label: 'Accounts setup',
         icon: 'lucideSlidersHorizontal',
         children: [
-          { label: 'Financial years', icon: 'lucideCalendar', route: '/app/accounts/fiscal-years', permission: Permissions.Accounts.View },
-          { label: 'Account mappings', icon: 'lucideWaypoints', route: '/app/accounts/mappings', permission: Permissions.Accounts.View },
-          { label: 'Account control', icon: 'lucideShieldCheck', route: '/app/accounts/control', permission: Permissions.Accounts.View },
-          { label: 'Structure designer', icon: 'lucideNetwork', route: '/app/accounts/control/designer', permission: Permissions.Accounts.View },
-          { label: 'Hierarchy levels', icon: 'lucideLayers', route: '/app/accounts/control/levels', permission: Permissions.Accounts.View },
-          { label: 'Types & currencies', icon: 'lucideTags', route: '/app/accounts/control/masters', permission: Permissions.Accounts.View },
+          { label: 'Financial years', icon: 'lucideCalendar', route: '/app/accounts/setup/financial-years', permission: Permissions.Accounts.View },
+          { label: 'Types & currencies', icon: 'lucideTags', route: '/app/accounts/setup/types-currencies', permission: Permissions.Accounts.View },
+          { label: 'Hierarchy levels', icon: 'lucideLayers', route: '/app/accounts/setup/levels', permission: Permissions.Accounts.View },
+          { label: 'Structure designer', icon: 'lucideNetwork', route: '/app/accounts/setup/designer', permission: Permissions.Accounts.View },
+          { label: 'Account control', icon: 'lucideShieldCheck', route: '/app/accounts/setup/control', permission: Permissions.Accounts.View },
+          { label: 'Account mappings', icon: 'lucideWaypoints', route: '/app/accounts/setup/mappings', permission: Permissions.Accounts.View },
         ],
       },
     ],
@@ -108,6 +122,22 @@ export function filterMenu(groups: MenuGroup[], allowed: (permission?: string) =
   return groups
     .map((g) => ({ ...g, items: g.items.map(visible).filter((i): i is MenuItem => i !== null) }))
     .filter((g) => g.items.length > 0);
+}
+
+/**
+ * The one menu route the current page belongs to: the longest route that `path` equals or sits under.
+ * Picking a single winner keeps two items from lighting up at once (/setup/control vs /setup/control/...).
+ */
+export function activeMenuRoute(groups: MenuGroup[], path: string): string | null {
+  const url = path.split(/[?#;]/)[0].replace(/\/+$/, '') || '/';
+  let best: string | null = null;
+  for (const item of menuLeaves(groups)) {
+    const route = item.route;
+    if (!route) continue;
+    const hit = item.exact ? url === route : url === route || url.startsWith(route + '/');
+    if (hit && (!best || route.length > best.length)) best = route;
+  }
+  return best;
 }
 
 /** Flattened leaf items (for dashboard shortcuts and tests). */
