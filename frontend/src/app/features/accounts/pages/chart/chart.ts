@@ -95,7 +95,7 @@ export class ChartPage {
     if (!this.canManage()) return actions;
     if (!node.isPostable) {
       if (node.level >= 2 && node.level < MAX_LEVEL - 1) actions.push({ label: 'Add group under it', run: () => go(['/app/accounts/chart/new'], { kind: 'group', parent: node.id }) });
-      if (node.level >= 3) actions.push({ label: 'Add account under it', run: () => go(['/app/accounts/chart/new'], { parent: node.id }) });
+      if (node.level >= 3 && node.type !== 'EmployeeAdvance') actions.push({ label: 'Add account under it', run: () => go(['/app/accounts/sub-accounts/new'], { head: node.id }) });
     }
     if (node.partyId) actions.push({ label: 'Open party', run: () => go(['/app/accounts/parties', node.partyId]) });
     else actions.push({ label: 'Edit', run: () => go(['/app/accounts/chart', node.id]) });

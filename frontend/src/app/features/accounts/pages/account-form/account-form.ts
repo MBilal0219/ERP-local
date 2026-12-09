@@ -85,6 +85,12 @@ export class AccountFormPage {
   });
 
   constructor() {
+    // One place to add an account: a new account (not a group) opens the sub account form, which also hands party heads to the party form.
+    effect(() => {
+      if (!this.isNew() || this.kind() === 'group') return;
+      const head = this.parent();
+      untracked(() => void this.router.navigate(['/app/accounts/sub-accounts/new'], { queryParams: head ? { head } : {}, replaceUrl: true }));
+    });
     // A new group under another category starts as General (always the first choice).
     effect(() => {
       const kinds = this.kindChoices();
