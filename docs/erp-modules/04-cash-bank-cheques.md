@@ -29,6 +29,14 @@ cheques  id, tenant_id, branch_id, direction (RECEIVED | ISSUED), party_id, bank
 cheque_events  id, cheque_id, status, date, note, journal_entry_id
 ```
 
+## Owner decisions (2026-12-09)
+| Question | Decision |
+|---|---|
+| Cheque given to a vendor | **Two steps**: on issue Dr Vendor / Cr Issued cheques; the bank is credited only when it clears |
+| Received cheque taken to the bank | **Its own step**: In hand → Deposited (to which bank, status only) → Cleared / Bounced |
+| Passing a received cheque on to a vendor (endorse) | **Yes**: Dr Vendor / Cr Cheques in hand; the cheque leaves "in hand" and records the vendor |
+| Bank charges on a bounced cheque | **Asked every time**: amount, and whether it goes to the party's account or to Bank charges expense |
+
 ## Postings
 | Event | Dr | Cr |
 |---|---|---|
