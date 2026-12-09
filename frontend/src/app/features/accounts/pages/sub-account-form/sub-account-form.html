@@ -53,6 +53,10 @@
         </div>
     </app-form-section>
 
+    @if (isBank()) {
+      <app-bank-details [(value)]="bank" />
+    }
+
     <app-form-section title="Opening balance" description="What the account held on the day you start. Leave empty for none; it is posted against Opening balances." [cols]="4">
         <div hlmField>
           <label hlmFieldLabel for="sub-opening">Amount (PKR)</label>

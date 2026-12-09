@@ -41,6 +41,8 @@ export interface MeBranch {
   name: string;
   isHeadOffice: boolean;
   isDefault: boolean;
+  /** Module 04: the cash account this branch's cash vouchers start with. */
+  defaultCashAccountId: string | null;
 }
 
 export interface InviteInfo {

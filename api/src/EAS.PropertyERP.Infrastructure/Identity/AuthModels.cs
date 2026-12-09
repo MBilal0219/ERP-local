@@ -27,7 +27,8 @@ public sealed record MeUser(Guid Id, string FullName, string Email);
 public sealed record MeTenant(Guid Id, string Name);
 public sealed record MeSession(string Type, MeTenant? Tenant);
 public sealed record MeMembership(Guid TenantId, string Name);
-public sealed record MeBranch(Guid Id, string Code, string Name, bool IsHeadOffice, bool IsDefault);
+/// <param name="DefaultCashAccountId">Module 04: the cash account this branch's cash vouchers start with.</param>
+public sealed record MeBranch(Guid Id, string Code, string Name, bool IsHeadOffice, bool IsDefault, Guid? DefaultCashAccountId = null);
 
 /// <summary>GET /api/auth/me (M02 §6.8). Permissions stay empty until M03.</summary>
 public sealed record MeResult(

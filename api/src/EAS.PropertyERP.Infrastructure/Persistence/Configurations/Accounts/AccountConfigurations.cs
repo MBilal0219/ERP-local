@@ -30,6 +30,9 @@ internal sealed class AccountNodeConfiguration : IEntityTypeConfiguration<Accoun
         b.Property(x => x.Address).HasMaxLength(500);
         b.Property(x => x.CreditLimit).HasPrecision(18, 2);
         b.Property(x => x.SalePercent).HasPrecision(9, 4);
+        b.Property(x => x.BankBranch).HasMaxLength(150);
+        b.Property(x => x.BankAccountNo).HasMaxLength(40);
+        b.Property(x => x.Iban).HasMaxLength(34);
         b.HasOne<AccountNode>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ParentId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<AccountClass>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ClassId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Country>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.CountryId }).OnDelete(DeleteBehavior.Restrict);

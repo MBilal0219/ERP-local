@@ -140,7 +140,7 @@ public sealed class AuthService(
                 let link = db.UserBranches.FirstOrDefault(x => x.BranchId == b.Id && x.UserId == userId)
                 where b.IsActive && (reachesAll || link != null)
                 orderby b.IsHeadOffice descending, b.Name
-                select new MeBranch(b.Id, b.Code, b.Name, b.IsHeadOffice, link != null && link.IsDefault))
+                select new MeBranch(b.Id, b.Code, b.Name, b.IsHeadOffice, link != null && link.IsDefault, b.DefaultCashAccountId))
             .ToListAsync(ct);
 
         return new MeResult(

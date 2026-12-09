@@ -17,6 +17,8 @@ public class Branch : ITenantOwned
     public string? Phone { get; set; }
     public bool IsHeadOffice { get; set; }
     public bool IsActive { get; set; } = true;
+    /// <summary>Module 04: the cash account this branch's cash vouchers start with. Null = none chosen yet.</summary>
+    public Guid? DefaultCashAccountId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public Guid CreatedByUserId { get; set; }
 }

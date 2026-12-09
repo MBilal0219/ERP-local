@@ -5,7 +5,7 @@ import { Permissions as P } from '../../core/permissions/permissions';
 const can = (code: string) => [permissionGuard(code)];
 
 /**
- * /app/accounts/* (ERP module 03). URLs follow the sidebar groups: chart/*, transactions/*, reports/*, setup/*.
+ * /app/accounts/* (ERP module 03). URLs follow the sidebar groups: chart/*, transactions/*, cash-bank/*, reports/*, setup/*.
  * Reachable only with the ACCOUNTS module on: its permissions do not exist otherwise. */
 export const ACCOUNTS_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'chart' },
@@ -101,6 +101,10 @@ export const ACCOUNTS_ROUTES: Routes = [
         ],
       },
     ],
+  },
+  {
+    path: 'cash-bank', canActivate: can(P.Accounts.View), data: { breadcrumb: 'Cash & bank' }, title: 'Cash & bank · EAS ERP',
+    loadComponent: () => import('./pages/cash-bank/cash-bank').then((m) => m.CashBankPage),
   },
   {
     path: 'reports',

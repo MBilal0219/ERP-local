@@ -72,4 +72,7 @@
         }
       }
   </app-form-section>
+  @if (isBank()) {
+    <app-bank-details [(value)]="bank" />
+  }
 </form>

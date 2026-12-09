@@ -19,6 +19,7 @@ import { AccountOptions, EMPTY_DETAILS, hasFormOptions } from '../../components/
 import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountControl, AccountDetails, ChartNode } from '../../data-access/accounts.models';
 import { headRows, PARTY_KIND, today, typeLabel } from '../../util/accounts.util';
+import { BankDetails, BankDetailsSection, EMPTY_BANK } from '../../components/bank-details/bank-details';
 import { FormSection } from '../../../../shared/components/form-section/form-section';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 
@@ -31,7 +32,7 @@ const MAX_LEVEL = 8;
  */
 @Component({
   selector: 'app-sub-account-form-page',
-  imports: [PageHeader, FormSection, 
+  imports: [PageHeader, FormSection, BankDetailsSection, 
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSkeletonImports,
     HlmSpinnerImports, AccountOptions, EntitySelect, FormErrorAlert, StatusBadge,
   ],
@@ -61,6 +62,9 @@ export class SubAccountFormPage {
   protected readonly control = signal<AccountControl | null>(null);
   protected readonly details = signal<AccountDetails>(EMPTY_DETAILS);
   protected readonly showOptions = computed(() => hasFormOptions(this.control(), true));
+  /** Bank accounts (module 04) also take where the account is kept. */
+  protected readonly isBank = computed(() => this.headNode()?.type === 'Bank');
+  protected readonly bank = signal<BankDetails>(EMPTY_BANK);
 
   /** Active heads with room for an account. Employee advance accounts come with the employee, so they are left out. */
   protected readonly heads = computed<EntityOption[]>(() =>
@@ -118,13 +122,14 @@ export class SubAccountFormPage {
       const saved = await firstValueFrom(this.api.createAccount({
         parentId: headId, name: v.name.trim(), nameUr: clean(v.nameUr), description: clean(v.description), isPostable: true,
         openingBalance: (v.opening ?? 0) * (v.openingSide === 'Dr' ? 1 : -1), openingDate: v.openingDate || null, branchId: v.branchId || null,
-        details: this.showOptions() ? this.details() : null,
+        details: this.detailsToSave(),
       }));
       toast.success(`${saved.name} saved under ${this.headNode()?.name}`);
       if (andNew) {
         this.added.update((n) => n + 1);
         this.form.reset({ ...this.form.getRawValue(), name: '', nameUr: '', description: '', opening: null });
         this.details.update((d) => ({ ...EMPTY_DETAILS, classId: d.classId, countryId: d.countryId, currencyId: d.currencyId, salePersonIds: d.salePersonIds }));
+        this.bank.set(EMPTY_BANK);
         this.titleInput()?.nativeElement.focus();
       } else {
         await this.back();
@@ -150,5 +155,12 @@ export class SubAccountFormPage {
     } catch (error) {
       this.error.set(problemMessage(error));
     }
+  }
+
+  /** Form options when Account Control switches them on; bank details for a bank account either way. */
+  private detailsToSave(): AccountDetails | null {
+    const bank = this.isBank() ? this.bank() : null;
+    if (this.showOptions()) return { ...this.details(), ...(bank ?? {}) };
+    return bank ? { ...EMPTY_DETAILS, ...bank } : null;
   }
 }

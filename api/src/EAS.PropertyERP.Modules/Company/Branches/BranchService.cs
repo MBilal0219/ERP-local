@@ -26,6 +26,8 @@ public sealed class BranchService(AppDbContext db, ITenantContext tenant, IAudit
     {
         var (code, name) = await ValidateAsync(command, null, ct);
         var branch = new Branch { Id = Uuid.New(), Code = code, Name = name, CreatedAt = clock.UtcNow, CreatedByUserId = ActorId };
+        // Module 04: with the accounts module on, a new branch starts with Main cash (the chart seeder does the rest).
+        branch.DefaultCashAccountId = await db.AccountNodes.Where(n => n.SystemKey == "CASH_MAIN").Select(n => (Guid?)n.Id).FirstOrDefaultAsync(ct);
         Apply(branch, command);
         db.Branches.Add(branch);
         await db.SaveChangesAsync(ct);
