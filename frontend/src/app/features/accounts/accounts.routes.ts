@@ -111,6 +111,10 @@ export const ACCOUNTS_ROUTES: Routes = [
         loadComponent: () => import('./pages/cash-bank/cash-bank').then((m) => m.CashBankPage),
       },
       {
+        path: 'book', canActivate: can(P.AccountReports.View), data: { breadcrumb: 'Cash & bank book' }, title: 'Cash & bank book · EAS ERP',
+        loadComponent: () => import('./pages/cash-book/cash-book').then((m) => m.CashBookPage),
+      },
+      {
         path: 'cheques',
         canActivate: can(P.Vouchers.View),
         data: { breadcrumb: 'Cheques' },

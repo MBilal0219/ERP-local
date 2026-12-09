@@ -55,8 +55,8 @@ cheque_events  id, cheque_id, status, date, note, journal_entry_id
 | 1 | Cash & bank page, bank details, branch default cash | Done 2026-12-09 |
 | 2 | Cheque records and register: receive (voucher CQR), issue (voucher CQI), register with due / overdue cards, cheque page with timeline | Done 2026-12-10 |
 | 3 | Cheque actions: deposit, clear, bounce (reason + charges asked), endorse, cancel; server transition check; clear several at once | Done 2026-12-10 |
-| 4 | Cash book, bank book, cheques due this week, bounced cheques by party | Next |
-| 5 | Day book print | |
+| 4 | Cash book and bank book (`/app/accounts/cash-bank/book`, day by day as eas-accounts' daily cash report), bounced cheques by party (register, Bounced card); cheques due this week = the register's "Due in 7 days" card | Done 2026-12-10 |
+| 5 | Day book print | Next |
 
 Cheque vouchers carry `SourceType = CHEQUE` and the cheque id, so they cannot be reversed from the voucher screen:
 a mistake is undone through the cheque (cancel, part 3). Cancel reverses the cheque's own voucher.
