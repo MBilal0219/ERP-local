@@ -103,8 +103,30 @@ export const ACCOUNTS_ROUTES: Routes = [
     ],
   },
   {
-    path: 'cash-bank', canActivate: can(P.Accounts.View), data: { breadcrumb: 'Cash & bank' }, title: 'Cash & bank · EAS ERP',
-    loadComponent: () => import('./pages/cash-bank/cash-bank').then((m) => m.CashBankPage),
+    path: 'cash-bank',
+    data: { breadcrumb: 'Cash & bank' },
+    children: [
+      {
+        path: '', canActivate: can(P.Accounts.View), title: 'Cash & bank · EAS ERP',
+        loadComponent: () => import('./pages/cash-bank/cash-bank').then((m) => m.CashBankPage),
+      },
+      {
+        path: 'cheques',
+        canActivate: can(P.Vouchers.View),
+        data: { breadcrumb: 'Cheques' },
+        children: [
+          { path: '', title: 'Cheques · EAS ERP', loadComponent: () => import('./pages/cheques-list/cheques-list').then((m) => m.ChequesListPage) },
+          {
+            path: 'new/:direction', canActivate: can(P.Vouchers.Create), data: { breadcrumb: 'New cheque' }, title: 'New cheque · EAS ERP',
+            loadComponent: () => import('./pages/cheque-form/cheque-form').then((m) => m.ChequeFormPage),
+          },
+          {
+            path: ':id', data: { breadcrumb: 'Cheque' }, title: 'Cheque · EAS ERP',
+            loadComponent: () => import('./pages/cheque-detail/cheque-detail').then((m) => m.ChequeDetailPage),
+          },
+        ],
+      },
+    ],
   },
   {
     path: 'reports',

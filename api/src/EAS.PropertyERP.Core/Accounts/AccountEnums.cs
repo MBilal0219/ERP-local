@@ -41,6 +41,10 @@ public static class VoucherTypes
     /// <summary>Cash ↔ bank and bank ↔ bank transfers.</summary>
     public const string Contra = "CTV";
     public const string Opening = "OPN";
+    /// <summary>Cheque received: Dr Cheques in hand / Cr party.</summary>
+    public const string ChequeReceived = "CQR";
+    /// <summary>Cheque issued: Dr party / Cr Issued cheques.</summary>
+    public const string ChequeIssued = "CQI";
 
     /// <summary>Types a user can enter on the voucher screen. Others are only posted by their module's documents.</summary>
     public static readonly IReadOnlyList<string> Manual = [Journal, CashReceipt, CashPayment, BankReceipt, BankPayment, Contra, Opening];
@@ -51,6 +55,8 @@ public static class VoucherSources
 {
     public const string PartyOpening = "PARTY_OPENING";
     public const string AccountOpening = "ACCOUNT_OPENING";
+    /// <summary>Every step of a cheque (module 04); SourceId is the cheque.</summary>
+    public const string Cheque = "CHEQUE";
 }
 
 /// <summary>
