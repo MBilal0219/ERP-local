@@ -85,6 +85,11 @@ public static partial class LiveChangeMap
             case FiscalYear or FiscalPeriod:
                 set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.FiscalChanged);
                 break;
+            case Cheque c:
+                set.Tenant(c.TenantId, LiveTopics.ChequesChanged, c.Id);
+                break;
+            case ChequeEvent:
+                break;   // always written together with its Cheque
             case JournalLine or VoucherSequence:
                 break;   // always written together with their JournalEntry
             case AuditLog a:

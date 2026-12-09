@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  AccountControl, AccountDetails, AccountMaster, CashBankOverview, AccountMasterKind, AuditCheck, ChangeHistoryItem, DashboardBalanceType, MigrationPreview,
+  AccountControl, AccountDetails, Cheque, ChequeFilter, ChequeRegister, SaveCheque, AccountMaster, CashBankOverview, AccountMasterKind, AuditCheck, ChangeHistoryItem, DashboardBalanceType, MigrationPreview,
   MigrationTarget, SaveAccountControl, SaveAccountMaster, StructureSummary,
   AccountHeadOption, AccountMapping, AccountOption, AccountsDashboard, AccountsSummary, AccountType, BalanceSheet, ChartNode, FiscalYear, Ledger, Party, PartyProfile, PartyType,
   PostVoucher, ProfitAndLoss, TrialBalance, Voucher, VoucherFilter, VoucherRow,
@@ -118,6 +118,24 @@ export class AccountsApi {
 
   setDefaultCash(branchId: string, accountId: string | null): Observable<CashBankOverview> {
     return this.http.put<CashBankOverview>(`${BASE}/cash-bank/branches/${branchId}/default-cash`, { accountId });
+  }
+
+  cheques(filter: ChequeFilter): Observable<ChequeRegister> {
+    let params = new HttpParams().set('page', filter.page).set('pageSize', filter.pageSize);
+    for (const key of ['direction', 'status', 'dueFrom', 'dueTo', 'search'] as const) {
+      const value = filter[key];
+      if (value) params = params.set(key, value);
+    }
+    if (filter.pending) params = params.set('pending', true);
+    return this.http.get<ChequeRegister>(`${BASE}/cheques`, { params });
+  }
+
+  cheque(id: string): Observable<Cheque> {
+    return this.http.get<Cheque>(`${BASE}/cheques/${id}`);
+  }
+
+  saveCheque(direction: 'received' | 'issued', body: SaveCheque): Observable<Cheque> {
+    return this.http.post<Cheque>(`${BASE}/cheques/${direction}`, body);
   }
 
   // mappings

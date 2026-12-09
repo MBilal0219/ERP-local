@@ -50,11 +50,12 @@ export const TENANT_MENU: MenuGroup[] = [
         ],
       },
       {
-        // Module 04: cash boxes, bank accounts and (next) cheques.
+        // Module 04: cash boxes, bank accounts and the cheque register.
         label: 'Cash & bank',
         icon: 'lucideLandmark',
         children: [
           { label: 'Cash & bank accounts', icon: 'lucideLandmark', route: '/app/accounts/cash-bank', permission: Permissions.Accounts.View },
+          { label: 'Cheques', icon: 'lucideWallet', route: '/app/accounts/cash-bank/cheques', permission: Permissions.Vouchers.View },
         ],
       },
       {
