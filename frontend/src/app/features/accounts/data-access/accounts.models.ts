@@ -670,3 +670,14 @@ export interface BouncedByParty {
   amount: number;
   lastBounced: string;
 }
+
+/** GET /vouchers/:id/print — the A4 voucher print (eas-accounts' day book voucher). Balances only when Account Control turns them on. */
+export interface VoucherPrint {
+  companyName: string;
+  branchName: string;
+  branchAddress: string | null;
+  branchPhone: string | null;
+  voucher: Voucher;
+  showBalance: boolean;
+  balances: Record<string, number>;
+}
