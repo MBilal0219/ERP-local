@@ -40,4 +40,17 @@ public sealed record ChequeDetails(
     Guid Id, ChequeDirection Direction, ChequeStatus Status, string ChequeNo, string BankName, DateOnly ChequeDate, DateOnly EntryDate,
     decimal Amount, Guid AccountId, string AccountCode, string AccountName, Guid? PartyId, Guid? BankAccountId, string? BankAccountName,
     Guid? EndorsedToAccountId, string? EndorsedToName, Guid BranchId, string BranchName, string? Narration, string? Reference,
-    Guid JournalEntryId, string VoucherNo, string? CreatedBy, DateTimeOffset CreatedAt, IReadOnlyList<ChequeEventItem> Events);
+    Guid JournalEntryId, string VoucherNo, string? CreatedBy, DateTimeOffset CreatedAt, IReadOnlyList<ChequeEventItem> Events,
+    IReadOnlyList<ChequeAction> Actions);
+
+/// <param name="BankAccountId">Deposit / clear of a received cheque: our bank (defaults to the one it was deposited to).
+/// Bounce: the bank that took the charges, when not known from the deposit.</param>
+/// <param name="ToAccountId">Endorse: the vendor the cheque is passed on to.</param>
+/// <param name="Reason">Bounce and cancel: why (required).</param>
+/// <param name="Charges">Bounce: bank charges, 0 / null for none.</param>
+public sealed record ChequeActionCommand(
+    ChequeAction Action, DateOnly Date, Guid? BankAccountId = null, Guid? ToAccountId = null, string? Reason = null,
+    decimal? Charges = null, BounceChargesTo? ChargesTo = null);
+
+/// <summary>Clear several cheques on one bank statement date; each still gets its own voucher.</summary>
+public sealed record ClearChequesCommand(IReadOnlyList<Guid> Ids, DateOnly Date, Guid? BankAccountId);

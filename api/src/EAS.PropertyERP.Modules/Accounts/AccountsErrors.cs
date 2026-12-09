@@ -42,4 +42,5 @@ public static class AccountsErrors
     public const string ChequeNotFound = "cheque_not_found";
     public const string ChequeInvalid = "cheque_invalid";
     public const string ChequeDuplicate = "cheque_duplicate";
+    public const string ChequeTransition = "cheque_transition_invalid";
 }
