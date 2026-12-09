@@ -58,6 +58,7 @@ public static class AuditActions
     public const string VoucherReversed = "voucher.reversed";
     public const string ChequeReceived = "cheque.received";
     public const string ChequeIssued = "cheque.issued";
+    public const string ChequeStatusChanged = "cheque.status.changed";
     public const string FiscalYearCreated = "fiscal.year.created";
     public const string FiscalYearClosed = "fiscal.year.closed";
     public const string FiscalYearReopened = "fiscal.year.reopened";
