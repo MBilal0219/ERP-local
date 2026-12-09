@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowDownLeft, lucideArrowUpRight, lucideCalendarClock, lucideCircleAlert, lucideListChecks, lucideTriangleAlert } from '@ng-icons/lucide';
 import { ColDef } from 'ag-grid-community';
@@ -19,12 +20,13 @@ import { DataGrid } from '../../../../shared/components/data-grid/data-grid';
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { Pager } from '../../../../shared/components/pager/pager';
-import { formatAppDate } from '../../../../shared/pipes/app-date.pipe';
+import { AppDatePipe, formatAppDate } from '../../../../shared/pipes/app-date.pipe';
 import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
+import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ResourceState } from '../../../../shared/util/resource-state';
 import { ClearCheques } from '../../components/clear-cheques/clear-cheques';
 import { AccountsApi } from '../../data-access/accounts.api';
-import { ChequeDirection, ChequeRegister, ChequeRow, ChequeStatus } from '../../data-access/accounts.models';
+import { BouncedByParty, ChequeDirection, ChequeRegister, ChequeRow, ChequeStatus } from '../../data-access/accounts.models';
 import { CHEQUE_STATUSES, chequeStatus, daysBetween, formatAmount, isChequePending, today } from '../../util/accounts.util';
 
 const PAGE_SIZE = 50;
@@ -39,7 +41,7 @@ type Card = 'inHand' | 'due' | 'overdue' | 'issued' | 'bounced';
   selector: 'app-cheques-list-page',
   imports: [
     NgIcon, HlmButtonImports, HlmCardImports, HlmInputImports, HlmNativeSelectImports, HlmSwitchImports, HlmTabsImports, HasPermissionDirective,
-    ClearCheques, DataGrid, LivePulse, MoneyPipe, PageHeader, Pager,
+    HlmTableImports, AppDatePipe, ClearCheques, DataGrid, LivePulse, MoneyPipe, PageHeader, Pager,
   ],
   providers: [provideIcons({ lucideArrowDownLeft, lucideArrowUpRight, lucideCalendarClock, lucideCircleAlert, lucideListChecks, lucideTriangleAlert })],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -100,6 +102,30 @@ type Card = 'inHand' | 'due' | 'overdue' | 'issued' | 'bounced';
         (change)="search.set($any($event.target).value)" />
     </div>
 
+    @if (card() === 'bounced' && bounced().length) {
+      <section hlmCard class="py-0">
+        <div hlmCardHeader class="pt-5"><h2 hlmCardTitle>Bounced by party</h2></div>
+        <div hlmTableContainer>
+          <table hlmTable>
+            <thead hlmTHead>
+              <tr hlmTr><th hlmTh>Party</th><th hlmTh>Which</th><th hlmTh class="text-end">Cheques</th><th hlmTh class="text-end">Amount</th><th hlmTh class="text-end">Last bounced</th></tr>
+            </thead>
+            <tbody hlmTBody>
+              @for (b of bounced(); track b.accountId + b.direction) {
+                <tr hlmTr>
+                  <td hlmTd class="font-medium">{{ b.accountName }}<span class="text-muted-foreground ms-2 text-xs tabular-nums">{{ b.accountCode }}</span></td>
+                  <td hlmTd class="text-muted-foreground">{{ b.direction === 'Received' ? 'Theirs, received' : 'Ours, issued' }}</td>
+                  <td hlmTd class="text-end tabular-nums">{{ b.count }}</td>
+                  <td hlmTd class="text-end tabular-nums">{{ b.amount | money: '' : false }}</td>
+                  <td hlmTd class="text-end">{{ b.lastBounced | appDate }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
     <app-data-grid [rows]="register.data()?.page?.items ?? null" [columns]="columns" [loading]="register.loading()" [error]="register.error()"
       [rowId]="rowId" emptyTitle="No cheques here" (retry)="load()" (rowClicked)="open($event)" />
     @if (register.data(); as d) {
@@ -123,6 +149,7 @@ export class ChequesListPage {
   protected readonly page = signal(1);
   protected readonly card = signal<Card | null>(null);
   protected readonly clearing = signal(false);
+  protected readonly bounced = signal<BouncedByParty[]>([]);
   protected readonly register = new ResourceState<ChequeRegister>();
   protected readonly rowId = ({ data }: { data: ChequeRow }) => data.id;
   protected readonly updatedAt = liveRefresh([LiveTopics.cheques], () => this.register.refresh(this.request()));
@@ -224,6 +251,9 @@ export class ChequesListPage {
   /** A card filters the list to exactly what it counts; clicking it again clears the filter. */
   protected pickCard(key: Card): void {
     const again = this.card() === key;
+    if (!again && key === 'bounced') {
+      void firstValueFrom(this.api.bouncedByParty()).then((rows) => this.bounced.set(rows)).catch(() => this.bounced.set([]));
+    }
     const t = today();
     this.card.set(again ? null : key);
     this.status.set(!again && key === 'bounced' ? 'Bounced' : !again && key === 'issued' ? 'Issued' : '');

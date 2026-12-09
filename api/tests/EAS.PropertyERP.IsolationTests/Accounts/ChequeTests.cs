@@ -223,6 +223,11 @@ public sealed class ChequeTests(ApiFactory factory)
         // A cancelled cheque's number can be recorded again.
         Assert.Equal(201, (await ReceiveAsync(owner, customer, "X1", 900)).Status);
 
+        var byParty = (await owner.GetAsync("/api/accounts/cheques/bounced-by-party")).Body.EnumerateArray()
+            .Select(r => (r.GetProperty("accountName").GetString(), r.GetProperty("direction").GetString(), r.GetProperty("count").GetInt32(), r.GetProperty("amount").GetDecimal()))
+            .ToList();
+        Assert.Equal([("Lahore Taps", "Received", 1, 10000m), ("Zinc Traders", "Issued", 1, 7000m)], byParty);
+
         var summary = (await owner.GetAsync("/api/accounts/cheques")).Body.GetProperty("summary");
         Assert.Equal((2, 17000m), (summary.GetProperty("bouncedCount").GetInt32(), summary.GetProperty("bouncedAmount").GetDecimal()));
     }
