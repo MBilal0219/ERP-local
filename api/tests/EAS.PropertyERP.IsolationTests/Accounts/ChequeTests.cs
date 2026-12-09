@@ -131,4 +131,129 @@ public sealed class ChequeTests(ApiFactory factory)
         var summary = (await owner.GetAsync("/api/accounts/cheques")).Body.GetProperty("summary");
         Assert.Equal((1, 120000.46m), (summary.GetProperty("issuedCount").GetInt32(), summary.GetProperty("issuedAmount").GetDecimal()));
     }
+
+    private static async Task<List<(string Name, decimal Debit, decimal Credit)>> VoucherLinesAsync(AuthClient c, Guid voucherId) =>
+        (await c.GetAsync($"/api/accounts/vouchers/{voucherId}")).Body.GetProperty("lines").EnumerateArray()
+            .Select(l => (l.GetProperty("accountName").GetString()!, l.GetProperty("debit").GetDecimal(), l.GetProperty("credit").GetDecimal())).ToList();
+
+    /// <summary>The voucher of the cheque's last timeline step.</summary>
+    private static Guid LastVoucher(ApiResult cheque) =>
+        cheque.Body.GetProperty("events").EnumerateArray().Last().GetProperty("journalEntryId").GetGuid();
+
+    private static async Task<ApiResult> ReceiveAsync(AuthClient c, Guid party, string no, decimal amount, string? chequeDate = null) =>
+        await c.PostAsync("/api/accounts/cheques/received", new { accountId = party, chequeNo = no, bankName = "HBL", chequeDate = chequeDate ?? Today, entryDate = Today, amount });
+
+    [Fact(DisplayName = "Received cheque: deposit (status only, not before its date) → clear (Dr bank / Cr cheques in hand); no second clear")]
+    public async Task DepositAndClear()
+    {
+        var t = await data.TwoTenantsAsync();
+        var owner = await OwnerAsync(t);
+        var customer = await PartyAsync(owner, "Customer", "Karachi Fittings");
+        var bank = await BankAsync(owner, "Meezan current");
+
+        var later = await ReceiveAsync(owner, customer, "PDC1", 3000, InDays(20));
+        Assert.Equal("cheque_invalid", (await owner.PostAsync($"/api/accounts/cheques/{later.Str("id")}/deposit", new { date = Today, bankAccountId = bank })).Code);
+
+        var cheque = await ReceiveAsync(owner, customer, "C1", 25000);
+        Assert.Equal(["Deposit", "Clear", "Bounce", "Endorse", "Cancel"], cheque.Body.GetProperty("actions").EnumerateArray().Select(a => a.GetString()));
+        var id = cheque.Str("id");
+        var deposited = await owner.PostAsync($"/api/accounts/cheques/{id}/deposit", new { date = Today, bankAccountId = bank });
+        Assert.Equal(200, deposited.Status);
+        Assert.Equal(("Deposited", "Meezan current"), (deposited.Str("status"), deposited.Str("bankAccountName")));
+        Assert.Equal(JsonValueKind.Null, deposited.Body.GetProperty("events").EnumerateArray().Last().GetProperty("journalEntryId").ValueKind);
+
+        var cleared = await owner.PostAsync($"/api/accounts/cheques/{id}/clear", new { date = Today });   // bank comes from the deposit
+        Assert.Equal("Cleared", cleared.Str("status"));
+        Assert.Empty(cleared.Body.GetProperty("actions").EnumerateArray());
+        var lines = await VoucherLinesAsync(owner, LastVoucher(cleared));
+        Assert.Contains(lines, l => l.Debit == 25000 && l.Name == "Meezan current");
+        Assert.Contains(lines, l => l.Credit == 25000 && l.Name == "Cheques in hand");
+        Assert.Equal(3, cleared.Body.GetProperty("events").GetArrayLength());
+
+        Assert.Equal("cheque_transition_invalid", (await owner.PostAsync($"/api/accounts/cheques/{id}/clear", new { date = Today })).Code);
+        Assert.Equal("cheque_transition_invalid", (await owner.PostAsync($"/api/accounts/cheques/{id}/cancel", new { date = Today, reason = "x" })).Code);
+
+        // Tenant B cannot move A's cheque.
+        var ownerB = await OwnerAsync(t, tenantB: true);
+        Assert.Equal(404, (await ownerB.PostAsync($"/api/accounts/cheques/{later.Str("id")}/cancel", new { date = Today, reason = "x" })).Status);
+    }
+
+    [Fact(DisplayName = "Bounce with charges to the party or to bank charges; endorse to a vendor; cancel reverses the cheque's voucher")]
+    public async Task BounceEndorseCancel()
+    {
+        var t = await data.TwoTenantsAsync();
+        var owner = await OwnerAsync(t);
+        var customer = await PartyAsync(owner, "Customer", "Lahore Taps");
+        var vendor = await PartyAsync(owner, "Vendor", "Zinc Traders");
+        var bank = await BankAsync(owner, "HBL current");
+
+        // Received bounce: reason required; charges need who pays.
+        var b1 = (await ReceiveAsync(owner, customer, "B1", 10000)).Str("id");
+        await owner.PostAsync($"/api/accounts/cheques/{b1}/deposit", new { date = Today, bankAccountId = bank });
+        Assert.Equal("cheque_invalid", (await owner.PostAsync($"/api/accounts/cheques/{b1}/bounce", new { date = Today })).Code);
+        Assert.Equal("cheque_invalid", (await owner.PostAsync($"/api/accounts/cheques/{b1}/bounce", new { date = Today, reason = "Insufficient funds", charges = 500 })).Code);
+        var bounced = await owner.PostAsync($"/api/accounts/cheques/{b1}/bounce", new { date = Today, reason = "Insufficient funds", charges = 500, chargesTo = "Party" });
+        Assert.Equal("Bounced", bounced.Str("status"));
+        var lines = await VoucherLinesAsync(owner, LastVoucher(bounced));
+        Assert.Equal(10500m, lines.Where(l => l.Name == "Lahore Taps").Sum(l => l.Debit));
+        Assert.Contains(lines, l => l.Credit == 10000 && l.Name == "Cheques in hand");
+        Assert.Contains(lines, l => l.Credit == 500 && l.Name == "HBL current");
+
+        // Issued bounce with charges to our expense.
+        var i1 = (await owner.PostAsync("/api/accounts/cheques/issued", new { accountId = vendor, bankAccountId = bank, chequeNo = "I1", chequeDate = Today, entryDate = Today, amount = 7000 })).Str("id");
+        var ib = await owner.PostAsync($"/api/accounts/cheques/{i1}/bounce", new { date = Today, reason = "Signature differs", charges = 200, chargesTo = "Expense" });
+        lines = await VoucherLinesAsync(owner, LastVoucher(ib));
+        Assert.Contains(lines, l => l.Debit == 7000 && l.Name == "Issued cheques");
+        Assert.Contains(lines, l => l.Credit == 7000 && l.Name == "Zinc Traders");
+        Assert.Contains(lines, l => l.Debit == 200 && l.Name == "Bank charges");
+
+        // Endorse: Dr vendor / Cr cheques in hand.
+        var e1 = (await ReceiveAsync(owner, customer, "E1", 4000)).Str("id");
+        var endorsed = await owner.PostAsync($"/api/accounts/cheques/{e1}/endorse", new { date = Today, toAccountId = vendor });
+        Assert.Equal(("Endorsed", "Zinc Traders"), (endorsed.Str("status"), endorsed.Str("endorsedToName")));
+        lines = await VoucherLinesAsync(owner, LastVoucher(endorsed));
+        Assert.Contains(lines, l => l.Debit == 4000 && l.Name == "Zinc Traders");
+        Assert.Contains(lines, l => l.Credit == 4000 && l.Name == "Cheques in hand");
+
+        // Cancel: the receiving voucher is reversed.
+        var x1 = await ReceiveAsync(owner, customer, "X1", 900);
+        var cancelled = await owner.PostAsync($"/api/accounts/cheques/{x1.Str("id")}/cancel", new { date = Today, reason = "Returned to the customer" });
+        Assert.Equal("Cancelled", cancelled.Str("status"));
+        Assert.Equal("Reversed", (await owner.GetAsync($"/api/accounts/vouchers/{x1.Str("journalEntryId")}")).Str("status"));
+        // A cancelled cheque's number can be recorded again.
+        Assert.Equal(201, (await ReceiveAsync(owner, customer, "X1", 900)).Status);
+
+        var summary = (await owner.GetAsync("/api/accounts/cheques")).Body.GetProperty("summary");
+        Assert.Equal((2, 17000m), (summary.GetProperty("bouncedCount").GetInt32(), summary.GetProperty("bouncedAmount").GetDecimal()));
+    }
+
+    [Fact(DisplayName = "Clear together: several cheques on one date, each its own voucher; one bad cheque clears none")]
+    public async Task ClearTogether()
+    {
+        var t = await data.TwoTenantsAsync();
+        var owner = await OwnerAsync(t);
+        var customer = await PartyAsync(owner, "Customer", "Sialkot Valves");
+        var vendor = await PartyAsync(owner, "Vendor", "Brass Scrap Co");
+        var bank = await BankAsync(owner, "UBL current");
+
+        var r1 = (await ReceiveAsync(owner, customer, "T1", 1000)).Str("id");
+        var r2 = (await ReceiveAsync(owner, customer, "T2", 2000)).Str("id");
+        var i1 = (await owner.PostAsync("/api/accounts/cheques/issued", new { accountId = vendor, bankAccountId = bank, chequeNo = "T3", chequeDate = Today, entryDate = Today, amount = 500 })).Str("id");
+        var pdc = (await ReceiveAsync(owner, customer, "T4", 100, InDays(30))).Str("id");
+
+        Assert.Equal("cheque_invalid", (await owner.PostAsync("/api/accounts/cheques/clear", new { ids = new[] { r1, pdc }, date = Today, bankAccountId = bank })).Code);
+        Assert.Equal("InHand", (await owner.GetAsync($"/api/accounts/cheques/{r1}")).Str("status"));   // all or none
+
+        var result = await owner.PostAsync("/api/accounts/cheques/clear", new { ids = new[] { r1, r2, i1 }, date = Today, bankAccountId = bank });
+        Assert.Equal(200, result.Status);
+        Assert.Equal(3, result.Body.GetProperty("cleared").GetInt32());
+        var vouchers = new HashSet<Guid>();
+        foreach (var id in new[] { r1, r2, i1 })
+        {
+            var c = await owner.GetAsync($"/api/accounts/cheques/{id}");
+            Assert.Equal("Cleared", c.Str("status"));
+            vouchers.Add(LastVoucher(c));
+        }
+        Assert.Equal(3, vouchers.Count);
+    }
 }

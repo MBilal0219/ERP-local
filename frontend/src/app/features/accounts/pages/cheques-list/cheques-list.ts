@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowDownLeft, lucideArrowUpRight, lucideCalendarClock, lucideCircleAlert, lucideTriangleAlert } from '@ng-icons/lucide';
+import { lucideArrowDownLeft, lucideArrowUpRight, lucideCalendarClock, lucideCircleAlert, lucideListChecks, lucideTriangleAlert } from '@ng-icons/lucide';
 import { ColDef } from 'ag-grid-community';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
@@ -22,6 +22,7 @@ import { Pager } from '../../../../shared/components/pager/pager';
 import { formatAppDate } from '../../../../shared/pipes/app-date.pipe';
 import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
 import { ResourceState } from '../../../../shared/util/resource-state';
+import { ClearCheques } from '../../components/clear-cheques/clear-cheques';
 import { AccountsApi } from '../../data-access/accounts.api';
 import { ChequeDirection, ChequeRegister, ChequeRow, ChequeStatus } from '../../data-access/accounts.models';
 import { CHEQUE_STATUSES, chequeStatus, daysBetween, formatAmount, isChequePending, today } from '../../util/accounts.util';
@@ -38,14 +39,17 @@ type Card = 'inHand' | 'due' | 'overdue' | 'issued' | 'bounced';
   selector: 'app-cheques-list-page',
   imports: [
     NgIcon, HlmButtonImports, HlmCardImports, HlmInputImports, HlmNativeSelectImports, HlmSwitchImports, HlmTabsImports, HasPermissionDirective,
-    DataGrid, LivePulse, MoneyPipe, PageHeader, Pager,
+    ClearCheques, DataGrid, LivePulse, MoneyPipe, PageHeader, Pager,
   ],
-  providers: [provideIcons({ lucideArrowDownLeft, lucideArrowUpRight, lucideCalendarClock, lucideCircleAlert, lucideTriangleAlert })],
+  providers: [provideIcons({ lucideArrowDownLeft, lucideArrowUpRight, lucideCalendarClock, lucideCircleAlert, lucideListChecks, lucideTriangleAlert })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Cheques" description="Cheques received and issued, and where each one is now.">
       <app-live-pulse [at]="updatedAt()" />
       <ng-container *hasPermission="Permissions.Vouchers.Create">
+        @if (!clearing()) {
+          <button hlmBtn variant="outline" type="button" (click)="clearing.set(true)"><ng-icon name="lucideListChecks" /> Clear together</button>
+        }
         <button hlmBtn variant="outline" type="button" (click)="create('issued')"><ng-icon name="lucideArrowUpRight" /> Issue cheque</button>
         <button hlmBtn type="button" (click)="create('received')"><ng-icon name="lucideArrowDownLeft" /> Receive cheque</button>
       </ng-container>
@@ -68,6 +72,10 @@ type Card = 'inHand' | 'due' | 'overdue' | 'issued' | 'bounced';
           </button>
         }
       </div>
+    }
+
+    @if (clearing()) {
+      <app-clear-cheques (done)="cleared()" (closed)="clearing.set(false)" />
     }
 
     <div class="flex flex-wrap items-end gap-3">
@@ -114,6 +122,7 @@ export class ChequesListPage {
   protected readonly search = signal('');
   protected readonly page = signal(1);
   protected readonly card = signal<Card | null>(null);
+  protected readonly clearing = signal(false);
   protected readonly register = new ResourceState<ChequeRegister>();
   protected readonly rowId = ({ data }: { data: ChequeRow }) => data.id;
   protected readonly updatedAt = liveRefresh([LiveTopics.cheques], () => this.register.refresh(this.request()));
@@ -176,6 +185,11 @@ export class ChequesListPage {
       this.branch();
       void this.register.refresh(this.request());
     });
+  }
+
+  protected cleared(): void {
+    this.clearing.set(false);
+    void this.register.refresh(this.request());
   }
 
   protected load(): Promise<void> {

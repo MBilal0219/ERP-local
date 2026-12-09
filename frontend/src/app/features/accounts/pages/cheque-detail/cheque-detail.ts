@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { PermissionService } from '../../../../core/permissions/permission.service';
+import { Permissions } from '../../../../core/permissions/permissions';
 import { liveRefresh, touches } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
 import { EmptyState } from '../../../../shared/components/empty-state/empty-state';
@@ -13,13 +15,14 @@ import { AppDatePipe } from '../../../../shared/pipes/app-date.pipe';
 import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
 import { ResourceState } from '../../../../shared/util/resource-state';
 import { AccountsApi } from '../../data-access/accounts.api';
-import { Cheque } from '../../data-access/accounts.models';
+import { Cheque, ChequeAction } from '../../data-access/accounts.models';
+import { ChequeActionForm } from '../../components/cheque-action-form/cheque-action-form';
 import { chequeStatus, daysBetween, isChequePending, today } from '../../util/accounts.util';
 
-/** /app/accounts/cash-bank/cheques/:id — one cheque, its vouchers and its timeline. Actions (deposit, clear, bounce…) come next. */
+/** /app/accounts/cash-bank/cheques/:id — one cheque, its vouchers and timeline, and the next steps the server allows. */
 @Component({
   selector: 'app-cheque-detail-page',
-  imports: [RouterLink, HlmButtonImports, HlmCardImports, HlmSkeletonImports, AppDatePipe, EmptyState, LivePulse, MoneyPipe, PageHeader, StatusBadge],
+  imports: [ChequeActionForm, RouterLink, HlmButtonImports, HlmCardImports, HlmSkeletonImports, AppDatePipe, EmptyState, LivePulse, MoneyPipe, PageHeader, StatusBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (cheque.error(); as message) {
@@ -30,7 +33,16 @@ import { chequeStatus, daysBetween, isChequePending, today } from '../../util/ac
       <app-page-header [title]="'Cheque ' + c.chequeNo" [description]="(c.direction === 'Received' ? 'Received from ' : 'Issued to ') + c.accountName">
         <app-live-pulse [at]="updatedAt()" />
         <a hlmBtn variant="outline" routerLink="/app/accounts/cash-bank/cheques">Back</a>
+        @if (!acting()) {
+          @for (a of buttons(); track a.action) {
+            <button hlmBtn [variant]="a.variant" type="button" (click)="acting.set(a.action)">{{ a.label }}</button>
+          }
+        }
       </app-page-header>
+
+      @if (acting(); as a) {
+        <app-cheque-action-form [cheque]="c" [action]="a" (done)="saved($event)" (closed)="acting.set(null)" />
+      }
 
       <div class="grid gap-4 lg:grid-cols-3">
         <section hlmCard class="lg:col-span-2">
@@ -108,6 +120,21 @@ export class ChequeDetailPage {
   readonly id = input.required<string>();
 
   protected readonly cheque = new ResourceState<Cheque>();
+  private readonly permissions = inject(PermissionService);
+  private readonly canCreate = this.permissions.can(Permissions.Vouchers.Create);
+  private readonly canReverse = this.permissions.can(Permissions.Vouchers.Reverse);
+  protected readonly acting = signal<ChequeAction | null>(null);
+
+  /** The main step first (clear), the rest as outline buttons; cancel needs the reversing right. */
+  protected readonly buttons = computed(() => {
+    const c = this.cheque.data();
+    if (!c) return [];
+    const labels: Record<ChequeAction, string> = { Deposit: 'Deposit', Clear: 'Cleared', Bounce: 'Bounced', Endorse: 'Endorse', Cancel: 'Cancel cheque' };
+    const order: ChequeAction[] = ['Cancel', 'Endorse', 'Bounce', 'Deposit', 'Clear'];
+    return order
+      .filter((a) => c.actions.includes(a) && (a === 'Cancel' ? this.canReverse() : this.canCreate()))
+      .map((a) => ({ action: a, label: labels[a], variant: a === 'Clear' ? ('default' as const) : ('outline' as const) }));
+  });
   protected readonly statusOf = chequeStatus;
   protected readonly status = (c: Cheque) => chequeStatus(c.status);
   protected readonly updatedAt = liveRefresh([LiveTopics.cheques], () => this.cheque.refresh(this.api.cheque(this.id())), { when: touches(() => this.id()) });
@@ -123,6 +150,14 @@ export class ChequeDetailPage {
   });
 
   constructor() {
-    effect(() => void this.cheque.load(this.api.cheque(this.id())));
+    effect(() => {
+      this.acting.set(null);
+      void this.cheque.load(this.api.cheque(this.id()));
+    });
+  }
+
+  protected saved(c: Cheque): void {
+    this.cheque.data.set(c);
+    this.acting.set(null);
   }
 }

@@ -23,6 +23,34 @@ public sealed record IssueChequeRequest(
     public IssueChequeCommand ToCommand() => new(BranchId, AccountId, BankAccountId, ChequeNo, ChequeDate, EntryDate, Amount, Narration, Reference);
 }
 
+public sealed record ChequeActionRequest(
+    DateOnly Date, Guid? BankAccountId, Guid? ToAccountId, string? Reason, decimal? Charges, BounceChargesTo? ChargesTo)
+{
+    public ChequeActionCommand ToCommand(ChequeAction action) => new(action, Date, BankAccountId, ToAccountId, Reason, Charges, ChargesTo);
+}
+
+public sealed record ClearChequesRequest(IReadOnlyList<Guid> Ids, DateOnly Date, Guid? BankAccountId);
+
+public sealed class ChequeActionRequestValidator : AbstractValidator<ChequeActionRequest>
+{
+    public ChequeActionRequestValidator()
+    {
+        RuleFor(x => x.Date).NotEmpty().WithMessage("Enter the date.");
+        RuleFor(x => x.Reason).MaximumLength(200);
+        RuleFor(x => x.Charges).InclusiveBetween(0, 9_999_999_999m);
+        RuleFor(x => x.ChargesTo).IsInEnum();
+    }
+}
+
+public sealed class ClearChequesRequestValidator : AbstractValidator<ClearChequesRequest>
+{
+    public ClearChequesRequestValidator()
+    {
+        RuleFor(x => x.Date).NotEmpty().WithMessage("Enter the date.");
+        RuleFor(x => x.Ids).NotEmpty().WithMessage("Choose the cheques.").Must(i => i is null || i.Count <= ChequeService.MaxClearTogether);
+    }
+}
+
 public sealed class ChequeListQuery
 {
     public ChequeDirection? Direction { get; init; }
@@ -97,6 +125,38 @@ public sealed class ChequesController(ChequeService cheques) : ControllerBase
     [HasPermission(Permissions.Vouchers.Create)]
     public async Task<IActionResult> Receive(ReceiveChequeRequest body, CancellationToken ct) =>
         StatusCode(201, await cheques.GetAsync(await cheques.ReceiveAsync(body.ToCommand(), ct), ct));
+
+    [HttpPost("clear")]
+    [HasPermission(Permissions.Vouchers.Create)]
+    public async Task<object> ClearMany(ClearChequesRequest body, CancellationToken ct) =>
+        new { cleared = await cheques.ClearManyAsync(new ClearChequesCommand(body.Ids, body.Date, body.BankAccountId), ct) };
+
+    [HttpPost("{id:guid}/deposit")]
+    [HasPermission(Permissions.Vouchers.Create)]
+    public Task<ChequeDetails> Deposit(Guid id, ChequeActionRequest body, CancellationToken ct) => ActAsync(id, body, ChequeAction.Deposit, ct);
+
+    [HttpPost("{id:guid}/clear")]
+    [HasPermission(Permissions.Vouchers.Create)]
+    public Task<ChequeDetails> Clear(Guid id, ChequeActionRequest body, CancellationToken ct) => ActAsync(id, body, ChequeAction.Clear, ct);
+
+    [HttpPost("{id:guid}/bounce")]
+    [HasPermission(Permissions.Vouchers.Create)]
+    public Task<ChequeDetails> Bounce(Guid id, ChequeActionRequest body, CancellationToken ct) => ActAsync(id, body, ChequeAction.Bounce, ct);
+
+    [HttpPost("{id:guid}/endorse")]
+    [HasPermission(Permissions.Vouchers.Create)]
+    public Task<ChequeDetails> Endorse(Guid id, ChequeActionRequest body, CancellationToken ct) => ActAsync(id, body, ChequeAction.Endorse, ct);
+
+    /// <summary>Reverses the cheque's voucher, so it needs the reversing right.</summary>
+    [HttpPost("{id:guid}/cancel")]
+    [HasPermission(Permissions.Vouchers.Reverse)]
+    public Task<ChequeDetails> Cancel(Guid id, ChequeActionRequest body, CancellationToken ct) => ActAsync(id, body, ChequeAction.Cancel, ct);
+
+    private async Task<ChequeDetails> ActAsync(Guid id, ChequeActionRequest body, ChequeAction action, CancellationToken ct)
+    {
+        await cheques.ActAsync(id, body.ToCommand(action), ct);
+        return await cheques.GetAsync(id, ct);
+    }
 
     [HttpPost("issued")]
     [HasPermission(Permissions.Vouchers.Create)]

@@ -503,6 +503,18 @@ export interface AccountsDashboard {
 // cheques (module 04)
 export type ChequeDirection = 'Received' | 'Issued';
 export type ChequeStatus = 'InHand' | 'Deposited' | 'Cleared' | 'Bounced' | 'Endorsed' | 'Cancelled' | 'Issued';
+export type ChequeAction = 'Deposit' | 'Clear' | 'Bounce' | 'Endorse' | 'Cancel';
+export type BounceChargesTo = 'Party' | 'Expense';
+
+/** Body of POST /cheques/:id/{deposit|clear|bounce|endorse|cancel}; each action reads the fields it needs. */
+export interface ChequeActionBody {
+  date: string;
+  bankAccountId?: string | null;
+  toAccountId?: string | null;
+  reason?: string | null;
+  charges?: number | null;
+  chargesTo?: BounceChargesTo | null;
+}
 
 export interface ChequeRow {
   id: string;
@@ -591,6 +603,8 @@ export interface Cheque {
   createdBy: string | null;
   createdAt: string;
   events: ChequeEvent[];
+  /** What can be done next (server decides). */
+  actions: ChequeAction[];
 }
 
 /** POST /cheques/received (bankName = drawer's bank) or /cheques/issued (bankAccountId = our bank). */
