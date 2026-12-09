@@ -1,37 +1,28 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCircleCheck, lucideFileWarning, lucideReceiptText, lucideScale, lucideTrendingDown, lucideUserX } from '@ng-icons/lucide';
-import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { lucideChevronRight, lucideCircleCheck, lucideFileWarning, lucideReceiptText, lucideScale, lucideTrendingDown, lucideUserX } from '@ng-icons/lucide';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmItemImports } from '@spartan-ng/helm/item';
-import { formatWhole } from '../../../../shared/pipes/money.pipe';
 import { AccountsDashboard } from '../../../accounts/data-access/accounts.models';
-
-interface Attention {
-  icon: string;
-  title: string;
-  fact: string;
-  action: string;
-  link: string;
-  /** warning = act today; muted = worth a look */
-  urgent: boolean;
-}
+import { attentionItems } from '../../util/dashboard.util';
 
 /**
- * "Needs attention": each problem rule from the books with its action beside it (dashboard-design: monitor →
- * act). Calm when nothing is wrong: one "All clear" line.
+ * "Needs attention": each problem rule from the books as a row that opens its fix (dashboard-design: monitor →
+ * act). Calm when nothing is wrong: one "All clear" row.
  */
 @Component({
   selector: 'app-attention-list',
-  imports: [RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmItemImports],
-  providers: [provideIcons({ lucideCircleCheck, lucideFileWarning, lucideReceiptText, lucideScale, lucideTrendingDown, lucideUserX })],
+  imports: [RouterLink, NgIcon, HlmCardImports, HlmItemImports],
+  providers: [provideIcons({ lucideChevronRight, lucideCircleCheck, lucideFileWarning, lucideReceiptText, lucideScale, lucideTrendingDown, lucideUserX })],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' },
   template: `
     <section hlmCard class="h-full">
       <div hlmCardHeader>
-        <h3 hlmCardTitle>Needs attention</h3>
-        <p hlmCardDescription>{{ items().length === 0 ? 'Nothing open' : items().length + ' open' }}</p>
+        <h3 hlmCardTitle>Needs attention
+          <span class="text-muted-foreground ms-1 font-normal tabular-nums">{{ items().length }}</span>
+        </h3>
       </div>
       <div hlmCardContent>
         @if (items().length === 0) {
@@ -43,18 +34,15 @@ interface Attention {
             </div>
           </div>
         } @else {
-          <div hlmItemGroup class="gap-2">
+          <div hlmItemGroup class="divide-y">
             @for (a of items(); track a.title) {
-              <div hlmItem variant="outline" [class.border-warning]="a.urgent">
-                <div hlmItemMedia variant="icon" [class]="a.urgent ? 'text-warning' : 'text-muted-foreground'"><ng-icon [name]="a.icon" /></div>
+              <a hlmItem [routerLink]="a.link" class="rounded-none py-2.5 first:pt-0 last:pb-0">
+                <div hlmItemMedia variant="icon" [class]="a.urgent ? 'bg-warning-soft text-warning' : 'text-muted-foreground'"><ng-icon [name]="a.icon" /></div>
                 <div hlmItemContent>
-                  <div hlmItemTitle>{{ a.title }}</div>
-                  <p hlmItemDescription class="tabular-nums">{{ a.fact }}</p>
+                  <div hlmItemTitle>{{ a.title }} <span class="text-muted-foreground font-normal tabular-nums">· {{ a.fact }}</span></div>
                 </div>
-                <div hlmItemActions>
-                  <a hlmBtn variant="outline" size="sm" [routerLink]="a.link">{{ a.action }}</a>
-                </div>
-              </div>
+                <div hlmItemActions class="text-muted-foreground text-sm">{{ a.action }}<ng-icon name="lucideChevronRight" /></div>
+              </a>
             }
           </div>
         }
@@ -66,41 +54,5 @@ export class AttentionList {
   readonly data = input.required<AccountsDashboard>();
   readonly canPost = input(false);
 
-  protected readonly items = computed<Attention[]>(() => {
-    const d = this.data();
-    const s = d.summary;
-    const list: Attention[] = [];
-    if (s.chequesInHand > 0) {
-      list.push({
-        icon: 'lucideReceiptText', title: 'Cheques in hand', fact: formatWhole(s.chequesInHand), urgent: true,
-        action: this.canPost() ? 'Deposit' : 'View', link: this.canPost() ? '/app/accounts/vouchers/new/transfer' : '/app/accounts/chart',
-      });
-    }
-    if (d.overCreditLimit > 0) {
-      list.push({
-        icon: 'lucideUserX', title: 'Over credit limit', fact: `${d.overCreditLimit} ${d.overCreditLimit === 1 ? 'party' : 'parties'}`,
-        urgent: true, action: 'Review', link: '/app/accounts/parties',
-      });
-    }
-    if (s.monthProfit < 0) {
-      list.push({
-        icon: 'lucideTrendingDown', title: 'Loss this month', fact: formatWhole(s.monthProfit), urgent: true,
-        action: 'Profit and loss', link: '/app/accounts/reports/profit-and-loss',
-      });
-    }
-    const liquid = s.cash + s.bank;
-    if (s.payable > 0 && s.payable > liquid) {
-      list.push({
-        icon: 'lucideScale', title: 'Payables above cash & bank', fact: `${formatWhole(s.payable)} vs ${formatWhole(liquid)}`,
-        urgent: false, action: 'Balance sheet', link: '/app/accounts/reports/balance-sheet',
-      });
-    }
-    if (s.todayVouchers === 0 && this.canPost()) {
-      list.push({
-        icon: 'lucideFileWarning', title: 'No vouchers today', fact: '0 posted', urgent: false,
-        action: 'Post one', link: '/app/accounts/vouchers',
-      });
-    }
-    return list;
-  });
+  protected readonly items = computed(() => attentionItems(this.data(), this.canPost()));
 }

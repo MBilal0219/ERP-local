@@ -141,136 +141,137 @@
  */
 
 /*
- * EAS teal theme tokens (the property app's green, active again 2026-12-07; the RealTec block above is kept commented).
+ * EAS sky theme (owner's pick 2026-12-09, from a reference dashboard): cool grey-blue page, white rounded cards,
+ * sky-blue brand, soft amber / violet / coral for charts. The previous teal theme is in git (commit e24d2c5).
  * spartan's variable names are kept. This file is the ONLY place where raw color values are allowed.
  * Light = :root, dark = :root.dark (class toggled by ThemeService).
  */
 :root {
   color-scheme: light;
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
-  --radius: 0.5rem;
+  --radius: 0.75rem;
 
-  --background: #ffffff;
-  --foreground: #0f172a;
-  --text-body: #334155;
+  --background: #ebeff5; /* page: cool grey-blue, cards float on it */
+  --foreground: #111827;
+  --text-body: #374151;
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #111827;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --surface-2: #f0fdfa; /* table header, zebra rows */
+  --popover-foreground: #111827;
+  --surface-2: #f4f6fa; /* table header, zebra rows */
 
-  --primary: #0f766e; /* teal-700 — white text passes WCAG AA */
-  --primary-hover: #115e59;
-  --primary-foreground: #f0fdfa;
-  --primary-text: #0f766e;
-  --secondary: #f0fdfa; /* teal-50 */
-  --secondary-foreground: #134e4a;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --accent: #ccfbf1; /* teal-100 */
-  --accent-foreground: #134e4a;
+  --primary: #0b78c0; /* sky — white text 4.7:1 */
+  --primary-hover: #0a6aa9;
+  --primary-foreground: #ffffff;
+  --primary-text: #075f99;
+  --secondary: #e8f2fb;
+  --secondary-foreground: #075f99;
+  --muted: #eef1f6;
+  --muted-foreground: #5d6878;
+  --accent: #e8f2fb;
+  --accent-foreground: #0b4f80;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
   --destructive-soft: #fef2f2;
 
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #14b8a6; /* teal-500 */
+  --border: #e3e8ef;
+  --input: #d8dfe8;
+  --ring: #38a8e8;
 
   --success: #15803d;
   --success-foreground: #ffffff;
-  --success-soft: #f0fdf4;
+  --success-soft: #ecfdf3;
   --warning: #b45309;
   --warning-foreground: #ffffff;
-  --warning-soft: #fffbeb;
+  --warning-soft: #fff7e6;
   --warning-text: #92400e;
-  --info: #0369a1;
+  --info: #0b78c0;
   --info-foreground: #ffffff;
-  --info-soft: #f0f9ff;
+  --info-soft: #e8f2fb;
 
-  --sidebar: #f8fafc;
-  --sidebar-foreground: #0f172a;
-  --sidebar-primary: #0f766e;
-  --sidebar-primary-foreground: #f0fdfa;
-  --sidebar-accent: #ccfbf1;
-  --sidebar-accent-foreground: #134e4a;
-  --sidebar-border: #e2e8f0;
-  --sidebar-ring: #14b8a6;
+  --sidebar: #e1e6ee;
+  --sidebar-foreground: #1f2937;
+  --sidebar-primary: #0b78c0;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ffffff; /* active item: a white pill on the grey rail */
+  --sidebar-accent-foreground: #111827;
+  --sidebar-border: #d8dfe8;
+  --sidebar-ring: #38a8e8;
 
-  --chart-1: #0d9488;
-  --chart-2: #f59e0b;
-  --chart-3: #6366f1;
-  --chart-4: #e11d48;
-  --chart-5: #0ea5e9;
-  --chart-6: #65a30d;
+  --chart-1: #2b9fe6; /* sky */
+  --chart-2: #f5b82e; /* amber */
+  --chart-3: #a78bfa; /* violet */
+  --chart-4: #f0603e; /* coral */
+  --chart-5: #22c55e; /* green */
+  --chart-6: #94a3b8; /* slate: previous periods, costs */
 
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --shadow-primary: 0 4px 14px rgba(15, 118, 110, 0.25);
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --shadow-md: 0 6px 20px -8px rgba(16, 24, 40, 0.12);
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px -16px rgba(16, 24, 40, 0.12);
+  --shadow-primary: 0 8px 24px -8px rgba(11, 120, 192, 0.45);
 }
 
 :root.dark {
   color-scheme: dark;
 
-  --background: #020617;
-  --foreground: #f1f5f9;
-  --text-body: #cbd5e1;
-  --card: #0f172a;
-  --card-foreground: #f1f5f9;
-  --popover: #0f172a;
-  --popover-foreground: #f1f5f9;
-  --surface-2: #0b1220;
+  --background: #0e131b;
+  --foreground: #e8edf4;
+  --text-body: #c3ccd8;
+  --card: #151b24;
+  --card-foreground: #e8edf4;
+  --popover: #19202b;
+  --popover-foreground: #e8edf4;
+  --surface-2: #1a212c;
 
-  --primary: #2dd4bf; /* teal-400 */
-  --primary-hover: #5eead4;
-  --primary-foreground: #042f2e;
-  --primary-text: #5eead4;
-  --secondary: #134e4a;
-  --secondary-foreground: #ccfbf1;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  --accent: #115e59;
-  --accent-foreground: #f0fdfa;
-  --destructive: #dc2626;
+  --primary: #3aa8f0;
+  --primary-hover: #63baf3;
+  --primary-foreground: #04192b;
+  --primary-text: #7cc4f5;
+  --secondary: #16283a;
+  --secondary-foreground: #cfe6fb;
+  --muted: #1c2430;
+  --muted-foreground: #8b97a8;
+  --accent: #1b2a3b;
+  --accent-foreground: #cfe6fb;
+  --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  --destructive-soft: rgba(220, 38, 38, 0.14);
+  --destructive-soft: rgba(239, 68, 68, 0.14);
 
-  --border: #1e293b;
-  --input: #334155;
-  --ring: #2dd4bf;
+  --border: #242c38;
+  --input: #2c3542;
+  --ring: #3aa8f0;
 
   --success: #22c55e;
   --success-foreground: #052e16;
   --success-soft: rgba(34, 197, 94, 0.14);
-  --warning: #f59e0b;
-  --warning-foreground: #451a03;
-  --warning-soft: rgba(245, 158, 11, 0.14);
-  --warning-text: #fbbf24;
-  --info: #38bdf8;
-  --info-foreground: #082f49;
-  --info-soft: rgba(56, 189, 248, 0.14);
+  --warning: #f5b82e;
+  --warning-foreground: #3b2603;
+  --warning-soft: rgba(245, 184, 46, 0.14);
+  --warning-text: #fbcf5e;
+  --info: #3aa8f0;
+  --info-foreground: #04192b;
+  --info-soft: rgba(58, 168, 240, 0.14);
 
-  --sidebar: #0b1220;
-  --sidebar-foreground: #e2e8f0;
-  --sidebar-primary: #2dd4bf;
-  --sidebar-primary-foreground: #042f2e;
-  --sidebar-accent: #134e4a;
-  --sidebar-accent-foreground: #ccfbf1;
-  --sidebar-border: #1e293b;
-  --sidebar-ring: #2dd4bf;
+  --sidebar: #0a0e14;
+  --sidebar-foreground: #d6dde7;
+  --sidebar-primary: #3aa8f0;
+  --sidebar-primary-foreground: #04192b;
+  --sidebar-accent: #1b2230;
+  --sidebar-accent-foreground: #f1f5f9;
+  --sidebar-border: #1e2530;
+  --sidebar-ring: #3aa8f0;
 
-  --chart-1: #2dd4bf;
-  --chart-2: #fbbf24;
-  --chart-3: #818cf8;
-  --chart-4: #fb7185;
-  --chart-5: #38bdf8;
-  --chart-6: #a3e635;
+  --chart-1: #3aa8f0;
+  --chart-2: #fbc84a;
+  --chart-3: #b9a3fb;
+  --chart-4: #f87a5c;
+  --chart-5: #34d399;
+  --chart-6: #64748b;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 6px 20px -8px rgba(0, 0, 0, 0.5);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-primary: 0 4px 14px rgba(45, 212, 191, 0.25);
+  --shadow-primary: 0 8px 24px -8px rgba(58, 168, 240, 0.4);
 }
 
 /* EAS additions not covered by the spartan preset (use as bg-surface-2, text-primary-text, bg-success-soft ...). */
@@ -292,6 +293,7 @@
   --color-surface-2: var(--surface-2);
   --color-text-body: var(--text-body);
   --color-chart-6: var(--chart-6);
+  --shadow-md: var(--shadow-md);
   --shadow-card: var(--shadow-card);
   --shadow-primary: var(--shadow-primary);
 }
