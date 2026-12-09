@@ -114,7 +114,7 @@ public sealed class PostingService(
         catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 } sql && sql.Message.Contains("VoucherNo"))
         {
             throw new ProblemException(409, AccountsErrors.VoucherNumberTaken,
-                $"Voucher number {entry.VoucherNo} is already used. Check the {entry.VoucherType} series in Settings → Document numbering.");
+                $"Voucher number {entry.VoucherNo} is already used. Check the {entry.VoucherType} series in Settings → Series setup.");
         }
     }
 
