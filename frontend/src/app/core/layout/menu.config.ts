@@ -84,6 +84,11 @@ export const TENANT_MENU: MenuGroup[] = [
     ],
   },
   {
+    // Visible only with the PRODUCTS module on (module 05 units now; products and packings with module 06).
+    label: 'Products',
+    items: [{ label: 'Units of measure', icon: 'lucideRuler', route: '/app/products/units', permission: Permissions.Products.View }],
+  },
+  {
     // Visible only with the PROPERTY module on: its permissions do not exist otherwise.
     label: 'Property',
     items: [{ label: 'Plazas & shops', icon: 'lucideBuilding2', route: '/app/plazas', permission: Permissions.Plazas.View }],

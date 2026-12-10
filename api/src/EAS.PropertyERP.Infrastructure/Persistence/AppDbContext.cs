@@ -3,6 +3,7 @@ using EAS.PropertyERP.Core.Accounts;
 using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Company;
 using EAS.PropertyERP.Core.Modules;
+using EAS.PropertyERP.Core.Products;
 using EAS.PropertyERP.Core.Properties;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Identity;
@@ -54,6 +55,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<VoucherSequence> VoucherSequences => Set<VoucherSequence>();
     public DbSet<DocumentSeries> DocumentSeries => Set<DocumentSeries>();
     public DbSet<DocumentSeriesCounter> DocumentSeriesCounters => Set<DocumentSeriesCounter>();
+    public DbSet<MeasureUnit> MeasureUnits => Set<MeasureUnit>();
     public DbSet<Cheque> Cheques => Set<Cheque>();
     public DbSet<ChequeEvent> ChequeEvents => Set<ChequeEvent>();
     public DbSet<UserPlazaAccess> UserPlazaAccess => Set<UserPlazaAccess>();

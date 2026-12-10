@@ -17,7 +17,7 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.11")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1299,6 +1299,87 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.ToTable("TenantModules", (string)null);
                 });
 
+            modelBuilder.Entity("EAS.PropertyERP.Core.Products.MeasureUnit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("AllowItemOverride")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AllowLineOverride")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("DefQty")
+                        .HasPrecision(28, 10)
+                        .HasColumnType("decimal(28,10)");
+
+                    b.Property<Guid?>("DefUnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Group")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("GroupFactor")
+                        .HasPrecision(28, 10)
+                        .HasColumnType("decimal(28,10)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsGroupBase")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsSystem")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "DefUnitId");
+
+                    b.HasIndex(new[] { "TenantId", "Code" }, "UX_MeasureUnits_Code")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "TenantId", "Group" }, "UX_MeasureUnits_GroupBase")
+                        .IsUnique()
+                        .HasFilter("[IsGroupBase] = 1");
+
+                    b.HasIndex(new[] { "TenantId", "Name" }, "UX_MeasureUnits_Name")
+                        .IsUnique();
+
+                    b.ToTable("MeasureUnits", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MeasureUnits_Base", "([IsGroupBase] = 1 AND [DefUnitId] IS NULL AND [GroupFactor] = 1) OR ([IsGroupBase] = 0 AND [DefUnitId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_MeasureUnits_Factor", "[DefQty] > 0 AND [GroupFactor] > 0");
+                        });
+                });
+
             modelBuilder.Entity("EAS.PropertyERP.Core.Properties.Plaza", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2223,6 +2304,15 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Products.MeasureUnit", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Products.MeasureUnit", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DefUnitId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Properties.Unit", b =>
