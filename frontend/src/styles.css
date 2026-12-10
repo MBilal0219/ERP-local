@@ -141,137 +141,146 @@
  */
 
 /*
- * EAS sky theme (owner's pick 2026-12-09, from a reference dashboard): cool grey-blue page, white rounded cards,
- * sky-blue brand, soft amber / violet / coral for charts. The previous teal theme is in git (commit e24d2c5).
+ * EAS theme from the VenueOS design system (owner 2026-12-10, venueos_design_system.md): Light Greige canvas, white
+ * cards with low-contrast borders (no heavy shadows), Deep Teal actions, Teal Soft selections, Warm Gold only for
+ * hairline accents. Dark mode is derived from the same teal. The previous sky theme is in git (before this commit).
  * spartan's variable names are kept. This file is the ONLY place where raw color values are allowed.
  * Light = :root, dark = :root.dark (class toggled by ThemeService).
  */
 :root {
   color-scheme: light;
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
-  --radius: 0.75rem;
+  --radius: 0.75rem; /* md 12px: inputs, buttons; cards (rounded-xl) 16px */
 
-  --background: #ffffff; /* page: white (owner 2026-12-09: no grey page) */
-  --foreground: #111827;
-  --text-body: #374151;
+  --background: #f5f1e9; /* light greige canvas */
+  --foreground: #243b3b;
+  --text-body: #34494a;
   --card: #ffffff;
-  --card-foreground: #111827;
+  --card-foreground: #243b3b;
   --popover: #ffffff;
-  --popover-foreground: #111827;
-  --surface-2: #f6f8fb; /* table header, zebra rows */
+  --popover-foreground: #243b3b;
+  --surface-2: #faf8f4; /* table header, zebra rows on white cards */
 
-  --primary: #0b78c0; /* sky — white text 4.7:1 */
-  --primary-hover: #0a6aa9;
+  --primary: #0f4c4c; /* deep teal — white text 9.9:1 */
+  --primary-hover: #083b3b; /* dark teal */
   --primary-foreground: #ffffff;
-  --primary-text: #075f99;
-  --secondary: #e8f2fb;
-  --secondary-foreground: #075f99;
-  --muted: #eef1f6;
-  --muted-foreground: #5d6878;
-  --accent: #e8f2fb;
-  --accent-foreground: #0b4f80;
-  --destructive: #dc2626;
+  --primary-text: #0f4c4c;
+  --secondary: #e8e3da; /* greige: secondary buttons, unselected chips */
+  --secondary-foreground: #243b3b;
+  --muted: #efebe3;
+  --muted-foreground: #5a625e;
+  --accent: #dce9e6; /* teal soft: hover / selected */
+  --accent-foreground: #083b3b;
+  --destructive: #b54747;
   --destructive-foreground: #ffffff;
-  --destructive-soft: #fef2f2;
+  --destructive-soft: #fbecec;
+  --brand-gold: #c8a66a; /* hairline accents only — never text or buttons */
+  --hero: #0f4c4c; /* promo / insight banners: deep → dark teal, white text */
+  --hero-to: #083b3b;
+  --hero-foreground: #ffffff;
 
-  --border: #e3e8ef;
-  --input: #d8dfe8;
-  --ring: #38a8e8;
+  --border: #e3e5e1;
+  --input: #d6d2c9;
+  --ring: #2f7d7a;
 
-  --success: #15803d;
+  --success: #2e7d5b;
   --success-foreground: #ffffff;
-  --success-soft: #ecfdf3;
-  --warning: #b45309;
-  --warning-foreground: #ffffff;
-  --warning-soft: #fff7e6;
-  --warning-text: #92400e;
-  --info: #0b78c0;
+  --success-soft: #e6f4ee;
+  --warning: #b7791f;
+  --warning-foreground: #1f1f1f;
+  --warning-soft: #fdf4e3;
+  --warning-text: #8a5810;
+  --info: #0f4c4c;
   --info-foreground: #ffffff;
-  --info-soft: #e8f2fb;
+  --info-soft: #dce9e6;
 
-  --sidebar: #f8fafc;
-  --sidebar-foreground: #1f2937;
-  --sidebar-primary: #0b78c0;
+  --sidebar: #ede8df;
+  --sidebar-foreground: #243b3b;
+  --sidebar-primary: #0f4c4c;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e8f2fb; /* active item: a light sky pill */
-  --sidebar-accent-foreground: #075f99;
-  --sidebar-border: #d8dfe8;
-  --sidebar-ring: #38a8e8;
+  --sidebar-accent: #dce9e6; /* active item: a teal-soft pill */
+  --sidebar-accent-foreground: #083b3b;
+  --sidebar-border: #e0dad0;
+  --sidebar-ring: #2f7d7a;
 
-  --chart-1: #2b9fe6; /* sky */
-  --chart-2: #f5b82e; /* amber */
-  --chart-3: #a78bfa; /* violet */
-  --chart-4: #f0603e; /* coral */
-  --chart-5: #22c55e; /* green */
-  --chart-6: #94a3b8; /* slate: previous periods, costs */
+  --chart-1: #2a7f7a; /* teal */
+  --chart-2: #c8a66a; /* warm gold */
+  --chart-3: #6b7fa8; /* slate blue */
+  --chart-4: #c0705a; /* terracotta */
+  --chart-5: #2e7d5b; /* green */
+  --chart-6: #a8a39a; /* greige: previous periods, costs */
 
-  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.04);
-  --shadow-md: 0 6px 20px -8px rgba(16, 24, 40, 0.12);
-  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px -16px rgba(16, 24, 40, 0.12);
-  --shadow-primary: 0 8px 24px -8px rgba(11, 120, 192, 0.45);
+  --shadow-sm: 0 1px 2px rgba(36, 59, 59, 0.04);
+  --shadow-md: 0 6px 20px -10px rgba(36, 59, 59, 0.14); /* sticky bars, sheets, popovers only */
+  --shadow-card: 0 1px 2px rgba(36, 59, 59, 0.03);
+  --shadow-primary: 0 6px 18px -8px rgba(15, 76, 76, 0.35);
 }
 
 :root.dark {
   color-scheme: dark;
 
-  --background: #0e131b;
-  --foreground: #e8edf4;
-  --text-body: #c3ccd8;
-  --card: #151b24;
-  --card-foreground: #e8edf4;
-  --popover: #19202b;
-  --popover-foreground: #e8edf4;
-  --surface-2: #1a212c;
+  --background: #0b1919;
+  --foreground: #eaf1ef;
+  --text-body: #c9d3d0;
+  --card: #112222;
+  --card-foreground: #eaf1ef;
+  --popover: #142828;
+  --popover-foreground: #eaf1ef;
+  --surface-2: #152a2a;
 
-  --primary: #3aa8f0;
-  --primary-hover: #63baf3;
-  --primary-foreground: #04192b;
-  --primary-text: #7cc4f5;
-  --secondary: #16283a;
-  --secondary-foreground: #cfe6fb;
-  --muted: #1c2430;
-  --muted-foreground: #8b97a8;
-  --accent: #1b2a3b;
-  --accent-foreground: #cfe6fb;
-  --destructive: #ef4444;
-  --destructive-foreground: #ffffff;
-  --destructive-soft: rgba(239, 68, 68, 0.14);
+  --primary: #5db3a8; /* teal lifted for dark: dark text on it 7:1 */
+  --primary-hover: #7cc4ba;
+  --primary-foreground: #062222;
+  --primary-text: #8fd0c6;
+  --secondary: #1c3232;
+  --secondary-foreground: #dce9e6;
+  --muted: #182c2c;
+  --muted-foreground: #8fa19c;
+  --accent: #1d3a38;
+  --accent-foreground: #dce9e6;
+  --destructive: #e07070;
+  --destructive-foreground: #1f0a0a;
+  --destructive-soft: rgba(224, 112, 112, 0.14);
+  --brand-gold: #d8ba80;
+  --hero: #135a55; /* banners stay dark teal in dark mode too */
+  --hero-to: #0b3a38;
+  --hero-foreground: #eaf1ef;
 
-  --border: #242c38;
-  --input: #2c3542;
-  --ring: #3aa8f0;
+  --border: #223838;
+  --input: #2a4242;
+  --ring: #5db3a8;
 
-  --success: #22c55e;
-  --success-foreground: #052e16;
-  --success-soft: rgba(34, 197, 94, 0.14);
-  --warning: #f5b82e;
-  --warning-foreground: #3b2603;
-  --warning-soft: rgba(245, 184, 46, 0.14);
-  --warning-text: #fbcf5e;
-  --info: #3aa8f0;
-  --info-foreground: #04192b;
-  --info-soft: rgba(58, 168, 240, 0.14);
+  --success: #4cb386;
+  --success-foreground: #04200f;
+  --success-soft: rgba(76, 179, 134, 0.14);
+  --warning: #e0a84a;
+  --warning-foreground: #2a1a00;
+  --warning-soft: rgba(224, 168, 74, 0.14);
+  --warning-text: #f0c27a;
+  --info: #5db3a8;
+  --info-foreground: #062222;
+  --info-soft: rgba(93, 179, 168, 0.14);
 
-  --sidebar: #0a0e14;
-  --sidebar-foreground: #d6dde7;
-  --sidebar-primary: #3aa8f0;
-  --sidebar-primary-foreground: #04192b;
-  --sidebar-accent: #1b2230;
-  --sidebar-accent-foreground: #f1f5f9;
-  --sidebar-border: #1e2530;
-  --sidebar-ring: #3aa8f0;
+  --sidebar: #081313;
+  --sidebar-foreground: #d5e0dd;
+  --sidebar-primary: #5db3a8;
+  --sidebar-primary-foreground: #062222;
+  --sidebar-accent: #163030;
+  --sidebar-accent-foreground: #eaf1ef;
+  --sidebar-border: #1a2e2e;
+  --sidebar-ring: #5db3a8;
 
-  --chart-1: #3aa8f0;
-  --chart-2: #fbc84a;
-  --chart-3: #b9a3fb;
-  --chart-4: #f87a5c;
-  --chart-5: #34d399;
-  --chart-6: #64748b;
+  --chart-1: #5db3a8;
+  --chart-2: #d8ba80;
+  --chart-3: #93a5cc;
+  --chart-4: #d98f78;
+  --chart-5: #4cb386;
+  --chart-6: #5f706c;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 6px 20px -8px rgba(0, 0, 0, 0.5);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-primary: 0 8px 24px -8px rgba(58, 168, 240, 0.4);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-primary: 0 6px 18px -8px rgba(93, 179, 168, 0.35);
 }
 
 /* EAS additions not covered by the spartan preset (use as bg-surface-2, text-primary-text, bg-success-soft ...). */
@@ -293,6 +302,10 @@
   --color-surface-2: var(--surface-2);
   --color-text-body: var(--text-body);
   --color-chart-6: var(--chart-6);
+  --color-brand-gold: var(--brand-gold);
+  --color-hero: var(--hero);
+  --color-hero-to: var(--hero-to);
+  --color-hero-foreground: var(--hero-foreground);
   --shadow-md: var(--shadow-md);
   --shadow-card: var(--shadow-card);
   --shadow-primary: var(--shadow-primary);
