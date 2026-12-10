@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowUpRight } from '@ng-icons/lucide';
+import { lucideArrowUpRight, lucideReceiptText } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmTableImports } from '@spartan-ng/helm/table';
@@ -17,13 +17,13 @@ import { voucherLabel } from '../../../accounts/util/accounts.util';
 @Component({
   selector: 'app-recent-vouchers',
   imports: [RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmTableImports, EmptyState, StatusBadge, TableSkeleton, AppDatePipe, MoneyPipe],
-  providers: [provideIcons({ lucideArrowUpRight })],
+  providers: [provideIcons({ lucideArrowUpRight, lucideReceiptText })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
     <section hlmCard>
       <div hlmCardHeader>
-        <h3 hlmCardTitle>Latest vouchers</h3>
+        <h3 hlmCardTitle class="flex items-center gap-2"><ng-icon name="lucideReceiptText" size="1.125rem" class="text-primary shrink-0" aria-hidden="true" />Latest vouchers</h3>
         <div hlmCardAction>
           <a hlmBtn variant="ghost" size="icon-sm" routerLink="/app/accounts/transactions/vouchers" aria-label="All vouchers">
             <ng-icon name="lucideArrowUpRight" />

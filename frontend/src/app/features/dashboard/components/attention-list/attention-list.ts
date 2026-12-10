@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideChevronRight, lucideCircleCheck, lucideFileWarning, lucideReceiptText, lucideScale, lucideTrendingDown, lucideUserX } from '@ng-icons/lucide';
+import { lucideChevronRight, lucideCircleCheck, lucideFileWarning, lucideReceiptText, lucideScale, lucideTrendingDown, lucideUserX, lucideBell } from '@ng-icons/lucide';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmItemImports } from '@spartan-ng/helm/item';
 import { AccountsDashboard } from '../../../accounts/data-access/accounts.models';
@@ -14,14 +14,14 @@ import { attentionItems } from '../../util/dashboard.util';
 @Component({
   selector: 'app-attention-list',
   imports: [RouterLink, NgIcon, HlmCardImports, HlmItemImports],
-  providers: [provideIcons({ lucideChevronRight, lucideCircleCheck, lucideFileWarning, lucideReceiptText, lucideScale, lucideTrendingDown, lucideUserX })],
+  providers: [provideIcons({ lucideChevronRight, lucideCircleCheck, lucideFileWarning, lucideReceiptText, lucideScale, lucideTrendingDown, lucideUserX, lucideBell })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
     <section hlmCard class="h-full">
       <div hlmCardHeader>
-        <h3 hlmCardTitle>Needs attention
-          <span class="text-muted-foreground ms-1 font-normal tabular-nums">{{ items().length }}</span>
+        <h3 hlmCardTitle class="flex items-center gap-2"><ng-icon name="lucideBell" size="1.125rem" class="text-primary shrink-0" aria-hidden="true" />Needs attention
+          <span class="bg-muted text-muted-foreground rounded-full px-2 text-xs font-medium tabular-nums">{{ items().length }}</span>
         </h3>
       </div>
       <div hlmCardContent>
