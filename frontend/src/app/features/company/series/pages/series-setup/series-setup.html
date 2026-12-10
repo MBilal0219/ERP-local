@@ -1,0 +1,119 @@
+<app-page-header title="Series setup" description="Document numbers: prefix + running number + suffix, per document type and branch.">
+  <app-live-pulse [at]="updatedAt()" />
+  <button hlmBtn variant="outline" type="button" (click)="newSeries()">New</button>
+  <button hlmBtn type="submit" form="series-form" [disabled]="pending()">
+    @if (pending()) {
+      <hlm-spinner />
+    }
+    Save series
+  </button>
+</app-page-header>
+
+<div class="grid items-start gap-4 lg:grid-cols-[420px_minmax(0,1fr)]">
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>{{ editing() ? 'Edit series' : 'New series' }}</h2>
+      @if (editing(); as s) {
+        @if (!s.used) {
+          <div hlmCardAction>
+            <button hlmBtn variant="ghost" size="sm" type="button" class="text-destructive" (click)="remove(s)">Delete</button>
+          </div>
+        }
+      }
+    </div>
+    <form hlmCardContent id="series-form" class="flex flex-col gap-3" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <app-form-error-alert [message]="error()" title="Could not save the series" />
+
+      <div class="grid grid-cols-2 gap-x-3 gap-y-3">
+        <div hlmField>
+          <label hlmFieldLabel for="series-type">Document type</label>
+          <hlm-native-select selectId="series-type" formControlName="documentType" (valueChange)="typeChanged($any($event) ?? '')">
+            <option hlmNativeSelectOption value="">Choose…</option>
+            @for (t of setup.data()?.types ?? []; track t.code) {
+              <option hlmNativeSelectOption [value]="t.code">{{ t.code }} · {{ t.name }}</option>
+            }
+          </hlm-native-select>
+          <hlm-field-error validator="required">Choose a document type.</hlm-field-error>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="series-name">Series name</label>
+          <input hlmInput id="series-name" formControlName="name" autocomplete="off" />
+          <hlm-field-error validator="required">Enter a name.</hlm-field-error>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="series-branch">Branch</label>
+          <hlm-native-select selectId="series-branch" formControlName="branchId">
+            <option hlmNativeSelectOption value="">All branches</option>
+            @for (b of branches(); track b.id) {
+              <option hlmNativeSelectOption [value]="b.id">{{ b.name }}</option>
+            }
+          </hlm-native-select>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="series-reset">Reset rule</label>
+          <hlm-native-select selectId="series-reset" formControlName="reset">
+            @for (r of resets; track r.value) {
+              <option hlmNativeSelectOption [value]="r.value">{{ r.label }}</option>
+            }
+          </hlm-native-select>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="series-prefix">Prefix</label>
+          <input hlmInput id="series-prefix" class="bidi-ltr font-mono" formControlName="prefix" autocomplete="off" placeholder="SI-{FY}-" />
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="series-suffix">Suffix</label>
+          <input hlmInput id="series-suffix" class="bidi-ltr font-mono" formControlName="suffix" autocomplete="off" placeholder="optional" />
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="series-digits">Digit length</label>
+          <input hlmInput id="series-digits" type="number" min="3" max="8" class="text-end tabular-nums" formControlName="digits" />
+          <hlm-field-error validator="min">3 to 8.</hlm-field-error>
+          <hlm-field-error validator="max">3 to 8.</hlm-field-error>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="series-counter">Current counter</label>
+          <input hlmInput id="series-counter" class="text-end tabular-nums" [value]="counter()" readonly tabindex="-1" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1">
+        <span class="text-muted-foreground me-1 text-xs">Add to prefix</span>
+        @for (t of tokens; track t) {
+          <button hlmBtn variant="outline" size="sm" type="button" class="font-mono" (click)="addToken(t)">{{ t }}</button>
+        }
+      </div>
+
+      <div class="border-primary bg-primary/5 flex items-center justify-between rounded-lg border border-dashed px-3 py-2.5">
+        <span class="text-muted-foreground text-xs">Preview</span>
+        <b class="bidi-ltr text-primary font-mono text-lg tabular-nums" data-testid="series-sample">{{ preview() }}</b>
+      </div>
+      @if (patternHint(); as hint) {
+        <p class="text-destructive text-sm" role="status">{{ hint }}</p>
+      }
+      @if (editing()?.used) {
+        <p class="text-muted-foreground text-xs">Numbers are already taken: the document type and reset rule stay as they are.</p>
+      }
+
+      <div hlmField orientation="horizontal">
+        <hlm-checkbox inputId="series-active" formControlName="isActive" />
+        <label hlmFieldLabel for="series-active">Active</label>
+      </div>
+
+      <div hlmField>
+        <label hlmFieldLabel for="series-remarks">Remarks</label>
+        <input hlmInput id="series-remarks" formControlName="remarks" autocomplete="off" />
+      </div>
+    </form>
+  </section>
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Configured series</h2>
+    </div>
+    <div hlmCardContent>
+      <app-data-grid [rows]="setup.data()?.series ?? null" [columns]="columns" [loading]="setup.loading()" [error]="setup.error()"
+        [context]="gridContext" [rowId]="rowId" emptyTitle="No series" (retry)="reload()" (rowClicked)="edit($event)" />
+    </div>
+  </section>
+</div>

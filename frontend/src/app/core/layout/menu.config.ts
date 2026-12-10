@@ -98,7 +98,7 @@ export const TENANT_MENU: MenuGroup[] = [
           { label: 'Users', icon: 'lucideUsers', route: '/app/settings/users', permission: Permissions.Users.View },
           { label: 'Roles', icon: 'lucideShieldCheck', route: '/app/settings/roles', permission: Permissions.Roles.View },
           { label: 'Branches', icon: 'lucideStore', route: '/app/settings/branches', permission: Permissions.Branches.View },
-          { label: 'Document numbering', icon: 'lucideHash', route: '/app/settings/numbering', permission: Permissions.Settings.Manage },
+          { label: 'Series setup', icon: 'lucideHash', route: '/app/settings/numbering', permission: Permissions.Settings.Manage },
           { label: 'Audit log', icon: 'lucideScrollText', route: '/app/settings/audit', permission: Permissions.Audit.View },
         ],
       },
