@@ -47,6 +47,10 @@ import { RecentVouchers } from '../recent-vouchers/recent-vouchers';
           <app-profit-bars [data]="d" />
           <app-party-cards class="md:col-span-2" [data]="d" />
           <app-attention-list class="md:col-span-2" [data]="d" [canPost]="canPost()" />
+          <!-- In the left column so the Parties panel stays in view (sticky) while the vouchers scroll past. -->
+          @if (canVouchers()) {
+            <app-recent-vouchers class="md:col-span-2 xl:col-span-4" [rows]="vouchers.data()" />
+          }
         </div>
         <app-parties-panel [data]="d" [canPost]="canPost()" />
       </div>
@@ -63,9 +67,6 @@ import { RecentVouchers } from '../recent-vouchers/recent-vouchers';
       </div>
     }
 
-    @if (canVouchers()) {
-      <app-recent-vouchers [rows]="vouchers.data()" />
-    }
   `,
   host: { class: 'flex flex-col gap-4' },
 })

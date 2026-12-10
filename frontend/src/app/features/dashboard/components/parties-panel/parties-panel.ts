@@ -21,7 +21,7 @@ const DOT_COLOURS = ['bg-chart-3', 'bg-chart-1', 'bg-chart-2', 'bg-chart-6'];
   imports: [RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmTooltipImports],
   providers: [provideIcons({ lucideCircleCheck, lucideFileWarning, lucideReceiptText, lucideScale, lucideSparkles, lucideTrendingDown, lucideUserX, lucideUsers })],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block xl:sticky xl:top-0 xl:self-start' },
+  host: { class: 'block xl:sticky xl:top-[4.5rem] xl:self-start' },
   template: `
     <section hlmCard>
       <div hlmCardHeader>
