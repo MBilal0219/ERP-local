@@ -1,0 +1,4 @@
+ALTER SECURITY POLICY security.TenantPolicy
+    DROP FILTER PREDICATE ON dbo.MeasureUnits,
+    DROP BLOCK PREDICATE ON dbo.MeasureUnits AFTER INSERT,
+    DROP BLOCK PREDICATE ON dbo.MeasureUnits AFTER UPDATE;

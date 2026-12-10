@@ -9,6 +9,7 @@ export const Permissions = {
   AccountReports: { View: 'AccountReports.View' },
   Periods: { Manage: 'Periods.Manage', PostToLocked: 'Periods.PostToLocked' },
   Plazas: { View: 'Plazas.View', Manage: 'Plazas.Manage' },
+  Products: { View: 'Products.View', Manage: 'Products.Manage' },
   Settings: { Manage: 'Settings.Manage' },
   Audit: { View: 'Audit.View' },
 } as const;
