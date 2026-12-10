@@ -89,7 +89,7 @@ const DOT_COLOURS = ['bg-chart-3', 'bg-chart-1', 'bg-chart-2', 'bg-chart-6'];
 
         <div>
           @if (insight(); as a) {
-            <div class="from-primary to-primary-hover text-primary-foreground flex flex-col gap-3 rounded-lg bg-linear-to-br p-4">
+            <div class="from-hero to-hero-to text-hero-foreground flex flex-col gap-3 rounded-lg bg-linear-to-br p-4">
               <div class="flex items-start gap-2">
                 <ng-icon name="lucideSparkles" class="mt-0.5 shrink-0" />
                 <div class="flex flex-col gap-0.5">
