@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowUpRight } from '@ng-icons/lucide';
+import { lucideArrowUpRight, lucideWallet } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
@@ -25,13 +25,13 @@ interface Cover {
 @Component({
   selector: 'app-cash-position',
   imports: [RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmTooltipImports],
-  providers: [provideIcons({ lucideArrowUpRight })],
+  providers: [provideIcons({ lucideArrowUpRight, lucideWallet })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
     <section hlmCard class="h-full">
       <div hlmCardHeader>
-        <h3 hlmCardTitle>Cash position</h3>
+        <h3 hlmCardTitle class="flex items-center gap-2"><ng-icon name="lucideWallet" size="1.125rem" class="text-primary shrink-0" aria-hidden="true" />Cash position</h3>
         <div hlmCardAction>
           <a hlmBtn variant="ghost" size="icon-sm" routerLink="/app/accounts/reports/balance-sheet" aria-label="Balance sheet">
             <ng-icon name="lucideArrowUpRight" />

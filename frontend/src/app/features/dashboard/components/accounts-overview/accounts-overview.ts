@@ -41,18 +41,22 @@ import { RecentVouchers } from '../recent-vouchers/recent-vouchers';
 
     @if (d) {
       <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <div class="grid content-start gap-4 md:grid-cols-2 2xl:grid-cols-4">
+        <div class="grid content-start gap-4 md:grid-cols-2 xl:grid-cols-4">
           <app-money-trend class="md:col-span-2" [data]="d" />
           <app-cash-position [summary]="d.summary" />
           <app-profit-bars [data]="d" />
           <app-party-cards class="md:col-span-2" [data]="d" />
           <app-attention-list class="md:col-span-2" [data]="d" [canPost]="canPost()" />
+          <!-- In the left column so the Parties panel stays in view (sticky) while the vouchers scroll past. -->
+          @if (canVouchers()) {
+            <app-recent-vouchers class="md:col-span-2 xl:col-span-4" [rows]="vouchers.data()" />
+          }
         </div>
         <app-parties-panel [data]="d" [canPost]="canPost()" />
       </div>
     } @else if (!dashboard.error()) {
       <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]" aria-busy="true" aria-label="Loading">
-        <div class="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
+        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <hlm-skeleton class="h-72 rounded-xl md:col-span-2" />
           <hlm-skeleton class="h-72 rounded-xl" />
           <hlm-skeleton class="h-72 rounded-xl" />
@@ -63,9 +67,6 @@ import { RecentVouchers } from '../recent-vouchers/recent-vouchers';
       </div>
     }
 
-    @if (canVouchers()) {
-      <app-recent-vouchers [rows]="vouchers.data()" />
-    }
   `,
   host: { class: 'flex flex-col gap-4' },
 })

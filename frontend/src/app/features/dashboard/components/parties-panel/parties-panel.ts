@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCircleCheck, lucideFileWarning, lucideReceiptText, lucideScale, lucideSparkles, lucideTrendingDown, lucideUserX } from '@ng-icons/lucide';
+import { lucideCircleCheck, lucideFileWarning, lucideReceiptText, lucideScale, lucideSparkles, lucideTrendingDown, lucideUserX, lucideUsers } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
@@ -19,13 +19,13 @@ const DOT_COLOURS = ['bg-chart-3', 'bg-chart-1', 'bg-chart-2', 'bg-chart-6'];
 @Component({
   selector: 'app-parties-panel',
   imports: [RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmTooltipImports],
-  providers: [provideIcons({ lucideCircleCheck, lucideFileWarning, lucideReceiptText, lucideScale, lucideSparkles, lucideTrendingDown, lucideUserX })],
+  providers: [provideIcons({ lucideCircleCheck, lucideFileWarning, lucideReceiptText, lucideScale, lucideSparkles, lucideTrendingDown, lucideUserX, lucideUsers })],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block xl:sticky xl:top-0 xl:self-start' },
+  host: { class: 'block xl:sticky xl:top-[4.5rem] xl:self-start' },
   template: `
     <section hlmCard>
       <div hlmCardHeader>
-        <h3 hlmCardTitle>Parties</h3>
+        <h3 hlmCardTitle class="flex items-center gap-2"><ng-icon name="lucideUsers" size="1.125rem" class="text-primary shrink-0" aria-hidden="true" />Parties</h3>
         <div hlmCardAction>
           <a hlmBtn variant="outline" size="sm" routerLink="/app/accounts/chart/parties">All parties</a>
         </div>
@@ -97,7 +97,7 @@ const DOT_COLOURS = ['bg-chart-3', 'bg-chart-1', 'bg-chart-2', 'bg-chart-6'];
                   <span class="text-sm tabular-nums opacity-90">{{ a.fact }}</span>
                 </div>
               </div>
-              <a hlmBtn variant="secondary" size="sm" class="self-start" [routerLink]="a.link">{{ a.action }}</a>
+              <a hlmBtn variant="outline" size="sm" class="text-foreground dark:bg-hero-foreground/15 dark:text-hero-foreground self-start border-transparent" [routerLink]="a.link">{{ a.action }}</a>
             </div>
           } @else {
             <div class="bg-success-soft text-success flex items-center gap-2 rounded-lg p-4 text-sm font-medium">

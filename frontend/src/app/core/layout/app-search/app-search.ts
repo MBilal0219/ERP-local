@@ -31,7 +31,7 @@ interface Hit {
       aria-label="Search pages" [attr.aria-keyshortcuts]="mac ? 'Meta+K' : 'Control+K'" (click)="state.set('open')">
       <ng-icon name="lucideSearch" />
       <span class="hidden font-normal md:inline">Search…</span>
-      <kbd class="bg-muted text-foreground ms-auto hidden rounded-sm border px-1.5 font-sans text-xs md:inline">{{ mac ? '⌘K' : 'Ctrl K' }}</kbd>
+      <kbd class="bg-muted text-foreground ms-auto hidden rounded-full border px-1.5 font-sans text-xs md:inline">{{ mac ? '⌘K' : 'Ctrl K' }}</kbd>
     </button>
 
     <hlm-command-dialog [state]="state()" (stateChange)="state.set($event)" title="Search" description="Go to any page"

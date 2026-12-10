@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowUpRight } from '@ng-icons/lucide';
+import { lucideArrowUpRight, lucideTrendingUp } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
@@ -17,13 +17,13 @@ import { DeltaChip } from '../delta-chip/delta-chip';
 @Component({
   selector: 'app-profit-bars',
   imports: [RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmTooltipImports, DeltaChip],
-  providers: [provideIcons({ lucideArrowUpRight })],
+  providers: [provideIcons({ lucideArrowUpRight, lucideTrendingUp })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
     <section hlmCard class="h-full">
       <div hlmCardHeader>
-        <h3 hlmCardTitle>Profit</h3>
+        <h3 hlmCardTitle class="flex items-center gap-2"><ng-icon name="lucideTrendingUp" size="1.125rem" class="text-primary shrink-0" aria-hidden="true" />Profit</h3>
         <div hlmCardAction>
           <a hlmBtn variant="ghost" size="icon-sm" routerLink="/app/accounts/reports/profit-and-loss" aria-label="Profit and loss">
             <ng-icon name="lucideArrowUpRight" />
