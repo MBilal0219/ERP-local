@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowUpRight } from '@ng-icons/lucide';
+import { lucideArrowUpRight, lucideChartLine } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { EmptyState } from '../../../../shared/components/empty-state/empty-state';
@@ -22,13 +22,13 @@ let uid = 0;
 @Component({
   selector: 'app-money-trend',
   imports: [RouterLink, NgIcon, HlmButtonImports, HlmCardImports, EmptyState, DeltaChip],
-  providers: [provideIcons({ lucideArrowUpRight })],
+  providers: [provideIcons({ lucideArrowUpRight, lucideChartLine })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
     <section hlmCard class="h-full">
       <div hlmCardHeader>
-        <h3 hlmCardTitle>Income trend</h3>
+        <h3 hlmCardTitle class="flex items-center gap-2"><ng-icon name="lucideChartLine" size="1.125rem" class="text-primary shrink-0" aria-hidden="true" />Income trend</h3>
         <div class="flex items-baseline gap-2">
           <span class="text-2xl font-semibold tabular-nums">{{ headline() }}</span>
           <span class="text-muted-foreground text-sm">this month</span>

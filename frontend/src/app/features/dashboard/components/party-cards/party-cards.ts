@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowUpRight } from '@ng-icons/lucide';
+import { lucideArrowUpRight, lucideUsers } from '@ng-icons/lucide';
 import { HlmAvatarImports } from '@spartan-ng/helm/avatar';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -18,15 +18,16 @@ type Side = 'owes' | 'owe';
 @Component({
   selector: 'app-party-cards',
   imports: [RouterLink, NgIcon, HlmAvatarImports, HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmTabsImports, EmptyState],
-  providers: [provideIcons({ lucideArrowUpRight })],
+  providers: [provideIcons({ lucideArrowUpRight, lucideUsers })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
     <section hlmCard class="h-full">
       <div hlmCardHeader>
-        <h3 hlmCardTitle>
+        <h3 hlmCardTitle class="flex items-center gap-2">
+          <ng-icon name="lucideUsers" size="1.125rem" class="text-primary shrink-0" aria-hidden="true" />
           {{ side() === 'owes' ? 'Who owes you' : 'Whom you owe' }}
-          <span class="text-muted-foreground ms-1 font-normal tabular-nums">{{ count() }}</span>
+          <span class="bg-muted text-muted-foreground rounded-full px-2 text-xs font-medium tabular-nums">{{ count() }}</span>
         </h3>
         <div hlmCardAction>
           <div hlmTabs [tab]="side()" (tabActivated)="side.set($any($event))">
