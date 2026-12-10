@@ -12,7 +12,7 @@ const esc = (value: string | number | null | undefined) =>
  */
 export function openPrintWindow(): Window | null {
   const win = window.open('', '_blank', 'width=1024,height=768');
-  win?.document.write('<p style="font:14px system-ui,sans-serif;padding:20px;color:#0b78c0">Preparing the print…</p>');
+  win?.document.write('<p style="font:14px system-ui,sans-serif;padding:20px;color:#0f4c4c">Preparing the print…</p>');
   return win;
 }
 
@@ -37,31 +37,31 @@ export function voucherPrintHtml(p: VoucherPrint): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(v.voucherNo)}</title><style>
     @page { size: A4; margin: 10mm; }
     * { box-sizing: border-box; }
-    body { margin: 0; font: 12px system-ui, 'Segoe UI', Arial, sans-serif; color: #0b2230; }
+    body { margin: 0; font: 12px system-ui, 'Segoe UI', Arial, sans-serif; color: #243b3b; }
     .sheet { max-width: 190mm; margin: 0 auto; }
-    .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding-bottom: 10px; border-bottom: 2px solid #0b78c0; }
+    .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding-bottom: 10px; border-bottom: 2px solid #0f4c4c; }
     .top h1 { margin: 0; font-size: 20px; letter-spacing: .3px; text-transform: uppercase; }
-    .top p { margin: 3px 0 0; color: #4b6476; font-size: 11px; }
+    .top p { margin: 3px 0 0; color: #5a625e; font-size: 11px; }
     .title { text-align: right; }
-    .title small { display: block; color: #4b6476; font-size: 10px; letter-spacing: 1px; }
-    .title b { font-size: 15px; color: #0b78c0; }
+    .title small { display: block; color: #5a625e; font-size: 10px; letter-spacing: 1px; }
+    .title b { font-size: 15px; color: #0f4c4c; }
     .meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0 10px; }
-    .meta div { border: 1px solid #d5e3ec; border-radius: 6px; padding: 6px 8px; }
-    .meta span, .note span { display: block; color: #4b6476; font-size: 10px; }
+    .meta div { border: 1px solid #e3e5e1; border-radius: 6px; padding: 6px 8px; }
+    .meta span, .note span { display: block; color: #5a625e; font-size: 10px; }
     .meta b { font-size: 13px; font-variant-numeric: tabular-nums; }
-    .note { border: 1px solid #d5e3ec; border-radius: 6px; padding: 6px 8px; margin-bottom: 10px; min-height: 34px; }
-    .stamp { display: inline-block; margin-bottom: 10px; padding: 3px 8px; border: 1px solid #c2410c; color: #c2410c; border-radius: 4px; font-weight: 600; }
+    .note { border: 1px solid #e3e5e1; border-radius: 6px; padding: 6px 8px; margin-bottom: 10px; min-height: 34px; }
+    .stamp { display: inline-block; margin-bottom: 10px; padding: 3px 8px; border: 1px solid #b54747; color: #b54747; border-radius: 4px; font-weight: 600; }
     table { width: 100%; border-collapse: collapse; }
-    th { background: #0b78c0; color: #fff; font-weight: 600; text-align: left; }
-    th, td { border: 1px solid #c4d6e2; padding: 5px 6px; vertical-align: top; }
+    th { background: #0f4c4c; color: #fff; font-weight: 600; text-align: left; }
+    th, td { border: 1px solid #d6d2c9; padding: 5px 6px; vertical-align: top; }
     tr { page-break-inside: avoid; }
     .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .sno { width: 28px; text-align: center; }
-    .code { display: block; color: #6b8190; font-size: 10px; }
-    tfoot td { background: #eef6fb; font-weight: 700; }
+    .code { display: block; color: #5a625e; font-size: 10px; }
+    tfoot td { background: #f5f1e9; font-weight: 700; }
     .sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 56px; }
-    .sign div { border-top: 1px solid #0b2230; padding-top: 4px; text-align: center; font-size: 11px; }
-    .foot { margin-top: 18px; display: flex; justify-content: space-between; color: #6b8190; font-size: 10px; }
+    .sign div { border-top: 1px solid #243b3b; padding-top: 4px; text-align: center; font-size: 11px; }
+    .foot { margin-top: 18px; display: flex; justify-content: space-between; color: #5a625e; font-size: 10px; }
   </style></head><body><div class="sheet">
     <div class="top">
       <div><h1>${esc(p.companyName)}</h1><p>${contact}</p></div>
