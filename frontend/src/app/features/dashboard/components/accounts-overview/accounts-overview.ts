@@ -41,7 +41,7 @@ import { RecentVouchers } from '../recent-vouchers/recent-vouchers';
 
     @if (d) {
       <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <div class="grid content-start gap-4 md:grid-cols-2 2xl:grid-cols-4">
+        <div class="grid content-start gap-4 md:grid-cols-2 xl:grid-cols-4">
           <app-money-trend class="md:col-span-2" [data]="d" />
           <app-cash-position [summary]="d.summary" />
           <app-profit-bars [data]="d" />
@@ -52,7 +52,7 @@ import { RecentVouchers } from '../recent-vouchers/recent-vouchers';
       </div>
     } @else if (!dashboard.error()) {
       <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]" aria-busy="true" aria-label="Loading">
-        <div class="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
+        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <hlm-skeleton class="h-72 rounded-xl md:col-span-2" />
           <hlm-skeleton class="h-72 rounded-xl" />
           <hlm-skeleton class="h-72 rounded-xl" />

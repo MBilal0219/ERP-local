@@ -12,24 +12,28 @@
     </div>
   </hlm-sidebar>
 
-  <main hlmSidebarInset class="h-svh min-h-0 min-w-0 overflow-hidden md:h-[calc(100svh-1rem)] print:h-auto print:overflow-visible">
-    <header class="bg-card sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b px-4 md:rounded-t-xl print:hidden">
-      <button hlmSidebarTrigger aria-label="Toggle navigation">
-        <ng-icon name="lucidePanelLeft" class="rtl:rotate-180" />
-      </button>
-      <div class="me-1 flex h-4" aria-hidden="true"><hlm-separator orientation="vertical" /></div>
-      @if (!platform()) {
-        <app-branch-switcher />
-      }
-      <div class="ms-auto flex items-center gap-2">
-        <app-search [groups]="groups()" />
-        <app-live-status [state]="liveState()" />
-        <app-theme-toggle />
-      </div>
-    </header>
+  <!-- Reference dashboard (owner 2026-12-11): the page sits on the beige canvas like the sidebar (no panel, no dividing line); only the header is a white floating bar. -->
+  <main hlmSidebarInset class="bg-canvas h-svh min-h-0 min-w-0 overflow-hidden md:h-[calc(100svh-1rem)] md:peer-data-[variant=inset]:shadow-none print:h-auto print:overflow-visible">
 
     <div #scroller class="flex min-h-0 flex-1 flex-col overflow-y-auto print:overflow-visible">
-      <div id="main-content" data-slot="page-content" class="flex flex-1 flex-col gap-4 p-4">
+      <!-- Sticky strip on the canvas: the page scrolls under it, so cards slide behind the bar instead of being cut at its edge. -->
+      <div class="bg-canvas sticky top-0 z-20 shrink-0 px-4 pt-2 pb-1 md:ps-1 md:pt-0 print:hidden">
+        <header class="bg-card shadow-card flex h-14 items-center gap-2 rounded-2xl border px-3">
+          <button hlmSidebarTrigger aria-label="Toggle navigation">
+            <ng-icon name="lucidePanelLeft" class="rtl:rotate-180" />
+          </button>
+          <div class="me-1 flex h-4" aria-hidden="true"><hlm-separator orientation="vertical" /></div>
+          @if (!platform()) {
+            <app-branch-switcher />
+          }
+          <div class="ms-auto flex items-center gap-2">
+            <app-search [groups]="groups()" />
+            <app-live-status [state]="liveState()" />
+            <app-theme-toggle />
+          </div>
+        </header>
+      </div>
+      <div id="main-content" data-slot="page-content" class="flex flex-1 flex-col gap-4 p-4 pt-3 md:ps-1">
         <app-breadcrumbs class="min-w-0 print:hidden" />
         <ng-content />
       </div>

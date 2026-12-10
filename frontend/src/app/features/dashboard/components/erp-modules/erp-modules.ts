@@ -2,8 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideBookOpenCheck, lucideBoxes, lucideChartLine, lucideFactory, lucideHandCoins, lucideLandmark, lucideRecycle,
-  lucideShoppingCart, lucideTruck, lucideWallet,
-} from '@ng-icons/lucide';
+  lucideShoppingCart, lucideTruck, lucideWallet, lucideLayers } from '@ng-icons/lucide';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmItemImports } from '@spartan-ng/helm/item';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
@@ -31,14 +30,13 @@ const MODULES = [
   providers: [
     provideIcons({
       lucideBookOpenCheck, lucideLandmark, lucideBoxes, lucideTruck, lucideShoppingCart, lucideFactory, lucideRecycle,
-      lucideWallet, lucideHandCoins, lucideChartLine,
-    }),
+      lucideWallet, lucideHandCoins, lucideChartLine, lucideLayers }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section hlmCard>
       <div hlmCardHeader>
-        <h3 hlmCardTitle>Modules</h3>
+        <h3 hlmCardTitle class="flex items-center gap-2"><ng-icon name="lucideLayers" size="1.125rem" class="text-primary shrink-0" aria-hidden="true" />Modules</h3>
         <p hlmCardDescription>{{ onCount() }} of {{ modules.length }} on</p>
       </div>
       <div hlmCardContent>
