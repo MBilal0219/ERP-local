@@ -91,5 +91,5 @@ One numbering engine for every document of every module (eas-accounts' `INV_Seri
 | Guards | Prefix + suffix unique across series (numbers cannot clash); a used series cannot be deleted or change its reset (turn it off, add a new one) |
 | Defaults | A type with no series gets `TYPE-{FY}-00000`, every financial year — the old voucher format. Voucher types carry on from the old `VoucherSequences` counters (now read-only) |
 | Types | `DocumentTypes` in Core: the nine voucher types now; each module adds its own (sales invoice, GRN, …) |
-| Screen | Settings → Document numbering (`Settings.Manage`): list with next number, form with token buttons and a live sample |
+| Screen | Settings → Series setup (`Settings.Manage`), laid out as eas-accounts' Series Setup: form left (type, name, branch, reset rule, prefix, suffix, digit length, current counter read-only, token buttons, dashed preview, active, remarks), configured series right; a row click edits it |
 | Tests | `SeriesTests` (defaults + preview + tenant isolation; branch series, monthly reset, guards, fallback, refusal) |

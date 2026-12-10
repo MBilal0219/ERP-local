@@ -113,7 +113,7 @@ public sealed partial class SeriesService(
             series = await FindActiveAsync(type.Code, branchId, ct);
         }
         return series ?? throw new ProblemException(409, CompanyErrors.SeriesMissing,
-            $"{type.Name} has no active numbering series for this branch. Turn one on in Settings → Document numbering.");
+            $"{type.Name} has no active numbering series for this branch. Turn one on in Settings → Series setup.");
     }
 
     private Task<DocumentSeries?> FindActiveAsync(string type, Guid branchId, CancellationToken ct) =>

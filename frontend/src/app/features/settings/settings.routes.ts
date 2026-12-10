@@ -58,7 +58,7 @@ export const SETTINGS_ROUTES: Routes = [
   {
     path: 'numbering',
     canActivate: [permissionGuard(Permissions.Settings.Manage)],
-    data: { breadcrumb: 'Document numbering' },
+    data: { breadcrumb: 'Series setup' },
     loadChildren: () => import('../company/series/series.routes').then((m) => m.SERIES_ROUTES),
   },
   {
