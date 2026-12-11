@@ -28,6 +28,7 @@ import { BranchCash, CashBankAccount, CashBankOverview } from '../../data-access
 import { formatSide } from '../../util/accounts.util';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
 
 /**
  * /app/accounts/cash-bank — module 04. Cash boxes and bank accounts are ordinary sub accounts of type Cash / Bank
@@ -36,7 +37,7 @@ import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
  */
 @Component({
   selector: 'app-cash-bank-page',
-  imports: [NgScrollbar, HlmScrollAreaImports, 
+  imports: [AnimateIcon, NgScrollbar, HlmScrollAreaImports, 
     NgTemplateOutlet, RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmSkeletonImports, HlmTableImports,
     HasPermissionDirective, EmptyState, EntitySelect, LivePulse, PageHeader, StatusBadge,
   ],
@@ -190,7 +191,7 @@ import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
     <ng-template #edit let-a>
       <a *hasPermission="Permissions.Accounts.Manage" hlmBtn variant="ghost" size="icon-sm" [routerLink]="['/app/accounts/chart', a.id]"
         [attr.aria-label]="'Edit ' + a.name">
-        <ng-icon name="lucidePencil" />
+        <ng-icon animate name="lucidePencil" />
       </a>
     </ng-template>
   `,

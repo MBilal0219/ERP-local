@@ -5,6 +5,7 @@
 
 @import '@spartan-ng/brain/hlm-tailwind-preset.css';
 @import '@fontsource-variable/inter';
+@import './animated-icons.css';
 
 /*
  * ===== RealTec theme (paused 2026-12-07 on the owner's word; to switch back, uncomment this block and

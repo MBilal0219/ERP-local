@@ -52,8 +52,8 @@
       }
     </div>
     <div class="flex flex-wrap gap-2">
-      <button hlmBtn variant="outline" size="sm" type="button" (click)="refresh()" [disabled]="busy()"><ng-icon name="lucideRefreshCw" /> Refresh</button>
-      <button hlmBtn variant="outline" size="sm" type="button" (click)="print()"><ng-icon name="lucidePrinter" /> Print / PDF</button>
+      <button hlmBtn variant="outline" size="sm" type="button" (click)="refresh()" [disabled]="busy()"><ng-icon animate name="lucideRefreshCw" /> Refresh</button>
+      <button hlmBtn variant="outline" size="sm" type="button" (click)="print()"><ng-icon animate name="lucidePrinter" /> Print / PDF</button>
       <button hlmBtn variant="outline" size="sm" type="button" (click)="exportCsv()">Export CSV</button>
     </div>
   </div>
@@ -71,7 +71,7 @@
             @if (canManage()) {
               <button hlmBtn type="button" [disabled]="!categoryParent()" (click)="add('Category', categoryParent())"
                 [attr.title]="categoryParent() ? 'New category under ' + categoryParent()!.name : 'Pick a category in the tree first'">
-                <ng-icon name="lucidePlus" /> Category
+                <ng-icon animate name="lucidePlus" /> Category
               </button>
             }
           </div>
@@ -218,11 +218,11 @@
                 <div class="flex flex-col gap-2">
                   @for (r of nextRoles(); track r; let first = $first) {
                     <button hlmBtn type="button" [variant]="first ? 'default' : 'outline'" (click)="add(r)">
-                      <ng-icon name="lucidePlus" /> Add {{ roleLabels[r].toLowerCase() }} under this node
+                      <ng-icon animate name="lucidePlus" /> Add {{ roleLabels[r].toLowerCase() }} under this node
                     </button>
                   }
                   @if (s.parentId) {
-                    <button hlmBtn variant="outline" type="button" (click)="edit()"><ng-icon name="lucidePencil" /> Edit title / details</button>
+                    <button hlmBtn variant="outline" type="button" (click)="edit()"><ng-icon animate name="lucidePencil" /> Edit title / details</button>
                   }
                   <a hlmBtn variant="outline" routerLink="/app/accounts/setup/control" [queryParams]="{ tab: 'migration' }">
                     Ordering &amp; flex migration <ng-icon name="lucideArrowUpRight" />

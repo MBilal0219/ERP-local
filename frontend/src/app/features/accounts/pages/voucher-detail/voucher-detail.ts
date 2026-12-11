@@ -30,11 +30,12 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePrinter } from '@ng-icons/lucide';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
 
 /** /app/accounts/transactions/vouchers/:id — a posted voucher and, with the right, its reversal. */
 @Component({
   selector: 'app-voucher-detail-page',
-  imports: [NgScrollbar, HlmScrollAreaImports, 
+  imports: [AnimateIcon, NgScrollbar, HlmScrollAreaImports, 
     NgIcon, RouterLink, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
     AppDatePipe, EmptyState, FormErrorAlert, LivePulse, MoneyPipe, PageHeader, StatusBadge,
   ],
@@ -49,7 +50,7 @@ import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
       <app-page-header [title]="v.voucherNo" [description]="label(v.voucherType)">
         <app-live-pulse [at]="updatedAt()" />
         <a hlmBtn variant="outline" routerLink="/app/accounts/transactions/vouchers">Back</a>
-        <button hlmBtn variant="outline" type="button" [disabled]="printing()" (click)="print(v)"><ng-icon name="lucidePrinter" /> Print</button>
+        <button hlmBtn variant="outline" type="button" [disabled]="printing()" (click)="print(v)"><ng-icon animate name="lucidePrinter" /> Print</button>
         @if (v.canReverse && canReverse() && !reversing()) {
           <button hlmBtn variant="destructive" type="button" (click)="reversing.set(true)">Reverse</button>
         }

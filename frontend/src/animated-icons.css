@@ -1,0 +1,202 @@
+/*
+ * Animated icons (shared/components/animated-icon): Animate UI's "default" motions as CSS. An icon plays while
+ * its item is pointed at or focused (`data-ai-play`, set by the AnimateIcon directive). Keyframe motions play
+ * once; motions that move to a new state (an arrow nudged, a lid lifted) hold it and ease back on leave.
+ * Timings and values are Animate UI's; its springs are approximated with an overshooting curve.
+ * Nothing moves under reduced motion.
+ */
+ng-icon[data-ai] svg * {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  ng-icon[data-ai] {
+    --ai-ease: cubic-bezier(0.42, 0, 0.58, 1);
+    --ai-out: cubic-bezier(0, 0, 0.58, 1);
+    --ai-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+
+  /* Held states: the transition both ways. */
+  ng-icon[data-ai] :is(.ai-arrow-left, .ai-arrow-right, .ai-copy-front, .ai-copy-back, .ai-layers-top, .ai-layers-bottom, .ai-logout-arrow, .ai-trash-lid, .ai-trash-line) {
+    transition: transform 0.3s var(--ai-ease);
+  }
+  ng-icon[data-ai-play] .ai-arrow-left { transform: translateX(-25%); }
+  ng-icon[data-ai-play] .ai-arrow-right { transform: translateX(25%); }
+  ng-icon[data-ai-play] .ai-copy-front { transform: translate(1px, 1px); }
+  ng-icon[data-ai-play] .ai-copy-back { transform: translate(-1px, -1px); }
+  ng-icon[data-ai-play] .ai-layers-top { transform: translateY(5px); }
+  ng-icon[data-ai-play] .ai-layers-bottom { transform: translateY(-5px); }
+  ng-icon[data-ai-play] .ai-logout-arrow { transform: translateX(2px); }
+  ng-icon[data-ai-play] .ai-trash-lid { transform: translateY(-1px); }
+  ng-icon[data-ai-play] .ai-trash-line { transform: translateY(1px); }
+
+  ng-icon[data-ai] .ai-trash-can { transition: d 0.3s var(--ai-ease); }
+  ng-icon[data-ai-play] .ai-trash-can { d: path('M19 8v12c0 1-1 2-2 2H7c-1 0-2-1-2-2V8'); }
+
+  ng-icon[data-ai] :is(.ai-dash-1, .ai-dash-2, .ai-dash-3, .ai-dash-4) {
+    transition: height 0.3s var(--ai-ease), transform 0.3s var(--ai-ease);
+  }
+  ng-icon[data-ai-play] .ai-dash-1 { height: 5px; }
+  ng-icon[data-ai-play] .ai-dash-2 { height: 9px; }
+  ng-icon[data-ai-play] .ai-dash-3 { height: 5px; transform: translateY(4px); }
+  ng-icon[data-ai-play] .ai-dash-4 { height: 9px; transform: translateY(-4px); }
+
+  ng-icon[data-ai] .ai-panel-line { transition: transform 0.4s var(--ai-spring); }
+  ng-icon[data-ai-play] .ai-panel-line { transform: translateX(-2px); }
+
+  ng-icon[data-ai] :is(.ai-plus-1, .ai-plus-2) { transition: transform 0.4s var(--ai-ease); }
+  ng-icon[data-ai] .ai-plus-1 { transition-delay: 0.1s; }
+  ng-icon[data-ai-play] :is(.ai-plus-1, .ai-plus-2) { transform: rotate(90deg); }
+
+  ng-icon[data-ai] .ai-refresh {
+    transform-box: view-box;
+    transform-origin: 12px 12px;
+    transition: transform 0.5s var(--ai-spring);
+  }
+  ng-icon[data-ai-play] .ai-refresh { transform: rotate(45deg); }
+
+  ng-icon[data-ai] [class^='ai-sl-'] { transition: d 0.4s var(--ai-ease), transform 0.4s var(--ai-ease); }
+  ng-icon[data-ai-play] .ai-sl-1 { d: path('M3 5H4'); }
+  ng-icon[data-ai-play] .ai-sl-2 { transform: translateX(-6px); }
+  ng-icon[data-ai-play] .ai-sl-3 { d: path('M8 5H21'); }
+  ng-icon[data-ai-play] .ai-sl-4 { d: path('M3 12H16'); }
+  ng-icon[data-ai-play] .ai-sl-5 { transform: translateX(8px); }
+  ng-icon[data-ai-play] .ai-sl-6 { d: path('M20 12H21'); }
+  ng-icon[data-ai-play] .ai-sl-7 { d: path('M3 19H7'); }
+  ng-icon[data-ai-play] .ai-sl-8 { transform: translateX(-5px); }
+  ng-icon[data-ai-play] .ai-sl-9 { d: path('M11 19H21'); }
+
+  /* book-open: the right leaf turns over and two lines are written on the left page; held while pointed at. */
+  ng-icon[data-ai] :is(.ai-book-line1, .ai-book-line2) { opacity: 0; stroke-dasharray: 1 1; stroke-dashoffset: 1; transition: opacity 0.12s, stroke-dashoffset 0.12s; }
+  ng-icon[data-ai-play] :is(.ai-book-line1, .ai-book-line2) { opacity: 1; stroke-dashoffset: 0; transition: opacity 0.1s 0.55s, stroke-dashoffset 0.25s var(--ai-out) 0.55s; }
+  ng-icon[data-ai-play] .ai-book-line2 { transition-delay: 0.65s; }
+  ng-icon[data-ai-play] .ai-book-leaf { transform-origin: left center; animation: ai-book-leaf 0.75s var(--ai-ease) forwards; }
+
+  /* Played once. */
+  ng-icon[data-ai-play] :is(.ai-cal-ring1, .ai-cal-ring2) { animation: ai-cal-ring 0.5s var(--ai-ease); }
+  ng-icon[data-ai-play] .ai-cal-ring2 { animation-delay: 0.08s; }
+
+  ng-icon[data-ai-play] .ai-draw-line { stroke-dasharray: 1 1; animation: ai-draw 0.8s var(--ai-ease) both; }
+  ng-icon[data-ai-play] :is(.ai-file-line1, .ai-file-line2, .ai-file-line3) { stroke-dasharray: 1 1; animation: ai-draw 0.35s var(--ai-out) both; }
+  ng-icon[data-ai-play] .ai-file-line1 { animation-delay: 0.05s; }
+  ng-icon[data-ai-play] .ai-file-line2 { animation-delay: 0.25s; }
+  ng-icon[data-ai-play] .ai-file-line3 { animation-delay: 0.45s; }
+
+  ng-icon[data-ai-play] .ai-monitor-screen { stroke-dasharray: 1 1; animation: ai-draw 0.6s var(--ai-ease) both; }
+  ng-icon[data-ai-play] .ai-monitor-neck { animation: ai-rise 0.3s var(--ai-out) 0.35s both; }
+  ng-icon[data-ai-play] .ai-monitor-base { animation: ai-grow-x 0.3s var(--ai-out) 0.5s both; }
+
+  ng-icon[data-ai-play] .ai-moon { animation: ai-moon 0.9s var(--ai-ease); }
+  ng-icon[data-ai-play] .ai-pencil { animation: ai-pencil 0.8s var(--ai-ease); }
+  ng-icon[data-ai-play] .ai-printer-body { animation: ai-shake 0.5s var(--ai-ease); }
+  ng-icon[data-ai-play] .ai-printer-sheet { transform-origin: center top; animation: ai-feed 0.6s var(--ai-out); }
+  ng-icon[data-ai-play] .ai-pop { animation: ai-pop 0.5s var(--ai-ease); }
+
+  ng-icon[data-ai] .ai-search { transform-box: view-box; transform-origin: 24px 24px; }
+  ng-icon[data-ai-play] .ai-search { animation: ai-search 0.8s var(--ai-ease); }
+
+  ng-icon[data-ai] .ai-settings { transform-box: view-box; transform-origin: 12px 12px; }
+  ng-icon[data-ai-play] .ai-settings { animation: ai-turn 1.25s var(--ai-ease) forwards; }
+
+  ng-icon[data-ai-play] :is(.ai-shapes-1, .ai-shapes-2, .ai-shapes-3) { animation: ai-squash 0.45s var(--ai-out); }
+  ng-icon[data-ai-play] .ai-shapes-2 { animation-delay: 0.12s; }
+  ng-icon[data-ai-play] .ai-shapes-3 { animation-delay: 0.24s; }
+
+  ng-icon[data-ai-play] .ai-shield { animation: ai-pop 0.6s var(--ai-ease); }
+  ng-icon[data-ai-play] .ai-shield-check { stroke-dasharray: 1 1; animation: ai-draw 0.4s var(--ai-ease) 0.2s both; }
+
+  ng-icon[data-ai-play] [class^='ai-sun-'] { stroke-dasharray: 1 1; animation: ai-draw 0.6s var(--ai-ease) both; }
+  ng-icon[data-ai-play] .ai-sun-2 { animation-delay: 0.15s; }
+  ng-icon[data-ai-play] .ai-sun-3 { animation-delay: 0.3s; }
+  ng-icon[data-ai-play] .ai-sun-4 { animation-delay: 0.45s; }
+  ng-icon[data-ai-play] .ai-sun-5 { animation-delay: 0.6s; }
+  ng-icon[data-ai-play] .ai-sun-6 { animation-delay: 0.75s; }
+  ng-icon[data-ai-play] .ai-sun-7 { animation-delay: 0.9s; }
+  ng-icon[data-ai-play] .ai-sun-8 { animation-delay: 1.05s; }
+
+  ng-icon[data-ai-play] :is(.ai-user-body, .ai-users-1, .ai-users-3) { animation: ai-hop-small 0.6s var(--ai-ease); }
+  ng-icon[data-ai-play] :is(.ai-user-head, .ai-users-2, .ai-users-4) { animation: ai-hop 0.6s var(--ai-ease); }
+  ng-icon[data-ai-play] :is(.ai-users-1, .ai-users-4) { animation-delay: 0.1s; }
+  ng-icon[data-ai] .ai-user-cog { transform-box: view-box; transform-origin: 18px 15px; }
+  ng-icon[data-ai-play] .ai-user-cog { animation: ai-turn 1.25s var(--ai-ease) forwards; }
+
+  /* Icons Animate UI has no motion for (landmark, store, package and the like): a small pop. */
+  ng-icon[data-ai-play][data-ai='fallback'] > svg { animation: ai-pop 0.5s var(--ai-ease); }
+}
+
+@keyframes ai-draw {
+  from { stroke-dashoffset: 1; opacity: 0; }
+  1% { opacity: 1; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes ai-book-leaf {
+  0% { transform: scaleX(1); opacity: 1; }
+  40% { transform: scaleX(0.02); opacity: 1; }
+  80% { transform: scaleX(-1); opacity: 1; }
+  100% { transform: scaleX(-1); opacity: 0; }
+}
+@keyframes ai-cal-ring {
+  0%, 55%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-1px); }
+  75% { transform: translateY(-0.3px); }
+}
+@keyframes ai-rise {
+  from { transform: translateY(3px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes ai-grow-x {
+  from { transform: scaleX(0); opacity: 0; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+@keyframes ai-moon {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-15deg); }
+  50% { transform: rotate(8deg); }
+  75% { transform: rotate(-3deg); }
+}
+@keyframes ai-pencil {
+  0%, 100% { transform: translate(0, 0); }
+  20%, 60% { transform: translate(-1px, 1px); }
+  40%, 80% { transform: translate(0.5px, -0.5px); }
+}
+@keyframes ai-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-0.3px); }
+  40%, 80% { transform: translateX(0.3px); }
+}
+@keyframes ai-feed {
+  from { transform: scaleY(0.3); }
+  to { transform: scaleY(1); }
+}
+@keyframes ai-pop {
+  0%, 100% { transform: scale(1); }
+  33% { transform: scale(0.92); }
+  67% { transform: scale(1.04); }
+}
+@keyframes ai-search {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(17deg); }
+  40% { transform: rotate(-10deg); }
+  60% { transform: rotate(5deg); }
+  80% { transform: rotate(-1deg); }
+}
+@keyframes ai-turn {
+  from { transform: rotate(0); }
+  to { transform: rotate(180deg); }
+}
+@keyframes ai-squash {
+  0%, 100% { transform: scale(1); }
+  35% { transform: scale(0.72); }
+  75% { transform: scale(1.08); }
+}
+@keyframes ai-hop {
+  0%, 100% { transform: translateY(0); }
+  33% { transform: translateY(4px); }
+  67% { transform: translateY(-2px); }
+}
+@keyframes ai-hop-small {
+  0%, 100% { transform: translateY(0); }
+  33% { transform: translateY(2px); }
+  67% { transform: translateY(-2px); }
+}

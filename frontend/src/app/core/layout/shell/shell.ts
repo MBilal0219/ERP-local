@@ -5,7 +5,8 @@ import { filter } from 'rxjs';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePanelLeft } from '@ng-icons/lucide';
 import { HlmSeparatorImports } from '@spartan-ng/helm/separator';
-import { HlmSidebarImports } from '@spartan-ng/helm/sidebar';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmSidebarImports, HlmSidebarService } from '@spartan-ng/helm/sidebar';
 import { LiveState } from '../../live/live.models';
 import { AppSearch } from '../app-search/app-search';
 import { ThemeToggle } from '../../theme/theme-toggle/theme-toggle';
@@ -18,6 +19,7 @@ import { LiveStatus } from '../live-status/live-status';
 import { MenuGroup, MenuItem, TenantChoice } from '../menu.config';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { AnimateIcon } from '../../../shared/components/animated-icon/animate-icon';
 
 /**
  * M00 §7 application shell on spartan's sidebar pattern (https://spartan.ng/components/sidebar):
@@ -29,12 +31,13 @@ import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
  */
 @Component({
   selector: 'app-shell',
-  imports: [NgScrollbar, HlmScrollAreaImports, NgIcon, HlmSeparatorImports, HlmSidebarImports, AppSearch, SidebarNav, SidebarOrg, SidebarUser, BranchSwitcher, Breadcrumbs, LiveStatus, ThemeToggle],
+  imports: [AnimateIcon, HlmButtonImports, NgScrollbar, HlmScrollAreaImports, NgIcon, HlmSeparatorImports, HlmSidebarImports, AppSearch, SidebarNav, SidebarOrg, SidebarUser, BranchSwitcher, Breadcrumbs, LiveStatus, ThemeToggle],
   providers: [provideIcons({ lucidePanelLeft })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',
 })
 export class Shell {
+  protected readonly sidebar = inject(HlmSidebarService);
   readonly groups = input.required<MenuGroup[]>();
   readonly side = input<'left' | 'right'>('left');
   readonly platform = input(false);

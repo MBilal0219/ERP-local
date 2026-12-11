@@ -92,13 +92,13 @@
             </div>
             <div class="md:col-span-1 md:text-end">
               <button hlmBtn variant="ghost" size="icon-sm" type="button" [disabled]="lines().length <= minLines()" [attr.aria-label]="'Remove line ' + (i + 1)" (click)="remove(line.key)">
-                <ng-icon name="lucideTrash2" />
+                <ng-icon animate name="lucideTrash2" />
               </button>
             </div>
           </div>
         }
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <button hlmBtn variant="outline" size="sm" type="button" (click)="add()"><ng-icon name="lucidePlus" /> Add line</button>
+          <button hlmBtn variant="outline" size="sm" type="button" (click)="add()"><ng-icon animate name="lucidePlus" /> Add line</button>
           <div class="text-sm tabular-nums" aria-live="polite">
             @if (k.form === 'journal') {
               Debit <b>{{ totals().debit | money: '' : false }}</b> · Credit <b>{{ totals().credit | money: '' : false }}</b>

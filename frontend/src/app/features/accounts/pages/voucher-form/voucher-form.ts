@@ -27,11 +27,12 @@ import { AccountOption } from '../../data-access/accounts.models';
 import { today, VOUCHER_KINDS } from '../../util/accounts.util';
 import { buildLines, DraftLine, newLine, sumLines } from './voucher-lines';
 import { FormSection } from '../../../../shared/components/form-section/form-section';
+import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
 
 /** /app/accounts/transactions/vouchers/new/:kind — one form for receipts, payments, transfers, journals and opening balances. */
 @Component({
   selector: 'app-voucher-form-page',
-  imports: [FormSection, 
+  imports: [AnimateIcon, FormSection, 
     ReactiveFormsModule, NgIcon, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSpinnerImports,
     AccountSelect, EmptyState, RouterLink, FormErrorAlert, MoneyPipe, PageHeader,
   ],
