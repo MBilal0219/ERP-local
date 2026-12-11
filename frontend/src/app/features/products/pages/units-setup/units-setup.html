@@ -1,0 +1,115 @@
+<app-page-header title="Units of measure" description="Weight, volume, length and count units, each defined by another unit of its group.">
+  <app-live-pulse [at]="updatedAt()" />
+  @if (canManage()) {
+    <button hlmBtn variant="outline" type="button" (click)="newUnit()">New</button>
+    <button hlmBtn type="submit" form="unit-form" [disabled]="pending()">
+      @if (pending()) {
+        <hlm-spinner />
+      }
+      Save unit
+    </button>
+  }
+</app-page-header>
+
+<div class="grid items-start gap-4 lg:grid-cols-[420px_minmax(0,1fr)]">
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>{{ editing() ? editing()!.name : 'New unit' }}</h2>
+      @if (editing(); as u) {
+        @if (canManage() && !u.isGroupBase && !u.used) {
+          <div hlmCardAction>
+            <button hlmBtn variant="ghost" size="sm" type="button" class="text-destructive" (click)="remove(u)">Delete</button>
+          </div>
+        }
+      }
+    </div>
+    <form hlmCardContent id="unit-form" class="flex flex-col gap-3" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <app-form-error-alert [message]="error()" title="Could not save the unit" />
+
+      <div class="grid grid-cols-2 gap-x-3 gap-y-3">
+        <div hlmField>
+          <label hlmFieldLabel for="unit-group">Group</label>
+          <hlm-native-select selectId="unit-group" formControlName="group" (valueChange)="groupChanged()">
+            @for (g of groups; track g.value) {
+              <option hlmNativeSelectOption [value]="g.value">{{ g.label }}</option>
+            }
+          </hlm-native-select>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="unit-sort">Sort order</label>
+          <input hlmInput id="unit-sort" type="number" min="0" class="text-end tabular-nums" formControlName="sortOrder" placeholder="100" />
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="unit-name">Unit name</label>
+          <input hlmInput id="unit-name" formControlName="name" autocomplete="off" placeholder="Bag" />
+          <hlm-field-error validator="required">Enter the unit name.</hlm-field-error>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="unit-code">Short name</label>
+          <input hlmInput id="unit-code" formControlName="code" autocomplete="off" placeholder="Bag" />
+          <hlm-field-error validator="required">Enter the short name.</hlm-field-error>
+        </div>
+      </div>
+
+      @if (!isBase()) {
+        <div hlmField>
+          <span hlmFieldLabel>One {{ form.controls.code.value || 'unit' }} holds</span>
+          <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
+            <input hlmInput id="unit-qty" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="defQty" placeholder="50"
+              aria-label="Quantity" />
+            <hlm-native-select selectId="unit-definer" formControlName="defUnitId" aria-label="Of unit">
+              <option hlmNativeSelectOption value="">Choose a unit…</option>
+              @for (u of definers(); track u.id) {
+                <option hlmNativeSelectOption [value]="u.id">{{ u.code }} · {{ u.name }}</option>
+              }
+            </hlm-native-select>
+          </div>
+        </div>
+      }
+
+      <div class="border-primary bg-primary/5 flex items-center justify-between gap-3 rounded-lg border border-dashed px-3 py-2.5">
+        <span class="text-muted-foreground text-xs">Definition</span>
+        <b class="bidi-ltr text-primary text-end font-medium tabular-nums" data-testid="unit-preview">{{ preview() ?? '—' }}</b>
+      </div>
+      @if (isBase()) {
+        <p class="text-muted-foreground text-xs">The smallest unit of its group: every other unit is counted in it. It stays on and cannot be deleted.</p>
+      } @else if (editing()?.used) {
+        <p class="text-muted-foreground text-xs">Other units are defined by this one: its group stays as it is. Changing it does not change them.</p>
+      }
+
+      <div class="flex flex-col gap-2">
+        <div hlmField orientation="horizontal">
+          <hlm-checkbox inputId="unit-active" formControlName="isActive" />
+          <label hlmFieldLabel for="unit-active">Active</label>
+        </div>
+        <div hlmField orientation="horizontal">
+          <hlm-checkbox inputId="unit-item-override" formControlName="allowItemOverride" />
+          <label hlmFieldLabel for="unit-item-override">A product may set its own factor</label>
+        </div>
+        <div hlmField orientation="horizontal">
+          <hlm-checkbox inputId="unit-line-override" formControlName="allowLineOverride" />
+          <label hlmFieldLabel for="unit-line-override">A document line may change the factor</label>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Units</h2>
+    </div>
+    <div hlmCardContent class="flex flex-col gap-3">
+      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Group">
+        <button hlmBtn size="sm" type="button" [variant]="filter() ? 'outline' : 'default'" (click)="filter.set(null)">All</button>
+        @for (g of groups; track g.value) {
+          <button hlmBtn size="sm" type="button" [variant]="filter() === g.value ? 'default' : 'outline'" (click)="filter.set(g.value)">
+            {{ g.value }}
+            <span class="text-xs tabular-nums opacity-70">{{ counts()[g.value] }}</span>
+          </button>
+        }
+      </div>
+      <app-data-grid [rows]="rows()" [columns]="columns" [loading]="units.loading()" [error]="units.error()" [context]="gridContext" [rowId]="rowId"
+        emptyTitle="No units" (retry)="reload()" (rowClicked)="edit($event)" />
+    </div>
+  </section>
+</div>

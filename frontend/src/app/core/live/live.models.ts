@@ -19,6 +19,7 @@ export const LiveTopics = {
   vouchers: 'vouchers.changed',
   cheques: 'cheques.changed',
   series: 'series.changed',
+  units: 'units.changed',
   fiscal: 'fiscal.changed',
   audit: 'audit.changed',
   /** A role's permissions changed: every member re-reads its own permissions (menu, buttons, guards). */

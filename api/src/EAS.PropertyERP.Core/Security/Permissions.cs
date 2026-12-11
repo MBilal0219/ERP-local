@@ -72,6 +72,12 @@ public static class Permissions
         public const string Manage = "Plazas.Manage";
     }
 
+    public static class Products
+    {
+        public const string View = "Products.View";
+        public const string Manage = "Products.Manage";
+    }
+
     public static class Settings
     {
         public const string Manage = "Settings.Manage";
@@ -103,6 +109,8 @@ public static class Permissions
         new(Periods.PostToLocked, "Periods", "Post into a locked month", ErpModules.Accounts),
         new(Plazas.View, "Plazas", "See plazas and their shops / units", ErpModules.Property),
         new(Plazas.Manage, "Plazas", "Create, edit and delete plazas and their shops / units", ErpModules.Property),
+        new(Products.View, "Products", "See products, units of measure and packings", ErpModules.Products),
+        new(Products.Manage, "Products", "Create and edit products, units of measure and packings", ErpModules.Products),
         new(Settings.Manage, "Settings", "Change organization settings"),
         new(Audit.View, "Audit", "See the audit log"),
     ];

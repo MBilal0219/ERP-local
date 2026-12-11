@@ -5,6 +5,7 @@ using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Company;
 using EAS.PropertyERP.Core.Live;
 using EAS.PropertyERP.Core.Modules;
+using EAS.PropertyERP.Core.Products;
 using EAS.PropertyERP.Core.Properties;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Identity;
@@ -92,6 +93,9 @@ public static partial class LiveChangeMap
                 break;   // always written together with its Cheque
             case DocumentSeries ds:
                 set.Tenant(ds.TenantId, LiveTopics.SeriesChanged, ds.Id);
+                break;
+            case MeasureUnit mu:
+                set.Tenant(mu.TenantId, LiveTopics.UnitsChanged, mu.Id);
                 break;
             case DocumentSeriesCounter:
                 break;   // changes with every document; that document's own topic is enough
