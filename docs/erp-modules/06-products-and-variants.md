@@ -89,6 +89,39 @@ Follows eas-accounts' M172 item units (UOM_ItemSetting / UOM_ItemUnit), which is
     `ProductUnitPrices` (RLS 010).
   - Tests: `ProductsTests`.
 - **Not yet:**
-  - Step 3, the BOM editor with versions and the live cost per piece. It needs labour and overhead rates.
+  - Step 3, the BOM editor: built, see below.
   - Step 4, import from Excel.
   - The stock account key (`INV_RAW`, `INV_FG`…), which comes with module 07 stock.
+
+## Built (2026-12-11): step 3, bill of materials
+Follows eas-accounts' footwear BOM (PRD_BomMain, PRD_BomAdditionalRate): a versioned recipe per made product.
+- **Who has one:** semi-finished and finished products. A product with BOM versions cannot change to another type.
+- **Versions:** v1, v2, … per product. The first version is in use; a later one is history until "Use this version".
+  The version in use can be deleted only when it is the last one. Production (module 09) will block deleting a version it used.
+  `valid_from` is not kept; the audit log has every change.
+- **Output:** what the quantities make, in the product's base unit ("100 Pcs").
+- **Materials:** any product but scrap, in one of its own units (4.2 KG rod, 2 Dozen washers). The base quantity comes from the
+  unit grid, so a later change to a factor or the weight per piece is used at once. A line may name the scrap it leaves
+  ("0.6 KG brass chips"), in the scrap product's base unit.
+- **Labour:** an operation (cutting, turning, threading, polishing, assembly…) paid per piece (rate × output) or per hour
+  (rate × hours for the whole output).
+- **Overheads:** per piece (value × output) or a % of the material cost.
+- **Cost rate:** a new product field, the cost of one base unit, typed by hand until purchases (module 08) keep it.
+- **Standard cost** = material + labour + overhead − scrap value; **cost per piece** = ÷ output (4 decimals, amounts 2).
+  - A material that is made and has a BOM in use costs that BOM's cost per unit; any other material costs its cost rate.
+  - Scrap is valued at the scrap product's cost rate (the chips rate).
+  - A missing cost is counted as 0 and named ("Brass rod 12 mm has no cost rate").
+- **Loops** (a body made from the mora it is part of) are refused on save and on "Use this version".
+- **Guards:** a product used as a material or scrap cannot be deleted, and a unit used by a BOM line cannot be removed from
+  the product's grid (switch it off instead).
+- **Live cost:** the editor sends its rows to `POST api/products/{id}/boms/preview` 300 ms after a change; the server works out
+  the cost with the same rules a save uses.
+- **Where it lives:**
+  - Page: Products → a product → Bill of materials (`/app/products/items/{id}/bom`). The product page shows the cost per
+    piece of the version in use.
+  - API: `api/products/{id}/boms` (list, get, preview, create, update, activate, delete).
+  - Tables: `ProductBoms`, `ProductBomLines`, `ProductBomLabour`, `ProductBomOverheads` (RLS 011); `Products.CostRate`.
+  - Tests: `BomTests`.
+- **Done when** is met: MM-H-050 shows its units, prices, the BOM in use and its cost per piece (61.10 for 4.2 KG rod at
+  1,500, 0.6 KG chips back at 900, turning 3 and electricity 0.5 per piece, for 100 Pcs).
+- **Not yet:** step 4, import from Excel.

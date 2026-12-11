@@ -61,7 +61,7 @@ public class ProductFamily : ITenantOwned
 }
 
 /// <summary>
-/// A product or variant: its own SKU, units, prices, (later) BOM and stock. Stock is kept in <see cref="BaseUnitId"/>;
+/// A product or variant: its own SKU, units, prices, BOM and (later) stock. Stock is kept in <see cref="BaseUnitId"/>;
 /// every other unit converts to it (eas-accounts M172 UOM_ItemSetting).
 /// </summary>
 public class Product : ITenantOwned
@@ -82,6 +82,11 @@ public class Product : ITenantOwned
     public bool IsBatchTracked { get; set; }
     /// <summary>In the base unit.</summary>
     public decimal? ReorderLevel { get; set; }
+    /// <summary>
+    /// Cost of one base unit, typed by hand until purchases (module 08) keep it: a rod's price per KG, the chips rate per KG.
+    /// A product with an active BOM costs what its BOM says instead.
+    /// </summary>
+    public decimal? CostRate { get; set; }
     public string? Notes { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; }

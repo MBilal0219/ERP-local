@@ -63,6 +63,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<ProductBranch> ProductBranches => Set<ProductBranch>();
     public DbSet<ProductUnit> ProductUnits => Set<ProductUnit>();
     public DbSet<ProductUnitPrice> ProductUnitPrices => Set<ProductUnitPrice>();
+    public DbSet<ProductBom> ProductBoms => Set<ProductBom>();
+    public DbSet<ProductBomLine> ProductBomLines => Set<ProductBomLine>();
+    public DbSet<ProductBomLabour> ProductBomLabour => Set<ProductBomLabour>();
+    public DbSet<ProductBomOverhead> ProductBomOverheads => Set<ProductBomOverhead>();
     public DbSet<Cheque> Cheques => Set<Cheque>();
     public DbSet<ChequeEvent> ChequeEvents => Set<ChequeEvent>();
     public DbSet<UserPlazaAccess> UserPlazaAccess => Set<UserPlazaAccess>();

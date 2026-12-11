@@ -58,6 +58,7 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         {
             t.HasCheckConstraint("CK_Products_Weight", "[WeightPerPieceG] IS NULL OR [WeightPerPieceG] > 0");
             t.HasCheckConstraint("CK_Products_Reorder", "[ReorderLevel] IS NULL OR [ReorderLevel] >= 0");
+            t.HasCheckConstraint("CK_Products_CostRate", "[CostRate] IS NULL OR [CostRate] >= 0");
         });
         b.Property(x => x.Type).HasConversion<int>();
         b.Property(x => x.Sku).HasMaxLength(40).IsRequired();
@@ -66,6 +67,7 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         b.Property(x => x.Notes).HasMaxLength(1000);
         b.Property(x => x.WeightPerPieceG).HasPrecision(18, 4);
         b.Property(x => x.ReorderLevel).HasPrecision(18, 3);
+        b.Property(x => x.CostRate).HasPrecision(18, 4);
         b.HasIndex(x => new { x.TenantId, x.Sku }, "UX_Products_Sku").IsUnique();
         b.HasIndex(x => new { x.TenantId, x.Name }, "UX_Products_Name").IsUnique();
         b.HasOne<ProductCategory>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.CategoryId }).OnDelete(DeleteBehavior.Restrict);
@@ -133,5 +135,66 @@ internal sealed class ProductUnitPriceConfiguration : IEntityTypeConfiguration<P
         b.Property(x => x.PriceList).HasConversion<int>();
         b.Property(x => x.Price).HasPrecision(18, 4);
         b.HasOne<ProductUnit>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ProductUnitId }).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class ProductBomConfiguration : IEntityTypeConfiguration<ProductBom>
+{
+    public void Configure(EntityTypeBuilder<ProductBom> b)
+    {
+        b.ToTable("ProductBoms", t => t.HasCheckConstraint("CK_ProductBoms_Output", "[OutputQty] > 0 AND [Version] > 0"));
+        b.Property(x => x.OutputQty).HasPrecision(18, 3);
+        b.Property(x => x.Notes).HasMaxLength(1000);
+        b.HasIndex(x => new { x.TenantId, x.ProductId, x.Version }, "UX_ProductBoms_Version").IsUnique();
+        // One active version per product.
+        b.HasIndex(x => new { x.TenantId, x.ProductId }, "UX_ProductBoms_Active").IsUnique().HasFilter("[IsActive] = 1");
+        b.HasOne<Product>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ProductId }).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class ProductBomLineConfiguration : IEntityTypeConfiguration<ProductBomLine>
+{
+    public void Configure(EntityTypeBuilder<ProductBomLine> b)
+    {
+        b.ToTable("ProductBomLines", t =>
+        {
+            t.HasCheckConstraint("CK_ProductBomLines_Qty", "[Qty] > 0");
+            t.HasCheckConstraint("CK_ProductBomLines_Scrap",
+                "([ScrapProductId] IS NULL AND [ScrapQty] IS NULL) OR ([ScrapProductId] IS NOT NULL AND [ScrapQty] > 0)");
+        });
+        b.Property(x => x.Qty).HasPrecision(18, 4);
+        b.Property(x => x.ScrapQty).HasPrecision(18, 4);
+        b.HasIndex(x => new { x.TenantId, x.ComponentId });
+        b.HasIndex(x => new { x.TenantId, x.ScrapProductId });
+        b.HasOne<ProductBom>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BomId }).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Product>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ComponentId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ProductUnit>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ProductUnitId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Product>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ScrapProductId }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class ProductBomLabourConfiguration : IEntityTypeConfiguration<ProductBomLabour>
+{
+    public void Configure(EntityTypeBuilder<ProductBomLabour> b)
+    {
+        b.ToTable("ProductBomLabour", t => t.HasCheckConstraint("CK_ProductBomLabour_Rate",
+            "[Rate] >= 0 AND (([RateType] = 1 AND [Hours] IS NULL) OR ([RateType] = 2 AND [Hours] > 0))"));
+        b.Property(x => x.RateType).HasConversion<int>();
+        b.Property(x => x.Operation).HasMaxLength(100).IsRequired();
+        b.Property(x => x.Rate).HasPrecision(18, 4);
+        b.Property(x => x.Hours).HasPrecision(18, 2);
+        b.HasOne<ProductBom>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BomId }).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class ProductBomOverheadConfiguration : IEntityTypeConfiguration<ProductBomOverhead>
+{
+    public void Configure(EntityTypeBuilder<ProductBomOverhead> b)
+    {
+        b.ToTable("ProductBomOverheads", t => t.HasCheckConstraint("CK_ProductBomOverheads_Value", "[Value] >= 0"));
+        b.Property(x => x.Basis).HasConversion<int>();
+        b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        b.Property(x => x.Value).HasPrecision(18, 4);
+        b.HasOne<ProductBom>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BomId }).OnDelete(DeleteBehavior.Cascade);
     }
 }
