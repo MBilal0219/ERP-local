@@ -28,6 +28,8 @@ import {
   Bom, BomVersion, isMade, LabourRateType, OverheadBasis, Product, ProductListItem, ProductsApi, productTypeLabel, SaveBom,
 } from '../../data-access/products.api';
 import { formatQty } from '../../data-access/units.api';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 interface DraftLine {
   key: number;
@@ -65,7 +67,7 @@ const OPERATIONS = ['Cutting', 'Turning', 'Threading', 'Drilling', 'Polishing', 
  */
 @Component({
   selector: 'app-product-bom-page',
-  imports: [
+  imports: [NgScrollbar, HlmScrollAreaImports, 
     NgIcon, HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSkeletonImports,
     HlmSpinnerImports, HlmTableImports, HlmTabsImports, HlmTextareaImports, EntitySelect, FormErrorAlert, FormSection, PageHeader,
   ],

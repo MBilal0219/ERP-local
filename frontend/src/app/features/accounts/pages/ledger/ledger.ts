@@ -18,11 +18,13 @@ import { DateRange, DateSpan, thisMonth } from '../../components/date-range/date
 import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountOption, Ledger } from '../../data-access/accounts.models';
 import { formatAmount, formatSide } from '../../util/accounts.util';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 /** /app/accounts/transactions/ledger/:accountId?from&to — one account, or everything under a group, with a running balance. */
 @Component({
   selector: 'app-ledger-page',
-  imports: [
+  imports: [NgScrollbar, HlmScrollAreaImports, 
     RouterLink, HlmButtonImports, HlmCardImports, HlmSkeletonImports, HlmTableImports, AccountSelect, AppDatePipe, DateRange, EmptyState, LivePulse, PageHeader,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,7 +44,7 @@ import { formatAmount, formatSide } from '../../util/accounts.util';
       <app-empty-state icon="lucideCircleAlert" title="Could not load the ledger" [description]="message" />
     } @else if (ledger.data(); as l) {
       <section hlmCard class="py-0">
-        <div hlmTableContainer>
+        <ng-scrollbar hlm orientation="horizontal">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>
@@ -80,7 +82,7 @@ import { formatAmount, formatSide } from '../../util/accounts.util';
               </tr>
             </tfoot>
           </table>
-        </div>
+        </ng-scrollbar>
       </section>
       @if (l.isTruncated) {
         <p class="text-muted-foreground text-sm">Only the first {{ l.rows.length }} entries are shown. Choose a shorter period to see the rest; totals are complete.</p>

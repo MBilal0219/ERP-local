@@ -23,6 +23,8 @@ import { DateRange, DateSpan, thisMonth } from '../../components/date-range/date
 import { AccountsApi } from '../../data-access/accounts.api';
 import { CashBook } from '../../data-access/accounts.models';
 import { formatAmount, formatSide, voucherLabel } from '../../util/accounts.util';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 type Kind = 'Cash' | 'Bank';
 
@@ -33,7 +35,7 @@ type Kind = 'Cash' | 'Bank';
  */
 @Component({
   selector: 'app-cash-book-page',
-  imports: [
+  imports: [NgScrollbar, HlmScrollAreaImports, 
     RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmNativeSelectImports, HlmSkeletonImports, HlmTableImports, HlmTabsImports,
     AppDatePipe, DateRange, EmptyState, LivePulse, PageHeader, StatusBadge,
   ],
@@ -82,7 +84,7 @@ type Kind = 'Cash' | 'Bank';
       }
 
       <section hlmCard class="py-0">
-        <div hlmTableContainer>
+        <ng-scrollbar hlm orientation="horizontal">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>
@@ -135,7 +137,7 @@ type Kind = 'Cash' | 'Bank';
               }
             </tbody>
           </table>
-        </div>
+        </ng-scrollbar>
       </section>
     } @else {
       <div hlmSkeleton class="h-24 w-full" aria-busy="true"></div>

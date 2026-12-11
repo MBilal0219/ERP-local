@@ -12,11 +12,13 @@ import { AppDatePipe } from '../../../../shared/pipes/app-date.pipe';
 import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
 import { VoucherRow } from '../../../accounts/data-access/accounts.models';
 import { voucherLabel } from '../../../accounts/util/accounts.util';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 /** Latest vouchers, newest first, across the full width; the voucher number opens it. */
 @Component({
   selector: 'app-recent-vouchers',
-  imports: [RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmTableImports, EmptyState, StatusBadge, TableSkeleton, AppDatePipe, MoneyPipe],
+  imports: [NgScrollbar, HlmScrollAreaImports, RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmTableImports, EmptyState, StatusBadge, TableSkeleton, AppDatePipe, MoneyPipe],
   providers: [provideIcons({ lucideArrowUpRight, lucideReceiptText })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
@@ -35,7 +37,7 @@ import { voucherLabel } from '../../../accounts/util/accounts.util';
           @if (list.length === 0) {
             <app-empty-state title="No vouchers yet" />
           } @else {
-            <div hlmTableContainer>
+            <ng-scrollbar hlm orientation="horizontal">
               <table hlmTable>
                 <thead hlmTHead>
                   <tr hlmTr class="bg-surface-2">
@@ -70,7 +72,7 @@ import { voucherLabel } from '../../../accounts/util/accounts.util';
                   }
                 </tbody>
               </table>
-            </div>
+            </ng-scrollbar>
           }
         } @else {
           <app-table-skeleton [headers]="['Voucher', 'Type', 'Date', 'Amount', 'Status']" [rows]="5" [bordered]="false" />
