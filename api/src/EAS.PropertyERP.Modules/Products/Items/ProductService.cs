@@ -75,9 +75,16 @@ public sealed class ProductService(
         }).ToList();
     }
 
-    public async Task<ProductDetail> GetAsync(Guid id, CancellationToken ct = default)
+    public async Task<ProductDetail> GetAsync(Guid id, CancellationToken ct = default) => await FindAsync(id, visibleOnly: true, ct) ?? throw NotFound();
+
+    /// <summary>
+    /// A product as <see cref="GetAsync"/> shows it, or null. <paramref name="visibleOnly"/> false reads it whatever the caller's branches,
+    /// for a BOM that uses another branch's material.
+    /// </summary>
+    internal async Task<ProductDetail?> FindAsync(Guid id, bool visibleOnly, CancellationToken ct = default)
     {
-        var p = await (await VisibleAsync(ct)).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw NotFound();
+        var p = await (visibleOnly ? await VisibleAsync(ct) : db.Products.AsNoTracking()).FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (p is null) return null;
         var master = await db.MeasureUnits.AsNoTracking().ToDictionaryAsync(u => u.Id, ct);
         var rows = await db.ProductUnits.AsNoTracking().Where(u => u.ProductId == id).ToListAsync(ct);
         var rowIds = rows.Select(r => r.Id).ToList();
@@ -89,7 +96,7 @@ public sealed class ProductService(
         var familyName = p.FamilyId is { } fid ? await db.ProductFamilies.Where(f => f.Id == fid).Select(f => f.Name).FirstOrDefaultAsync(ct) : null;
         var baseUnit = master[p.BaseUnitId];
         return new ProductDetail(p.Id, p.Sku, p.Name, p.NameUr, p.Type, p.CategoryId, categoryPath, p.FamilyId, familyName, p.BaseUnitId, baseUnit.Code,
-            baseUnit.Group, p.WeightPerPieceG, p.IsBatchTracked, p.ReorderLevel, p.Notes, p.IsActive, attributes, branchIds, Project(p, rows, master, prices));
+            baseUnit.Group, p.WeightPerPieceG, p.IsBatchTracked, p.ReorderLevel, p.CostRate, p.Notes, p.IsActive, attributes, branchIds, Project(p, rows, master, prices));
     }
 
     /// <summary>
@@ -141,6 +148,8 @@ public sealed class ProductService(
     public Task DeleteAsync(Guid id, CancellationToken ct = default) => db.InTransactionAsync(async () =>
     {
         var product = await (await VisibleAsync(ct, tracked: true)).FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw NotFound();
+        if (await UsedInBomOfAsync(id, ct) is { } user)
+            throw new ProblemException(409, ProductErrors.ProductInUse, $"This product is a material of {user}'s bill of materials; take it out there first.");
         db.Products.Remove(product);
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.ProductDeleted, TenantId, ActorId, "Product", id, new { product.Sku, product.Name }), ct);
@@ -175,6 +184,9 @@ public sealed class ProductService(
         if (categoryId is { } cid && !await db.ProductCategories.AnyAsync(x => x.Id == cid, ct)) throw Invalid("Choose a category of this company.");
         if (c.WeightPerPieceG is <= 0) throw Invalid("The weight per piece must be above 0 grams (or left empty).");
         if (c.ReorderLevel is < 0) throw Invalid("The reorder level cannot be below 0.");
+        if (c.CostRate is < 0) throw Invalid("The cost rate cannot be below 0.");
+        if (!IsMade(c.Type) && await db.ProductBoms.AnyAsync(b => b.ProductId == product.Id, ct))
+            throw Invalid("This product has a bill of materials, so it stays semi-finished or finished. Delete its BOM versions first.");
 
         var master = await db.MeasureUnits.AsNoTracking().ToDictionaryAsync(u => u.Id, ct);
         if (!master.TryGetValue(c.BaseUnitId, out var baseUnit) || (!baseUnit.IsActive && product.BaseUnitId != c.BaseUnitId))
@@ -197,7 +209,7 @@ public sealed class ProductService(
 
         (product.Sku, product.Name, product.NameUr, product.Type) = (sku, name, string.IsNullOrWhiteSpace(c.NameUr) ? null : c.NameUr.Trim(), c.Type);
         (product.CategoryId, product.FamilyId, product.BaseUnitId, product.WeightPerPieceG) = (categoryId, c.FamilyId, c.BaseUnitId, c.WeightPerPieceG);
-        (product.IsBatchTracked, product.ReorderLevel, product.IsActive) = (c.IsBatchTracked, c.ReorderLevel, c.IsActive);
+        (product.IsBatchTracked, product.ReorderLevel, product.CostRate, product.IsActive) = (c.IsBatchTracked, c.ReorderLevel, c.CostRate, c.IsActive);
         product.Notes = string.IsNullOrWhiteSpace(c.Notes) ? null : c.Notes.Trim();
         return new Plan(attributes, branchIds, units);
     }
@@ -316,8 +328,19 @@ public sealed class ProductService(
             SetPrice(row.Id, PriceList.Wholesale, p.Wholesale);
             SetPrice(row.Id, PriceList.Dealer, p.Dealer);
         }
+        var removed = existing.Where(e => !kept.Contains(e.Id)).ToList();
+        var removedIds = removed.Select(e => e.Id).ToList();
+        if (removedIds.Count > 0 && await db.ProductBomLines.Where(l => removedIds.Contains(l.ProductUnitId))
+                .Join(db.ProductBoms, l => l.BomId, b => b.Id, (l, b) => new { l.ProductUnitId, b.ProductId })
+                .Join(db.Products, x => x.ProductId, p => p.Id, (x, p) => new { x.ProductUnitId, p.Name }).FirstOrDefaultAsync(ct) is { } used)
+        {
+            var row = removed.First(e => e.Id == used.ProductUnitId);
+            var code = row.PackName ?? await db.MeasureUnits.Where(m => m.Id == row.UnitId).Select(m => m.Code).FirstOrDefaultAsync(ct);
+            throw new ProblemException(409, ProductErrors.ProductUnitInUse,
+                $"{code} is used in {used.Name}'s bill of materials; keep it (switch it off) or change the BOM first.");
+        }
         db.ProductUnitPrices.RemoveRange(prices.Where(x => !kept.Contains(x.ProductUnitId)));
-        db.ProductUnits.RemoveRange(existing.Where(e => !kept.Contains(e.Id)));
+        db.ProductUnits.RemoveRange(removed);
         await db.SaveChangesAsync(ct);
 
         void SetPrice(Guid rowId, PriceList list, decimal? price)
@@ -331,6 +354,16 @@ public sealed class ProductService(
             else current.Price = value;
         }
     }
+
+    /// <summary>Semi-finished and finished products are made, so they have a bill of materials.</summary>
+    public static bool IsMade(ProductType type) => type is ProductType.SemiFinished or ProductType.Finished;
+
+    /// <summary>The name of a product whose BOM uses this one as a material or its scrap, or null.</summary>
+    private Task<string?> UsedInBomOfAsync(Guid id, CancellationToken ct) =>
+        db.ProductBomLines.Where(l => l.ComponentId == id || l.ScrapProductId == id)
+            .Join(db.ProductBoms, l => l.BomId, b => b.Id, (l, b) => b.ProductId)
+            .Join(db.Products, pid => pid, p => p.Id, (pid, p) => p.Name)
+            .FirstOrDefaultAsync(ct);
 
     // ------------------------------------------------------------------ conversion
 

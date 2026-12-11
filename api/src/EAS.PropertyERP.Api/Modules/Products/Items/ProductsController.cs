@@ -18,11 +18,11 @@ public sealed record SaveProductUnitRequest(
 
 public sealed record SaveProductRequest(
     string Sku, string Name, ProductType Type, Guid BaseUnitId, string? NameUr = null, Guid? CategoryId = null, Guid? FamilyId = null,
-    decimal? WeightPerPieceG = null, bool IsBatchTracked = false, decimal? ReorderLevel = null, string? Notes = null, bool IsActive = true,
+    decimal? WeightPerPieceG = null, bool IsBatchTracked = false, decimal? ReorderLevel = null, decimal? CostRate = null, string? Notes = null, bool IsActive = true,
     IReadOnlyList<ProductAttributeItem>? Attributes = null, IReadOnlyList<Guid>? BranchIds = null, IReadOnlyList<SaveProductUnitRequest>? Units = null)
 {
     public SaveProductCommand ToCommand() => new(
-        Sku, Name, NameUr, Type, CategoryId, FamilyId, BaseUnitId, WeightPerPieceG, IsBatchTracked, ReorderLevel, Notes, IsActive,
+        Sku, Name, NameUr, Type, CategoryId, FamilyId, BaseUnitId, WeightPerPieceG, IsBatchTracked, ReorderLevel, CostRate, Notes, IsActive,
         Attributes ?? [], BranchIds ?? [], (Units ?? []).Select(u => u.ToCommand()).ToList());
 }
 
@@ -38,6 +38,7 @@ public sealed class SaveProductRequestValidator : AbstractValidator<SaveProductR
         RuleFor(x => x.BaseUnitId).NotEmpty().WithMessage("Choose the base (stock) unit.");
         RuleFor(x => x.WeightPerPieceG).GreaterThan(0).LessThan(100_000_000m).When(x => x.WeightPerPieceG is not null);
         RuleFor(x => x.ReorderLevel).GreaterThanOrEqualTo(0).LessThan(1_000_000_000m).When(x => x.ReorderLevel is not null);
+        RuleFor(x => x.CostRate).GreaterThanOrEqualTo(0).LessThan(100_000_000_000m).When(x => x.CostRate is not null);
         RuleFor(x => x.Attributes).Must(a => a is null || a.Count <= 30).WithMessage("At most 30 attributes.");
         RuleForEach(x => x.Attributes).ChildRules(a =>
         {
