@@ -7,7 +7,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { problemMessage } from '../../../../core/http/problem';
@@ -23,7 +23,7 @@ const amount = () => new FormControl<number | null>(null, { validators: [Validat
 @Component({
   selector: 'app-unit-form-page',
   imports: [FormSection, 
-    ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports,
+    ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, SelectImports,
     HlmSpinnerImports, HlmTextareaImports, FormErrorAlert, PageHeader,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -65,10 +65,10 @@
         </div>
         <div hlmField>
           <label hlmFieldLabel for="sub-side">Side</label>
-          <hlm-native-select selectId="sub-side" formControlName="openingSide">
-            <option hlmNativeSelectOption value="Dr">Dr (debit)</option>
-            <option hlmNativeSelectOption value="Cr">Cr (credit)</option>
-          </hlm-native-select>
+          <app-select selectId="sub-side" formControlName="openingSide">
+            <app-option value="Dr">Dr (debit)</app-option>
+            <app-option value="Cr">Cr (credit)</app-option>
+          </app-select>
         </div>
         <div hlmField>
           <label hlmFieldLabel for="sub-opening-date">As on</label>
@@ -77,12 +77,12 @@
         @if (branches().length > 1) {
           <div hlmField>
             <label hlmFieldLabel for="sub-branch">Branch</label>
-            <hlm-native-select selectId="sub-branch" formControlName="branchId">
-              <option hlmNativeSelectOption value="">Current branch</option>
+            <app-select selectId="sub-branch" formControlName="branchId">
+              <app-option value="">Current branch</app-option>
               @for (b of branches(); track b.id) {
-                <option hlmNativeSelectOption [value]="b.id">{{ b.name }}</option>
+                <app-option [value]="b.id">{{ b.name }}</app-option>
               }
-            </hlm-native-select>
+            </app-select>
           </div>
         }
     </app-form-section>

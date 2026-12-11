@@ -9,7 +9,7 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
@@ -32,7 +32,7 @@ const text = (max: number, ...more: ValidatorFn[]) => new FormControl('', { nonN
   selector: 'app-party-form-page',
   imports: [FormSection, 
     ReactiveFormsModule, RouterLink, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports,
-    HlmNativeSelectImports, HlmSkeletonImports, HlmSpinnerImports, HlmTextareaImports, AccountOptions, FormErrorAlert, PageHeader,
+    SelectImports, HlmSkeletonImports, HlmSpinnerImports, HlmTextareaImports, AccountOptions, FormErrorAlert, PageHeader,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './party-form.html',

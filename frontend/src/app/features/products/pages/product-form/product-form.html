@@ -30,30 +30,30 @@
     </div>
     <div hlmField>
       <label hlmFieldLabel for="product-type">Type</label>
-      <hlm-native-select selectId="product-type" formControlName="type">
+      <app-select selectId="product-type" formControlName="type">
         @for (t of types; track t.value) {
-          <option hlmNativeSelectOption [value]="t.value">{{ t.label }}</option>
+          <app-option [value]="t.value">{{ t.label }}</app-option>
         }
-      </hlm-native-select>
+      </app-select>
       <p hlmFieldDescription>{{ typeHint() }}</p>
     </div>
     <div hlmField>
       <label hlmFieldLabel for="product-family">Family <span class="text-muted-foreground font-normal">(optional)</span></label>
-      <hlm-native-select selectId="product-family" formControlName="familyId">
-        <option hlmNativeSelectOption value="">— None —</option>
+      <app-select selectId="product-family" formControlName="familyId">
+        <app-option value="">— None —</app-option>
         @for (f of families(); track f.id) {
-          <option hlmNativeSelectOption [value]="f.id">{{ f.name }}</option>
+          <app-option [value]="f.id">{{ f.name }}</app-option>
         }
-      </hlm-native-select>
+      </app-select>
     </div>
     <div hlmField>
       <label hlmFieldLabel for="product-category">Category</label>
-      <hlm-native-select selectId="product-category" formControlName="categoryId">
-        <option hlmNativeSelectOption value="">— None —</option>
+      <app-select selectId="product-category" formControlName="categoryId">
+        <app-option value="">— None —</app-option>
         @for (c of categories(); track c.id) {
-          <option hlmNativeSelectOption [value]="c.id">{{ c.path }}</option>
+          <app-option [value]="c.id">{{ c.path }}</app-option>
         }
-      </hlm-native-select>
+      </app-select>
       @if (form.controls.categoryId.disabled && canManage()) {
         <p hlmFieldDescription>From its family.</p>
       }
@@ -77,15 +77,15 @@
     <div hlmField>
       <label hlmFieldLabel for="product-base">Base (stock) unit</label>
       @if (baseOptions().length) {
-        <hlm-native-select selectId="product-base" formControlName="baseUnitId" (valueChange)="baseChanged()">
+        <app-select selectId="product-base" formControlName="baseUnitId" (valueChange)="baseChanged()">
           @for (g of baseOptions(); track g.label) {
-            <optgroup hlmNativeSelectOptGroup [label]="g.label">
+            <app-option-group [label]="g.label">
               @for (u of g.units; track u.id) {
-                <option hlmNativeSelectOption [value]="u.id">{{ u.code }} · {{ u.name }}</option>
+                <app-option [value]="u.id">{{ u.code }} · {{ u.name }}</app-option>
               }
-            </optgroup>
+            </app-option-group>
           }
-        </hlm-native-select>
+        </app-select>
       } @else {
         <div hlmSkeleton class="h-9 w-full"></div>
       }
@@ -189,13 +189,13 @@
             <tr hlmTr>
               <td hlmTd>
                 @if (row.kind === 'Standard') {
-                  <hlm-native-select size="sm" [selectId]="'unit-' + row.key" aria-label="Unit" [value]="row.unitId" [disabled]="!canManage()"
+                  <app-select size="sm" [selectId]="'unit-' + row.key" aria-label="Unit" [value]="row.unitId" [disabled]="!canManage()"
                     (valueChange)="patch(row.key, { unitId: $event ?? '', defQty: null, defRef: '' })">
-                    <option hlmNativeSelectOption value="">Choose…</option>
+                    <app-option value="">Choose…</app-option>
                     @for (u of unitOptions(row); track u.id) {
-                      <option hlmNativeSelectOption [value]="u.id">{{ u.code }} · {{ u.name }}</option>
+                      <app-option [value]="u.id">{{ u.code }} · {{ u.name }}</app-option>
                     }
-                  </hlm-native-select>
+                  </app-select>
                 } @else {
                   <input hlmInput class="h-8" aria-label="Packing name" placeholder="PKT500" autocomplete="off" [value]="row.packName" [disabled]="!canManage()"
                     (input)="patch(row.key, { packName: text($event) })" />
@@ -209,24 +209,24 @@
                       [placeholder]="row.kind === 'Pack' ? '500' : 'Master'" [value]="row.defQty ?? ''" [disabled]="!canManage()"
                       (input)="patch(row.key, { defQty: num($event) })" />
                     @if (row.kind === 'Pack') {
-                      <hlm-native-select size="sm" class="w-40" [selectId]="'pack-of-' + row.key" aria-label="Of unit" [value]="row.defRef" [disabled]="!canManage()"
+                      <app-select size="sm" class="w-40" [selectId]="'pack-of-' + row.key" aria-label="Of unit" [value]="row.defRef" [disabled]="!canManage()"
                         (valueChange)="patch(row.key, { defRef: $event ?? '' })">
                         @for (o of packOptions(row); track o.value) {
-                          <option hlmNativeSelectOption [value]="o.value">{{ o.label }}</option>
+                          <app-option [value]="o.value">{{ o.label }}</app-option>
                         }
-                      </hlm-native-select>
+                      </app-select>
                       <label class="text-muted-foreground flex items-center gap-1.5 text-xs whitespace-nowrap">
                         <hlm-checkbox [checked]="row.allowLineOverride" [disabled]="!canManage()" (checkedChange)="patch(row.key, { allowLineOverride: $event })" />
                         Line may change
                       </label>
                     } @else {
-                      <hlm-native-select size="sm" class="w-40" [selectId]="'own-of-' + row.key" aria-label="Own factor unit" [value]="row.defRef" [disabled]="!canManage()"
+                      <app-select size="sm" class="w-40" [selectId]="'own-of-' + row.key" aria-label="Own factor unit" [value]="row.defRef" [disabled]="!canManage()"
                         (valueChange)="patch(row.key, { defRef: $event ?? '' })">
-                        <option hlmNativeSelectOption value="">Master factor</option>
+                        <app-option value="">Master factor</app-option>
                         @for (u of overrideOptions(row); track u.id) {
-                          <option hlmNativeSelectOption [value]="'U:' + u.id">{{ u.code }}</option>
+                          <app-option [value]="'U:' + u.id">{{ u.code }}</app-option>
                         }
-                      </hlm-native-select>
+                      </app-select>
                     }
                   </div>
                 } @else if (row.unitId) {
@@ -275,19 +275,19 @@
       <div class="flex flex-wrap gap-3">
         <div hlmField class="w-48">
           <label hlmFieldLabel for="default-purchase">Default purchase unit</label>
-          <hlm-native-select size="sm" selectId="default-purchase" [value]="'' + purchaseKey()" [disabled]="!canManage()" (valueChange)="purchaseKey.set(+($event ?? 0))">
+          <app-select size="sm" selectId="default-purchase" [value]="'' + purchaseKey()" [disabled]="!canManage()" (valueChange)="purchaseKey.set(+($event ?? 0))">
             @for (o of defaultOptions(); track o.key) {
-              <option hlmNativeSelectOption [value]="'' + o.key">{{ o.label }}</option>
+              <app-option [value]="'' + o.key">{{ o.label }}</app-option>
             }
-          </hlm-native-select>
+          </app-select>
         </div>
         <div hlmField class="w-48">
           <label hlmFieldLabel for="default-sale">Default sale unit</label>
-          <hlm-native-select size="sm" selectId="default-sale" [value]="'' + saleKey()" [disabled]="!canManage()" (valueChange)="saleKey.set(+($event ?? 0))">
+          <app-select size="sm" selectId="default-sale" [value]="'' + saleKey()" [disabled]="!canManage()" (valueChange)="saleKey.set(+($event ?? 0))">
             @for (o of defaultOptions(); track o.key) {
-              <option hlmNativeSelectOption [value]="'' + o.key">{{ o.label }}</option>
+              <app-option [value]="'' + o.key">{{ o.label }}</app-option>
             }
-          </hlm-native-select>
+          </app-select>
         </div>
       </div>
     </div>

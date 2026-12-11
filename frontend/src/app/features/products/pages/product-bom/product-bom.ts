@@ -9,7 +9,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTableImports } from '@spartan-ng/helm/table';
@@ -30,6 +30,7 @@ import {
 import { formatQty } from '../../data-access/units.api';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { SuggestInput } from '../../../../shared/components/suggest-input/suggest-input';
 
 interface DraftLine {
   key: number;
@@ -67,8 +68,8 @@ const OPERATIONS = ['Cutting', 'Turning', 'Threading', 'Drilling', 'Polishing', 
  */
 @Component({
   selector: 'app-product-bom-page',
-  imports: [NgScrollbar, HlmScrollAreaImports, 
-    NgIcon, HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSkeletonImports,
+  imports: [SuggestInput, NgScrollbar, HlmScrollAreaImports, 
+    NgIcon, HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSkeletonImports,
     HlmSpinnerImports, HlmTableImports, HlmTabsImports, HlmTextareaImports, EntitySelect, FormErrorAlert, FormSection, PageHeader,
   ],
   providers: [provideIcons({ lucidePlus, lucideTrash2 })],

@@ -4,7 +4,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowDownLeft, lucideArrowUpRight, lucideHistory, lucidePrinter, lucideWallet } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmTabsImports } from '@spartan-ng/helm/tabs';
@@ -36,7 +36,7 @@ type Kind = 'Cash' | 'Bank';
 @Component({
   selector: 'app-cash-book-page',
   imports: [NgScrollbar, HlmScrollAreaImports, 
-    RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmNativeSelectImports, HlmSkeletonImports, HlmTableImports, HlmTabsImports,
+    RouterLink, NgIcon, HlmButtonImports, HlmCardImports, SelectImports, HlmSkeletonImports, HlmTableImports, HlmTabsImports,
     AppDatePipe, DateRange, EmptyState, LivePulse, PageHeader, StatusBadge,
   ],
   providers: [provideIcons({ lucideArrowDownLeft, lucideArrowUpRight, lucideHistory, lucidePrinter, lucideWallet })],
@@ -54,12 +54,12 @@ type Kind = 'Cash' | 'Bank';
           <button hlmTabsTrigger="Bank">Bank book</button>
         </div>
       </div>
-      <hlm-native-select selectId="book-account" [value]="accountId()" (valueChange)="accountId.set($any($event) ?? '')">
-        <option hlmNativeSelectOption value="">{{ kind() === 'Cash' ? 'All cash accounts' : 'All bank accounts' }}</option>
+      <app-select selectId="book-account" [value]="accountId()" (valueChange)="accountId.set($any($event) ?? '')">
+        <app-option value="">{{ kind() === 'Cash' ? 'All cash accounts' : 'All bank accounts' }}</app-option>
         @for (a of book.data()?.accounts ?? []; track a.id) {
-          <option hlmNativeSelectOption [value]="a.id">{{ a.name }}</option>
+          <app-option [value]="a.id">{{ a.name }}</app-option>
         }
-      </hlm-native-select>
+      </app-select>
       <app-date-range [(span)]="span" />
     </div>
 

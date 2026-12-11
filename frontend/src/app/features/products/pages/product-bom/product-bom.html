@@ -134,12 +134,12 @@
                       }
                     </td>
                     <td hlmTd>
-                      <hlm-native-select [selectId]="'unit-' + line.key" aria-label="Unit" [value]="line.productUnitId" [disabled]="!canManage() || !line.componentId"
+                      <app-select [selectId]="'unit-' + line.key" aria-label="Unit" [value]="line.productUnitId" [disabled]="!canManage() || !line.componentId"
                         (valueChange)="patchLine(line.key, { productUnitId: $event ?? '' })">
                         @for (u of unitsOf(line); track u.id) {
-                          <option hlmNativeSelectOption [value]="u.id">{{ u.code }}</option>
+                          <app-option [value]="u.id">{{ u.code }}</app-option>
                         }
-                      </hlm-native-select>
+                      </app-select>
                     </td>
                     <td hlmTd>
                       <input hlmInput type="number" min="0" step="any" class="text-end tabular-nums" aria-label="Quantity" [value]="line.qty ?? ''"
@@ -162,13 +162,13 @@
                     </td>
                     <td hlmTd class="bidi-ltr text-end font-medium tabular-nums">{{ money(c?.amount) }}</td>
                     <td hlmTd>
-                      <hlm-native-select [selectId]="'scrap-' + line.key" aria-label="Scrap left" [value]="line.scrapProductId" [disabled]="!canManage()"
+                      <app-select [selectId]="'scrap-' + line.key" aria-label="Scrap left" [value]="line.scrapProductId" [disabled]="!canManage()"
                         (valueChange)="patchLine(line.key, { scrapProductId: $event ?? '', scrapQty: $event ? line.scrapQty : null })">
-                        <option hlmNativeSelectOption value="">None</option>
+                        <app-option value="">None</app-option>
                         @for (s of scrapOptions(); track s.id) {
-                          <option hlmNativeSelectOption [value]="s.id">{{ s.name }}</option>
+                          <app-option [value]="s.id">{{ s.name }}</app-option>
                         }
-                      </hlm-native-select>
+                      </app-select>
                     </td>
                     <td hlmTd>
                       @if (line.scrapProductId) {
@@ -226,15 +226,15 @@
                 @for (x of labour(); track x.key; let i = $index) {
                   <tr hlmTr>
                     <td hlmTd>
-                      <input hlmInput aria-label="Operation" list="bom-operations" placeholder="Turning" autocomplete="off" [value]="x.operation"
-                        [disabled]="!canManage()" (input)="patchLabour(x.key, { operation: text($event) })" />
+                      <app-suggest-input [inputId]="'operation-' + x.key" aria-label="Operation" placeholder="Turning" [suggestions]="operations"
+                        [value]="x.operation" [disabled]="!canManage()" (valueChange)="patchLabour(x.key, { operation: $event })" />
                     </td>
                     <td hlmTd>
-                      <hlm-native-select [selectId]="'paid-' + x.key" aria-label="Paid" [value]="x.rateType" [disabled]="!canManage()"
+                      <app-select [selectId]="'paid-' + x.key" aria-label="Paid" [value]="x.rateType" [disabled]="!canManage()"
                         (valueChange)="patchLabour(x.key, { rateType: $any($event) ?? 'PerPiece', hours: $event === 'PerHour' ? x.hours : null })">
-                        <option hlmNativeSelectOption value="PerPiece">Per {{ baseCode() }}</option>
-                        <option hlmNativeSelectOption value="PerHour">Per hour</option>
-                      </hlm-native-select>
+                        <app-option value="PerPiece">Per {{ baseCode() }}</app-option>
+                        <app-option value="PerHour">Per hour</app-option>
+                      </app-select>
                     </td>
                     <td hlmTd>
                       <input hlmInput type="number" min="0" step="any" class="text-end tabular-nums" aria-label="Rate" [value]="x.rate ?? ''"
@@ -263,11 +263,6 @@
               </tbody>
             </table>
           </ng-scrollbar>
-          <datalist id="bom-operations">
-            @for (o of operations; track o) {
-              <option [value]="o"></option>
-            }
-          </datalist>
           @if (canManage()) {
             <div>
               <button hlmBtn variant="outline" size="sm" type="button" (click)="addLabour()"><ng-icon name="lucidePlus" /> Add labour</button>
@@ -295,11 +290,11 @@
                         (input)="patchOverhead(x.key, { name: text($event) })" />
                     </td>
                     <td hlmTd>
-                      <hlm-native-select [selectId]="'basis-' + x.key" aria-label="Charged" [value]="x.basis" [disabled]="!canManage()"
+                      <app-select [selectId]="'basis-' + x.key" aria-label="Charged" [value]="x.basis" [disabled]="!canManage()"
                         (valueChange)="patchOverhead(x.key, { basis: $any($event) ?? 'PerPiece' })">
-                        <option hlmNativeSelectOption value="PerPiece">Per {{ baseCode() }}</option>
-                        <option hlmNativeSelectOption value="PercentOfMaterial">% of material</option>
-                      </hlm-native-select>
+                        <app-option value="PerPiece">Per {{ baseCode() }}</app-option>
+                        <app-option value="PercentOfMaterial">% of material</app-option>
+                      </app-select>
                     </td>
                     <td hlmTd>
                       <input hlmInput type="number" min="0" step="any" class="text-end tabular-nums"

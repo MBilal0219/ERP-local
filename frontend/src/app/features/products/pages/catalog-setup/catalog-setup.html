@@ -38,12 +38,12 @@
         <form id="catalog-form" class="flex flex-col gap-3" [formGroup]="categoryForm" (ngSubmit)="save()" novalidate>
           <div hlmField>
             <label hlmFieldLabel for="category-parent">Under</label>
-            <hlm-native-select selectId="category-parent" formControlName="parentId">
-              <option hlmNativeSelectOption value="">— Top level —</option>
+            <app-select selectId="category-parent" formControlName="parentId">
+              <app-option value="">— Top level —</app-option>
               @for (c of parentOptions(); track c.id) {
-                <option hlmNativeSelectOption [value]="c.id">{{ c.path }}</option>
+                <app-option [value]="c.id">{{ c.path }}</app-option>
               }
-            </hlm-native-select>
+            </app-select>
           </div>
           <div class="grid grid-cols-[minmax(0,1fr)_110px] gap-3">
             <div hlmField>
@@ -70,12 +70,12 @@
           </div>
           <div hlmField>
             <label hlmFieldLabel for="family-category">Category</label>
-            <hlm-native-select selectId="family-category" formControlName="categoryId">
-              <option hlmNativeSelectOption value="">— None —</option>
+            <app-select selectId="family-category" formControlName="categoryId">
+              <app-option value="">— None —</app-option>
               @for (c of categories.data() ?? []; track c.id) {
-                <option hlmNativeSelectOption [value]="c.id">{{ c.path }}</option>
+                <app-option [value]="c.id">{{ c.path }}</app-option>
               }
-            </hlm-native-select>
+            </app-select>
             <p hlmFieldDescription>Its variants take this category.</p>
           </div>
           <div hlmField>
