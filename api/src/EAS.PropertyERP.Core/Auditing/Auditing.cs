@@ -65,6 +65,15 @@ public static class AuditActions
     public const string MeasureUnitCreated = "measure.unit.created";
     public const string MeasureUnitUpdated = "measure.unit.updated";
     public const string MeasureUnitDeleted = "measure.unit.deleted";
+    public const string ProductCategoryCreated = "product.category.created";
+    public const string ProductCategoryUpdated = "product.category.updated";
+    public const string ProductCategoryDeleted = "product.category.deleted";
+    public const string ProductFamilyCreated = "product.family.created";
+    public const string ProductFamilyUpdated = "product.family.updated";
+    public const string ProductFamilyDeleted = "product.family.deleted";
+    public const string ProductCreated = "product.created";
+    public const string ProductUpdated = "product.updated";
+    public const string ProductDeleted = "product.deleted";
     public const string FiscalYearCreated = "fiscal.year.created";
     public const string FiscalYearClosed = "fiscal.year.closed";
     public const string FiscalYearReopened = "fiscal.year.reopened";

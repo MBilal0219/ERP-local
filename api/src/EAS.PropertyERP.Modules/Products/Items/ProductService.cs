@@ -1,0 +1,399 @@
+using System.Globalization;
+using EAS.PropertyERP.Core.Auditing;
+using EAS.PropertyERP.Core.Common;
+using EAS.PropertyERP.Core.Company;
+using EAS.PropertyERP.Core.Products;
+using EAS.PropertyERP.Core.Tenancy;
+using EAS.PropertyERP.Infrastructure.Persistence;
+using EAS.PropertyERP.Modules.Accounts;
+using EAS.PropertyERP.Modules.Products.Catalog;
+using Microsoft.EntityFrameworkCore;
+
+namespace EAS.PropertyERP.Modules.Products.Items;
+
+/// <summary>
+/// Products and variants with their unit grid (ERP modules 05–06; eas-accounts M172 UOM_Item_Save rules).
+/// <list type="bullet">
+/// <item>Stock is kept in the base unit, a standard unit of the master. Every other row converts to it.</item>
+/// <item>A standard row uses the master's factor, or the product's own override ("1 MON = 42 KG") when the master unit allows it.</item>
+/// <item>A packing is the product's own unit ("Packet of 500 = 500 Pcs"), defined by a unit or a packing listed above it, and keeps
+///       a fixed factor in its group's smallest unit.</item>
+/// <item>Weight and count units mix only through the product's weight per piece (38 g a piece: 1 KG ≈ 26.3 Pcs).</item>
+/// <item>A product listed for some branches is seen only by them; with no branches it is seen by all.</item>
+/// </list>
+/// </summary>
+public sealed class ProductService(
+    AppDbContext db, ITenantContext tenant, IBranchScope branches, CatalogService catalog, IAuditLogger audit, IClock clock)
+{
+    /// <summary>Base quantities keep 3 decimals (module 05), so KG works.</summary>
+    public const int BaseQtyDecimals = 3;
+
+    private Guid TenantId => tenant.TenantId ?? throw new TenantContextMissingException();
+    private Guid ActorId => tenant.UserId ?? Guid.Empty;
+
+    // ------------------------------------------------------------------ read
+
+    public async Task<IReadOnlyList<ProductListItem>> ListAsync(
+        ProductType? type, Guid? categoryId, Guid? familyId, string? search, bool includeInactive, CancellationToken ct = default)
+    {
+        var categories = await catalog.ListCategoriesAsync(ct);
+        var query = await VisibleAsync(ct);
+        if (!includeInactive) query = query.Where(p => p.IsActive);
+        if (type is { } t) query = query.Where(p => p.Type == t);
+        if (familyId is { } fid) query = query.Where(p => p.FamilyId == fid);
+        if (categoryId is { } cid)
+        {
+            // A category includes its sub-categories.
+            var path = categories.FirstOrDefault(c => c.Id == cid)?.Path;
+            var ids = categories.Where(c => c.Id == cid || (path != null && c.Path.StartsWith(path + CatalogService.PathSeparator, StringComparison.Ordinal)))
+                .Select(c => c.Id).ToList();
+            query = query.Where(p => p.CategoryId != null && ids.Contains(p.CategoryId.Value));
+        }
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.Trim();
+            query = query.Where(p => p.Name.Contains(s) || p.Sku.Contains(s) || (p.NameUr != null && p.NameUr.Contains(s)));
+        }
+        var products = await query.OrderBy(p => p.Name).ToListAsync(ct);
+        var ids2 = products.Select(p => p.Id).ToList();
+        var units = (await db.ProductUnits.AsNoTracking().Where(u => ids2.Contains(u.ProductId)).ToListAsync(ct)).ToLookup(u => u.ProductId);
+        var unitIds = units.SelectMany(g => g).Select(u => u.Id).ToList();
+        var prices = (await db.ProductUnitPrices.AsNoTracking().Where(x => unitIds.Contains(x.ProductUnitId)).ToListAsync(ct)).ToLookup(x => x.ProductUnitId);
+        var productBranches = (await db.ProductBranches.AsNoTracking().Where(b => ids2.Contains(b.ProductId)).ToListAsync(ct)).ToLookup(b => b.ProductId);
+        var master = await db.MeasureUnits.AsNoTracking().ToDictionaryAsync(u => u.Id, ct);
+        var paths = categories.ToDictionary(c => c.Id, c => c.Path);
+        var families = await db.ProductFamilies.AsNoTracking().ToDictionaryAsync(f => f.Id, f => f.Name, ct);
+
+        return products.Select(p =>
+        {
+            var rows = Project(p, units[p.Id].ToList(), master, prices);
+            var baseRow = rows.FirstOrDefault(r => r.IsBase);
+            return new ProductListItem(p.Id, p.Sku, p.Name, p.NameUr, p.Type, p.CategoryId, p.CategoryId is { } c ? paths.GetValueOrDefault(c) : null,
+                p.FamilyId, p.FamilyId is { } f ? families.GetValueOrDefault(f) : null, p.BaseUnitId, master.TryGetValue(p.BaseUnitId, out var b) ? b.Code : "",
+                p.WeightPerPieceG, string.Join(" · ", rows.Where(r => r.IsActive).Select(r => r.Code)), baseRow?.Retail, p.IsActive,
+                productBranches[p.Id].Select(x => x.BranchId).ToList());
+        }).ToList();
+    }
+
+    public async Task<ProductDetail> GetAsync(Guid id, CancellationToken ct = default)
+    {
+        var p = await (await VisibleAsync(ct)).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw NotFound();
+        var master = await db.MeasureUnits.AsNoTracking().ToDictionaryAsync(u => u.Id, ct);
+        var rows = await db.ProductUnits.AsNoTracking().Where(u => u.ProductId == id).ToListAsync(ct);
+        var rowIds = rows.Select(r => r.Id).ToList();
+        var prices = (await db.ProductUnitPrices.AsNoTracking().Where(x => rowIds.Contains(x.ProductUnitId)).ToListAsync(ct)).ToLookup(x => x.ProductUnitId);
+        var attributes = await db.ProductAttributes.AsNoTracking().Where(a => a.ProductId == id).OrderBy(a => a.SortOrder)
+            .Select(a => new ProductAttributeItem(a.Name, a.Value)).ToListAsync(ct);
+        var branchIds = await db.ProductBranches.AsNoTracking().Where(b => b.ProductId == id).Select(b => b.BranchId).ToListAsync(ct);
+        var categoryPath = p.CategoryId is { } cid ? (await catalog.ListCategoriesAsync(ct)).FirstOrDefault(c => c.Id == cid)?.Path : null;
+        var familyName = p.FamilyId is { } fid ? await db.ProductFamilies.Where(f => f.Id == fid).Select(f => f.Name).FirstOrDefaultAsync(ct) : null;
+        var baseUnit = master[p.BaseUnitId];
+        return new ProductDetail(p.Id, p.Sku, p.Name, p.NameUr, p.Type, p.CategoryId, categoryPath, p.FamilyId, familyName, p.BaseUnitId, baseUnit.Code,
+            baseUnit.Group, p.WeightPerPieceG, p.IsBatchTracked, p.ReorderLevel, p.Notes, p.IsActive, attributes, branchIds, Project(p, rows, master, prices));
+    }
+
+    /// <summary>
+    /// The shared conversion (module 05 step 3) for purchase, sale, return and production lines: a quantity in one of the
+    /// product's units, in its base unit, with the factor the line must copy and the rate per typed unit on each price list.
+    /// </summary>
+    public async Task<Conversion> ConvertToBaseAsync(Guid productId, Guid productUnitId, decimal qty, CancellationToken ct = default)
+    {
+        var product = await GetAsync(productId, ct);
+        var row = product.Units.FirstOrDefault(u => u.Id == productUnitId && u.IsActive)
+                  ?? throw ProblemException.NotFound(ProductErrors.ProductUnitNotFound, "This unit is not one of the product's units.");
+        var baseRow = product.Units.First(u => u.IsBase);
+        var baseQty = Math.Round(qty * row.FactorToBase, BaseQtyDecimals, MidpointRounding.AwayFromZero);
+        var text = row.IsBase ? $"{Qty(qty)} {row.Code}" : $"{Qty(qty)} {row.Code} ({Qty(baseQty)} {product.BaseUnitCode})";
+        return new Conversion(productId, row.Id, row.Code, qty, row.FactorToBase, baseQty, product.BaseUnitCode, text, row.AllowLineOverride,
+            Rate(row.Retail, baseRow.Retail, row.FactorToBase), Rate(row.Wholesale, baseRow.Wholesale, row.FactorToBase), Rate(row.Dealer, baseRow.Dealer, row.FactorToBase));
+    }
+
+    /// <summary>A unit's own price, else the base unit's price × factor (module 05).</summary>
+    private static decimal? Rate(decimal? own, decimal? basePrice, decimal factor) =>
+        own ?? (basePrice is { } b ? Math.Round(b * factor, 4, MidpointRounding.AwayFromZero) : null);
+
+    // ------------------------------------------------------------------ write
+
+    public Task<Guid> CreateAsync(SaveProductCommand command, CancellationToken ct = default) => db.InTransactionAsync(async () =>
+    {
+        var product = new Product { Id = Uuid.New(), CreatedAt = clock.UtcNow, CreatedByUserId = ActorId };
+        var plan = await PlanAsync(product, command, ct);
+        db.Products.Add(product);
+        await db.SaveChangesAsync(ct);
+        await SaveChildrenAsync(product, plan, ct);
+        await audit.WriteAsync(new AuditEntry(AuditActions.ProductCreated, TenantId, ActorId, "Product", product.Id, Snapshot(product, plan)), ct);
+        return product.Id;
+    }, ct);
+
+    public Task UpdateAsync(Guid id, SaveProductCommand command, CancellationToken ct = default) => db.InTransactionAsync(async () =>
+    {
+        var product = await (await VisibleAsync(ct, tracked: true)).FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw NotFound();
+        var before = await GetAsync(id, ct);
+        var plan = await PlanAsync(product, command, ct);
+        product.UpdatedAt = clock.UtcNow;
+        await SaveChildrenAsync(product, plan, ct);
+        await audit.WriteAsync(new AuditEntry(AuditActions.ProductUpdated, TenantId, ActorId, "Product", id,
+            new { before = new { before.Sku, before.Name, before.Type, before.BaseUnitCode, before.WeightPerPieceG, Units = before.Units.Select(u => u.Definition) },
+                  after = Snapshot(product, plan) }), ct);
+    }, ct);
+
+    /// <summary>Until stock and documents exist (modules 07–10) a product can be deleted; they will add their own guard here.</summary>
+    public Task DeleteAsync(Guid id, CancellationToken ct = default) => db.InTransactionAsync(async () =>
+    {
+        var product = await (await VisibleAsync(ct, tracked: true)).FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw NotFound();
+        db.Products.Remove(product);
+        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync(new AuditEntry(AuditActions.ProductDeleted, TenantId, ActorId, "Product", id, new { product.Sku, product.Name }), ct);
+    }, ct);
+
+    // ------------------------------------------------------------------ rules
+
+    private sealed record PlannedUnit(
+        ProductUnitKind Kind, Guid? UnitId, string? PackName, UnitGroup Group, decimal? DefQty, string? DefRef, string? DefText, decimal? GroupFactor,
+        bool IsOverride, bool AllowLineOverride, bool IsActive, bool IsPurchaseDefault, bool IsSaleDefault, decimal? Retail, decimal? Wholesale, decimal? Dealer);
+
+    private sealed record Plan(IReadOnlyList<ProductAttributeItem> Attributes, IReadOnlyList<Guid> BranchIds, IReadOnlyList<PlannedUnit> Units);
+
+    /// <summary>Checks the command and applies the product's own fields; returns the attribute, branch and unit rows to save.</summary>
+    private async Task<Plan> PlanAsync(Product product, SaveProductCommand c, CancellationToken ct)
+    {
+        var sku = c.Sku.Trim();
+        var name = c.Name.Trim();
+        if (sku.Length == 0 || name.Length == 0) throw Invalid("Enter the SKU and the product name.");
+        if (!Enum.IsDefined(c.Type)) throw Invalid("Choose the product type.");
+        if (await db.Products.AnyAsync(p => p.Id != product.Id && p.Sku == sku, ct))
+            throw new ProblemException(409, ProductErrors.ProductSkuTaken, "A product with this SKU already exists.");
+        if (await db.Products.AnyAsync(p => p.Id != product.Id && p.Name == name, ct))
+            throw new ProblemException(409, ProductErrors.ProductNameTaken, "A product with this name already exists.");
+
+        var categoryId = c.CategoryId;
+        if (c.FamilyId is { } familyId)
+        {
+            var family = await db.ProductFamilies.AsNoTracking().FirstOrDefaultAsync(f => f.Id == familyId, ct) ?? throw Invalid("Choose a family of this company.");
+            categoryId = family.CategoryId ?? categoryId;   // the family's category is its products' category
+        }
+        if (categoryId is { } cid && !await db.ProductCategories.AnyAsync(x => x.Id == cid, ct)) throw Invalid("Choose a category of this company.");
+        if (c.WeightPerPieceG is <= 0) throw Invalid("The weight per piece must be above 0 grams (or left empty).");
+        if (c.ReorderLevel is < 0) throw Invalid("The reorder level cannot be below 0.");
+
+        var master = await db.MeasureUnits.AsNoTracking().ToDictionaryAsync(u => u.Id, ct);
+        if (!master.TryGetValue(c.BaseUnitId, out var baseUnit) || (!baseUnit.IsActive && product.BaseUnitId != c.BaseUnitId))
+            throw Invalid("Choose the base (stock) unit from the units of measure.");
+
+        var attributes = new List<ProductAttributeItem>();
+        foreach (var a in c.Attributes ?? [])
+        {
+            var (an, av) = (a.Name?.Trim() ?? "", a.Value?.Trim() ?? "");
+            if (an.Length == 0 && av.Length == 0) continue;
+            if (an.Length == 0 || av.Length == 0) throw Invalid("Every attribute needs a name and a value (Size = 1/2\").");
+            if (attributes.Any(x => string.Equals(x.Name, an, StringComparison.OrdinalIgnoreCase))) throw Invalid($"The attribute {an} is listed twice.");
+            attributes.Add(new ProductAttributeItem(an, av));
+        }
+
+        var branchIds = (c.BranchIds ?? []).Distinct().ToList();
+        foreach (var b in branchIds) await branches.EnsureAllowedAsync(b, ct);
+
+        var units = PlanUnits(c, master, baseUnit);
+
+        (product.Sku, product.Name, product.NameUr, product.Type) = (sku, name, string.IsNullOrWhiteSpace(c.NameUr) ? null : c.NameUr.Trim(), c.Type);
+        (product.CategoryId, product.FamilyId, product.BaseUnitId, product.WeightPerPieceG) = (categoryId, c.FamilyId, c.BaseUnitId, c.WeightPerPieceG);
+        (product.IsBatchTracked, product.ReorderLevel, product.IsActive) = (c.IsBatchTracked, c.ReorderLevel, c.IsActive);
+        product.Notes = string.IsNullOrWhiteSpace(c.Notes) ? null : c.Notes.Trim();
+        return new Plan(attributes, branchIds, units);
+    }
+
+    private static List<PlannedUnit> PlanUnits(SaveProductCommand c, IReadOnlyDictionary<Guid, MeasureUnit> master, MeasureUnit baseUnit)
+    {
+        var input = (c.Units ?? []).ToList();
+        if (!input.Any(u => u.Kind == ProductUnitKind.Standard && u.UnitId == baseUnit.Id))
+            input.Insert(0, new SaveProductUnit(ProductUnitKind.Standard, baseUnit.Id, null, null, null, false, true, false, false, null, null, null));
+        if (input.Any(u => !Enum.IsDefined(u.Kind))) throw UnitInvalid("A unit row is a standard unit or a packing.");
+        if (input.Any(u => u.Retail is < 0 || u.Wholesale is < 0 || u.Dealer is < 0)) throw UnitInvalid("Prices cannot be below 0.");
+
+        var wpp = c.WeightPerPieceG;
+        var planned = new List<PlannedUnit>();
+        var factorOf = new Dictionary<Guid, decimal>();   // the product's own factor of each standard unit, for packings defined by it
+
+        // Standard units first: of the master, once each, convertible to the base unit.
+        foreach (var u in input.Where(u => u.Kind == ProductUnitKind.Standard))
+        {
+            if (u.UnitId is not { } uid || !master.TryGetValue(uid, out var unit)) throw UnitInvalid("Choose each standard unit from the units of measure.");
+            if (factorOf.ContainsKey(uid)) throw UnitInvalid($"{unit.Code} is listed twice.");
+            var isBase = uid == baseUnit.Id;
+            if (!isBase && FactorToBase(unit.Group, unit.GroupFactor, baseUnit, wpp) is null)
+                throw UnitInvalid(wpp is null && Mixes(unit.Group, baseUnit.Group)
+                    ? $"{unit.Code} is a {unit.Group.ToString().ToLowerInvariant()} unit and this product is kept in {baseUnit.Code}. Enter the weight per piece to use both."
+                    : $"{unit.Code} cannot be converted to {baseUnit.Code}.");
+
+            decimal? gf = null, defQty = null;
+            string? defRef = null, defText = null;
+            if (!isBase && u.DefQty is { } q && !string.IsNullOrWhiteSpace(u.DefRef))
+            {
+                if (q <= 0) throw UnitInvalid("Quantities in the definitions must be above 0.");
+                if (RefUnit(u.DefRef, master) is not { } by || by.Group != unit.Group || by.Id == uid)
+                    throw UnitInvalid($"{unit.Code}: an override is defined by another unit of the same group.");
+                var factor = Math.Round(q * by.GroupFactor, 10);
+                if (factor != unit.GroupFactor)   // an override equal to the master factor is no override
+                {
+                    if (!unit.AllowItemOverride)
+                        throw UnitInvalid($"{unit.Code} is a fixed unit; it cannot be changed per product (unlock it in Units of measure).");
+                    (gf, defQty, defRef, defText) = (factor, q, $"U:{by.Id}", $"1 {unit.Code} = {Qty(q)} {by.Code}");
+                }
+            }
+            factorOf[uid] = gf ?? unit.GroupFactor;
+            planned.Add(new PlannedUnit(ProductUnitKind.Standard, uid, null, unit.Group, defQty, defRef, defText, gf, gf is not null, false,
+                isBase || u.IsActive, u.IsPurchaseDefault, u.IsSaleDefault, u.Retail, u.Wholesale, u.Dealer));
+        }
+
+        // Packings in list order: each defined by a unit or a packing listed above it.
+        var packs = new Dictionary<string, (UnitGroup Group, decimal Factor, string Name)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var u in input.Where(u => u.Kind == ProductUnitKind.Pack))
+        {
+            var packName = u.PackName?.Trim() ?? "";
+            if (packName.Length == 0 || u.DefQty is not { } q || string.IsNullOrWhiteSpace(u.DefRef))
+                throw UnitInvalid("Every packing needs a name and \"1 pack = how many of which unit\".");
+            if (packName.Length > 60) throw UnitInvalid("A packing name is at most 60 characters.");
+            if (packs.ContainsKey(packName)) throw UnitInvalid($"The packing {packName} is listed twice.");
+            if (master.Values.Any(m => string.Equals(m.Code, packName, StringComparison.OrdinalIgnoreCase) || string.Equals(m.Name, packName, StringComparison.OrdinalIgnoreCase)))
+                throw UnitInvalid($"{packName} is a unit of measure; give the packing another name.");
+            if (q <= 0) throw UnitInvalid("Quantities in the definitions must be above 0.");
+
+            (UnitGroup Group, decimal Factor, string Name)? by = null;
+            string? defRef = null;
+            if (RefUnit(u.DefRef, master) is { } ru)
+                (by, defRef) = ((ru.Group, factorOf.GetValueOrDefault(ru.Id, ru.GroupFactor), ru.Code), $"U:{ru.Id}");
+            else if (u.DefRef!.StartsWith("P:", StringComparison.Ordinal) && packs.TryGetValue(u.DefRef[2..].Trim(), out var rp))
+                (by, defRef) = (rp, $"P:{rp.Name}");
+            if (by is not { } r) throw UnitInvalid($"Packing {packName}: define it by a unit or a packing listed above it.");
+
+            var factor = Math.Round(q * r.Factor, 10);
+            if (FactorToBase(r.Group, factor, baseUnit, wpp) is null)
+                throw UnitInvalid($"Packing {packName}: {r.Name} cannot be converted to {baseUnit.Code}" + (wpp is null && Mixes(r.Group, baseUnit.Group) ? " without the weight per piece." : "."));
+            packs[packName] = (r.Group, factor, packName);
+            planned.Add(new PlannedUnit(ProductUnitKind.Pack, null, packName, r.Group, q, defRef, $"1 {packName} = {Qty(q)} {r.Name}", factor, false,
+                u.AllowLineOverride, u.IsActive, u.IsPurchaseDefault, u.IsSaleDefault, u.Retail, u.Wholesale, u.Dealer));
+        }
+
+        // Defaults: one each, an active unit; none = the base unit.
+        if (planned.Count(p => p.IsPurchaseDefault) > 1 || planned.Count(p => p.IsSaleDefault) > 1)
+            throw UnitInvalid("Choose one default purchase unit and one default sale unit.");
+        if (planned.Any(p => (p.IsPurchaseDefault || p.IsSaleDefault) && !p.IsActive)) throw UnitInvalid("A default unit must be active.");
+        var baseIndex = planned.FindIndex(p => p.UnitId == baseUnit.Id);
+        if (!planned.Any(p => p.IsPurchaseDefault)) planned[baseIndex] = planned[baseIndex] with { IsPurchaseDefault = true };
+        if (!planned.Any(p => p.IsSaleDefault)) planned[baseIndex] = planned[baseIndex] with { IsSaleDefault = true };
+        return planned;
+    }
+
+    private async Task SaveChildrenAsync(Product product, Plan plan, CancellationToken ct)
+    {
+        // Attributes and branches: replaced.
+        await db.ProductAttributes.Where(a => a.ProductId == product.Id).ExecuteDeleteAsync(ct);
+        await db.ProductBranches.Where(b => b.ProductId == product.Id).ExecuteDeleteAsync(ct);
+        db.ProductAttributes.AddRange(plan.Attributes.Select((a, i) => new ProductAttribute { ProductId = product.Id, Name = a.Name, Value = a.Value, SortOrder = i }));
+        db.ProductBranches.AddRange(plan.BranchIds.Select(b => new ProductBranch { ProductId = product.Id, BranchId = b }));
+
+        // Units: matched by unit (standard) or name (packing) so a unit keeps its id; the rest removed.
+        // Documents (modules 07–10) will switch a used unit off instead of removing it.
+        var existing = await db.ProductUnits.Where(u => u.ProductId == product.Id).ToListAsync(ct);
+        var existingIds = existing.Select(u => u.Id).ToList();
+        var prices = await db.ProductUnitPrices.Where(x => existingIds.Contains(x.ProductUnitId)).ToListAsync(ct);
+        var kept = new HashSet<Guid>();
+        for (var i = 0; i < plan.Units.Count; i++)
+        {
+            var p = plan.Units[i];
+            var row = existing.FirstOrDefault(e => !kept.Contains(e.Id) && e.Kind == p.Kind &&
+                (p.Kind == ProductUnitKind.Standard ? e.UnitId == p.UnitId : string.Equals(e.PackName, p.PackName, StringComparison.OrdinalIgnoreCase)));
+            if (row is null)
+            {
+                row = new ProductUnit { Id = Uuid.New(), ProductId = product.Id, Kind = p.Kind };
+                db.ProductUnits.Add(row);
+            }
+            kept.Add(row.Id);
+            (row.UnitId, row.PackName, row.Group, row.DefQty, row.DefRef, row.DefText) = (p.UnitId, p.PackName, p.Group, p.DefQty, p.DefRef, p.DefText);
+            (row.GroupFactor, row.IsOverride, row.AllowLineOverride, row.IsActive) = (p.GroupFactor, p.IsOverride, p.AllowLineOverride, p.IsActive);
+            (row.IsPurchaseDefault, row.IsSaleDefault, row.SortOrder) = (p.IsPurchaseDefault, p.IsSaleDefault, i);
+            SetPrice(row.Id, PriceList.Retail, p.Retail);
+            SetPrice(row.Id, PriceList.Wholesale, p.Wholesale);
+            SetPrice(row.Id, PriceList.Dealer, p.Dealer);
+        }
+        db.ProductUnitPrices.RemoveRange(prices.Where(x => !kept.Contains(x.ProductUnitId)));
+        db.ProductUnits.RemoveRange(existing.Where(e => !kept.Contains(e.Id)));
+        await db.SaveChangesAsync(ct);
+
+        void SetPrice(Guid rowId, PriceList list, decimal? price)
+        {
+            var current = prices.FirstOrDefault(x => x.ProductUnitId == rowId && x.PriceList == list);
+            if (price is not { } value)
+            {
+                if (current is not null) db.ProductUnitPrices.Remove(current);
+            }
+            else if (current is null) db.ProductUnitPrices.Add(new ProductUnitPrice { ProductUnitId = rowId, PriceList = list, Price = value });
+            else current.Price = value;
+        }
+    }
+
+    // ------------------------------------------------------------------ conversion
+
+    /// <summary>
+    /// Base units in one of a unit of <paramref name="group"/> holding <paramref name="groupFactor"/> of its group's smallest unit.
+    /// Same group: the ratio of the factors. Weight ↔ count: through the weight per piece. Otherwise null (cannot convert).
+    /// </summary>
+    public static decimal? FactorToBase(UnitGroup group, decimal groupFactor, MeasureUnit baseUnit, decimal? weightPerPieceG)
+    {
+        decimal? smallest = group == baseUnit.Group ? groupFactor
+            : weightPerPieceG is > 0 && group == UnitGroup.Weight && baseUnit.Group == UnitGroup.Count ? groupFactor / weightPerPieceG.Value   // grams → pieces
+            : weightPerPieceG is > 0 && group == UnitGroup.Count && baseUnit.Group == UnitGroup.Weight ? groupFactor * weightPerPieceG.Value   // pieces → grams
+            : null;
+        return smallest is { } s ? Math.Round(s / baseUnit.GroupFactor, 10) : null;
+    }
+
+    private static bool Mixes(UnitGroup a, UnitGroup b) =>
+        (a == UnitGroup.Weight && b == UnitGroup.Count) || (a == UnitGroup.Count && b == UnitGroup.Weight);
+
+    private static IReadOnlyList<ProductUnitItem> Project(
+        Product p, IReadOnlyList<ProductUnit> rows, IReadOnlyDictionary<Guid, MeasureUnit> master, ILookup<Guid, ProductUnitPrice> prices)
+    {
+        var baseUnit = master[p.BaseUnitId];
+        return rows.OrderBy(r => r.SortOrder).Select(r =>
+        {
+            var unit = r.UnitId is { } uid ? master.GetValueOrDefault(uid) : null;
+            var code = r.Kind == ProductUnitKind.Pack ? r.PackName! : unit?.Code ?? "?";
+            var gf = r.GroupFactor ?? unit?.GroupFactor ?? 0;
+            var factor = FactorToBase(r.Group, gf, baseUnit, p.WeightPerPieceG) ?? 0;
+            var isBase = r.Kind == ProductUnitKind.Standard && r.UnitId == p.BaseUnitId;
+            var byWeight = r.Group != baseUnit.Group;
+            var definition = isBase ? $"1 {code} (base unit)"
+                : r.DefText is { } own ? $"{own}" + (own.EndsWith($" {baseUnit.Code}", StringComparison.Ordinal) ? "" : $" = {Qty(factor)} {baseUnit.Code}")
+                : $"1 {code} = {Qty(factor)} {baseUnit.Code}";
+            if (byWeight && !isBase) definition += " (by weight per piece)";
+            decimal? Price(PriceList l) => prices[r.Id].FirstOrDefault(x => x.PriceList == l)?.Price;
+            return new ProductUnitItem(r.Id, r.Kind, r.UnitId, code, unit?.Name, r.Group, r.DefQty, r.DefRef, definition, factor, isBase, r.IsOverride, byWeight,
+                r.Kind == ProductUnitKind.Pack ? r.AllowLineOverride : unit?.AllowLineOverride ?? false, r.IsPurchaseDefault, r.IsSaleDefault, r.SortOrder,
+                r.IsActive, Price(PriceList.Retail), Price(PriceList.Wholesale), Price(PriceList.Dealer));
+        }).ToList();
+    }
+
+    /// <summary>Products the caller's branches use (or every branch uses).</summary>
+    private async Task<IQueryable<Product>> VisibleAsync(CancellationToken ct, bool tracked = false)
+    {
+        var visible = (await branches.GetAsync(ct)).VisibleIds.ToList();
+        var query = tracked ? db.Products : db.Products.AsNoTracking();
+        return query.Where(p => !db.ProductBranches.Any(b => b.ProductId == p.Id) || db.ProductBranches.Any(b => b.ProductId == p.Id && visible.Contains(b.BranchId)));
+    }
+
+    private static MeasureUnit? RefUnit(string? defRef, IReadOnlyDictionary<Guid, MeasureUnit> master) =>
+        defRef is not null && defRef.StartsWith("U:", StringComparison.Ordinal) && Guid.TryParse(defRef[2..], out var id) ? master.GetValueOrDefault(id) : null;
+
+    /// <summary>1000, 0.1215, 26.3157894737: no trailing zeros.</summary>
+    public static string Qty(decimal q) => q.ToString("#,0.##########", CultureInfo.InvariantCulture);
+
+    private static object Snapshot(Product p, Plan plan) => new
+    {
+        p.Sku, p.Name, p.Type, p.CategoryId, p.FamilyId, p.BaseUnitId, p.WeightPerPieceG, p.IsActive,
+        Attributes = plan.Attributes, plan.BranchIds, Units = plan.Units.Select(u => u.DefText ?? u.UnitId?.ToString()),
+    };
+
+    private static ProblemException Invalid(string message) => ProblemException.BadRequest(ProductErrors.ProductInvalid, message);
+    private static ProblemException UnitInvalid(string message) => ProblemException.BadRequest(ProductErrors.ProductUnitInvalid, message);
+    private static ProblemException NotFound() => ProblemException.NotFound(ProductErrors.ProductNotFound, "Product not found.");
+}

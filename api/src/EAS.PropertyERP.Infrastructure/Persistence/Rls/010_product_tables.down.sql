@@ -1,0 +1,28 @@
+ALTER SECURITY POLICY security.TenantPolicy
+    DROP FILTER PREDICATE ON dbo.ProductUnitPrices,
+    DROP BLOCK PREDICATE ON dbo.ProductUnitPrices AFTER INSERT,
+    DROP BLOCK PREDICATE ON dbo.ProductUnitPrices AFTER UPDATE;
+ALTER SECURITY POLICY security.TenantPolicy
+    DROP FILTER PREDICATE ON dbo.ProductUnits,
+    DROP BLOCK PREDICATE ON dbo.ProductUnits AFTER INSERT,
+    DROP BLOCK PREDICATE ON dbo.ProductUnits AFTER UPDATE;
+ALTER SECURITY POLICY security.TenantPolicy
+    DROP FILTER PREDICATE ON dbo.ProductBranches,
+    DROP BLOCK PREDICATE ON dbo.ProductBranches AFTER INSERT,
+    DROP BLOCK PREDICATE ON dbo.ProductBranches AFTER UPDATE;
+ALTER SECURITY POLICY security.TenantPolicy
+    DROP FILTER PREDICATE ON dbo.ProductAttributes,
+    DROP BLOCK PREDICATE ON dbo.ProductAttributes AFTER INSERT,
+    DROP BLOCK PREDICATE ON dbo.ProductAttributes AFTER UPDATE;
+ALTER SECURITY POLICY security.TenantPolicy
+    DROP FILTER PREDICATE ON dbo.Products,
+    DROP BLOCK PREDICATE ON dbo.Products AFTER INSERT,
+    DROP BLOCK PREDICATE ON dbo.Products AFTER UPDATE;
+ALTER SECURITY POLICY security.TenantPolicy
+    DROP FILTER PREDICATE ON dbo.ProductFamilies,
+    DROP BLOCK PREDICATE ON dbo.ProductFamilies AFTER INSERT,
+    DROP BLOCK PREDICATE ON dbo.ProductFamilies AFTER UPDATE;
+ALTER SECURITY POLICY security.TenantPolicy
+    DROP FILTER PREDICATE ON dbo.ProductCategories,
+    DROP BLOCK PREDICATE ON dbo.ProductCategories AFTER INSERT,
+    DROP BLOCK PREDICATE ON dbo.ProductCategories AFTER UPDATE;
