@@ -3,7 +3,7 @@ import {
   linkedSignal, output, signal,
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
-import { HlmSelectImports } from '@spartan-ng/helm/select';
+import { HlmComboboxImports } from '@spartan-ng/helm/combobox';
 
 let nextId = 0;
 
@@ -45,14 +45,15 @@ interface Choice {
 }
 
 /**
- * The app's dropdown: spartan's Select (`hlm-select`) with the choices written as `<app-option>` children, the way
- * `<option>`s are written, so the trigger and the list show the same labels without an `itemToString` on every page.
+ * The app's dropdown, searchable: spartan's Combobox in its popup form (a select-like trigger; the list opens with a
+ * search box). The choices are written as `<app-option>` children, the way `<option>`s are written, so the trigger, the
+ * list and the search use the same labels without an `itemToString` on every page.
  * Works with reactive forms (`formControlName`) or `[value]` + `(valueChange)`; `(valueChange)` fires on the user's pick.
  * An option with an empty value ("All", "None") is shown on the trigger as the placeholder.
  */
 @Component({
   selector: 'app-select',
-  imports: [HlmSelectImports],
+  imports: [HlmComboboxImports],
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => AppSelect), multi: true }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
@@ -60,27 +61,32 @@ interface Choice {
     @if (ariaLabel()) {
       <label class="sr-only" [for]="selectId()">{{ ariaLabel() }}</label>
     }
-    <hlm-select [value]="current()" [disabled]="isDisabled()" [itemToString]="itemToString()" (valueChange)="pick($event)">
-      <hlm-select-trigger class="w-full" [buttonId]="selectId()" [size]="size()" (focusout)="onTouched()">
-        <hlm-select-value [placeholder]="placeholderText()" />
-      </hlm-select-trigger>
-      <hlm-select-content *hlmSelectPortal>
-        @for (g of groups(); track $index) {
-          @if (g.label) {
-            <hlm-select-group>
-              <hlm-select-label>{{ g.label }}</hlm-select-label>
+    <hlm-combobox [value]="current()" [disabled]="isDisabled()" [itemToString]="itemToString()" autoHighlight (valueChange)="pick($event)">
+      <hlm-combobox-trigger class="w-full justify-between font-normal" [class.h-8]="size() === 'sm'" [buttonId]="selectId()"
+        (focusout)="onTouched()">
+        <hlm-combobox-value class="truncate" [placeholder]="placeholderText()" />
+      </hlm-combobox-trigger>
+      <hlm-combobox-content *hlmComboboxPortal>
+        <hlm-combobox-input showTrigger="false" placeholder="Search…" />
+        <hlm-combobox-empty>No match.</hlm-combobox-empty>
+        <div hlmComboboxList>
+          @for (g of groups(); track $index) {
+            @if (g.label) {
+              <div hlmComboboxGroup>
+                <div hlmComboboxLabel>{{ g.label }}</div>
+                @for (c of g.choices; track $index) {
+                  <hlm-combobox-item [value]="c.value" [disabled]="c.disabled">{{ c.label }}</hlm-combobox-item>
+                }
+              </div>
+            } @else {
               @for (c of g.choices; track $index) {
-                <hlm-select-item [value]="c.value" [disabled]="c.disabled">{{ c.label }}</hlm-select-item>
+                <hlm-combobox-item [value]="c.value" [disabled]="c.disabled">{{ c.label }}</hlm-combobox-item>
               }
-            </hlm-select-group>
-          } @else {
-            @for (c of g.choices; track $index) {
-              <hlm-select-item [value]="c.value" [disabled]="c.disabled">{{ c.label }}</hlm-select-item>
             }
           }
-        }
-      </hlm-select-content>
-    </hlm-select>
+        </div>
+      </hlm-combobox-content>
+    </hlm-combobox>
   `,
 })
 export class AppSelect implements ControlValueAccessor, AfterContentChecked {
