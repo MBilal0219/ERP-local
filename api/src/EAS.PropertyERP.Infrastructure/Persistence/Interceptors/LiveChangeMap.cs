@@ -100,7 +100,8 @@ public static partial class LiveChangeMap
             case Product p:
                 set.Tenant(p.TenantId, LiveTopics.ProductsChanged, p.Id);
                 break;
-            case ProductCategory or ProductFamily or ProductAttribute or ProductBranch or ProductUnit or ProductUnitPrice:
+            case ProductCategory or ProductFamily or ProductAttribute or ProductBranch or ProductUnit or ProductUnitPrice
+                or ProductBom or ProductBomLine or ProductBomLabour or ProductBomOverhead:
                 set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.ProductsChanged);
                 break;
             case DocumentSeriesCounter:

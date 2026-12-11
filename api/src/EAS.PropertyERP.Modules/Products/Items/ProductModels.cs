@@ -21,8 +21,8 @@ public sealed record ProductUnitItem(
 
 public sealed record ProductDetail(
     Guid Id, string Sku, string Name, string? NameUr, ProductType Type, Guid? CategoryId, string? CategoryPath, Guid? FamilyId, string? FamilyName,
-    Guid BaseUnitId, string BaseUnitCode, UnitGroup BaseGroup, decimal? WeightPerPieceG, bool IsBatchTracked, decimal? ReorderLevel, string? Notes,
-    bool IsActive, IReadOnlyList<ProductAttributeItem> Attributes, IReadOnlyList<Guid> BranchIds, IReadOnlyList<ProductUnitItem> Units);
+    Guid BaseUnitId, string BaseUnitCode, UnitGroup BaseGroup, decimal? WeightPerPieceG, bool IsBatchTracked, decimal? ReorderLevel, decimal? CostRate,
+    string? Notes, bool IsActive, IReadOnlyList<ProductAttributeItem> Attributes, IReadOnlyList<Guid> BranchIds, IReadOnlyList<ProductUnitItem> Units);
 
 /// <summary>
 /// A unit row to save. Standard: UnitId, optionally overridden by DefQty × DefRef ("U:{unit id}"). Pack: PackName defined by
@@ -32,11 +32,12 @@ public sealed record SaveProductUnit(
     ProductUnitKind Kind, Guid? UnitId, string? PackName, decimal? DefQty, string? DefRef, bool AllowLineOverride, bool IsActive,
     bool IsPurchaseDefault, bool IsSaleDefault, decimal? Retail, decimal? Wholesale, decimal? Dealer);
 
+/// <param name="CostRate">Cost of one base unit, by hand until purchases keep it.</param>
 /// <param name="BranchIds">Branches that use the product; empty = every branch.</param>
 /// <param name="Units">The unit grid. The base unit is added when missing.</param>
 public sealed record SaveProductCommand(
     string Sku, string Name, string? NameUr, ProductType Type, Guid? CategoryId, Guid? FamilyId, Guid BaseUnitId, decimal? WeightPerPieceG,
-    bool IsBatchTracked, decimal? ReorderLevel, string? Notes, bool IsActive, IReadOnlyList<ProductAttributeItem> Attributes,
+    bool IsBatchTracked, decimal? ReorderLevel, decimal? CostRate, string? Notes, bool IsActive, IReadOnlyList<ProductAttributeItem> Attributes,
     IReadOnlyList<Guid> BranchIds, IReadOnlyList<SaveProductUnit> Units);
 
 /// <summary>
