@@ -40,6 +40,23 @@ public sealed class AuthClient(HttpClient http)
         return await SendAsync(request, null, null);
     }
 
+    /// <summary>Uploads a file as the multipart field "file".</summary>
+    public async Task<ApiResult> PostFileAsync(string path, byte[] bytes, string fileName)
+    {
+        var form = new MultipartFormDataContent { { new ByteArrayContent(bytes), "file", fileName } };
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = form };
+        return await SendAsync(request, null, null);
+    }
+
+    /// <summary>A download: the status and the raw bytes.</summary>
+    public async Task<(int Status, byte[] Bytes, string? ContentType)> GetBytesAsync(string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        if (AccessToken is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AccessToken);
+        using var response = await http.SendAsync(request);
+        return ((int)response.StatusCode, await response.Content.ReadAsByteArrayAsync(), response.Content.Headers.ContentType?.MediaType);
+    }
+
     /// <summary>Sends a prepared request with the bearer token; returns only the status code.</summary>
     public async Task<int> SendRawAsync(HttpRequestMessage request) => (await SendAsync(request, null, null)).Status;
 
