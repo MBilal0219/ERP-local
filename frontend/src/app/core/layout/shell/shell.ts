@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, output, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
@@ -16,6 +16,8 @@ import { BranchSwitcher } from '../branch-switcher/branch-switcher';
 import { Breadcrumbs } from '../breadcrumbs/breadcrumbs';
 import { LiveStatus } from '../live-status/live-status';
 import { MenuGroup, MenuItem, TenantChoice } from '../menu.config';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 /**
  * M00 §7 application shell on spartan's sidebar pattern (https://spartan.ng/components/sidebar):
@@ -27,7 +29,7 @@ import { MenuGroup, MenuItem, TenantChoice } from '../menu.config';
  */
 @Component({
   selector: 'app-shell',
-  imports: [NgIcon, HlmSeparatorImports, HlmSidebarImports, AppSearch, SidebarNav, SidebarOrg, SidebarUser, BranchSwitcher, Breadcrumbs, LiveStatus, ThemeToggle],
+  imports: [NgScrollbar, HlmScrollAreaImports, NgIcon, HlmSeparatorImports, HlmSidebarImports, AppSearch, SidebarNav, SidebarOrg, SidebarUser, BranchSwitcher, Breadcrumbs, LiveStatus, ThemeToggle],
   providers: [provideIcons({ lucidePanelLeft })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',
@@ -47,11 +49,11 @@ export class Shell {
   readonly switchTenant = output<string>();
   readonly menuAction = output<NonNullable<MenuItem['action']>>();
 
-  private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
+  private readonly scroller = viewChild.required(NgScrollbar);
 
   constructor() {
     // The page scrolls inside the shell, not the window: start each new page at its top.
     inject(Router).events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed(inject(DestroyRef)))
-      .subscribe(() => this.scroller().nativeElement.scrollTo({ top: 0 }));
+      .subscribe(() => void this.scroller().scrollTo({ top: 0, duration: 0 }));
   }
 }

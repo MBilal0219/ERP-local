@@ -23,6 +23,8 @@ import { downloadCsv, printTable } from '../../../../shared/util/export';
 import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountMaster, AccountMasterKind, ChartNode } from '../../data-access/accounts.models';
 import { chartPaths, formatSide } from '../../util/accounts.util';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 const KINDS: { kind: AccountMasterKind; label: string; noun: string }[] = [
   { kind: 'Classes', label: 'Account types', noun: 'account type' },
@@ -36,7 +38,7 @@ const KINDS: { kind: AccountMasterKind; label: string; noun: string }[] = [
  */
 @Component({
   selector: 'app-account-masters-page',
-  imports: [
+  imports: [NgScrollbar, HlmScrollAreaImports, 
     RouterLink, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports,
     HlmTableImports, FormErrorAlert, PageHeader, StatusBadge, HlmTabsImports, HlmBadgeImports,
   ],
@@ -103,7 +105,7 @@ const KINDS: { kind: AccountMasterKind; label: string; noun: string }[] = [
 
     @if (items(); as list) {
       <section hlmCard class="py-0">
-        <div hlmTableContainer>
+        <ng-scrollbar hlm orientation="horizontal">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>
@@ -153,7 +155,7 @@ const KINDS: { kind: AccountMasterKind; label: string; noun: string }[] = [
               }
             </tbody>
           </table>
-        </div>
+        </ng-scrollbar>
       </section>
     } @else {
       <div hlmSkeleton class="h-64 w-full" aria-busy="true"></div>
@@ -171,7 +173,7 @@ const KINDS: { kind: AccountMasterKind; label: string; noun: string }[] = [
             <button hlmBtn variant="outline" size="sm" type="button" (click)="csvReport()">CSV</button>
           </div>
         </div>
-        <div hlmTableContainer>
+        <ng-scrollbar hlm orientation="horizontal">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>
@@ -192,7 +194,7 @@ const KINDS: { kind: AccountMasterKind; label: string; noun: string }[] = [
               }
             </tbody>
           </table>
-        </div>
+        </ng-scrollbar>
       </section>
     }
   `,

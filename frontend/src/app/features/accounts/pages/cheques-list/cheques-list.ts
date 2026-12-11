@@ -28,6 +28,8 @@ import { ClearCheques } from '../../components/clear-cheques/clear-cheques';
 import { AccountsApi } from '../../data-access/accounts.api';
 import { BouncedByParty, ChequeDirection, ChequeRegister, ChequeRow, ChequeStatus } from '../../data-access/accounts.models';
 import { CHEQUE_STATUSES, chequeStatus, daysBetween, formatAmount, isChequePending, today } from '../../util/accounts.util';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 const PAGE_SIZE = 50;
 
@@ -39,7 +41,7 @@ type Card = 'inHand' | 'due' | 'overdue' | 'issued' | 'bounced';
  */
 @Component({
   selector: 'app-cheques-list-page',
-  imports: [
+  imports: [NgScrollbar, HlmScrollAreaImports, 
     NgIcon, HlmButtonImports, HlmCardImports, HlmInputImports, HlmNativeSelectImports, HlmSwitchImports, HlmTabsImports, HasPermissionDirective,
     HlmTableImports, AppDatePipe, ClearCheques, DataGrid, LivePulse, MoneyPipe, PageHeader, Pager,
   ],
@@ -105,7 +107,7 @@ type Card = 'inHand' | 'due' | 'overdue' | 'issued' | 'bounced';
     @if (card() === 'bounced' && bounced().length) {
       <section hlmCard class="py-0">
         <div hlmCardHeader class="pt-5"><h2 hlmCardTitle>Bounced by party</h2></div>
-        <div hlmTableContainer>
+        <ng-scrollbar hlm orientation="horizontal">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr><th hlmTh>Party</th><th hlmTh>Which</th><th hlmTh class="text-end">Cheques</th><th hlmTh class="text-end">Amount</th><th hlmTh class="text-end">Last bounced</th></tr>
@@ -122,7 +124,7 @@ type Card = 'inHand' | 'due' | 'overdue' | 'issued' | 'bounced';
               }
             </tbody>
           </table>
-        </div>
+        </ng-scrollbar>
       </section>
     }
 

@@ -15,7 +15,8 @@
   <!-- Reference dashboard (owner 2026-12-11): the page sits on the beige canvas like the sidebar (no panel, no dividing line); only the header is a white floating bar. -->
   <main hlmSidebarInset class="bg-canvas h-svh min-h-0 min-w-0 overflow-hidden md:h-[calc(100svh-1rem)] md:peer-data-[variant=inset]:shadow-none print:h-auto print:overflow-visible">
 
-    <div #scroller class="flex min-h-0 flex-1 flex-col overflow-y-auto print:overflow-visible">
+    <!-- spartan scroll-area (ngx-scrollbar) instead of the browser scrollbar; the sticky strip sticks inside its viewport. -->
+    <ng-scrollbar hlm #scroller orientation="vertical" class="min-h-0 flex-1 rounded-none">
       <!-- Sticky strip on the canvas: the page scrolls under it, so cards slide behind the bar instead of being cut at its edge. -->
       <div class="bg-canvas after:from-canvas sticky top-0 z-20 shrink-0 px-4 pt-2 pb-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-linear-to-b after:to-transparent md:ps-1 md:pt-0 print:hidden">
         <header class="bg-card shadow-card flex h-14 items-center gap-2 rounded-2xl border px-3">
@@ -37,6 +38,6 @@
         <app-breadcrumbs class="min-w-0 print:hidden" />
         <ng-content />
       </div>
-    </div>
+    </ng-scrollbar>
   </main>
 </div>
