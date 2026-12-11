@@ -11,11 +11,12 @@ import { problemMessage } from '../../../../core/http/problem';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
 import { AuthCardHeader } from '../../components/auth-card-header/auth-card-header';
 import { EmailRequestForm } from '../../components/email-request-form/email-request-form';
+import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
 
 /** Request a reset link. The answer is identical whether or not the email exists (M02 §6.6). */
 @Component({
   selector: 'app-forgot-password-page',
-  imports: [
+  imports: [AnimateIcon, 
     RouterLink, NgIcon, HlmAlertImports, HlmButtonImports, HlmCardImports,
     AuthCardHeader, EmailRequestForm, FormErrorAlert,
   ],

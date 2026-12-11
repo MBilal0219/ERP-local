@@ -25,6 +25,7 @@ import { CashBook } from '../../data-access/accounts.models';
 import { formatAmount, formatSide, voucherLabel } from '../../util/accounts.util';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
 
 type Kind = 'Cash' | 'Bank';
 
@@ -35,7 +36,7 @@ type Kind = 'Cash' | 'Bank';
  */
 @Component({
   selector: 'app-cash-book-page',
-  imports: [NgScrollbar, HlmScrollAreaImports, 
+  imports: [AnimateIcon, NgScrollbar, HlmScrollAreaImports, 
     RouterLink, NgIcon, HlmButtonImports, HlmCardImports, SelectImports, HlmSkeletonImports, HlmTableImports, HlmTabsImports,
     AppDatePipe, DateRange, EmptyState, LivePulse, PageHeader, StatusBadge,
   ],
@@ -44,7 +45,7 @@ type Kind = 'Cash' | 'Bank';
   template: `
     <app-page-header [title]="kind() === 'Cash' ? 'Cash book' : 'Bank book'" description="Opening, what came in and went out each day, and closing.">
       <app-live-pulse [at]="updatedAt()" />
-      <button hlmBtn variant="outline" type="button" [disabled]="!book.data()?.days?.length" (click)="print()"><ng-icon name="lucidePrinter" /> Print</button>
+      <button hlmBtn variant="outline" type="button" [disabled]="!book.data()?.days?.length" (click)="print()"><ng-icon animate name="lucidePrinter" /> Print</button>
     </app-page-header>
 
     <div class="flex flex-wrap items-end gap-3">

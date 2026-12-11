@@ -7,6 +7,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCommandImports } from '@spartan-ng/helm/command';
 import { MENU_ICONS } from '../menu-icons';
 import { MenuGroup, MenuItem } from '../menu.config';
+import { AnimateIcon } from '../../../shared/components/animated-icon/animate-icon';
 
 interface Hit {
   label: string;
@@ -22,14 +23,14 @@ interface Hit {
  */
 @Component({
   selector: 'app-search',
-  imports: [NgIcon, HlmButtonImports, HlmCommandImports],
+  imports: [AnimateIcon, NgIcon, HlmButtonImports, HlmCommandImports],
   providers: [provideIcons({ ...MENU_ICONS, lucideSearch, lucideCornerDownLeft })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'onKey($event)' },
   template: `
     <button hlmBtn variant="outline" type="button" class="text-muted-foreground md:w-56 md:justify-start lg:w-72"
       aria-label="Search pages" [attr.aria-keyshortcuts]="mac ? 'Meta+K' : 'Control+K'" (click)="state.set('open')">
-      <ng-icon name="lucideSearch" />
+      <ng-icon animate name="lucideSearch" />
       <span class="hidden font-normal md:inline">Search…</span>
       <kbd class="bg-muted text-foreground ms-auto hidden rounded-full border px-1.5 font-sans text-xs md:inline">{{ mac ? '⌘K' : 'Ctrl K' }}</kbd>
     </button>

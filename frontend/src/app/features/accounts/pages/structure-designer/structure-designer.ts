@@ -32,6 +32,7 @@ import {
 import { chartPaths, formatSide, NEXT_ROLE, ROLE_LABELS, typeLabel, visibleRows } from '../../util/accounts.util';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
 
 type Tab = 'structure' | 'hierarchy' | 'history' | 'postings';
 
@@ -72,7 +73,7 @@ interface Finding {
  */
 @Component({
   selector: 'app-structure-designer-page',
-  imports: [NgScrollbar, HlmScrollAreaImports, 
+  imports: [AnimateIcon, NgScrollbar, HlmScrollAreaImports, 
     DatePipe, RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSkeletonImports,
     HlmSpinnerImports, HlmTableImports, FormErrorAlert, PageHeader, StatusBadge, HlmBadgeImports, HlmItemImports, HlmSwitchImports, HlmTabsImports,
   ],
