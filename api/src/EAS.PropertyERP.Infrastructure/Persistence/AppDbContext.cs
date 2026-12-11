@@ -56,6 +56,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<DocumentSeries> DocumentSeries => Set<DocumentSeries>();
     public DbSet<DocumentSeriesCounter> DocumentSeriesCounters => Set<DocumentSeriesCounter>();
     public DbSet<MeasureUnit> MeasureUnits => Set<MeasureUnit>();
+    public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
+    public DbSet<ProductFamily> ProductFamilies => Set<ProductFamily>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<ProductAttribute> ProductAttributes => Set<ProductAttribute>();
+    public DbSet<ProductBranch> ProductBranches => Set<ProductBranch>();
+    public DbSet<ProductUnit> ProductUnits => Set<ProductUnit>();
+    public DbSet<ProductUnitPrice> ProductUnitPrices => Set<ProductUnitPrice>();
     public DbSet<Cheque> Cheques => Set<Cheque>();
     public DbSet<ChequeEvent> ChequeEvents => Set<ChequeEvent>();
     public DbSet<UserPlazaAccess> UserPlazaAccess => Set<UserPlazaAccess>();

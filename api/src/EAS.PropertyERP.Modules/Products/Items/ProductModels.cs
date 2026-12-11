@@ -1,0 +1,48 @@
+using EAS.PropertyERP.Core.Products;
+
+namespace EAS.PropertyERP.Modules.Products.Items;
+
+public sealed record ProductAttributeItem(string Name, string Value);
+
+/// <summary>A row of the product list. RetailPrice: the base unit's retail price.</summary>
+public sealed record ProductListItem(
+    Guid Id, string Sku, string Name, string? NameUr, ProductType Type, Guid? CategoryId, string? CategoryPath, Guid? FamilyId, string? FamilyName,
+    Guid BaseUnitId, string BaseUnitCode, decimal? WeightPerPieceG, string UnitsText, decimal? RetailPrice, bool IsActive, IReadOnlyList<Guid> BranchIds);
+
+/// <summary>
+/// One unit of the product as the grid shows it. Code: the unit's short name or the packing's name.
+/// Definition: "1 Gross = 144 Pcs" (the master's or the product's own); FactorToBase: base units in one of this unit.
+/// ByWeight: converts through the product's weight per piece. Prices: as set; null = base unit price × factor.
+/// </summary>
+public sealed record ProductUnitItem(
+    Guid Id, ProductUnitKind Kind, Guid? UnitId, string Code, string? UnitName, UnitGroup Group, decimal? DefQty, string? DefRef, string Definition,
+    decimal FactorToBase, bool IsBase, bool IsOverride, bool ByWeight, bool AllowLineOverride, bool IsPurchaseDefault, bool IsSaleDefault,
+    int SortOrder, bool IsActive, decimal? Retail, decimal? Wholesale, decimal? Dealer);
+
+public sealed record ProductDetail(
+    Guid Id, string Sku, string Name, string? NameUr, ProductType Type, Guid? CategoryId, string? CategoryPath, Guid? FamilyId, string? FamilyName,
+    Guid BaseUnitId, string BaseUnitCode, UnitGroup BaseGroup, decimal? WeightPerPieceG, bool IsBatchTracked, decimal? ReorderLevel, string? Notes,
+    bool IsActive, IReadOnlyList<ProductAttributeItem> Attributes, IReadOnlyList<Guid> BranchIds, IReadOnlyList<ProductUnitItem> Units);
+
+/// <summary>
+/// A unit row to save. Standard: UnitId, optionally overridden by DefQty × DefRef ("U:{unit id}"). Pack: PackName defined by
+/// DefQty × DefRef, where DefRef is "U:{unit id}" or "P:{name of a packing listed above}".
+/// </summary>
+public sealed record SaveProductUnit(
+    ProductUnitKind Kind, Guid? UnitId, string? PackName, decimal? DefQty, string? DefRef, bool AllowLineOverride, bool IsActive,
+    bool IsPurchaseDefault, bool IsSaleDefault, decimal? Retail, decimal? Wholesale, decimal? Dealer);
+
+/// <param name="BranchIds">Branches that use the product; empty = every branch.</param>
+/// <param name="Units">The unit grid. The base unit is added when missing.</param>
+public sealed record SaveProductCommand(
+    string Sku, string Name, string? NameUr, ProductType Type, Guid? CategoryId, Guid? FamilyId, Guid BaseUnitId, decimal? WeightPerPieceG,
+    bool IsBatchTracked, decimal? ReorderLevel, string? Notes, bool IsActive, IReadOnlyList<ProductAttributeItem> Attributes,
+    IReadOnlyList<Guid> BranchIds, IReadOnlyList<SaveProductUnit> Units);
+
+/// <summary>
+/// A quantity in one of the product's units, in its base unit (module 05: lines copy Factor and keep BaseQty).
+/// Text: "2 Gross (288 Pcs)". Rates: per typed unit on each price list (set price, else base price × factor).
+/// </summary>
+public sealed record Conversion(
+    Guid ProductId, Guid ProductUnitId, string UnitCode, decimal Qty, decimal Factor, decimal BaseQty, string BaseUnitCode, string Text,
+    bool AllowLineOverride, decimal? RetailRate, decimal? WholesaleRate, decimal? DealerRate);
