@@ -120,7 +120,7 @@ export class UnitsSetupPage {
       colId: 'base',
       minWidth: 150,
       type: 'rightAligned',
-      cellClass: 'bidi-ltr tabular-nums',
+      cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums',
       valueGetter: ({ data }) => (data ? `${formatQty(data.baseFactor)} ${data.baseCode}` : ''),
     },
     {

@@ -1,0 +1,466 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucidePackagePlus, lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
+import { firstValueFrom } from 'rxjs';
+import { toast } from '@spartan-ng/brain/sonner';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
+import { HlmFieldImports } from '@spartan-ng/helm/field';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { BranchStore } from '../../../../core/company/branch.store';
+import { problemMessage } from '../../../../core/http/problem';
+import { PermissionService } from '../../../../core/permissions/permission.service';
+import { Permissions } from '../../../../core/permissions/permissions';
+import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
+import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
+import { FormSection } from '../../../../shared/components/form-section/form-section';
+import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import {
+  factorToBase, PRODUCT_TYPES, Product, ProductCategory, ProductFamily, ProductsApi, ProductType, ProductUnitKind, SaveProduct, SaveProductUnit,
+} from '../../data-access/products.api';
+import { formatQty, MeasureUnit, UNIT_GROUPS, UnitGroup, UnitsApi } from '../../data-access/units.api';
+
+/** A row of the unit grid while editing. The base unit is not a row here: it is fixed at the top of the grid. */
+interface DraftUnit {
+  key: number;
+  kind: ProductUnitKind;
+  /** Standard rows. */
+  unitId: string;
+  /** Pack rows. */
+  packName: string;
+  /** Pack, or a standard row's own factor: "1 X = defQty × defRef". */
+  defQty: number | null;
+  /** U:{unit id} or P:{packing name}; '' = the master's factor. */
+  defRef: string;
+  allowLineOverride: boolean;
+  isActive: boolean;
+  retail: number | null;
+  wholesale: number | null;
+  dealer: number | null;
+}
+
+interface Prices {
+  retail: number | null;
+  wholesale: number | null;
+  dealer: number | null;
+}
+
+/** What a row works out to: base units in one of it, or why it cannot convert. */
+interface RowResult {
+  code: string;
+  group: UnitGroup | null;
+  /** Group's smallest units in one of it (for packings defined by it). */
+  groupFactor: number | null;
+  factor: number | null;
+  problem: string | null;
+}
+
+interface DraftAttribute {
+  key: number;
+  name: string;
+  value: string;
+}
+
+let nextKey = 1;
+const PRICE_LISTS = [
+  { key: 'retail', label: 'Retail' },
+  { key: 'wholesale', label: 'Wholesale' },
+  { key: 'dealer', label: 'Dealer' },
+] as const;
+
+/**
+ * /app/products/items/new and /app/products/items/:id (module 06). The product, its stock unit and weight per piece, its
+ * variant attributes, and the unit grid (eas-accounts M172 item units): standard units with an optional own factor, the
+ * product's packings, and a price per unit per price list. Factors are worked out here the way the server will fix them.
+ */
+@Component({
+  selector: 'app-product-form-page',
+  imports: [
+    ReactiveFormsModule, NgIcon, HlmButtonImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSkeletonImports,
+    HlmSpinnerImports, HlmTableImports, HlmTextareaImports, FormErrorAlert, FormSection, PageHeader,
+  ],
+  providers: [provideIcons({ lucidePackagePlus, lucidePlus, lucideTrash2 })],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './product-form.html',
+})
+export class ProductFormPage {
+  private readonly api = inject(ProductsApi);
+  private readonly unitsApi = inject(UnitsApi);
+  private readonly router = inject(Router);
+  private readonly confirm = inject(ConfirmService);
+
+  readonly id = input<string | undefined>(undefined);
+
+  protected readonly types = PRODUCT_TYPES;
+  protected readonly priceLists = PRICE_LISTS;
+  protected readonly formatQty = formatQty;
+  protected readonly branches = inject(BranchStore).branches;
+  protected readonly canManage = inject(PermissionService).can(Permissions.Products.Manage);
+  protected readonly isNew = computed(() => !this.id());
+  protected readonly product = signal<Product | null>(null);
+  protected readonly loaded = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly pending = signal(false);
+
+  protected readonly master = signal<MeasureUnit[]>([]);
+  protected readonly categories = signal<ProductCategory[]>([]);
+  protected readonly families = signal<ProductFamily[]>([]);
+
+  protected readonly form = new FormGroup({
+    sku: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(40)] }),
+    name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(200)] }),
+    nameUr: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(200)] }),
+    type: new FormControl<ProductType>('Finished', { nonNullable: true }),
+    familyId: new FormControl('', { nonNullable: true }),
+    categoryId: new FormControl('', { nonNullable: true }),
+    baseUnitId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    weightPerPieceG: new FormControl<number | null>(null, { validators: [Validators.min(0.0001)] }),
+    reorderLevel: new FormControl<number | null>(null, { validators: [Validators.min(0)] }),
+    isBatchTracked: new FormControl(false, { nonNullable: true }),
+    notes: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(1000)] }),
+    isActive: new FormControl(true, { nonNullable: true }),
+  });
+
+  private readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+
+  protected readonly attributes = signal<DraftAttribute[]>([]);
+  protected readonly branchIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly rows = signal<DraftUnit[]>([]);
+  protected readonly basePrices = signal<Prices>({ retail: null, wholesale: null, dealer: null });
+  /** Row key of the default purchase / sale unit; 0 = the base unit. */
+  protected readonly purchaseKey = signal(0);
+  protected readonly saleKey = signal(0);
+
+  protected readonly typeHint = computed(() => PRODUCT_TYPES.find((t) => t.value === this.value().type)?.hint ?? '');
+  protected readonly baseUnit = computed(() => this.master().find((u) => u.id === this.value().baseUnitId) ?? null);
+  private readonly wpp = computed(() => {
+    const w = Number(this.value().weightPerPieceG);
+    return w > 0 ? w : null;
+  });
+
+  /** Base unit choices: active units by group (the product's current base stays listed). */
+  protected readonly baseOptions = computed(() => {
+    const current = this.product()?.baseUnitId;
+    const units = this.master().filter((u) => u.isActive || u.id === current);
+    return UNIT_GROUPS.map((g) => ({ label: g.label, units: units.filter((u) => u.group === g.value) })).filter((g) => g.units.length);
+  });
+
+  /** Groups that convert to the base: its own, and weight ↔ count (through the weight per piece). */
+  private readonly usableGroups = computed<UnitGroup[]>(() => {
+    const base = this.baseUnit();
+    if (!base) return [];
+    return base.group === 'Weight' ? ['Weight', 'Count'] : base.group === 'Count' ? ['Count', 'Weight'] : [base.group];
+  });
+
+  /** Standard units a row may pick: usable groups, not the base, not taken by another row. */
+  protected unitOptions(row: DraftUnit): MeasureUnit[] {
+    const base = this.baseUnit();
+    const taken = new Set(this.rows().filter((r) => r.kind === 'Standard' && r.key !== row.key).map((r) => r.unitId));
+    return this.master().filter((u) => this.usableGroups().includes(u.group) && u.id !== base?.id && !taken.has(u.id) && (u.isActive || u.id === row.unitId));
+  }
+
+  /** Units a standard row's own factor may be given in: same group, not itself. */
+  protected overrideOptions(row: DraftUnit): MeasureUnit[] {
+    const unit = this.master().find((u) => u.id === row.unitId);
+    return unit ? this.master().filter((u) => u.group === unit.group && u.id !== unit.id && u.isActive) : [];
+  }
+
+  protected canOverride(row: DraftUnit): boolean {
+    return this.master().find((u) => u.id === row.unitId)?.allowItemOverride ?? false;
+  }
+
+  /** What a packing may be defined by: a unit of a usable group, or a packing listed above it. */
+  protected packOptions(row: DraftUnit): { value: string; label: string }[] {
+    const index = this.rows().findIndex((r) => r.key === row.key);
+    const packs = this.rows().slice(0, index).filter((r) => r.kind === 'Pack' && r.packName.trim())
+      .map((r) => ({ value: `P:${r.packName.trim()}`, label: `${r.packName.trim()} (packing)` }));
+    const units = this.master().filter((u) => this.usableGroups().includes(u.group) && u.isActive).map((u) => ({ value: `U:${u.id}`, label: u.code }));
+    return [...units, ...packs];
+  }
+
+  /** Each row worked out in list order (standard rows first, as the server does, so packings can use them). */
+  protected readonly results = computed(() => {
+    const base = this.baseUnit();
+    const wpp = this.wpp();
+    const out = new Map<number, RowResult>();
+    if (!base) return out;
+    const byId = new Map(this.master().map((u) => [u.id, u]));
+    const own = new Map<string, number>([[base.id, base.baseFactor]]);
+    const needsWeight = (g: UnitGroup) => !wpp && g !== base.group && this.usableGroups().includes(g);
+    const finish = (code: string, group: UnitGroup, gf: number): RowResult => {
+      const factor = factorToBase(group, gf, base, wpp);
+      return { code, group, groupFactor: gf, factor,
+        problem: factor !== null ? null : needsWeight(group) ? 'Enter the weight per piece' : `Cannot convert to ${base.code}` };
+    };
+    for (const r of this.rows().filter((x) => x.kind === 'Standard')) {
+      const unit = byId.get(r.unitId);
+      if (!unit) { out.set(r.key, { code: '', group: null, groupFactor: null, factor: null, problem: 'Choose a unit' }); continue; }
+      let gf = unit.baseFactor;
+      const by = r.defRef.startsWith('U:') ? byId.get(r.defRef.slice(2)) : undefined;
+      if (by && Number(r.defQty) > 0) gf = Math.round(Number(r.defQty) * by.baseFactor * 1e10) / 1e10;
+      own.set(unit.id, gf);
+      out.set(r.key, finish(unit.code, unit.group, gf));
+    }
+    const packs = new Map<string, { group: UnitGroup; gf: number }>();
+    for (const r of this.rows().filter((x) => x.kind === 'Pack')) {
+      const name = r.packName.trim();
+      const qty = Number(r.defQty);
+      let ref: { group: UnitGroup; gf: number } | undefined;
+      if (r.defRef.startsWith('U:')) {
+        const u = byId.get(r.defRef.slice(2));
+        if (u) ref = { group: u.group, gf: own.get(u.id) ?? u.baseFactor };
+      } else if (r.defRef.startsWith('P:')) ref = packs.get(r.defRef.slice(2).toLowerCase());
+      if (!name || !ref || !(qty > 0)) {
+        out.set(r.key, { code: name, group: null, groupFactor: null, factor: null, problem: !name ? 'Name the packing' : 'Say what one holds' });
+        continue;
+      }
+      const gf = Math.round(qty * ref.gf * 1e10) / 1e10;
+      packs.set(name.toLowerCase(), { group: ref.group, gf });
+      out.set(r.key, finish(name, ref.group, gf));
+    }
+    return out;
+  });
+
+  /** The defaults' choices: the base unit and every named row. */
+  protected readonly defaultOptions = computed(() => {
+    const base = this.baseUnit();
+    const results = this.results();
+    return [
+      ...(base ? [{ key: 0, label: `${base.code} (base unit)` }] : []),
+      ...this.rows().filter((r) => r.isActive && results.get(r.key)?.code).map((r) => ({ key: r.key, label: results.get(r.key)!.code })),
+    ];
+  });
+
+  constructor() {
+    void this.loadLookups();
+    effect(() => {
+      const id = this.id();
+      untracked(() => (id ? void this.load(id) : this.loaded.set(true)));
+    });
+    // A family with a category gives its variants that category.
+    this.form.controls.familyId.valueChanges.subscribe((familyId) => this.applyFamily(familyId));
+    // A new product starts in the unit its type is usually kept in (KG for raw material and scrap, Pcs otherwise).
+    this.form.controls.type.valueChanges.subscribe((type) => {
+      if (!this.isNew() || this.form.controls.baseUnitId.dirty) return;
+      this.setBaseByCode(PRODUCT_TYPES.find((t) => t.value === type)?.baseCode);
+    });
+    if (!this.canManage()) this.form.disable();
+  }
+
+  // ------------------------------------------------------------------ grid editing
+
+  protected addUnit(kind: ProductUnitKind): void {
+    const base = this.baseUnit();
+    this.rows.update((rows) => [...rows, {
+      key: nextKey++, kind, unitId: '', packName: '', defQty: null, defRef: kind === 'Pack' && base ? `U:${base.id}` : '',
+      allowLineOverride: false, isActive: true, retail: null, wholesale: null, dealer: null,
+    }]);
+  }
+
+  protected patch(key: number, change: Partial<DraftUnit>): void {
+    this.rows.update((rows) => rows.map((r) => (r.key === key ? { ...r, ...change } : r)));
+  }
+
+  protected removeRow(key: number): void {
+    this.rows.update((rows) => rows.filter((r) => r.key !== key));
+    if (this.purchaseKey() === key) this.purchaseKey.set(0);
+    if (this.saleKey() === key) this.saleKey.set(0);
+  }
+
+  protected setPrice(key: number, list: keyof Prices, value: number | null): void {
+    this.patch(key, { [list]: value });
+  }
+
+  protected setBasePrice(list: keyof Prices, value: number | null): void {
+    this.basePrices.update((p) => ({ ...p, [list]: value }));
+  }
+
+  /** The price a row falls back to when none is set: the base price × factor. */
+  protected fallback(row: DraftUnit, list: keyof Prices): string {
+    const base = this.basePrices()[list];
+    const factor = this.results().get(row.key)?.factor;
+    return base !== null && factor ? formatQty(Math.round(base * factor * 100) / 100) : '';
+  }
+
+  protected price(row: DraftUnit | Prices, list: keyof Prices): number | null {
+    return row[list];
+  }
+
+  protected num(event: Event): number | null {
+    const raw = (event.target as HTMLInputElement).value;
+    return raw === '' ? null : Number(raw);
+  }
+
+  protected text(event: Event): string {
+    return (event.target as HTMLInputElement).value;
+  }
+
+  protected addAttribute(): void {
+    this.attributes.update((a) => [...a, { key: nextKey++, name: '', value: '' }]);
+  }
+
+  protected patchAttribute(key: number, change: Partial<DraftAttribute>): void {
+    this.attributes.update((a) => a.map((x) => (x.key === key ? { ...x, ...change } : x)));
+  }
+
+  protected removeAttribute(key: number): void {
+    this.attributes.update((a) => a.filter((x) => x.key !== key));
+  }
+
+  protected toggleBranch(id: string, checked: boolean): void {
+    this.branchIds.update((set) => {
+      const next = new Set(set);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  /** A new base unit: a row that used it becomes the base (its prices kept); rows that no longer convert show why. */
+  protected baseChanged(): void {
+    const baseId = this.form.controls.baseUnitId.value;
+    const row = this.rows().find((r) => r.kind === 'Standard' && r.unitId === baseId);
+    if (!row) return;
+    this.basePrices.set({ retail: row.retail, wholesale: row.wholesale, dealer: row.dealer });
+    this.removeRow(row.key);
+  }
+
+  // ------------------------------------------------------------------ save
+
+  protected async save(): Promise<void> {
+    if (!this.canManage()) return;
+    if (this.form.invalid) return this.form.markAllAsTouched();
+    const bad = this.rows().find((r) => this.results().get(r.key)?.problem);
+    if (bad) {
+      const r = this.results().get(bad.key)!;
+      return this.error.set(`${r.code || 'A unit row'}: ${r.problem!.toLowerCase()}.`);
+    }
+    const v = this.form.getRawValue();
+    const base: SaveProductUnit = {
+      kind: 'Standard', unitId: v.baseUnitId, packName: null, defQty: null, defRef: null, allowLineOverride: false, isActive: true,
+      isPurchaseDefault: this.purchaseKey() === 0, isSaleDefault: this.saleKey() === 0, ...this.basePrices(),
+    };
+    const units: SaveProductUnit[] = [base, ...this.rows().map((r) => ({
+      kind: r.kind, unitId: r.kind === 'Standard' ? r.unitId : null, packName: r.kind === 'Pack' ? r.packName.trim() : null,
+      defQty: r.defRef && Number(r.defQty) > 0 ? Number(r.defQty) : null, defRef: r.defRef && Number(r.defQty) > 0 ? r.defRef : null,
+      allowLineOverride: r.kind === 'Pack' && r.allowLineOverride, isActive: r.isActive,
+      isPurchaseDefault: this.purchaseKey() === r.key, isSaleDefault: this.saleKey() === r.key,
+      retail: r.retail, wholesale: r.wholesale, dealer: r.dealer,
+    }))];
+    const clean = (s: string) => s.trim() || null;
+    const body: SaveProduct = {
+      sku: v.sku.trim(), name: v.name.trim(), nameUr: clean(v.nameUr), type: v.type, categoryId: v.categoryId || null, familyId: v.familyId || null,
+      baseUnitId: v.baseUnitId, weightPerPieceG: this.wpp(), isBatchTracked: v.isBatchTracked,
+      reorderLevel: v.reorderLevel === null || `${v.reorderLevel}` === '' ? null : Number(v.reorderLevel), notes: clean(v.notes), isActive: v.isActive,
+      attributes: this.attributes().filter((a) => a.name.trim() || a.value.trim()).map((a) => ({ name: a.name.trim(), value: a.value.trim() })),
+      branchIds: [...this.branchIds()], units,
+    };
+    this.pending.set(true);
+    this.error.set(null);
+    try {
+      const id = this.id();
+      const saved = await firstValueFrom(id ? this.api.update(id, body) : this.api.create(body));
+      toast.success(`${saved.name} saved`);
+      if (id) this.fill(saved);
+      else await this.router.navigate(['/app/products/items', saved.id], { replaceUrl: true });
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    } finally {
+      this.pending.set(false);
+    }
+  }
+
+  protected async remove(): Promise<void> {
+    const p = this.product();
+    if (!p) return;
+    const deleted = await this.confirm.remove({
+      what: `"${p.name}"`,
+      description: 'Its units, packings and prices are deleted with it.',
+      request: () => this.api.remove(p.id),
+      success: `${p.name} deleted`,
+    });
+    if (deleted) await this.back();
+  }
+
+  protected back(): Promise<boolean> {
+    return this.router.navigate(['/app/products/items']);
+  }
+
+  // ------------------------------------------------------------------ loading
+
+  private async loadLookups(): Promise<void> {
+    try {
+      const [units, categories, families] = await Promise.all([
+        firstValueFrom(this.unitsApi.list()), firstValueFrom(this.api.categories()), firstValueFrom(this.api.families()),
+      ]);
+      this.master.set(units);
+      this.categories.set(categories);
+      this.families.set(families);
+      if (this.isNew() && !this.form.controls.baseUnitId.value) this.setBaseByCode(PRODUCT_TYPES.find((t) => t.value === this.form.controls.type.value)?.baseCode);
+      this.applyFamily(this.form.controls.familyId.value);
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    }
+  }
+
+  private async load(id: string): Promise<void> {
+    this.loaded.set(false);
+    try {
+      this.fill(await firstValueFrom(this.api.get(id)));
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    } finally {
+      this.loaded.set(true);
+    }
+  }
+
+  private fill(p: Product): void {
+    this.product.set(p);
+    this.form.reset({
+      sku: p.sku, name: p.name, nameUr: p.nameUr ?? '', type: p.type, familyId: p.familyId ?? '', categoryId: p.categoryId ?? '', baseUnitId: p.baseUnitId,
+      weightPerPieceG: p.weightPerPieceG, reorderLevel: p.reorderLevel, isBatchTracked: p.isBatchTracked, notes: p.notes ?? '', isActive: p.isActive,
+    });
+    this.applyFamily(p.familyId ?? '');
+    this.attributes.set(p.attributes.map((a) => ({ key: nextKey++, name: a.name, value: a.value })));
+    this.branchIds.set(new Set(p.branchIds));
+    const base = p.units.find((u) => u.isBase);
+    this.basePrices.set({ retail: base?.retail ?? null, wholesale: base?.wholesale ?? null, dealer: base?.dealer ?? null });
+    const rows: DraftUnit[] = p.units.filter((u) => !u.isBase).map((u) => ({
+      key: nextKey++, kind: u.kind, unitId: u.unitId ?? '', packName: u.kind === 'Pack' ? u.code : '', defQty: u.defQty, defRef: u.defRef ?? '',
+      allowLineOverride: u.kind === 'Pack' && u.allowLineOverride, isActive: u.isActive, retail: u.retail, wholesale: u.wholesale, dealer: u.dealer,
+    }));
+    this.rows.set(rows);
+    const keyOf = (pick: (u: Product['units'][number]) => boolean) => {
+      const index = p.units.filter((u) => !u.isBase).findIndex(pick);
+      return index < 0 ? 0 : rows[index].key;
+    };
+    this.purchaseKey.set(keyOf((u) => u.isPurchaseDefault));
+    this.saleKey.set(keyOf((u) => u.isSaleDefault));
+    if (!this.canManage()) this.form.disable();
+  }
+
+  private applyFamily(familyId: string): void {
+    const family = this.families().find((f) => f.id === familyId);
+    const category = this.form.controls.categoryId;
+    if (family?.categoryId) {
+      category.setValue(family.categoryId);
+      category.disable({ emitEvent: false });
+    } else if (this.canManage()) category.enable({ emitEvent: false });
+  }
+
+  private setBaseByCode(code: string | undefined): void {
+    const unit = this.master().find((u) => u.code === code);
+    if (unit) {
+      this.form.controls.baseUnitId.setValue(unit.id);
+      this.baseChanged();
+    }
+  }
+}

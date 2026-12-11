@@ -53,3 +53,42 @@ when that branch is listed, so each branch sees its own catalogue on the same te
 
 ## Done when
 Opening "Mora mechanism 1/2" shows its units, prices, current BOM and calculated cost per piece.
+
+## Built (2026-12-11): steps 1–2, products and their units
+Follows eas-accounts' M172 item units (UOM_ItemSetting / UOM_ItemUnit), which is the reference here.
+- **Categories** form a tree ("Finished goods › Mora mechanisms"). A name is unique under its parent; a category under itself
+  or under one of its own sub-categories is refused.
+- **Families** are one shape in many sizes. A family's category becomes its products' category, and changing it moves them too.
+- **Products** have SKU and name (both unique per company), an Urdu name, a type, a family and/or category, a base (stock) unit,
+  a weight per piece in grams, a reorder level, batch tracking (used from module 07), notes, attributes as name = value rows,
+  and branches.
+  - A product ticked for some branches is seen only by them; with none ticked, every branch sees it.
+- **Unit grid**:
+  - The base unit is always a row and is never overridden.
+  - A *standard* row uses the master's factor. It can have its own factor for this product ("1 MON = 42 KG"), but only when
+    the master unit allows a product override. An own factor equal to the master's is not counted as an override.
+  - A *packing* is the product's own unit ("PKT500 = 500 Pcs", "Carton = 4 PKT500"). It is defined by a unit, or by a packing
+    listed above it. Its name may not be a unit of measure.
+  - Packings and own factors keep a **fixed** factor, as in the units master. A packing defined by MON uses this product's MON.
+  - **Weight ↔ count** units convert only through the weight per piece. At 38 g a piece, 1 KG = 26.3157894737 Pcs; a KG item
+    can likewise be counted in pieces.
+  - There is one default purchase unit and one default sale unit; when none is chosen, it is the base unit.
+- **Prices:** each unit has a Retail, Wholesale and Dealer price. A price left empty is the base unit's price × factor
+  (module 05 step 4). `valid_from` is not kept for now; the audit log has every change.
+- **`convertToBase`** (module 05 step 3) is `ProductService.ConvertToBaseAsync`, at `GET api/products/{id}/convert?unitId=&qty=`.
+  - It returns the factor (lines copy it), the base quantity (3 decimals), the text "2 Gross (288 Pcs)", and the rate per
+    typed unit on each price list.
+  - This meets module 05's done-when for the conversion: 2 Gross = 288 Pcs.
+- **Saving** a product keeps each unit's id: standard rows are matched by unit, packings by name. Until stock and documents
+  exist (modules 07–10), a removed row and a deleted product are really deleted. Those modules will add an "in use" guard
+  that switches a used row off instead.
+- **Where it lives:**
+  - Pages: Products → Products (`/app/products/items`) and Categories & families (`/app/products/catalog`).
+  - API: `api/products`, `api/products/categories`, `api/products/families`.
+  - Tables: `ProductCategories`, `ProductFamilies`, `Products`, `ProductAttributes`, `ProductBranches`, `ProductUnits`,
+    `ProductUnitPrices` (RLS 010).
+  - Tests: `ProductsTests`.
+- **Not yet:**
+  - Step 3, the BOM editor with versions and the live cost per piece. It needs labour and overhead rates.
+  - Step 4, import from Excel.
+  - The stock account key (`INV_RAW`, `INV_FG`…), which comes with module 07 stock.
