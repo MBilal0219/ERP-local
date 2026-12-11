@@ -1,5 +1,6 @@
 using EAS.PropertyERP.Modules.Products.Boms;
 using EAS.PropertyERP.Modules.Products.Catalog;
+using EAS.PropertyERP.Modules.Products.Import;
 using EAS.PropertyERP.Modules.Products.Items;
 using EAS.PropertyERP.Modules.Products.Units;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +16,7 @@ public static class ProductsModule
         services.AddScoped<CatalogService>();
         services.AddScoped<ProductService>();
         services.AddScoped<BomService>();
+        services.AddScoped<ProductImportService>();
         return services;
     }
 }
