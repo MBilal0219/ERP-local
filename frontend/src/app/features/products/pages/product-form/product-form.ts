@@ -29,6 +29,8 @@ import {
 } from '../../data-access/products.api';
 import { formatMoney } from '../../../../shared/pipes/money.pipe';
 import { formatQty, MeasureUnit, UNIT_GROUPS, UnitGroup, UnitsApi } from '../../data-access/units.api';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 /** A row of the unit grid while editing. The base unit is not a row here: it is fixed at the top of the grid. */
 interface DraftUnit {
@@ -85,7 +87,7 @@ const PRICE_LISTS = [
  */
 @Component({
   selector: 'app-product-form-page',
-  imports: [
+  imports: [NgScrollbar, HlmScrollAreaImports, 
     ReactiveFormsModule, NgIcon, HlmButtonImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSkeletonImports,
     HlmSpinnerImports, HlmTableImports, HlmTextareaImports, FormErrorAlert, FormSection, PageHeader,
   ],

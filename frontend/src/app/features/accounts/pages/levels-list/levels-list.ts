@@ -19,6 +19,8 @@ import { StatusBadge } from '../../../../shared/components/status-badge/status-b
 import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountRole, ChartNode } from '../../data-access/accounts.models';
 import { chartPaths, ROLE_LABELS, typeLabel } from '../../util/accounts.util';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 export const LEVEL_ROLES: AccountRole[] = ['Category', 'Control', 'MainGroup', 'Group'];
 type Status = 'active' | 'inactive' | 'all';
@@ -29,7 +31,7 @@ type Status = 'active' | 'inactive' | 'all';
  */
 @Component({
   selector: 'app-levels-list-page',
-  imports: [
+  imports: [NgScrollbar, HlmScrollAreaImports, 
     RouterLink, HlmButtonImports, HlmCardImports, HlmInputImports, HlmNativeSelectImports, HlmSkeletonImports, HlmTableImports, FormErrorAlert,
     PageHeader, StatusBadge, HlmTabsImports, HlmBadgeImports,
   ],
@@ -64,7 +66,7 @@ type Status = 'active' | 'inactive' | 'all';
 
     @if (nodes()) {
       <section hlmCard class="py-0">
-        <div hlmTableContainer>
+        <ng-scrollbar hlm orientation="horizontal">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>
@@ -111,7 +113,7 @@ type Status = 'active' | 'inactive' | 'all';
               }
             </tbody>
           </table>
-        </div>
+        </ng-scrollbar>
       </section>
     } @else {
       <div hlmSkeleton class="h-96 w-full" aria-busy="true"></div>

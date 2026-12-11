@@ -1,10 +1,4 @@
-<div
-  hlmTableContainer
-  [class]="bordered() ? 'border-border overflow-hidden rounded-lg border' : ''"
-  role="status"
-  aria-busy="true"
-  aria-label="Loading"
->
+<ng-scrollbar hlm orientation="horizontal" [class]="bordered() ? 'border-border overflow-hidden rounded-lg border' : ''" role="status" aria-busy="true" aria-label="Loading">
   <table hlmTable>
     <thead hlmTHead class="bg-muted/50">
       <tr hlmTr>
@@ -25,4 +19,4 @@
       }
     </tbody>
   </table>
-</div>
+</ng-scrollbar>

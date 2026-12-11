@@ -325,6 +325,22 @@
   body {
     @apply bg-canvas text-foreground font-sans antialiased;
   }
+  /* Scrolling is the spartan scroll-area (ng-scrollbar hlm) in our pages. Native scrollbars that remain (ag-grid, and the
+     sidebar, dialogs and lists inside src/app/ui) get the same thin, rounded look with the border colour. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+}
+
+/* Print: a scroll area shows everything, nothing is cut at its edge. */
+@media print {
+  ng-scrollbar,
+  ng-scrollbar .ng-scroll-viewport {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
 }
 
 /* RTL: dates/codes/emails are LTR values — isolate them so the bidi algorithm doesn't reorder "29-Sep-2026 17:13". */

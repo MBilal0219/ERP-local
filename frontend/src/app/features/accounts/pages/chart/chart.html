@@ -23,7 +23,7 @@
   </app-empty-state>
 } @else if (chart.data()) {
   <section hlmCard class="py-0">
-    <div hlmTableContainer>
+    <ng-scrollbar hlm orientation="horizontal">
       <table hlmTable>
         <thead hlmTHead>
           <tr hlmTr>
@@ -87,7 +87,7 @@
           }
         </tbody>
       </table>
-    </div>
+    </ng-scrollbar>
   </section>
 } @else {
   <div hlmSkeleton class="h-96 w-full" aria-busy="true"></div>

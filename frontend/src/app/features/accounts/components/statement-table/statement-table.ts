@@ -3,14 +3,16 @@ import { RouterLink } from '@angular/router';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
 import { StatementRow } from '../../data-access/accounts.models';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 /** One section of a financial statement as an indented tree; accounts link to their ledger. */
 @Component({
   selector: 'app-statement-table',
-  imports: [RouterLink, HlmTableImports, MoneyPipe],
+  imports: [NgScrollbar, HlmScrollAreaImports, RouterLink, HlmTableImports, MoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div hlmTableContainer>
+    <ng-scrollbar hlm orientation="horizontal">
       <table hlmTable>
         <thead hlmTHead>
           <tr hlmTr>
@@ -45,7 +47,7 @@ import { StatementRow } from '../../data-access/accounts.models';
           </tr>
         </tfoot>
       </table>
-    </div>
+    </ng-scrollbar>
   `,
 })
 export class StatementTable {

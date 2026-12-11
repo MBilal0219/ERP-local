@@ -28,11 +28,13 @@ import { formatAmount, today, voucherLabel } from '../../util/accounts.util';
 import { openPrintWindow, writeVoucherPrint } from '../../util/voucher-print';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePrinter } from '@ng-icons/lucide';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 /** /app/accounts/transactions/vouchers/:id — a posted voucher and, with the right, its reversal. */
 @Component({
   selector: 'app-voucher-detail-page',
-  imports: [
+  imports: [NgScrollbar, HlmScrollAreaImports, 
     NgIcon, RouterLink, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
     AppDatePipe, EmptyState, FormErrorAlert, LivePulse, MoneyPipe, PageHeader, StatusBadge,
   ],
@@ -108,7 +110,7 @@ import { lucidePrinter } from '@ng-icons/lucide';
           }
         </div>
         <div hlmCardContent>
-          <div hlmTableContainer>
+          <ng-scrollbar hlm orientation="horizontal">
             <table hlmTable>
               <thead hlmTHead>
                 <tr hlmTr><th hlmTh>Account</th><th hlmTh>Note</th><th hlmTh class="text-end">Debit</th><th hlmTh class="text-end">Credit</th></tr>
@@ -138,7 +140,7 @@ import { lucidePrinter } from '@ng-icons/lucide';
                 </tr>
               </tfoot>
             </table>
-          </div>
+          </ng-scrollbar>
         </div>
       </section>
     } @else {

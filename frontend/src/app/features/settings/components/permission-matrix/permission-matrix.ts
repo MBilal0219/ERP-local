@@ -2,13 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { PermissionGroup, PermissionItem } from '../../data-access/settings.models';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 const ACTION_ORDER = ['View', 'Create', 'Edit', 'Delete', 'Manage', 'Post', 'Approve', 'Export'];
 
 /** Role editor matrix (M03 §8): rows = modules, columns = actions, a checkbox where the permission exists. */
 @Component({
   selector: 'app-permission-matrix',
-  imports: [HlmCheckboxImports, HlmTableImports],
+  imports: [NgScrollbar, HlmScrollAreaImports, HlmCheckboxImports, HlmTableImports],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './permission-matrix.html',
 })

@@ -26,6 +26,8 @@ import { ResourceState } from '../../../../shared/util/resource-state';
 import { AccountsApi } from '../../data-access/accounts.api';
 import { BranchCash, CashBankAccount, CashBankOverview } from '../../data-access/accounts.models';
 import { formatSide } from '../../util/accounts.util';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 /**
  * /app/accounts/cash-bank — module 04. Cash boxes and bank accounts are ordinary sub accounts of type Cash / Bank
@@ -34,7 +36,7 @@ import { formatSide } from '../../util/accounts.util';
  */
 @Component({
   selector: 'app-cash-bank-page',
-  imports: [
+  imports: [NgScrollbar, HlmScrollAreaImports, 
     NgTemplateOutlet, RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmSkeletonImports, HlmTableImports,
     HasPermissionDirective, EmptyState, EntitySelect, LivePulse, PageHeader, StatusBadge,
   ],
@@ -74,7 +76,7 @@ import { formatSide } from '../../util/accounts.util';
 
       <section hlmCard class="py-0">
         <div hlmCardHeader class="pt-5"><h2 hlmCardTitle>Cash</h2></div>
-        <div hlmTableContainer>
+        <ng-scrollbar hlm orientation="horizontal">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>
@@ -112,12 +114,12 @@ import { formatSide } from '../../util/accounts.util';
               }
             </tbody>
           </table>
-        </div>
+        </ng-scrollbar>
       </section>
 
       <section hlmCard class="py-0">
         <div hlmCardHeader class="pt-5"><h2 hlmCardTitle>Banks</h2></div>
-        <div hlmTableContainer>
+        <ng-scrollbar hlm orientation="horizontal">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>
@@ -149,7 +151,7 @@ import { formatSide } from '../../util/accounts.util';
               }
             </tbody>
           </table>
-        </div>
+        </ng-scrollbar>
       </section>
 
       @if (d.branches.length) {
