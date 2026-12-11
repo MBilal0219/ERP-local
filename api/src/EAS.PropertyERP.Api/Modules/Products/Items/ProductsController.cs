@@ -1,0 +1,104 @@
+using EAS.PropertyERP.Api.Security;
+using EAS.PropertyERP.Core.Modules;
+using EAS.PropertyERP.Core.Products;
+using EAS.PropertyERP.Core.Security;
+using EAS.PropertyERP.Modules.Products.Items;
+using FluentValidation;
+using Microsoft.AspNetCore.Mvc;
+
+namespace EAS.PropertyERP.Api.Modules.Products.Items;
+
+public sealed record SaveProductUnitRequest(
+    ProductUnitKind Kind, Guid? UnitId = null, string? PackName = null, decimal? DefQty = null, string? DefRef = null, bool AllowLineOverride = false,
+    bool IsActive = true, bool IsPurchaseDefault = false, bool IsSaleDefault = false, decimal? Retail = null, decimal? Wholesale = null, decimal? Dealer = null)
+{
+    public SaveProductUnit ToCommand() =>
+        new(Kind, UnitId, PackName, DefQty, DefRef, AllowLineOverride, IsActive, IsPurchaseDefault, IsSaleDefault, Retail, Wholesale, Dealer);
+}
+
+public sealed record SaveProductRequest(
+    string Sku, string Name, ProductType Type, Guid BaseUnitId, string? NameUr = null, Guid? CategoryId = null, Guid? FamilyId = null,
+    decimal? WeightPerPieceG = null, bool IsBatchTracked = false, decimal? ReorderLevel = null, string? Notes = null, bool IsActive = true,
+    IReadOnlyList<ProductAttributeItem>? Attributes = null, IReadOnlyList<Guid>? BranchIds = null, IReadOnlyList<SaveProductUnitRequest>? Units = null)
+{
+    public SaveProductCommand ToCommand() => new(
+        Sku, Name, NameUr, Type, CategoryId, FamilyId, BaseUnitId, WeightPerPieceG, IsBatchTracked, ReorderLevel, Notes, IsActive,
+        Attributes ?? [], BranchIds ?? [], (Units ?? []).Select(u => u.ToCommand()).ToList());
+}
+
+public sealed class SaveProductRequestValidator : AbstractValidator<SaveProductRequest>
+{
+    public SaveProductRequestValidator()
+    {
+        RuleFor(x => x.Sku).NotEmpty().WithMessage("Enter the SKU.").MaximumLength(40);
+        RuleFor(x => x.Name).NotEmpty().WithMessage("Enter the product name.").MaximumLength(200);
+        RuleFor(x => x.NameUr).MaximumLength(200);
+        RuleFor(x => x.Notes).MaximumLength(1000);
+        RuleFor(x => x.Type).IsInEnum().WithMessage("Choose the product type.");
+        RuleFor(x => x.BaseUnitId).NotEmpty().WithMessage("Choose the base (stock) unit.");
+        RuleFor(x => x.WeightPerPieceG).GreaterThan(0).LessThan(100_000_000m).When(x => x.WeightPerPieceG is not null);
+        RuleFor(x => x.ReorderLevel).GreaterThanOrEqualTo(0).LessThan(1_000_000_000m).When(x => x.ReorderLevel is not null);
+        RuleFor(x => x.Attributes).Must(a => a is null || a.Count <= 30).WithMessage("At most 30 attributes.");
+        RuleForEach(x => x.Attributes).ChildRules(a =>
+        {
+            a.RuleFor(x => x.Name).MaximumLength(60);
+            a.RuleFor(x => x.Value).MaximumLength(200);
+        });
+        RuleFor(x => x.Units).Must(u => u is null || u.Count <= 40).WithMessage("At most 40 units.");
+        RuleForEach(x => x.Units).ChildRules(u =>
+        {
+            u.RuleFor(x => x.Kind).IsInEnum();
+            u.RuleFor(x => x.PackName).MaximumLength(60);
+            u.RuleFor(x => x.DefRef).MaximumLength(80);
+            u.RuleFor(x => x.DefQty).GreaterThan(0).LessThan(1_000_000_000m).When(x => x.DefQty is not null);
+            u.RuleFor(x => x.Retail).GreaterThanOrEqualTo(0).When(x => x.Retail is not null);
+            u.RuleFor(x => x.Wholesale).GreaterThanOrEqualTo(0).When(x => x.Wholesale is not null);
+            u.RuleFor(x => x.Dealer).GreaterThanOrEqualTo(0).When(x => x.Dealer is not null);
+        });
+    }
+}
+
+/// <summary>ERP module 06 — products and variants, with their unit grid, prices and the base-unit conversion.</summary>
+[ApiController]
+[Route("api/products")]
+[RequireModule(ErpModules.Products)]
+public sealed class ProductsController(ProductService products) : ControllerBase
+{
+    [HttpGet]
+    [HasPermission(Permissions.Products.View)]
+    public Task<IReadOnlyList<ProductListItem>> List(
+        [FromQuery] ProductType? type, [FromQuery] Guid? categoryId, [FromQuery] Guid? familyId, [FromQuery] string? search,
+        [FromQuery] bool includeInactive = false, CancellationToken ct = default) =>
+        products.ListAsync(type, categoryId, familyId, search, includeInactive, ct);
+
+    [HttpGet("{id:guid}")]
+    [HasPermission(Permissions.Products.View)]
+    public Task<ProductDetail> Get(Guid id, CancellationToken ct) => products.GetAsync(id, ct);
+
+    /// <summary>A quantity in one of the product's units, in its base unit: "2 Gross (288 Pcs)".</summary>
+    [HttpGet("{id:guid}/convert")]
+    [HasPermission(Permissions.Products.View)]
+    public Task<Conversion> Convert(Guid id, [FromQuery] Guid unitId, [FromQuery] decimal qty, CancellationToken ct) =>
+        products.ConvertToBaseAsync(id, unitId, qty, ct);
+
+    [HttpPost]
+    [HasPermission(Permissions.Products.Manage)]
+    public async Task<IActionResult> Create(SaveProductRequest body, CancellationToken ct) =>
+        StatusCode(201, await products.GetAsync(await products.CreateAsync(body.ToCommand(), ct), ct));
+
+    [HttpPut("{id:guid}")]
+    [HasPermission(Permissions.Products.Manage)]
+    public async Task<ProductDetail> Update(Guid id, SaveProductRequest body, CancellationToken ct)
+    {
+        await products.UpdateAsync(id, body.ToCommand(), ct);
+        return await products.GetAsync(id, ct);
+    }
+
+    [HttpDelete("{id:guid}")]
+    [HasPermission(Permissions.Products.Manage)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        await products.DeleteAsync(id, ct);
+        return NoContent();
+    }
+}

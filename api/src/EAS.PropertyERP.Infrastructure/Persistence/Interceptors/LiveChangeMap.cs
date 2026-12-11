@@ -97,6 +97,12 @@ public static partial class LiveChangeMap
             case MeasureUnit mu:
                 set.Tenant(mu.TenantId, LiveTopics.UnitsChanged, mu.Id);
                 break;
+            case Product p:
+                set.Tenant(p.TenantId, LiveTopics.ProductsChanged, p.Id);
+                break;
+            case ProductCategory or ProductFamily or ProductAttribute or ProductBranch or ProductUnit or ProductUnitPrice:
+                set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.ProductsChanged);
+                break;
             case DocumentSeriesCounter:
                 break;   // changes with every document; that document's own topic is enough
             case JournalLine or VoucherSequence:
