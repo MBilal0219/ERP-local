@@ -10,6 +10,7 @@
       <button
         hlmDropdownMenuRadio
         [checked]="theme.mode() === option.mode"
+        [appFocusIfChecked]="theme.mode() === option.mode"
         (triggered)="theme.set(option.mode)"
       >
         <hlm-dropdown-menu-radio-indicator />
