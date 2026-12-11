@@ -31,6 +31,7 @@ import { formatQty } from '../../data-access/units.api';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 import { SuggestInput } from '../../../../shared/components/suggest-input/suggest-input';
+import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
 
 interface DraftLine {
   key: number;
@@ -68,7 +69,7 @@ const OPERATIONS = ['Cutting', 'Turning', 'Threading', 'Drilling', 'Polishing', 
  */
 @Component({
   selector: 'app-product-bom-page',
-  imports: [SuggestInput, NgScrollbar, HlmScrollAreaImports, 
+  imports: [AnimateIcon, SuggestInput, NgScrollbar, HlmScrollAreaImports, 
     NgIcon, HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSkeletonImports,
     HlmSpinnerImports, HlmTableImports, HlmTabsImports, HlmTextareaImports, EntitySelect, FormErrorAlert, FormSection, PageHeader,
   ],

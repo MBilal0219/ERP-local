@@ -38,6 +38,7 @@ import {
 import { formatSide, ROLE_LABELS } from '../../util/accounts.util';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
 
 type Tab = 'levels' | 'chart' | 'migration';
 const PAGE_SIZE = 50;
@@ -49,7 +50,7 @@ const PAGE_SIZE = 50;
  */
 @Component({
   selector: 'app-account-control-page',
-  imports: [NgScrollbar, HlmScrollAreaImports, 
+  imports: [AnimateIcon, NgScrollbar, HlmScrollAreaImports, 
     DatePipe, RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports,
     HlmSpinnerImports, HlmTableImports, EntitySelect, FormErrorAlert, PageHeader, Pager, StatusBadge, HlmItemImports, HlmBadgeImports, HlmSwitchImports, HlmTabsImports,
   ],

@@ -8,7 +8,7 @@
             <hlm-collapsible [expanded]="hasActiveChild(item)" class="group/collapsible">
               <li hlmSidebarMenuItem>
                 <button hlmCollapsibleTrigger hlmSidebarMenuButton [tooltip]="item.label" class="w-full">
-                  <ng-icon [name]="item.icon" />
+                  <ng-icon animate [name]="item.icon" />
                   <span>{{ item.label }}</span>
                   <ng-icon
                     name="lucideChevronRight"
@@ -43,12 +43,12 @@
                   [isActive]="isActive(item)"
                   [attr.aria-current]="isActive(item) ? 'page' : null"
                 >
-                  <ng-icon [name]="item.icon" />
+                  <ng-icon animate [name]="item.icon" />
                   <span>{{ item.label }}</span>
                 </a>
               } @else if (item.action) {
                 <button hlmSidebarMenuButton [tooltip]="item.label" type="button" (click)="action.emit(item.action)">
-                  <ng-icon [name]="item.icon" />
+                  <ng-icon animate [name]="item.icon" />
                   <span>{{ item.label }}</span>
                 </button>
               }

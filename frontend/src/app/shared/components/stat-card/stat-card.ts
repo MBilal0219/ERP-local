@@ -9,6 +9,7 @@ import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
+import { AnimateIcon } from '../animated-icon/animate-icon';
 
 /** Change against a baseline. `tone` is the meaning (a cost going up is bad), `direction` only the arrow. */
 export interface StatDelta {
@@ -22,7 +23,7 @@ export interface StatDelta {
 /** Dashboard KPI card (spartan dashboard "section cards" style): label, big number, delta vs a baseline, hint, optional link. */
 @Component({
   selector: 'app-stat-card',
-  imports: [RouterLink, NgIcon, HlmBadgeImports, HlmCardImports, HlmSkeletonImports, HlmTooltipImports],
+  imports: [AnimateIcon, RouterLink, NgIcon, HlmBadgeImports, HlmCardImports, HlmSkeletonImports, HlmTooltipImports],
   providers: [
     provideIcons({
       lucideUsers, lucideMailPlus, lucideShieldCheck, lucideActivity, lucideBuilding2, lucideCircleSlash,

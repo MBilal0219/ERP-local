@@ -3,6 +3,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideRefreshCw } from '@ng-icons/lucide';
 import { HlmAlertImports } from '@spartan-ng/helm/alert';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { AnimateIcon } from '../animated-icon/animate-icon';
 
 /**
  * Shown on an edit page when the record changed on another screen while this one has unsaved edits
@@ -10,14 +11,14 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
  */
 @Component({
   selector: 'app-changed-elsewhere',
-  imports: [NgIcon, HlmAlertImports, HlmButtonImports],
+  imports: [AnimateIcon, NgIcon, HlmAlertImports, HlmButtonImports],
   providers: [provideIcons({ lucideRefreshCw })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'contents' },
   template: `
     @if (show()) {
       <div hlmAlert role="status">
-        <ng-icon name="lucideRefreshCw" />
+        <ng-icon animate name="lucideRefreshCw" />
         <h4 hlmAlertTitle>Changed by someone else</h4>
         <div hlmAlertDescription class="flex flex-wrap items-center gap-3">
           <span>{{ what() }} was updated on another screen. Reload to see the latest — your unsaved changes here will be lost.</span>
