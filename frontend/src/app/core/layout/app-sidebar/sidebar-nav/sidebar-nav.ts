@@ -7,6 +7,7 @@ import { HlmSidebarImports } from '@spartan-ng/helm/sidebar';
 import { filter, map } from 'rxjs';
 import { MENU_ICONS } from '../../menu-icons';
 import { activeMenuRoute, MenuGroup, MenuItem } from '../../menu.config';
+import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
 
 /**
  * Sidebar content (spartan docs: groups → menu → items, collapsible sub-menus for parents).
@@ -14,7 +15,7 @@ import { activeMenuRoute, MenuGroup, MenuItem } from '../../menu.config';
  */
 @Component({
   selector: 'app-sidebar-nav',
-  imports: [RouterLink, NgIcon, HlmCollapsibleImports, HlmSidebarImports],
+  imports: [AnimateIcon, RouterLink, NgIcon, HlmCollapsibleImports, HlmSidebarImports],
   providers: [provideIcons(MENU_ICONS)],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sidebar-nav.html',

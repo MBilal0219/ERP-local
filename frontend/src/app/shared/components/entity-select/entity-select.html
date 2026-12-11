@@ -39,7 +39,7 @@
           }
           @if (canCreate()) {
             <button hlmCommandItem type="button" class="text-primary" [value]="createValue" (selected)="requestCreate()">
-              <ng-icon name="lucidePlus" />
+              <ng-icon animate name="lucidePlus" />
               <span class="truncate">Create {{ noun() }} "{{ term() }}"</span>
             </button>
           }

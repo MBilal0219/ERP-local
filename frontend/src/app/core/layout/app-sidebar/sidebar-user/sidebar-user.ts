@@ -6,11 +6,12 @@ import { HlmAvatarImports } from '@spartan-ng/helm/avatar';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmSidebarImports } from '@spartan-ng/helm/sidebar';
 import { AuthStore } from '../../../auth/data-access/auth.store';
+import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
 
 /** Sidebar footer (spartan "nav user" pattern): avatar, name, email; dropdown with My account and sign out. */
 @Component({
   selector: 'app-sidebar-user',
-  imports: [NgIcon, HlmAvatarImports, HlmDropdownMenuImports, HlmSidebarImports],
+  imports: [AnimateIcon, NgIcon, HlmAvatarImports, HlmDropdownMenuImports, HlmSidebarImports],
   providers: [provideIcons({ lucideChevronsUpDown, lucideLogOut, lucideMonitorSmartphone, lucideUserCog })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sidebar-user.html',

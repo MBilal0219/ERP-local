@@ -5,6 +5,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCommandImports } from '@spartan-ng/helm/command';
 import { HlmPopoverImports } from '@spartan-ng/helm/popover';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
+import { AnimateIcon } from '../animated-icon/animate-icon';
 
 export interface EntityOption {
   id: string;
@@ -21,7 +22,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-entity-select',
-  imports: [NgIcon, HlmButtonImports, HlmCommandImports, HlmPopoverImports, HlmSpinnerImports],
+  imports: [AnimateIcon, NgIcon, HlmButtonImports, HlmCommandImports, HlmPopoverImports, HlmSpinnerImports],
   providers: [provideIcons({ lucideCheck, lucideChevronsUpDown, lucidePlus })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './entity-select.html',

@@ -1,13 +1,13 @@
 <app-page-header title="Account hierarchy & levels"
   description="Choose which levels your chart of accounts uses, how strictly they apply, and which extra fields the sub account form shows.">
-  <button hlmBtn variant="outline" type="button" (click)="back()"><ng-icon name="lucideArrowLeft" aria-hidden="true" /> Back</button>
+  <button hlmBtn variant="outline" type="button" (click)="back()"><ng-icon animate name="lucideArrowLeft" aria-hidden="true" /> Back</button>
   @if (canManage()) {
     <button hlmBtn type="button" [disabled]="saving() || !draft() || current() !== 'levels'" (click)="save()"
       [attr.title]="current() !== 'levels' ? 'Settings are saved from the Level configuration tab' : null">
       @if (saving()) {
         <hlm-spinner />
       } @else {
-        <ng-icon name="lucideSave" aria-hidden="true" />
+        <ng-icon animate name="lucideSave" aria-hidden="true" />
       }
       {{ saving() ? 'Saving…' : 'Save control' }}
     </button>
@@ -202,7 +202,7 @@
             <div hlmItemTitle>Account Structure Designer</div>
             <p hlmItemDescription>Look after categories, controls, main groups and groups in one tree, with audits and history.</p>
           </div>
-          <div hlmItemActions><ng-icon name="lucideArrowRight" aria-hidden="true" class="rtl:rotate-180" /></div>
+          <div hlmItemActions><ng-icon animate name="lucideArrowRight" aria-hidden="true" class="rtl:rotate-180" /></div>
         </a>
 
         <div hlmItem variant="muted" role="note">
@@ -249,7 +249,7 @@
             <p hlmCardDescription>The hierarchy in order, with codes and balances. ↑ ↓ move a row among its siblings.</p>
             <div hlmCardAction class="flex flex-wrap gap-2">
               <button hlmBtn variant="outline" size="sm" type="button" (click)="refresh()">Refresh</button>
-              <button hlmBtn variant="outline" size="sm" type="button" (click)="print()"><ng-icon name="lucidePrinter" aria-hidden="true" /> Print / PDF</button>
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="print()"><ng-icon animate name="lucidePrinter" aria-hidden="true" /> Print / PDF</button>
               <button hlmBtn variant="outline" size="sm" type="button" (click)="exportCsv()">Export CSV</button>
             </div>
           </div>

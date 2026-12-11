@@ -1,5 +1,5 @@
 <button hlmBtn variant="ghost" size="icon" [hlmDropdownMenuTrigger]="menu" align="end" aria-label="Change theme">
-  <ng-icon [name]="currentIcon()" />
+  <ng-icon animate [name]="currentIcon()" />
 </button>
 
 <ng-template #menu>
@@ -14,7 +14,7 @@
         (triggered)="theme.set(option.mode)"
       >
         <hlm-dropdown-menu-radio-indicator />
-        <ng-icon [name]="option.icon" />
+        <ng-icon animate [name]="option.icon" />
         {{ option.label }}
       </button>
     }

@@ -5,6 +5,7 @@ import { lucideMonitor, lucideMoon, lucideSun } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { ThemeMode, ThemeService } from '../theme.service';
+import { AnimateIcon } from '../../../shared/components/animated-icon/animate-icon';
 
 /**
  * The CDK menu under spartan's dropdown focuses its first item on open, so "Light" looked chosen while the tick was on
@@ -26,7 +27,7 @@ export class FocusIfChecked {
 /** Light / Dark / System menu. A UI utility, so it may inject ThemeService. */
 @Component({
   selector: 'app-theme-toggle',
-  imports: [NgIcon, HlmButtonImports, HlmDropdownMenuImports, FocusIfChecked],
+  imports: [AnimateIcon, NgIcon, HlmButtonImports, HlmDropdownMenuImports, FocusIfChecked],
   providers: [provideIcons({ lucideSun, lucideMoon, lucideMonitor })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './theme-toggle.html',
