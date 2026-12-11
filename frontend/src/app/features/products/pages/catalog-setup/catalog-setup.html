@@ -1,0 +1,118 @@
+<app-page-header title="Categories & families" description="Group products into categories; a family is one shape in many sizes.">
+  <app-live-pulse [at]="updatedAt()" />
+  @if (canManage()) {
+    <button hlmBtn variant="outline" type="button" (click)="startNew()">New</button>
+    <button hlmBtn type="submit" form="catalog-form" [disabled]="pending()">
+      @if (pending()) {
+        <hlm-spinner />
+      }
+      {{ mode() === 'categories' ? 'Save category' : 'Save family' }}
+    </button>
+  }
+</app-page-header>
+
+<div class="grid items-start gap-4 lg:grid-cols-[420px_minmax(0,1fr)]">
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>{{ title() }}</h2>
+      @if (canManage()) {
+        @if (mode() === 'categories' && editingCategory(); as c) {
+          @if (!c.used) {
+            <div hlmCardAction>
+              <button hlmBtn variant="ghost" size="sm" type="button" class="text-destructive" (click)="removeCategory(c)">Delete</button>
+            </div>
+          }
+        } @else if (mode() === 'families' && editingFamily(); as f) {
+          @if (f.productCount === 0) {
+            <div hlmCardAction>
+              <button hlmBtn variant="ghost" size="sm" type="button" class="text-destructive" (click)="removeFamily(f)">Delete</button>
+            </div>
+          }
+        }
+      }
+    </div>
+    <div hlmCardContent class="flex flex-col gap-3">
+      <app-form-error-alert [message]="error()" [title]="mode() === 'categories' ? 'Could not save the category' : 'Could not save the family'" />
+
+      @if (mode() === 'categories') {
+        <form id="catalog-form" class="flex flex-col gap-3" [formGroup]="categoryForm" (ngSubmit)="save()" novalidate>
+          <div hlmField>
+            <label hlmFieldLabel for="category-parent">Under</label>
+            <hlm-native-select selectId="category-parent" formControlName="parentId">
+              <option hlmNativeSelectOption value="">— Top level —</option>
+              @for (c of parentOptions(); track c.id) {
+                <option hlmNativeSelectOption [value]="c.id">{{ c.path }}</option>
+              }
+            </hlm-native-select>
+          </div>
+          <div class="grid grid-cols-[minmax(0,1fr)_110px] gap-3">
+            <div hlmField>
+              <label hlmFieldLabel for="category-name">Category name</label>
+              <input hlmInput id="category-name" formControlName="name" autocomplete="off" placeholder="Mora mechanisms" />
+              <hlm-field-error validator="required">Enter the category name.</hlm-field-error>
+            </div>
+            <div hlmField>
+              <label hlmFieldLabel for="category-sort">Sort order</label>
+              <input hlmInput id="category-sort" type="number" min="0" class="text-end tabular-nums" formControlName="sortOrder" placeholder="0" />
+            </div>
+          </div>
+          <div hlmField orientation="horizontal">
+            <hlm-checkbox inputId="category-active" formControlName="isActive" />
+            <label hlmFieldLabel for="category-active">Active</label>
+          </div>
+        </form>
+      } @else {
+        <form id="catalog-form" class="flex flex-col gap-3" [formGroup]="familyForm" (ngSubmit)="save()" novalidate>
+          <div hlmField>
+            <label hlmFieldLabel for="family-name">Family name</label>
+            <input hlmInput id="family-name" formControlName="name" autocomplete="off" placeholder="Mora mechanism heavy" />
+            <hlm-field-error validator="required">Enter the family name.</hlm-field-error>
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="family-category">Category</label>
+            <hlm-native-select selectId="family-category" formControlName="categoryId">
+              <option hlmNativeSelectOption value="">— None —</option>
+              @for (c of categories.data() ?? []; track c.id) {
+                <option hlmNativeSelectOption [value]="c.id">{{ c.path }}</option>
+              }
+            </hlm-native-select>
+            <p hlmFieldDescription>Its variants take this category.</p>
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="family-description">Description <span class="text-muted-foreground font-normal">(optional)</span></label>
+            <textarea hlmTextarea id="family-description" rows="2" formControlName="description"></textarea>
+          </div>
+          <div hlmField orientation="horizontal">
+            <hlm-checkbox inputId="family-active" formControlName="isActive" />
+            <label hlmFieldLabel for="family-active">Active</label>
+          </div>
+        </form>
+      }
+    </div>
+  </section>
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>{{ mode() === 'categories' ? 'Categories' : 'Families' }}</h2>
+    </div>
+    <div hlmCardContent class="flex flex-col gap-3">
+      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Show">
+        <button hlmBtn size="sm" type="button" [variant]="mode() === 'categories' ? 'default' : 'outline'" (click)="setMode('categories')">
+          Categories <span class="text-xs tabular-nums opacity-70">{{ categories.data()?.length ?? 0 }}</span>
+        </button>
+        <button hlmBtn size="sm" type="button" [variant]="mode() === 'families' ? 'default' : 'outline'" (click)="setMode('families')">
+          Families <span class="text-xs tabular-nums opacity-70">{{ families.data()?.length ?? 0 }}</span>
+        </button>
+      </div>
+      @if (mode() === 'categories') {
+        <app-data-grid [rows]="categories.data()" [columns]="categoryColumns" [loading]="categories.loading()" [error]="categories.error()"
+          [context]="categoryContext" [rowId]="categoryRowId" emptyTitle="No categories" emptyDescription="Add Raw material, Finished goods, Scrap…"
+          (retry)="reload()" (rowClicked)="editCategory($event)" />
+      } @else {
+        <app-data-grid [rows]="families.data()" [columns]="familyColumns" [loading]="families.loading()" [error]="families.error()"
+          [context]="familyContext" [rowId]="familyRowId" emptyTitle="No families" emptyDescription="A family groups the sizes of one product."
+          (retry)="reload()" (rowClicked)="editFamily($event)" />
+      }
+    </div>
+  </section>
+</div>

@@ -1,0 +1,134 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { ColDef } from 'ag-grid-community';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { liveRefresh } from '../../../../core/live/live-refresh';
+import { LiveTopics } from '../../../../core/live/live.models';
+import { HasPermissionDirective } from '../../../../core/permissions/has-permission.directive';
+import { PermissionService } from '../../../../core/permissions/permission.service';
+import { Permissions } from '../../../../core/permissions/permissions';
+import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
+import { ActionsCell, RowAction } from '../../../../shared/components/data-grid/cells/actions-cell';
+import { BadgeCell } from '../../../../shared/components/data-grid/cells/badge-cell';
+import { DataGrid } from '../../../../shared/components/data-grid/data-grid';
+import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
+import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import { ResourceState } from '../../../../shared/util/resource-state';
+import { PRODUCT_TYPES, ProductCategory, ProductListItem, ProductsApi, ProductType, productTypeLabel } from '../../data-access/products.api';
+import { formatQty } from '../../data-access/units.api';
+
+/** /app/products/items — every product and variant with its units and base retail price. */
+@Component({
+  selector: 'app-products-list-page',
+  imports: [RouterLink, HlmButtonImports, HlmInputImports, HlmNativeSelectImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-page-header title="Products" description="Raw material, finished goods, scrap and more, each with its units and prices.">
+      <app-live-pulse [at]="updatedAt()" />
+      <a hlmBtn routerLink="/app/products/items/new" *hasPermission="Permissions.Products.Manage">New product</a>
+    </app-page-header>
+    <div class="flex flex-wrap items-center gap-2">
+      <button hlmBtn size="sm" type="button" [variant]="type() ? 'outline' : 'default'" (click)="type.set(null)">All</button>
+      @for (t of types; track t.value) {
+        <button hlmBtn size="sm" type="button" [variant]="type() === t.value ? 'default' : 'outline'" (click)="type.set(t.value)">{{ t.label }}</button>
+      }
+      <div class="ms-auto flex w-full flex-wrap gap-2 sm:w-auto">
+        <hlm-native-select selectId="products-category" class="w-full sm:w-56" aria-label="Category" [value]="category()" (valueChange)="category.set($event ?? '')">
+          <option hlmNativeSelectOption value="">All categories</option>
+          @for (c of categories.data() ?? []; track c.id) {
+            <option hlmNativeSelectOption [value]="c.id">{{ c.path }}</option>
+          }
+        </hlm-native-select>
+        <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search SKU, name…" aria-label="Search products"
+          [value]="search()" (input)="search.set($any($event.target).value)" />
+      </div>
+    </div>
+    <app-data-grid [rows]="rows()" [columns]="columns" [loading]="products.loading()" [error]="products.error()" [context]="gridContext"
+      [rowId]="rowId" emptyTitle="No products" emptyDescription="Add a product; give it a base unit, its packings and prices."
+      (retry)="reload()" (rowClicked)="open($event)" />
+  `,
+})
+export class ProductsListPage {
+  private readonly api = inject(ProductsApi);
+  private readonly router = inject(Router);
+  private readonly confirm = inject(ConfirmService);
+  private readonly canManage = inject(PermissionService).can(Permissions.Products.Manage);
+
+  protected readonly Permissions = Permissions;
+  protected readonly types = PRODUCT_TYPES;
+  protected readonly type = signal<ProductType | null>(null);
+  protected readonly category = signal('');
+  protected readonly search = signal('');
+  protected readonly products = new ResourceState<ProductListItem[]>();
+  protected readonly categories = new ResourceState<ProductCategory[]>();
+
+  protected readonly rows = computed(() => {
+    const term = this.search().trim().toLowerCase();
+    const type = this.type();
+    const category = (this.categories.data() ?? []).find((c) => c.id === this.category());
+    return (this.products.data() ?? null)?.filter((p) =>
+      (!type || p.type === type) &&
+      // A category includes its sub-categories.
+      (!category || (p.categoryPath !== null && (p.categoryPath === category.path || p.categoryPath.startsWith(category.path + ' › ')))) &&
+      (!term || `${p.sku} ${p.name} ${p.nameUr ?? ''} ${p.familyName ?? ''}`.toLowerCase().includes(term))) ?? null;
+  });
+
+  protected readonly rowId = ({ data }: { data: ProductListItem }) => data.id;
+  protected readonly updatedAt = liveRefresh([LiveTopics.products, LiveTopics.units], () => this.refresh());
+  protected readonly gridContext = { actionsFor: (p: ProductListItem) => this.actionsFor(p) };
+  protected readonly columns: ColDef<ProductListItem>[] = [
+    { headerName: 'SKU', field: 'sku', minWidth: 110, maxWidth: 150, cellClass: 'bidi-ltr font-medium' },
+    { headerName: 'Name', field: 'name', minWidth: 200, flex: 1.6, tooltipField: 'name' },
+    {
+      headerName: 'Type', colId: 'type', minWidth: 130, maxWidth: 170, cellRenderer: BadgeCell, sortable: false,
+      valueGetter: ({ data }) => (data ? [
+        { text: productTypeLabel(data.type), variant: 'info' },
+        ...(data.isActive ? [] : [{ text: 'Off', variant: 'neutral' }]),
+      ] : []),
+    },
+    { headerName: 'Category', field: 'categoryPath', minWidth: 150, flex: 1, tooltipField: 'categoryPath' },
+    { headerName: 'Family', field: 'familyName', minWidth: 140, flex: 1 },
+    { headerName: 'Units', field: 'unitsText', minWidth: 160, flex: 1.2, tooltipField: 'unitsText', cellClass: 'bidi-ltr' },
+    {
+      headerName: 'Retail', colId: 'retail', type: 'rightAligned', minWidth: 120, cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums',
+      valueGetter: ({ data }) => data?.retailPrice ?? null,
+      valueFormatter: ({ value, data }) => (value === null || value === undefined ? '' : `${formatQty(value)} / ${data?.baseUnitCode}`),
+    },
+    { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, resizable: false, cellRenderer: ActionsCell },
+  ];
+
+  constructor() {
+    void this.reload();
+    void this.categories.load(this.api.categories());
+  }
+
+  protected reload(): Promise<void> {
+    return this.products.load(this.api.list());
+  }
+
+  protected open(product: ProductListItem): void {
+    void this.router.navigate(['/app/products/items', product.id]);
+  }
+
+  private async refresh(): Promise<void> {
+    await Promise.all([this.products.refresh(this.api.list()), this.categories.refresh(this.api.categories())]);
+  }
+
+  private actionsFor(product: ProductListItem): RowAction[] {
+    const actions: RowAction[] = [{ label: this.canManage() ? 'Edit' : 'View', run: () => this.open(product) }];
+    if (this.canManage()) actions.push({ label: 'Delete', destructive: true, run: () => void this.remove(product) });
+    return actions;
+  }
+
+  private async remove(product: ProductListItem): Promise<void> {
+    const deleted = await this.confirm.remove({
+      what: `"${product.name}"`,
+      description: 'Its units, packings and prices are deleted with it.',
+      request: () => this.api.remove(product.id),
+      success: `${product.name} deleted`,
+    });
+    if (deleted) void this.reload();
+  }
+}

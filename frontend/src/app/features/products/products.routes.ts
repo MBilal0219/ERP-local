@@ -1,8 +1,33 @@
 import { Routes } from '@angular/router';
 
-/** /app/products (Products.View, checked by the parent route). Module 05: units of measure; products and packings come with module 06. */
+/** /app/products (Products.View, checked by the parent route). Modules 05–06: units of measure, categories & families, products. */
 export const PRODUCTS_ROUTES: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'units' },
+  { path: '', pathMatch: 'full', redirectTo: 'items' },
+  {
+    path: 'items',
+    data: { breadcrumb: 'Products' },
+    children: [
+      { path: '', title: 'Products · EAS ERP', loadComponent: () => import('./pages/products-list/products-list').then((m) => m.ProductsListPage) },
+      {
+        path: 'new',
+        data: { breadcrumb: 'New product' },
+        title: 'New product · EAS ERP',
+        loadComponent: () => import('./pages/product-form/product-form').then((m) => m.ProductFormPage),
+      },
+      {
+        path: ':id',
+        data: { breadcrumb: 'Product' },
+        title: 'Product · EAS ERP',
+        loadComponent: () => import('./pages/product-form/product-form').then((m) => m.ProductFormPage),
+      },
+    ],
+  },
+  {
+    path: 'catalog',
+    data: { breadcrumb: 'Categories & families' },
+    title: 'Categories & families · EAS ERP',
+    loadComponent: () => import('./pages/catalog-setup/catalog-setup').then((m) => m.CatalogSetupPage),
+  },
   {
     path: 'units',
     data: { breadcrumb: 'Units of measure' },

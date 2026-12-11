@@ -1,0 +1,240 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import { MeasureUnit, UnitGroup } from './units.api';
+
+export type ProductType = 'Raw' | 'Consumable' | 'SemiFinished' | 'Finished' | 'Scrap' | 'Trading';
+export type ProductUnitKind = 'Standard' | 'Pack';
+
+/** Product types (module 06) and the base unit a new product of the type usually starts with. */
+export const PRODUCT_TYPES: { value: ProductType; label: string; hint: string; baseCode: string }[] = [
+  { value: 'Raw', label: 'Raw material', hint: 'Bought, used in production (brass rod)', baseCode: 'KG' },
+  { value: 'Consumable', label: 'Consumable', hint: 'Bought and used up (washers, boxes)', baseCode: 'Pcs' },
+  { value: 'SemiFinished', label: 'Semi-finished', hint: 'Made, used again in production', baseCode: 'Pcs' },
+  { value: 'Finished', label: 'Finished good', hint: 'Made and sold (mora mechanism)', baseCode: 'Pcs' },
+  { value: 'Scrap', label: 'Scrap', hint: 'By-product, sold (brass chips)', baseCode: 'KG' },
+  { value: 'Trading', label: 'Trading', hint: 'Bought and sold as is', baseCode: 'Pcs' },
+];
+
+export const productTypeLabel = (t: ProductType): string => PRODUCT_TYPES.find((x) => x.value === t)?.label ?? t;
+
+/** api: Modules/Products/Catalog/CatalogModels.cs. Path: "Finished goods › Mora mechanisms". */
+export interface ProductCategory {
+  id: string;
+  parentId: string | null;
+  name: string;
+  path: string;
+  depth: number;
+  sortOrder: number;
+  isActive: boolean;
+  productCount: number;
+  /** Has sub-categories, families or products: cannot be deleted. */
+  used: boolean;
+}
+
+export interface SaveCategory {
+  parentId: string | null;
+  name: string;
+  sortOrder: number | null;
+  isActive: boolean;
+}
+
+export interface ProductFamily {
+  id: string;
+  categoryId: string | null;
+  categoryPath: string | null;
+  name: string;
+  description: string | null;
+  isActive: boolean;
+  productCount: number;
+}
+
+export interface SaveFamily {
+  categoryId: string | null;
+  name: string;
+  description: string | null;
+  isActive: boolean;
+}
+
+export interface ProductAttribute {
+  name: string;
+  value: string;
+}
+
+/** api: Modules/Products/Items/ProductModels.cs. */
+export interface ProductListItem {
+  id: string;
+  sku: string;
+  name: string;
+  nameUr: string | null;
+  type: ProductType;
+  categoryId: string | null;
+  categoryPath: string | null;
+  familyId: string | null;
+  familyName: string | null;
+  baseUnitId: string;
+  baseUnitCode: string;
+  weightPerPieceG: number | null;
+  /** "Pcs · Dozen · Gross · PKT500". */
+  unitsText: string;
+  /** The base unit's retail price. */
+  retailPrice: number | null;
+  isActive: boolean;
+  branchIds: string[];
+}
+
+/**
+ * A unit of the product. Definition: "1 Gross = 144 Pcs". FactorToBase: base units in one of it.
+ * ByWeight: converts through the weight per piece. Prices: as set; null = base unit price × factor.
+ */
+export interface ProductUnit {
+  id: string;
+  kind: ProductUnitKind;
+  unitId: string | null;
+  code: string;
+  unitName: string | null;
+  group: UnitGroup;
+  defQty: number | null;
+  /** U:{unit id} or P:{packing name}. */
+  defRef: string | null;
+  definition: string;
+  factorToBase: number;
+  isBase: boolean;
+  isOverride: boolean;
+  byWeight: boolean;
+  allowLineOverride: boolean;
+  isPurchaseDefault: boolean;
+  isSaleDefault: boolean;
+  sortOrder: number;
+  isActive: boolean;
+  retail: number | null;
+  wholesale: number | null;
+  dealer: number | null;
+}
+
+export interface Product {
+  id: string;
+  sku: string;
+  name: string;
+  nameUr: string | null;
+  type: ProductType;
+  categoryId: string | null;
+  categoryPath: string | null;
+  familyId: string | null;
+  familyName: string | null;
+  baseUnitId: string;
+  baseUnitCode: string;
+  baseGroup: UnitGroup;
+  weightPerPieceG: number | null;
+  isBatchTracked: boolean;
+  reorderLevel: number | null;
+  notes: string | null;
+  isActive: boolean;
+  attributes: ProductAttribute[];
+  branchIds: string[];
+  units: ProductUnit[];
+}
+
+export interface SaveProductUnit {
+  kind: ProductUnitKind;
+  unitId: string | null;
+  packName: string | null;
+  defQty: number | null;
+  defRef: string | null;
+  allowLineOverride: boolean;
+  isActive: boolean;
+  isPurchaseDefault: boolean;
+  isSaleDefault: boolean;
+  retail: number | null;
+  wholesale: number | null;
+  dealer: number | null;
+}
+
+export interface SaveProduct {
+  sku: string;
+  name: string;
+  nameUr: string | null;
+  type: ProductType;
+  categoryId: string | null;
+  familyId: string | null;
+  baseUnitId: string;
+  weightPerPieceG: number | null;
+  isBatchTracked: boolean;
+  reorderLevel: number | null;
+  notes: string | null;
+  isActive: boolean;
+  attributes: ProductAttribute[];
+  branchIds: string[];
+  units: SaveProductUnit[];
+}
+
+/**
+ * Base units in one unit of `group` holding `groupFactor` of the group's smallest unit (same rule as the server's
+ * ProductService.FactorToBase): same group = ratio; weight ↔ count through the weight per piece; otherwise null.
+ */
+export function factorToBase(group: UnitGroup, groupFactor: number, base: MeasureUnit, weightPerPieceG: number | null): number | null {
+  const wpp = weightPerPieceG && weightPerPieceG > 0 ? weightPerPieceG : null;
+  const smallest =
+    group === base.group ? groupFactor
+    : wpp && group === 'Weight' && base.group === 'Count' ? groupFactor / wpp
+    : wpp && group === 'Count' && base.group === 'Weight' ? groupFactor * wpp
+    : null;
+  return smallest === null ? null : Math.round((smallest / base.baseFactor) * 1e10) / 1e10;
+}
+
+@Injectable({ providedIn: 'root' })
+export class ProductsApi {
+  private readonly http = inject(HttpClient);
+
+  categories(): Observable<ProductCategory[]> {
+    return this.http.get<ProductCategory[]>('/api/products/categories');
+  }
+
+  createCategory(body: SaveCategory): Observable<ProductCategory> {
+    return this.http.post<ProductCategory>('/api/products/categories', body);
+  }
+
+  updateCategory(id: string, body: SaveCategory): Observable<ProductCategory> {
+    return this.http.put<ProductCategory>(`/api/products/categories/${id}`, body);
+  }
+
+  deleteCategory(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/products/categories/${id}`);
+  }
+
+  families(): Observable<ProductFamily[]> {
+    return this.http.get<ProductFamily[]>('/api/products/families');
+  }
+
+  createFamily(body: SaveFamily): Observable<ProductFamily> {
+    return this.http.post<ProductFamily>('/api/products/families', body);
+  }
+
+  updateFamily(id: string, body: SaveFamily): Observable<ProductFamily> {
+    return this.http.put<ProductFamily>(`/api/products/families/${id}`, body);
+  }
+
+  deleteFamily(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/products/families/${id}`);
+  }
+
+  list(includeInactive = true): Observable<ProductListItem[]> {
+    return this.http.get<ProductListItem[]>('/api/products', { params: new HttpParams().set('includeInactive', includeInactive) });
+  }
+
+  get(id: string): Observable<Product> {
+    return this.http.get<Product>(`/api/products/${id}`);
+  }
+
+  create(body: SaveProduct): Observable<Product> {
+    return this.http.post<Product>('/api/products', body);
+  }
+
+  update(id: string, body: SaveProduct): Observable<Product> {
+    return this.http.put<Product>(`/api/products/${id}`, body);
+  }
+
+  remove(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/products/${id}`);
+  }
+}
