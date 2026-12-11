@@ -8,7 +8,7 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { problemMessage } from '../../../../core/http/problem';
 import { EntityOption, EntitySelect } from '../../../../shared/components/entity-select/entity-select';
@@ -27,7 +27,7 @@ const MAX_LEVEL = 8;
 @Component({
   selector: 'app-account-form-page',
   imports: [FormSection, BankDetailsSection, 
-    ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSpinnerImports,
+    ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSpinnerImports,
     EntitySelect, FormErrorAlert, PageHeader,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

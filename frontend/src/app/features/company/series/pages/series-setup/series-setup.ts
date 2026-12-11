@@ -10,7 +10,7 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { SelectImports } from '../../../../../shared/components/select/select';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { problemMessage } from '../../../../../core/http/problem';
 import { liveRefresh } from '../../../../../core/live/live-refresh';
@@ -37,7 +37,7 @@ const RESET_SHORT: Record<SeriesReset, string> = { FiscalYear: 'Yearly', Month: 
 @Component({
   selector: 'app-series-setup-page',
   imports: [
-    ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports,
+    ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, SelectImports,
     HlmSpinnerImports, DataGrid, FormErrorAlert, LivePulse, PageHeader,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -3,7 +3,7 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { UserRow } from '../../data-access/settings.models';
 
 export interface AuditFilterValue {
@@ -16,7 +16,7 @@ export interface AuditFilterValue {
 /** Audit log filters: user, action prefix, date range (dates are local days; the page converts to UTC instants). */
 @Component({
   selector: 'app-audit-filters',
-  imports: [ReactiveFormsModule, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports],
+  imports: [ReactiveFormsModule, HlmButtonImports, HlmFieldImports, HlmInputImports, SelectImports],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './audit-filters.html',
 })

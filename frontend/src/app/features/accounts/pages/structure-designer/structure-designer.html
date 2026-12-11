@@ -144,22 +144,22 @@
               @if (draftKinds(); as kinds) {
                 <div hlmField>
                   <label hlmFieldLabel for="draft-kind">Kind</label>
-                  <select hlmNativeSelect id="draft-kind" (change)="pickKind($any($event.target).value)">
+                  <app-select selectId="draft-kind" [value]="d.kind" (valueChange)="pickKind($event)">
                     @for (k of kinds; track k) {
-                      <option [value]="k" [selected]="k === d.kind">{{ typeLabel(k) }}</option>
+                      <app-option [value]="k">{{ typeLabel(k) }}</app-option>
                     }
-                  </select>
+                  </app-select>
                   <p hlmFieldDescription>Decides which screens use its accounts (customers, vendors, banks …).</p>
                 </div>
               }
               @if (d.role === 'Control') {
                 <div hlmField>
                   <label hlmFieldLabel for="draft-balance">Dashboard balance type</label>
-                  <select hlmNativeSelect id="draft-balance" (change)="patch({ balanceType: $any($event.target).value })">
-                    <option value="None" [selected]="d.balanceType === 'None'">None</option>
-                    <option value="Receivable" [selected]="d.balanceType === 'Receivable'">Receivable</option>
-                    <option value="Payable" [selected]="d.balanceType === 'Payable'">Payable</option>
-                  </select>
+                  <app-select selectId="draft-balance" [value]="d.balanceType" (valueChange)="patch({ balanceType: $event })">
+                    <app-option value="None">None</app-option>
+                    <app-option value="Receivable">Receivable</app-option>
+                    <app-option value="Payable">Payable</app-option>
+                  </app-select>
                   <p hlmFieldDescription>Where the balances of its accounts show on the dashboard.</p>
                 </div>
               } @else if (d.role !== 'Category') {

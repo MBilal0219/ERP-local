@@ -23,11 +23,11 @@
       </div>
       <div hlmField>
         <label hlmFieldLabel for="unit-type">Type</label>
-        <hlm-native-select selectId="unit-type" formControlName="type">
+        <app-select selectId="unit-type" formControlName="type">
           @for (type of types; track type) {
-            <option hlmNativeSelectOption [value]="type">{{ type }}</option>
+            <app-option [value]="type">{{ type }}</app-option>
           }
-        </hlm-native-select>
+        </app-select>
       </div>
       <div hlmField>
         <label hlmFieldLabel for="unit-area">Area (sq ft)</label>
@@ -39,11 +39,11 @@
   <app-form-section title="Status &amp; money" description="Is it available, rented or sold — and for how much (PKR).">
       <div hlmField>
         <label hlmFieldLabel for="unit-status">Status</label>
-        <hlm-native-select selectId="unit-status" formControlName="status">
+        <app-select selectId="unit-status" formControlName="status">
           @for (status of statuses; track status) {
-            <option hlmNativeSelectOption [value]="status">{{ status }}</option>
+            <app-option [value]="status">{{ status }}</app-option>
           }
-        </hlm-native-select>
+        </app-select>
       </div>
       <div hlmField>
         <label hlmFieldLabel for="unit-occupant">Occupant <span class="text-muted-foreground font-normal">(renter or owner)</span></label>

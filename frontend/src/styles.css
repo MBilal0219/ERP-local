@@ -432,10 +432,10 @@
  * utility. The components themselves (src/app/ui) stay untouched.
  */
 :root:not(.dark)
-  :is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select'], [data-slot='input-group'], [data-slot='sidebar-input']) {
+  :is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select'], [data-slot='select-trigger'], [data-slot='input-group'], [data-slot='sidebar-input']) {
   background-color: var(--card);
 }
-:root:not(.dark) :is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select'], [data-slot='input-group']):disabled,
+:root:not(.dark) :is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select'], [data-slot='select-trigger'], [data-slot='input-group']):disabled,
 :root:not(.dark) [data-slot='input-group']:has(:disabled) {
   background-color: var(--muted);
 }

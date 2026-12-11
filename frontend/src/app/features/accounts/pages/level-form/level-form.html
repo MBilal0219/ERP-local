@@ -67,11 +67,11 @@
           <div hlmField>
             <label hlmFieldLabel for="lvl-kind">Kind</label>
             @if (kinds(); as list) {
-              <hlm-native-select selectId="lvl-kind" [value]="kind()" [disabled]="kindLocked()" (valueChange)="pickKind($any($event))">
+              <app-select selectId="lvl-kind" [value]="kind()" [disabled]="kindLocked()" (valueChange)="pickKind($any($event))">
                 @for (k of list; track k) {
-                  <option hlmNativeSelectOption [value]="k">{{ typeLabel(k) }}</option>
+                  <app-option [value]="k">{{ typeLabel(k) }}</app-option>
                 }
-              </hlm-native-select>
+              </app-select>
               @if (kindLocked()) {
                 <p hlmFieldDescription>Accounts are under it, so its kind stays.</p>
               }
@@ -82,11 +82,11 @@
           </div>
           <div hlmField>
             <label hlmFieldLabel for="lvl-balance">Dashboard balance</label>
-            <hlm-native-select selectId="lvl-balance" [value]="balanceType()" (valueChange)="balanceType.set($any($event))">
-              <option hlmNativeSelectOption value="None">None</option>
-              <option hlmNativeSelectOption value="Receivable">Receivable</option>
-              <option hlmNativeSelectOption value="Payable">Payable</option>
-            </hlm-native-select>
+            <app-select selectId="lvl-balance" [value]="balanceType()" (valueChange)="balanceType.set($any($event))">
+              <app-option value="None">None</app-option>
+              <app-option value="Receivable">Receivable</app-option>
+              <app-option value="Payable">Payable</app-option>
+            </app-select>
             <p hlmFieldDescription>Whether the dashboard counts its balance as receivable or payable.</p>
           </div>
         } @else {
