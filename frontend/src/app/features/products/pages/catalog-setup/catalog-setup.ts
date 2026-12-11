@@ -8,7 +8,7 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { problemMessage } from '../../../../core/http/problem';
@@ -38,7 +38,7 @@ const status = (active: boolean | undefined) => [active ? { text: 'Active', vari
 @Component({
   selector: 'app-catalog-setup-page',
   imports: [
-    ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports,
+    ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, SelectImports,
     HlmSpinnerImports, HlmTextareaImports, DataGrid, FormErrorAlert, LivePulse, PageHeader,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

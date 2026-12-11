@@ -7,7 +7,7 @@ import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { BranchStore } from '../../../../core/company/branch.store';
 import { problemMessage } from '../../../../core/http/problem';
@@ -21,6 +21,7 @@ import { AccountSelect } from '../../components/account-select/account-select';
 import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountOption, AccountType } from '../../data-access/accounts.models';
 import { CHEQUE_VOUCHERS, daysBetween, today } from '../../util/accounts.util';
+import { SuggestInput } from '../../../../shared/components/suggest-input/suggest-input';
 
 /** Accounts that are never the other side of a cheque. */
 const MONEY: AccountType[] = ['Cash', 'Bank', 'ChequesInHand', 'IssuedCheques'];
@@ -31,8 +32,8 @@ const MONEY: AccountType[] = ['Cash', 'Bank', 'ChequesInHand', 'IssuedCheques'];
  */
 @Component({
   selector: 'app-cheque-form-page',
-  imports: [
-    ReactiveFormsModule, RouterLink, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSpinnerImports,
+  imports: [SuggestInput, 
+    ReactiveFormsModule, RouterLink, HlmButtonImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSpinnerImports,
     AccountSelect, EmptyState, FormErrorAlert, FormSection, PageHeader,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -72,12 +73,7 @@ const MONEY: AccountType[] = ['Cash', 'Bank', 'ChequesInHand', 'IssuedCheques'];
           @if (received()) {
             <div hlmField class="md:col-span-2">
               <label hlmFieldLabel for="cheque-bank">Drawn on bank</label>
-              <input hlmInput id="cheque-bank" formControlName="bankName" autocomplete="off" placeholder="HBL, Meezan, MCB…" list="cheque-banks" />
-              <datalist id="cheque-banks">
-                @for (b of bankNames; track b) {
-                  <option [value]="b"></option>
-                }
-              </datalist>
+              <app-suggest-input inputId="cheque-bank" formControlName="bankName" placeholder="HBL, Meezan, MCB…" [suggestions]="bankNames" />
               <hlm-field-error validator="required">Enter the bank the cheque is drawn on.</hlm-field-error>
             </div>
           } @else {
@@ -104,11 +100,11 @@ const MONEY: AccountType[] = ['Cash', 'Bank', 'ChequesInHand', 'IssuedCheques'];
           @if (branches().length > 1) {
             <div hlmField>
               <label hlmFieldLabel for="cheque-branch">Branch</label>
-              <hlm-native-select selectId="cheque-branch" formControlName="branchId">
+              <app-select selectId="cheque-branch" formControlName="branchId">
                 @for (b of branches(); track b.id) {
-                  <option hlmNativeSelectOption [value]="b.id">{{ b.name }}</option>
+                  <app-option [value]="b.id">{{ b.name }}</app-option>
                 }
-              </hlm-native-select>
+              </app-select>
             </div>
           }
         </app-form-section>

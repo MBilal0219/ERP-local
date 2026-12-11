@@ -28,11 +28,11 @@
       @if (kindChoices(); as kinds) {
         <div hlmField class="md:col-span-2">
           <label hlmFieldLabel for="account-kind">Kind of head</label>
-          <hlm-native-select selectId="account-kind" [value]="kind_()" (valueChange)="kind_.set($any($event))">
+          <app-select selectId="account-kind" [value]="kind_()" (valueChange)="kind_.set($any($event))">
             @for (k of kinds; track k) {
-              <option hlmNativeSelectOption [value]="k">{{ k === 'General' ? 'General (no special kind)' : typeLabel(k) }}</option>
+              <app-option [value]="k">{{ k === 'General' ? 'General (no special kind)' : typeLabel(k) }}</app-option>
             }
-          </hlm-native-select>
+          </app-select>
           <p hlmFieldDescription>
             What this head holds. A customers head can receive customers, a banks head bank accounts; everything under it takes this kind.
           </p>

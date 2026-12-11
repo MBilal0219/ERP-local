@@ -7,7 +7,7 @@ import { ColDef } from 'ag-grid-community';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { HlmTabsImports } from '@spartan-ng/helm/tabs';
 import { BranchStore } from '../../../../core/company/branch.store';
@@ -42,7 +42,7 @@ type Card = 'inHand' | 'due' | 'overdue' | 'issued' | 'bounced';
 @Component({
   selector: 'app-cheques-list-page',
   imports: [NgScrollbar, HlmScrollAreaImports, 
-    NgIcon, HlmButtonImports, HlmCardImports, HlmInputImports, HlmNativeSelectImports, HlmSwitchImports, HlmTabsImports, HasPermissionDirective,
+    NgIcon, HlmButtonImports, HlmCardImports, HlmInputImports, SelectImports, HlmSwitchImports, HlmTabsImports, HasPermissionDirective,
     HlmTableImports, AppDatePipe, ClearCheques, DataGrid, LivePulse, MoneyPipe, PageHeader, Pager,
   ],
   providers: [provideIcons({ lucideArrowDownLeft, lucideArrowUpRight, lucideCalendarClock, lucideCircleAlert, lucideListChecks, lucideTriangleAlert })],
@@ -90,12 +90,12 @@ type Card = 'inHand' | 'due' | 'overdue' | 'issued' | 'bounced';
           <button hlmTabsTrigger="Issued">Issued</button>
         </div>
       </div>
-      <hlm-native-select selectId="cheque-status" [value]="status()" (valueChange)="setStatus($any($event) ?? '')">
-        <option hlmNativeSelectOption value="">Any status</option>
+      <app-select selectId="cheque-status" [value]="status()" (valueChange)="setStatus($any($event) ?? '')">
+        <app-option value="">Any status</app-option>
         @for (s of statuses(); track s.status) {
-          <option hlmNativeSelectOption [value]="s.status">{{ s.label }}</option>
+          <app-option [value]="s.status">{{ s.label }}</app-option>
         }
-      </hlm-native-select>
+      </app-select>
       <label class="flex h-9 items-center gap-2 text-sm">
         <hlm-switch [checked]="pending()" (checkedChange)="setPending($event)" aria-label="Waiting only" />
         Waiting only

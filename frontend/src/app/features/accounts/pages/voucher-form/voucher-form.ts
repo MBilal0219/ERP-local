@@ -10,7 +10,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { BranchStore } from '../../../../core/company/branch.store';
 import { problemMessage } from '../../../../core/http/problem';
@@ -32,7 +32,7 @@ import { FormSection } from '../../../../shared/components/form-section/form-sec
 @Component({
   selector: 'app-voucher-form-page',
   imports: [FormSection, 
-    ReactiveFormsModule, NgIcon, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSpinnerImports,
+    ReactiveFormsModule, NgIcon, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSpinnerImports,
     AccountSelect, EmptyState, RouterLink, FormErrorAlert, MoneyPipe, PageHeader,
   ],
   providers: [provideIcons({ lucidePlus, lucideTrash2 })],

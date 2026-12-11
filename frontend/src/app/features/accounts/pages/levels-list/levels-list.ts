@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmTabsImports } from '@spartan-ng/helm/tabs';
@@ -32,7 +32,7 @@ type Status = 'active' | 'inactive' | 'all';
 @Component({
   selector: 'app-levels-list-page',
   imports: [NgScrollbar, HlmScrollAreaImports, 
-    RouterLink, HlmButtonImports, HlmCardImports, HlmInputImports, HlmNativeSelectImports, HlmSkeletonImports, HlmTableImports, FormErrorAlert,
+    RouterLink, HlmButtonImports, HlmCardImports, HlmInputImports, SelectImports, HlmSkeletonImports, HlmTableImports, FormErrorAlert,
     PageHeader, StatusBadge, HlmTabsImports, HlmBadgeImports,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,11 +55,11 @@ type Status = 'active' | 'inactive' | 'all';
     <div class="flex flex-wrap items-center gap-3">
       <input hlmInput type="search" class="w-full sm:w-72" placeholder="Search code, title, parent…" aria-label="Search"
         [value]="search()" (input)="search.set($any($event.target).value)" />
-      <hlm-native-select selectId="levels-status" class="w-40" [value]="status()" (valueChange)="status.set($any($event))" aria-label="Status">
-        <option hlmNativeSelectOption value="active">Active</option>
-        <option hlmNativeSelectOption value="inactive">Inactive</option>
-        <option hlmNativeSelectOption value="all">All</option>
-      </hlm-native-select>
+      <app-select selectId="levels-status" class="w-40" [value]="status()" (valueChange)="status.set($any($event))" aria-label="Status">
+        <app-option value="active">Active</app-option>
+        <app-option value="inactive">Inactive</app-option>
+        <app-option value="all">All</app-option>
+      </app-select>
     </div>
 
     <app-form-error-alert [message]="error()" title="Could not load" />

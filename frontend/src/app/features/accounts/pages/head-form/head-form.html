@@ -32,11 +32,11 @@
         <div hlmField class="md:col-span-2">
           <label hlmFieldLabel for="head-kind">Kind</label>
           @if (kinds(); as list) {
-            <hlm-native-select selectId="head-kind" [value]="kind()" [disabled]="kindLocked()" (valueChange)="kind.set($any($event))">
+            <app-select selectId="head-kind" [value]="kind()" [disabled]="kindLocked()" (valueChange)="kind.set($any($event))">
               @for (k of list; track k) {
-                <option hlmNativeSelectOption [value]="k">{{ k === 'General' ? 'General (no special kind)' : typeLabel(k) }}</option>
+                <app-option [value]="k">{{ k === 'General' ? 'General (no special kind)' : typeLabel(k) }}</app-option>
               }
-            </hlm-native-select>
+            </app-select>
             @if (kindLocked()) {
               <p hlmFieldDescription>{{ accounts()!.accounts + accounts()!.groups }} account(s) or group(s) are under it, so its kind is locked.</p>
             } @else {

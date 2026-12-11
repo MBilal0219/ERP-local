@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { RouterLink } from '@angular/router';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { BranchStore } from '../../../../core/company/branch.store';
@@ -24,7 +24,7 @@ import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 @Component({
   selector: 'app-trial-balance-page',
   imports: [NgScrollbar, HlmScrollAreaImports, 
-    RouterLink, HlmButtonImports, HlmCardImports, HlmNativeSelectImports, HlmSkeletonImports, HlmTableImports, DateRange, EmptyState, LivePulse,
+    RouterLink, HlmButtonImports, HlmCardImports, SelectImports, HlmSkeletonImports, HlmTableImports, DateRange, EmptyState, LivePulse,
     PageHeader, StatusBadge,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,13 +37,13 @@ import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
     </app-page-header>
     <div class="flex flex-wrap items-end gap-3">
       <app-date-range [(span)]="span" />
-      <hlm-native-select selectId="tb-depth" [value]="depth()" (valueChange)="depth.set($any($event) ?? 'all')">
-        <option hlmNativeSelectOption value="all">All levels</option>
-        <option hlmNativeSelectOption value="accounts">Accounts only</option>
+      <app-select selectId="tb-depth" [value]="depth()" (valueChange)="depth.set($any($event) ?? 'all')">
+        <app-option value="all">All levels</app-option>
+        <app-option value="accounts">Accounts only</app-option>
         @for (l of [1, 2, 3, 4]; track l) {
-          <option hlmNativeSelectOption [value]="'' + l">Up to level {{ l }}</option>
+          <app-option [value]="'' + l">Up to level {{ l }}</app-option>
         }
-      </hlm-native-select>
+      </app-select>
     </div>
     @if (report.error(); as message) {
       <app-empty-state icon="lucideCircleAlert" title="Could not load the trial balance" [description]="message" />

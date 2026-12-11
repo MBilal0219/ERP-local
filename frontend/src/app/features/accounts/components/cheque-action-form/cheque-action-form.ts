@@ -5,7 +5,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { problemMessage } from '../../../../core/http/problem';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
@@ -30,7 +30,7 @@ interface ActionText { title: string; description: string; button: string; destr
 /** One step of a cheque's life, asked inline on the cheque page: deposit, clear, bounce, endorse or cancel. */
 @Component({
   selector: 'app-cheque-action-form',
-  imports: [HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSpinnerImports, AccountSelect, FormErrorAlert, MoneyPipe],
+  imports: [HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSpinnerImports, AccountSelect, FormErrorAlert, MoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let c = cheque();
@@ -67,11 +67,11 @@ interface ActionText { title: string; description: string; button: string; destr
           @if (action() === 'Bounce') {
             <div hlmField class="md:col-span-2">
               <label hlmFieldLabel for="action-reason">Reason</label>
-              <hlm-native-select selectId="action-reason" [value]="reasonPick()" (valueChange)="reasonPick.set($any($event) ?? '')">
+              <app-select selectId="action-reason" [value]="reasonPick()" (valueChange)="reasonPick.set($any($event) ?? '')">
                 @for (r of reasons; track r) {
-                  <option hlmNativeSelectOption [value]="r">{{ r }}</option>
+                  <app-option [value]="r">{{ r }}</app-option>
                 }
-              </hlm-native-select>
+              </app-select>
             </div>
             @if (reasonPick() === 'Other') {
               <div hlmField class="md:col-span-3" [attr.data-invalid]="(tried() && !reasonText().trim()) || null">
@@ -87,10 +87,10 @@ interface ActionText { title: string; description: string; button: string; destr
             @if (charges()) {
               <div hlmField>
                 <label hlmFieldLabel for="action-charges-to">Charges paid by</label>
-                <hlm-native-select selectId="action-charges-to" [value]="chargesTo()" (valueChange)="chargesTo.set($any($event))">
-                  <option hlmNativeSelectOption value="Party">{{ c.accountName }} (added to their account)</option>
-                  <option hlmNativeSelectOption value="Expense">Us (bank charges expense)</option>
-                </hlm-native-select>
+                <app-select selectId="action-charges-to" [value]="chargesTo()" (valueChange)="chargesTo.set($any($event))">
+                  <app-option value="Party">{{ c.accountName }} (added to their account)</app-option>
+                  <app-option value="Expense">Us (bank charges expense)</app-option>
+                </app-select>
               </div>
             }
           }
