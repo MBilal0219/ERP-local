@@ -121,16 +121,24 @@ public sealed class ProductService(
 
     // ------------------------------------------------------------------ write
 
-    public Task<Guid> CreateAsync(SaveProductCommand command, CancellationToken ct = default) => db.InTransactionAsync(async () =>
+    public Task<Guid> CreateAsync(SaveProductCommand command, CancellationToken ct = default) => CreateAsync(command, writeAudit: true, ct);
+
+    /// <summary>The import writes one audit entry for the whole file instead of one per product.</summary>
+    internal Task<Guid> CreateAsync(SaveProductCommand command, bool writeAudit, CancellationToken ct) => db.InTransactionAsync(async () =>
     {
         var product = new Product { Id = Uuid.New(), CreatedAt = clock.UtcNow, CreatedByUserId = ActorId };
         var plan = await PlanAsync(product, command, ct);
         db.Products.Add(product);
         await db.SaveChangesAsync(ct);
         await SaveChildrenAsync(product, plan, ct);
-        await audit.WriteAsync(new AuditEntry(AuditActions.ProductCreated, TenantId, ActorId, "Product", product.Id, Snapshot(product, plan)), ct);
+        if (writeAudit)
+            await audit.WriteAsync(new AuditEntry(AuditActions.ProductCreated, TenantId, ActorId, "Product", product.Id, Snapshot(product, plan)), ct);
         return product.Id;
     }, ct);
+
+    /// <summary>Runs every check of a new product without saving anything (the import's preview).</summary>
+    internal async Task ValidateNewAsync(SaveProductCommand command, CancellationToken ct) =>
+        await PlanAsync(new Product { Id = Guid.Empty }, command, ct);
 
     public Task UpdateAsync(Guid id, SaveProductCommand command, CancellationToken ct = default) => db.InTransactionAsync(async () =>
     {
@@ -169,6 +177,9 @@ public sealed class ProductService(
         var sku = c.Sku.Trim();
         var name = c.Name.Trim();
         if (sku.Length == 0 || name.Length == 0) throw Invalid("Enter the SKU and the product name.");
+        if (sku.Length > 40) throw Invalid("The SKU is at most 40 characters.");
+        if (name.Length > 200 || c.NameUr?.Trim().Length > 200) throw Invalid("A product name is at most 200 characters.");
+        if (c.Notes?.Trim().Length > 1000) throw Invalid("Notes are at most 1000 characters.");
         if (!Enum.IsDefined(c.Type)) throw Invalid("Choose the product type.");
         if (await db.Products.AnyAsync(p => p.Id != product.Id && p.Sku == sku, ct))
             throw new ProblemException(409, ProductErrors.ProductSkuTaken, "A product with this SKU already exists.");

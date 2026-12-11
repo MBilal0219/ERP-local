@@ -18,6 +18,44 @@ export const PRODUCT_TYPES: { value: ProductType; label: string; hint: string; b
 
 export const productTypeLabel = (t: ProductType): string => PRODUCT_TYPES.find((x) => x.value === t)?.label ?? t;
 
+/** api: Modules/Products/Import/ImportModels.cs. Exists: the SKU is already there, so the row is left alone. */
+export type ImportRowStatus = 'Ready' | 'Exists' | 'Error';
+
+export interface ImportRow {
+  /** The row number on the Products sheet. */
+  row: number;
+  sku: string;
+  name: string;
+  type: string | null;
+  category: string | null;
+  family: string | null;
+  baseUnit: string | null;
+  /** "Pcs, Dozen, Box (12 Dozen)". */
+  units: string;
+  retailPrice: number | null;
+  status: ImportRowStatus;
+  errors: string[];
+}
+
+export interface ImportPreview {
+  total: number;
+  ready: number;
+  existing: number;
+  invalid: number;
+  newCategories: string[];
+  newFamilies: string[];
+  /** Problems with the file itself: a missing column, a Units row of an unknown SKU. */
+  fileErrors: string[];
+  rows: ImportRow[];
+}
+
+export interface ImportResult {
+  created: number;
+  skipped: number;
+  categoriesCreated: number;
+  familiesCreated: number;
+}
+
 /** api: Modules/Products/Catalog/CatalogModels.cs. Path: "Finished goods › Mora mechanisms". */
 export interface ProductCategory {
   id: string;
@@ -383,4 +421,25 @@ export class ProductsApi {
   removeBom(productId: string, bomId: string): Observable<void> {
     return this.http.delete<void>(`/api/products/${productId}/boms/${bomId}`);
   }
+
+  /** The Excel template with the company's units, categories, families and branches on its Lists sheet. */
+  importTemplate(): Observable<Blob> {
+    return this.http.get('/api/products/import/template', { responseType: 'blob' });
+  }
+
+  /** Checks every row of the file; saves nothing. */
+  previewImport(file: File): Observable<ImportPreview> {
+    return this.http.post<ImportPreview>('/api/products/import/preview', fileForm(file));
+  }
+
+  /** Creates every new product of the file, or none while a row has a problem. */
+  importProducts(file: File): Observable<ImportResult> {
+    return this.http.post<ImportResult>('/api/products/import', fileForm(file));
+  }
 }
+
+const fileForm = (file: File): FormData => {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  return form;
+};

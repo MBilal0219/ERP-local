@@ -106,7 +106,7 @@ public sealed class UnitService(AppDbContext db, ITenantContext tenant, IAuditLo
     }
 
     /// <summary>A tenant with no units yet gets the standard set (only then: a unit the tenant deleted stays deleted).</summary>
-    private Task EnsureDefaultsAsync(CancellationToken ct) => db.InTransactionAsync(async () =>
+    internal Task EnsureDefaultsAsync(CancellationToken ct) => db.InTransactionAsync(async () =>
     {
         if (await db.MeasureUnits.AnyAsync(ct)) return;
         await AccountsLock.AcquireAsync(db, TenantId, "units-defaults", ct);
