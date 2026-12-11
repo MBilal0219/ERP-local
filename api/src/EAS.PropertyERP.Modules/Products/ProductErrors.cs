@@ -30,4 +30,7 @@ public static class ProductErrors
     public const string BomNotFound = "product_bom_not_found";
     public const string BomInvalid = "product_bom_invalid";
     public const string BomActive = "product_bom_active";
+
+    public const string ImportFileInvalid = "product_import_file_invalid";
+    public const string ImportRowsInvalid = "product_import_rows_invalid";
 }

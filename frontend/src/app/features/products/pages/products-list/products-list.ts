@@ -27,6 +27,7 @@ import { formatQty } from '../../data-access/units.api';
   template: `
     <app-page-header title="Products" description="Raw material, finished goods, scrap and more, each with its units and prices.">
       <app-live-pulse [at]="updatedAt()" />
+      <a hlmBtn variant="outline" routerLink="/app/products/items/import" *hasPermission="Permissions.Products.Manage">Import from Excel</a>
       <a hlmBtn routerLink="/app/products/items/new" *hasPermission="Permissions.Products.Manage">New product</a>
     </app-page-header>
     <div class="flex flex-wrap items-center gap-2">

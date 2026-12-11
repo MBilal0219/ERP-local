@@ -1,4 +1,6 @@
 import { Routes } from '@angular/router';
+import { permissionGuard } from '../../core/permissions/permission.guard';
+import { Permissions } from '../../core/permissions/permissions';
 
 /** /app/products (Products.View, checked by the parent route). Modules 05–06: units of measure, categories & families, products and their BOMs. */
 export const PRODUCTS_ROUTES: Routes = [
@@ -13,6 +15,13 @@ export const PRODUCTS_ROUTES: Routes = [
         data: { breadcrumb: 'New product' },
         title: 'New product · EAS ERP',
         loadComponent: () => import('./pages/product-form/product-form').then((m) => m.ProductFormPage),
+      },
+      {
+        path: 'import',
+        data: { breadcrumb: 'Import from Excel' },
+        title: 'Import products · EAS ERP',
+        canActivate: [permissionGuard(Permissions.Products.Manage)],
+        loadComponent: () => import('./pages/product-import/product-import').then((m) => m.ProductImportPage),
       },
       {
         path: ':id',
