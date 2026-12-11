@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTableImports } from '@spartan-ng/helm/table';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 const WIDTHS = ['w-3/4', 'w-1/2', 'w-2/3', 'w-5/6', 'w-2/5'];
 
@@ -10,7 +12,7 @@ const WIDTHS = ['w-3/4', 'w-1/2', 'w-2/3', 'w-5/6', 'w-2/5'];
  */
 @Component({
   selector: 'app-table-skeleton',
-  imports: [HlmSkeletonImports, HlmTableImports],
+  imports: [NgScrollbar, HlmScrollAreaImports, HlmSkeletonImports, HlmTableImports],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './table-skeleton.html',
 })

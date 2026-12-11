@@ -24,6 +24,8 @@ import { ResourceState } from '../../../../shared/util/resource-state';
 import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountNature, ChartNode } from '../../data-access/accounts.models';
 import { formatSide, HeadRow, headRows, NATURE_LABELS, typeLabel } from '../../util/accounts.util';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 const NATURES: AccountNature[] = ['Asset', 'Liability', 'Equity', 'Income', 'Expense'];
 
@@ -33,7 +35,7 @@ const NATURES: AccountNature[] = ['Asset', 'Liability', 'Equity', 'Income', 'Exp
  */
 @Component({
   selector: 'app-heads-page',
-  imports: [
+  imports: [NgScrollbar, HlmScrollAreaImports, 
     RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmDropdownMenuImports, HlmInputImports, HlmSkeletonImports,
     HlmTableImports, HasPermissionDirective, EmptyState, LivePulse, PageHeader, StatusBadge,
   ],
@@ -64,7 +66,7 @@ const NATURES: AccountNature[] = ['Asset', 'Liability', 'Equity', 'Income', 'Exp
       </app-empty-state>
     } @else if (chart.data()) {
       <section hlmCard class="py-0">
-        <div hlmTableContainer>
+        <ng-scrollbar hlm orientation="horizontal">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>
@@ -121,7 +123,7 @@ const NATURES: AccountNature[] = ['Asset', 'Liability', 'Equity', 'Income', 'Exp
               }
             </tbody>
           </table>
-        </div>
+        </ng-scrollbar>
       </section>
     } @else {
       <div hlmSkeleton class="h-96 w-full" aria-busy="true"></div>

@@ -82,7 +82,7 @@
               <button hlmBtn variant="ghost" size="xs" type="button" (click)="expandAll(false)">Collapse</button>
             </span>
           </div>
-          <div class="h-[58vh] min-h-80 overflow-y-auto">
+          <ng-scrollbar hlm orientation="vertical" class="h-[58vh] min-h-80 rounded-none">
             @if (nodes() === null) {
               @for (i of [1, 2, 3, 4, 5, 6]; track i) {
                 <div hlmSkeleton class="m-2 h-10"></div>
@@ -115,7 +115,7 @@
                 }
               </ul>
             }
-          </div>
+          </ng-scrollbar>
           <p class="text-muted-foreground border-t px-4 py-3 text-xs">{{ chain() }}</p>
         </section>
 
@@ -277,7 +277,7 @@
         </div>
         <div hlmCardContent>
           @if (history(); as items) {
-            <div hlmTableContainer class="max-h-[65vh] rounded-md border">
+            <ng-scrollbar hlm orientation="auto" class="max-h-[65vh] rounded-md border">
               <table hlmTable>
                 <thead hlmTHead>
                   <tr hlmTr><th hlmTh>Time</th><th hlmTh>User</th><th hlmTh>Action / node</th><th hlmTh>Before</th><th hlmTh>After</th></tr>
@@ -309,7 +309,7 @@
                   }
                 </tbody>
               </table>
-            </div>
+            </ng-scrollbar>
           } @else {
             <div hlmSkeleton class="h-64"></div>
           }
@@ -339,7 +339,7 @@
                   }
                 </div>
               }
-              <div hlmTableContainer class="max-h-[65vh] rounded-md border">
+              <ng-scrollbar hlm orientation="auto" class="max-h-[65vh] rounded-md border">
                 <table hlmTable>
                   <thead hlmTHead>
                     <tr hlmTr><th hlmTh>Level / code</th><th hlmTh>Title</th><th hlmTh>Parent path</th><th hlmTh>Finding</th><th hlmTh class="text-end">Linked accounts</th></tr>
@@ -358,7 +358,7 @@
                     }
                   </tbody>
                 </table>
-              </div>
+              </ng-scrollbar>
             } @else {
               <div hlmSkeleton class="h-64"></div>
             }

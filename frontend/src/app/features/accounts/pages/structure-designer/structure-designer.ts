@@ -30,6 +30,8 @@ import {
   AccountControl, AccountRole, AccountType, AuditCheck, ChangeHistoryItem, ChartNode, DashboardBalanceType, HEAD_TYPES, StructureSummary,
 } from '../../data-access/accounts.models';
 import { chartPaths, formatSide, NEXT_ROLE, ROLE_LABELS, typeLabel, visibleRows } from '../../util/accounts.util';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 type Tab = 'structure' | 'hierarchy' | 'history' | 'postings';
 
@@ -70,7 +72,7 @@ interface Finding {
  */
 @Component({
   selector: 'app-structure-designer-page',
-  imports: [
+  imports: [NgScrollbar, HlmScrollAreaImports, 
     DatePipe, RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSkeletonImports,
     HlmSpinnerImports, HlmTableImports, FormErrorAlert, PageHeader, StatusBadge, HlmBadgeImports, HlmItemImports, HlmSwitchImports, HlmTabsImports,
   ],

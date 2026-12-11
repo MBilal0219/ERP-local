@@ -105,7 +105,7 @@
 
         <app-form-section title="Materials" [cols]="1"
           description="Each in one of its own units. A made material costs its own BOM; others their cost rate. Scrap left over is taken off at the scrap's rate.">
-          <div hlmTableContainer>
+          <ng-scrollbar hlm orientation="horizontal">
             <table hlmTable class="min-w-[1080px]">
               <thead hlmTHead>
                 <tr hlmTr>
@@ -201,7 +201,7 @@
                 }
               </tbody>
             </table>
-          </div>
+          </ng-scrollbar>
           @if (canManage()) {
             <div>
               <button hlmBtn variant="outline" size="sm" type="button" (click)="addLine()"><ng-icon name="lucidePlus" /> Add material</button>
@@ -210,7 +210,7 @@
         </app-form-section>
 
         <app-form-section title="Labour" [cols]="1" [description]="'Per ' + baseCode() + ' is paid on the output; per hour on the hours the whole output takes.'">
-          <div hlmTableContainer>
+          <ng-scrollbar hlm orientation="horizontal">
             <table hlmTable class="min-w-[720px]">
               <thead hlmTHead>
                 <tr hlmTr>
@@ -262,7 +262,7 @@
                 }
               </tbody>
             </table>
-          </div>
+          </ng-scrollbar>
           <datalist id="bom-operations">
             @for (o of operations; track o) {
               <option [value]="o"></option>
@@ -276,7 +276,7 @@
         </app-form-section>
 
         <app-form-section title="Overheads" description="Electricity, machine wear… per unit made, or a share of the material cost." [cols]="1">
-          <div hlmTableContainer>
+          <ng-scrollbar hlm orientation="horizontal">
             <table hlmTable class="min-w-[640px]">
               <thead hlmTHead>
                 <tr hlmTr>
@@ -322,7 +322,7 @@
                 }
               </tbody>
             </table>
-          </div>
+          </ng-scrollbar>
           @if (canManage()) {
             <div>
               <button hlmBtn variant="outline" size="sm" type="button" (click)="addOverhead()"><ng-icon name="lucidePlus" /> Add overhead</button>

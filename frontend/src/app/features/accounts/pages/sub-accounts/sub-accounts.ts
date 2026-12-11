@@ -25,6 +25,8 @@ import { ResourceState } from '../../../../shared/util/resource-state';
 import { AccountsApi } from '../../data-access/accounts.api';
 import { ChartNode } from '../../data-access/accounts.models';
 import { formatSide, headRows, typeLabel } from '../../util/accounts.util';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 /**
  * /app/accounts/chart/sub-accounts?head=… — the accounts under one head (or all of them), with their balances. Like
@@ -32,7 +34,7 @@ import { formatSide, headRows, typeLabel } from '../../util/accounts.util';
  */
 @Component({
   selector: 'app-sub-accounts-page',
-  imports: [
+  imports: [NgScrollbar, HlmScrollAreaImports, 
     RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmDropdownMenuImports, HlmInputImports, HlmSkeletonImports,
     HlmTableImports, EmptyState, EntitySelect, LivePulse, PageHeader, StatusBadge,
   ],
@@ -93,7 +95,7 @@ import { formatSide, headRows, typeLabel } from '../../util/accounts.util';
       </app-empty-state>
     } @else if (chart.data()) {
       <section hlmCard class="py-0">
-        <div hlmTableContainer>
+        <ng-scrollbar hlm orientation="horizontal">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>
@@ -157,7 +159,7 @@ import { formatSide, headRows, typeLabel } from '../../util/accounts.util';
               }
             </tbody>
           </table>
-        </div>
+        </ng-scrollbar>
       </section>
     } @else {
       <div hlmSkeleton class="h-96 w-full" aria-busy="true"></div>

@@ -4,6 +4,8 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { AppDatePipe } from '../../pipes/app-date.pipe';
 import { TableSkeleton } from '../table-skeleton/table-skeleton';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 export interface ActivityRow {
   id: string;
@@ -16,7 +18,7 @@ export interface ActivityRow {
 /** "Recent activity" card for dashboards: latest audit entries in a compact spartan table. */
 @Component({
   selector: 'app-activity-list',
-  imports: [RouterLink, HlmCardImports, HlmTableImports, AppDatePipe, TableSkeleton],
+  imports: [NgScrollbar, HlmScrollAreaImports, RouterLink, HlmCardImports, HlmTableImports, AppDatePipe, TableSkeleton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './activity-list.html',
 })

@@ -261,7 +261,7 @@
                 [value]="search()" (input)="search.set($any($event.target).value)" />
             </div>
             @if (nodes()) {
-              <div hlmTableContainer class="rounded-md border">
+              <ng-scrollbar hlm orientation="horizontal" class="rounded-md border">
                 <table hlmTable>
                   <thead hlmTHead>
                     <tr hlmTr>
@@ -303,7 +303,7 @@
                     }
                   </tbody>
                 </table>
-              </div>
+              </ng-scrollbar>
               <app-pager [page]="page()" [pageSize]="pageSize" [total]="coaTotal()" (pageChange)="page.set($event)" />
             } @else {
               <div hlmSkeleton class="h-96" aria-busy="true"></div>
@@ -379,7 +379,7 @@
               }
             </div>
             <div hlmCardContent class="flex flex-col gap-4">
-              <div hlmTableContainer class="rounded-md border">
+              <ng-scrollbar hlm orientation="horizontal" class="rounded-md border">
                 <table hlmTable>
                   <thead hlmTHead>
                     <tr hlmTr>
@@ -410,7 +410,7 @@
                     }
                   </tbody>
                 </table>
-              </div>
+              </ng-scrollbar>
               @if (previewRows().length > 100) {
                 <app-pager [page]="previewPage()" [pageSize]="100" [total]="previewRows().length" (pageChange)="previewPage.set($event)" />
               }

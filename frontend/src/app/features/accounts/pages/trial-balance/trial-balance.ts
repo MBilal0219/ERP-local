@@ -17,11 +17,13 @@ import { DateRange, DateSpan, thisMonth } from '../../components/date-range/date
 import { AccountsApi } from '../../data-access/accounts.api';
 import { TrialBalance } from '../../data-access/accounts.models';
 import { formatAmount } from '../../util/accounts.util';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 /** /app/accounts/reports/trial-balance — at any depth of the chart. */
 @Component({
   selector: 'app-trial-balance-page',
-  imports: [
+  imports: [NgScrollbar, HlmScrollAreaImports, 
     RouterLink, HlmButtonImports, HlmCardImports, HlmNativeSelectImports, HlmSkeletonImports, HlmTableImports, DateRange, EmptyState, LivePulse,
     PageHeader, StatusBadge,
   ],
@@ -47,7 +49,7 @@ import { formatAmount } from '../../util/accounts.util';
       <app-empty-state icon="lucideCircleAlert" title="Could not load the trial balance" [description]="message" />
     } @else if (report.data(); as t) {
       <section hlmCard class="py-0">
-        <div hlmTableContainer>
+        <ng-scrollbar hlm orientation="horizontal">
           <table hlmTable>
             <thead hlmTHead>
               <tr hlmTr>
@@ -84,7 +86,7 @@ import { formatAmount } from '../../util/accounts.util';
               </tr>
             </tfoot>
           </table>
-        </div>
+        </ng-scrollbar>
       </section>
     } @else {
       <div hlmSkeleton class="h-72 w-full" aria-busy="true"></div>

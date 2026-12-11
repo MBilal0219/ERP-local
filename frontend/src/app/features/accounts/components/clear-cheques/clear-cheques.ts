@@ -18,6 +18,8 @@ import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountOption, ChequeRow } from '../../data-access/accounts.models';
 import { AccountSelect } from '../account-select/account-select';
 import { chequeStatus, today } from '../../util/accounts.util';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
 /**
  * Clear several cheques on one bank statement date (eas-accounts "cheque clearance"): the waiting cheques dated on or
@@ -25,7 +27,7 @@ import { chequeStatus, today } from '../../util/accounts.util';
  */
 @Component({
   selector: 'app-clear-cheques',
-  imports: [
+  imports: [NgScrollbar, HlmScrollAreaImports, 
     HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
     AccountSelect, AppDatePipe, FormErrorAlert, MoneyPipe, StatusBadge,
   ],
@@ -53,7 +55,7 @@ import { chequeStatus, today } from '../../util/accounts.util';
         </div>
 
         @if (rows(); as list) {
-          <div hlmTableContainer class="max-h-96 overflow-auto">
+          <ng-scrollbar hlm orientation="auto" class="max-h-96">
             <table hlmTable>
               <thead hlmTHead>
                 <tr hlmTr>
@@ -80,7 +82,7 @@ import { chequeStatus, today } from '../../util/accounts.util';
                 }
               </tbody>
             </table>
-          </div>
+          </ng-scrollbar>
         } @else {
           <div hlmSkeleton class="h-32 w-full" aria-busy="true"></div>
         }
