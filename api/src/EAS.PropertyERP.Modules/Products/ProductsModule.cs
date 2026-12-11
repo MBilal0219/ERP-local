@@ -1,3 +1,4 @@
+using EAS.PropertyERP.Modules.Products.Boms;
 using EAS.PropertyERP.Modules.Products.Catalog;
 using EAS.PropertyERP.Modules.Products.Items;
 using EAS.PropertyERP.Modules.Products.Units;
@@ -5,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace EAS.PropertyERP.Modules.Products;
 
-/// <summary>ERP modules 05–06 — units of measure, categories, families, products with their units and prices.</summary>
+/// <summary>ERP modules 05–06 — units of measure, categories, families, products with their units and prices, bills of materials.</summary>
 public static class ProductsModule
 {
     public static IServiceCollection AddProductsModule(this IServiceCollection services)
@@ -13,6 +14,7 @@ public static class ProductsModule
         services.AddScoped<UnitService>();
         services.AddScoped<CatalogService>();
         services.AddScoped<ProductService>();
+        services.AddScoped<BomService>();
         return services;
     }
 }

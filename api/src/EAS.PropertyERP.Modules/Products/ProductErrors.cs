@@ -24,4 +24,10 @@ public static class ProductErrors
     public const string ProductNameTaken = "product_name_taken";
     public const string ProductUnitInvalid = "product_unit_invalid";
     public const string ProductUnitNotFound = "product_unit_not_found";
+    public const string ProductInUse = "product_in_use";
+    public const string ProductUnitInUse = "product_unit_in_use";
+
+    public const string BomNotFound = "product_bom_not_found";
+    public const string BomInvalid = "product_bom_invalid";
+    public const string BomActive = "product_bom_active";
 }

@@ -99,6 +99,11 @@
       <label hlmFieldLabel for="product-reorder">Reorder level <span class="text-muted-foreground font-normal">({{ baseUnit()?.code ?? 'base unit' }})</span></label>
       <input hlmInput id="product-reorder" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="reorderLevel" />
     </div>
+    <div hlmField>
+      <label hlmFieldLabel for="product-cost">Cost rate <span class="text-muted-foreground font-normal">(per {{ baseUnit()?.code ?? 'base unit' }})</span></label>
+      <input hlmInput id="product-cost" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="costRate" />
+      <p hlmFieldDescription>{{ showBom() ? 'Used only while it has no BOM.' : 'Used to cost the BOMs it is a material of, until purchases keep it.' }}</p>
+    </div>
     <div hlmField orientation="horizontal">
       <hlm-checkbox inputId="product-batch" formControlName="isBatchTracked" />
       <div hlmFieldContent>
@@ -125,6 +130,27 @@
       <textarea hlmTextarea id="product-notes" rows="2" formControlName="notes"></textarea>
     </div>
   </app-form-section>
+
+  @if (showBom()) {
+    <app-form-section title="Bill of materials" description="What it is made of, and what one costs to make." [cols]="1">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        @if (activeBom(); as b) {
+          <div class="flex flex-col">
+            <span class="text-muted-foreground text-sm">Version {{ b.version }} in use · for {{ b.outputQty }} {{ b.baseUnitCode }} · {{ b.lineCount }} materials</span>
+            <span class="bidi-ltr text-2xl font-semibold tabular-nums" data-testid="product-cost-per-unit">
+              {{ formatMoney(b.costPerUnit, '', false) }} <span class="text-muted-foreground text-sm font-normal">per {{ b.baseUnitCode }}</span>
+            </span>
+            @if (b.missingCount) {
+              <span class="text-destructive text-xs">Some costs are missing; open the BOM to see which.</span>
+            }
+          </div>
+        } @else {
+          <span class="text-muted-foreground text-sm">No BOM yet.</span>
+        }
+        <button hlmBtn variant="outline" type="button" (click)="openBom()">{{ boms().length ? 'Open BOM' : (canManage() ? 'Create BOM' : 'Open BOM') }}</button>
+      </div>
+    </app-form-section>
+  }
 
   <app-form-section title="Units and prices" [cols]="1"
     description="Standard units come from Units of measure; a packing is this product's own (Packet of 500 = 500 Pcs). A price left empty is the base price × factor.">

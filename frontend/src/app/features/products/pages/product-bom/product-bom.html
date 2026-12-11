@@ -1,0 +1,334 @@
+<app-page-header title="Bill of materials"
+  [description]="product() ? product()!.name + ' · ' + product()!.sku + (activeVersion() ? ' · version ' + activeVersion()!.version + ' in use' : ' · no BOM yet') : null">
+  <button hlmBtn variant="outline" type="button" (click)="back()">Back to product</button>
+  @if (canManage() && made() && loaded()) {
+    @if (saved(); as s) {
+      <button hlmBtn variant="outline" type="button" class="text-destructive" [disabled]="pending()" (click)="removeVersion()">Delete version</button>
+      <button hlmBtn variant="outline" type="button" [disabled]="pending()" (click)="save(true)">Save as new version</button>
+    }
+    <button hlmBtn type="button" [disabled]="pending()" (click)="save(false)">
+      @if (pending()) {
+        <hlm-spinner />
+      }
+      {{ saved() ? 'Save version ' + saved()!.version : 'Create BOM' }}
+    </button>
+  }
+</app-page-header>
+
+<div class="flex flex-col gap-4">
+  <app-form-error-alert [message]="error()" title="Could not save the BOM" />
+
+  @if (!loaded()) {
+    <div hlmSkeleton class="h-24 w-full"></div>
+    <div hlmSkeleton class="h-64 w-full"></div>
+  } @else if (product() && !made()) {
+    <section hlmCard>
+      <div hlmCardContent class="text-muted-foreground text-sm">
+        Only semi-finished and finished products have a bill of materials. Change the product's type to give it one.
+      </div>
+    </section>
+  } @else if (product()) {
+    @if (versions().length) {
+      <div class="flex flex-wrap items-center gap-3">
+        <div hlmTabs [tab]="saved()?.id ?? ''" (tabActivated)="pickVersion($any($event))">
+          <div hlmTabsList aria-label="BOM versions">
+            @for (v of versions(); track v.id) {
+              <button [hlmTabsTrigger]="v.id">
+                Version {{ v.version }}
+                @if (v.isActive) {
+                  <span hlmBadge variant="secondary">in use</span>
+                }
+              </button>
+            }
+          </div>
+        </div>
+        @if (canManage() && saved() && !saved()!.isActive) {
+          <button hlmBtn variant="outline" size="sm" type="button" [disabled]="pending()" (click)="activate()">Use this version</button>
+        }
+      </div>
+    }
+
+    <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <app-form-section title="Output" description="The quantities below make this much of the product." [cols]="3" class="h-full">
+          <div hlmField>
+            <label hlmFieldLabel for="bom-output">Makes ({{ baseCode() }})</label>
+            <input hlmInput id="bom-output" type="number" min="0" step="any" class="text-end tabular-nums" [value]="outputQty() ?? ''"
+              [disabled]="!canManage()" (input)="outputQty.set(num($event))" />
+          </div>
+          <div hlmField class="md:col-span-2">
+            <label hlmFieldLabel for="bom-notes">Notes</label>
+            <textarea hlmTextarea id="bom-notes" rows="1" [value]="notes()" [disabled]="!canManage()" (input)="notes.set(text($event))"></textarea>
+          </div>
+        </app-form-section>
+      <section hlmCard>
+        <div hlmCardHeader>
+          <h2 hlmCardTitle>Cost per {{ baseCode() }}</h2>
+          @if (previewing()) {
+            <div hlmCardAction><hlm-spinner /></div>
+          }
+        </div>
+        <div hlmCardContent class="flex flex-col gap-3">
+          @if (cost(); as k) {
+            <p class="bidi-ltr text-3xl font-semibold tabular-nums" data-testid="cost-per-unit">{{ money(k.costPerUnit) }}</p>
+            <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-sm">
+              <dt class="text-muted-foreground">Material</dt>
+              <dd class="bidi-ltr text-end tabular-nums">{{ money(k.material) }}</dd>
+              <dt class="text-muted-foreground">Labour</dt>
+              <dd class="bidi-ltr text-end tabular-nums">{{ money(k.labour) }}</dd>
+              <dt class="text-muted-foreground">Overhead</dt>
+              <dd class="bidi-ltr text-end tabular-nums">{{ money(k.overhead) }}</dd>
+              <dt class="text-muted-foreground">Less scrap</dt>
+              <dd class="bidi-ltr text-end tabular-nums">{{ k.scrapValue ? '-' + money(k.scrapValue) : money(0) }}</dd>
+              <dt class="border-t pt-1.5 font-medium">Total for {{ formatQty(k.outputQty) }} {{ baseCode() }}</dt>
+              <dd class="bidi-ltr border-t pt-1.5 text-end font-medium tabular-nums">{{ money(k.total) }}</dd>
+            </dl>
+            @if (k.missing.length) {
+              <div class="text-destructive text-sm">
+                <p class="font-medium">Counted as 0:</p>
+                <ul class="list-inside list-disc">
+                  @for (m of k.missing; track m) {
+                    <li>{{ m }}</li>
+                  }
+                </ul>
+              </div>
+            }
+          } @else if (previewError(); as e) {
+            <p class="text-destructive text-sm">{{ e }}</p>
+          } @else {
+            <p class="text-muted-foreground text-sm">Add a material with its quantity to see the cost.</p>
+          }
+        </div>
+      </section>
+    </div>
+
+      <div class="flex min-w-0 flex-col gap-4">
+
+        <app-form-section title="Materials" [cols]="1"
+          description="Each in one of its own units. A made material costs its own BOM; others their cost rate. Scrap left over is taken off at the scrap's rate.">
+          <div hlmTableContainer>
+            <table hlmTable class="min-w-[1080px]">
+              <thead hlmTHead>
+                <tr hlmTr>
+                  <th hlmTh class="w-64">Material</th>
+                  <th hlmTh class="w-32">Unit</th>
+                  <th hlmTh class="w-28 text-end">Qty</th>
+                  <th hlmTh class="w-28 text-end">In stock unit</th>
+                  <th hlmTh class="w-28 text-end">Cost / unit</th>
+                  <th hlmTh class="w-28 text-end">Amount</th>
+                  <th hlmTh class="w-44">Scrap left</th>
+                  <th hlmTh class="w-28 text-end">Scrap qty</th>
+                  <th hlmTh class="w-24 text-end">Scrap value</th>
+                  <th hlmTh class="w-12"><span class="sr-only">Remove</span></th>
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (line of lines(); track line.key) {
+                  @let c = costed(line);
+                  <tr hlmTr>
+                    <td hlmTd>
+                      @if (canManage()) {
+                        <app-entity-select [inputId]="'material-' + line.key" noun="material" placeholder="Choose a material…" searchPlaceholder="Search products…"
+                          [options]="materialOptions()" [value]="line.componentId || null" (valueChange)="pickMaterial(line.key, $event)" />
+                      } @else {
+                        {{ componentName(line) }}
+                      }
+                    </td>
+                    <td hlmTd>
+                      <hlm-native-select [selectId]="'unit-' + line.key" aria-label="Unit" [value]="line.productUnitId" [disabled]="!canManage() || !line.componentId"
+                        (valueChange)="patchLine(line.key, { productUnitId: $event ?? '' })">
+                        @for (u of unitsOf(line); track u.id) {
+                          <option hlmNativeSelectOption [value]="u.id">{{ u.code }}</option>
+                        }
+                      </hlm-native-select>
+                    </td>
+                    <td hlmTd>
+                      <input hlmInput type="number" min="0" step="any" class="text-end tabular-nums" aria-label="Quantity" [value]="line.qty ?? ''"
+                        [disabled]="!canManage()" (input)="patchLine(line.key, { qty: num($event) })" />
+                    </td>
+                    <td hlmTd class="bidi-ltr text-end tabular-nums">
+                      @if (c) {
+                        {{ formatQty(c.baseQty) }} <span class="text-muted-foreground text-xs">{{ c.baseUnitCode }}</span>
+                      }
+                    </td>
+                    <td hlmTd class="bidi-ltr text-end tabular-nums">
+                      @if (c) {
+                        @if (c.unitCost !== null) {
+                          {{ money(c.unitCost) }}
+                          <span class="text-muted-foreground block text-xs">{{ c.costSource === 'bom' ? 'from its BOM' : 'cost rate' }}</span>
+                        } @else {
+                          <span class="text-destructive text-xs">No cost rate</span>
+                        }
+                      }
+                    </td>
+                    <td hlmTd class="bidi-ltr text-end font-medium tabular-nums">{{ money(c?.amount) }}</td>
+                    <td hlmTd>
+                      <hlm-native-select [selectId]="'scrap-' + line.key" aria-label="Scrap left" [value]="line.scrapProductId" [disabled]="!canManage()"
+                        (valueChange)="patchLine(line.key, { scrapProductId: $event ?? '', scrapQty: $event ? line.scrapQty : null })">
+                        <option hlmNativeSelectOption value="">None</option>
+                        @for (s of scrapOptions(); track s.id) {
+                          <option hlmNativeSelectOption [value]="s.id">{{ s.name }}</option>
+                        }
+                      </hlm-native-select>
+                    </td>
+                    <td hlmTd>
+                      @if (line.scrapProductId) {
+                        <input hlmInput type="number" min="0" step="any" class="text-end tabular-nums" [attr.aria-label]="'Scrap quantity in ' + scrapUnit(line)"
+                          [placeholder]="scrapUnit(line)" [value]="line.scrapQty ?? ''" [disabled]="!canManage()" (input)="patchLine(line.key, { scrapQty: num($event) })" />
+                      }
+                    </td>
+                    <td hlmTd class="bidi-ltr text-end tabular-nums">
+                      @if (c && c.scrapProductId) {
+                        @if (c.scrapRate !== null) {
+                          {{ money(c.scrapValue) }}
+                        } @else {
+                          <span class="text-destructive text-xs">No cost rate</span>
+                        }
+                      }
+                    </td>
+                    <td hlmTd>
+                      @if (canManage()) {
+                        <button hlmBtn variant="ghost" size="icon-sm" type="button" [attr.aria-label]="'Remove ' + (componentName(line) || 'material')"
+                          (click)="removeLine(line.key)">
+                          <ng-icon name="lucideTrash2" />
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr hlmTr>
+                    <td hlmTd colspan="10" class="text-muted-foreground text-center">No materials.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (canManage()) {
+            <div>
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="addLine()"><ng-icon name="lucidePlus" /> Add material</button>
+            </div>
+          }
+        </app-form-section>
+
+        <app-form-section title="Labour" [cols]="1" [description]="'Per ' + baseCode() + ' is paid on the output; per hour on the hours the whole output takes.'">
+          <div hlmTableContainer>
+            <table hlmTable class="min-w-[720px]">
+              <thead hlmTHead>
+                <tr hlmTr>
+                  <th hlmTh>Operation</th>
+                  <th hlmTh class="w-40">Paid</th>
+                  <th hlmTh class="w-32 text-end">Rate</th>
+                  <th hlmTh class="w-28 text-end">Hours</th>
+                  <th hlmTh class="w-28 text-end">Amount</th>
+                  <th hlmTh class="w-12"><span class="sr-only">Remove</span></th>
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (x of labour(); track x.key; let i = $index) {
+                  <tr hlmTr>
+                    <td hlmTd>
+                      <input hlmInput aria-label="Operation" list="bom-operations" placeholder="Turning" autocomplete="off" [value]="x.operation"
+                        [disabled]="!canManage()" (input)="patchLabour(x.key, { operation: text($event) })" />
+                    </td>
+                    <td hlmTd>
+                      <hlm-native-select [selectId]="'paid-' + x.key" aria-label="Paid" [value]="x.rateType" [disabled]="!canManage()"
+                        (valueChange)="patchLabour(x.key, { rateType: $any($event) ?? 'PerPiece', hours: $event === 'PerHour' ? x.hours : null })">
+                        <option hlmNativeSelectOption value="PerPiece">Per {{ baseCode() }}</option>
+                        <option hlmNativeSelectOption value="PerHour">Per hour</option>
+                      </hlm-native-select>
+                    </td>
+                    <td hlmTd>
+                      <input hlmInput type="number" min="0" step="any" class="text-end tabular-nums" aria-label="Rate" [value]="x.rate ?? ''"
+                        [disabled]="!canManage()" (input)="patchLabour(x.key, { rate: num($event) })" />
+                    </td>
+                    <td hlmTd>
+                      @if (x.rateType === 'PerHour') {
+                        <input hlmInput type="number" min="0" step="any" class="text-end tabular-nums" aria-label="Hours" [value]="x.hours ?? ''"
+                          [disabled]="!canManage()" (input)="patchLabour(x.key, { hours: num($event) })" />
+                      }
+                    </td>
+                    <td hlmTd class="bidi-ltr text-end font-medium tabular-nums">{{ money(labourAmount(i)) }}</td>
+                    <td hlmTd>
+                      @if (canManage()) {
+                        <button hlmBtn variant="ghost" size="icon-sm" type="button" [attr.aria-label]="'Remove ' + (x.operation || 'labour')" (click)="removeLabour(x.key)">
+                          <ng-icon name="lucideTrash2" />
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr hlmTr>
+                    <td hlmTd colspan="6" class="text-muted-foreground text-center">No labour.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <datalist id="bom-operations">
+            @for (o of operations; track o) {
+              <option [value]="o"></option>
+            }
+          </datalist>
+          @if (canManage()) {
+            <div>
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="addLabour()"><ng-icon name="lucidePlus" /> Add labour</button>
+            </div>
+          }
+        </app-form-section>
+
+        <app-form-section title="Overheads" description="Electricity, machine wear… per unit made, or a share of the material cost." [cols]="1">
+          <div hlmTableContainer>
+            <table hlmTable class="min-w-[640px]">
+              <thead hlmTHead>
+                <tr hlmTr>
+                  <th hlmTh>Overhead</th>
+                  <th hlmTh class="w-44">Charged</th>
+                  <th hlmTh class="w-32 text-end">Value</th>
+                  <th hlmTh class="w-28 text-end">Amount</th>
+                  <th hlmTh class="w-12"><span class="sr-only">Remove</span></th>
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (x of overheads(); track x.key; let i = $index) {
+                  <tr hlmTr>
+                    <td hlmTd>
+                      <input hlmInput aria-label="Overhead" placeholder="Electricity" autocomplete="off" [value]="x.name" [disabled]="!canManage()"
+                        (input)="patchOverhead(x.key, { name: text($event) })" />
+                    </td>
+                    <td hlmTd>
+                      <hlm-native-select [selectId]="'basis-' + x.key" aria-label="Charged" [value]="x.basis" [disabled]="!canManage()"
+                        (valueChange)="patchOverhead(x.key, { basis: $any($event) ?? 'PerPiece' })">
+                        <option hlmNativeSelectOption value="PerPiece">Per {{ baseCode() }}</option>
+                        <option hlmNativeSelectOption value="PercentOfMaterial">% of material</option>
+                      </hlm-native-select>
+                    </td>
+                    <td hlmTd>
+                      <input hlmInput type="number" min="0" step="any" class="text-end tabular-nums"
+                        [attr.aria-label]="x.basis === 'PerPiece' ? 'Value per ' + baseCode() : 'Percent of material'" [placeholder]="x.basis === 'PerPiece' ? '' : '%'"
+                        [value]="x.value ?? ''" [disabled]="!canManage()" (input)="patchOverhead(x.key, { value: num($event) })" />
+                    </td>
+                    <td hlmTd class="bidi-ltr text-end font-medium tabular-nums">{{ money(overheadAmount(i)) }}</td>
+                    <td hlmTd>
+                      @if (canManage()) {
+                        <button hlmBtn variant="ghost" size="icon-sm" type="button" [attr.aria-label]="'Remove ' + (x.name || 'overhead')" (click)="removeOverhead(x.key)">
+                          <ng-icon name="lucideTrash2" />
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr hlmTr>
+                    <td hlmTd colspan="5" class="text-muted-foreground text-center">No overheads.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (canManage()) {
+            <div>
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="addOverhead()"><ng-icon name="lucidePlus" /> Add overhead</button>
+            </div>
+          }
+        </app-form-section>
+      </div>
+  }
+</div>

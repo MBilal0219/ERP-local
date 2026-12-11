@@ -1,0 +1,16 @@
+ALTER SECURITY POLICY security.TenantPolicy
+    DROP FILTER PREDICATE ON dbo.ProductBomOverheads,
+    DROP BLOCK PREDICATE ON dbo.ProductBomOverheads AFTER INSERT,
+    DROP BLOCK PREDICATE ON dbo.ProductBomOverheads AFTER UPDATE;
+ALTER SECURITY POLICY security.TenantPolicy
+    DROP FILTER PREDICATE ON dbo.ProductBomLabour,
+    DROP BLOCK PREDICATE ON dbo.ProductBomLabour AFTER INSERT,
+    DROP BLOCK PREDICATE ON dbo.ProductBomLabour AFTER UPDATE;
+ALTER SECURITY POLICY security.TenantPolicy
+    DROP FILTER PREDICATE ON dbo.ProductBomLines,
+    DROP BLOCK PREDICATE ON dbo.ProductBomLines AFTER INSERT,
+    DROP BLOCK PREDICATE ON dbo.ProductBomLines AFTER UPDATE;
+ALTER SECURITY POLICY security.TenantPolicy
+    DROP FILTER PREDICATE ON dbo.ProductBoms,
+    DROP BLOCK PREDICATE ON dbo.ProductBoms AFTER INSERT,
+    DROP BLOCK PREDICATE ON dbo.ProductBoms AFTER UPDATE;

@@ -128,6 +128,8 @@ export interface Product {
   weightPerPieceG: number | null;
   isBatchTracked: boolean;
   reorderLevel: number | null;
+  /** Cost of one base unit, by hand until purchases keep it. A product with an active BOM costs what the BOM says. */
+  costRate: number | null;
   notes: string | null;
   isActive: boolean;
   attributes: ProductAttribute[];
@@ -161,11 +163,126 @@ export interface SaveProduct {
   weightPerPieceG: number | null;
   isBatchTracked: boolean;
   reorderLevel: number | null;
+  costRate: number | null;
   notes: string | null;
   isActive: boolean;
   attributes: ProductAttribute[];
   branchIds: string[];
   units: SaveProductUnit[];
+}
+
+/** Semi-finished and finished products are made, so they have a bill of materials. */
+export const isMade = (t: ProductType): boolean => t === 'SemiFinished' || t === 'Finished';
+
+export type LabourRateType = 'PerPiece' | 'PerHour';
+export type OverheadBasis = 'PerPiece' | 'PercentOfMaterial';
+
+/** api: Modules/Products/Boms/BomModels.cs. */
+export interface SaveBomLine {
+  componentId: string;
+  /** One of the component's units. */
+  productUnitId: string;
+  qty: number;
+  scrapProductId: string | null;
+  /** In the scrap product's base unit. */
+  scrapQty: number | null;
+}
+
+export interface SaveBomLabour {
+  operation: string;
+  rateType: LabourRateType;
+  rate: number;
+  /** Per-hour rows: hours for the whole output. */
+  hours: number | null;
+}
+
+export interface SaveBomOverhead {
+  name: string;
+  basis: OverheadBasis;
+  value: number;
+}
+
+export interface SaveBom {
+  /** In the product's base unit. */
+  outputQty: number;
+  notes: string | null;
+  lines: SaveBomLine[];
+  labour: SaveBomLabour[];
+  overheads: SaveBomOverhead[];
+  /** A new version becomes the one in use (the first always does). */
+  activate?: boolean;
+}
+
+/** CostSource: 'bom' (its own active BOM), 'rate' (its cost rate) or 'none' (no cost, counted as 0). */
+export interface BomLine {
+  componentId: string;
+  componentSku: string;
+  componentName: string;
+  productUnitId: string;
+  unitCode: string;
+  qty: number;
+  factor: number;
+  baseQty: number;
+  baseUnitCode: string;
+  unitCost: number | null;
+  costSource: 'bom' | 'rate' | 'none';
+  amount: number;
+  scrapProductId: string | null;
+  scrapName: string | null;
+  scrapUnitCode: string | null;
+  scrapQty: number | null;
+  scrapRate: number | null;
+  scrapValue: number;
+}
+
+export interface BomLabour extends SaveBomLabour {
+  amount: number;
+}
+
+export interface BomOverhead extends SaveBomOverhead {
+  amount: number;
+}
+
+/** Total = material + labour + overhead − scrap value; costPerUnit = total ÷ outputQty. Missing: what has no cost yet. */
+export interface BomCost {
+  material: number;
+  labour: number;
+  overhead: number;
+  scrapValue: number;
+  total: number;
+  outputQty: number;
+  costPerUnit: number;
+  missing: string[];
+}
+
+/** A preview has an empty id and version 0. */
+export interface Bom {
+  id: string;
+  productId: string;
+  version: number;
+  outputQty: number;
+  baseUnitCode: string;
+  isActive: boolean;
+  notes: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  lines: BomLine[];
+  labour: BomLabour[];
+  overheads: BomOverhead[];
+  cost: BomCost;
+}
+
+export interface BomVersion {
+  id: string;
+  version: number;
+  outputQty: number;
+  baseUnitCode: string;
+  isActive: boolean;
+  lineCount: number;
+  costPerUnit: number;
+  missingCount: number;
+  createdAt: string;
+  updatedAt: string | null;
 }
 
 /**
@@ -236,5 +353,34 @@ export class ProductsApi {
 
   remove(id: string): Observable<void> {
     return this.http.delete<void>(`/api/products/${id}`);
+  }
+
+  boms(productId: string): Observable<BomVersion[]> {
+    return this.http.get<BomVersion[]>(`/api/products/${productId}/boms`);
+  }
+
+  bom(productId: string, bomId: string): Observable<Bom> {
+    return this.http.get<Bom>(`/api/products/${productId}/boms/${bomId}`);
+  }
+
+  /** The cost of a BOM being edited, not saved. */
+  previewBom(productId: string, body: SaveBom): Observable<Bom> {
+    return this.http.post<Bom>(`/api/products/${productId}/boms/preview`, body);
+  }
+
+  createBom(productId: string, body: SaveBom): Observable<Bom> {
+    return this.http.post<Bom>(`/api/products/${productId}/boms`, body);
+  }
+
+  updateBom(productId: string, bomId: string, body: SaveBom): Observable<Bom> {
+    return this.http.put<Bom>(`/api/products/${productId}/boms/${bomId}`, body);
+  }
+
+  activateBom(productId: string, bomId: string): Observable<Bom> {
+    return this.http.post<Bom>(`/api/products/${productId}/boms/${bomId}/activate`, {});
+  }
+
+  removeBom(productId: string, bomId: string): Observable<void> {
+    return this.http.delete<void>(`/api/products/${productId}/boms/${bomId}`);
   }
 }
