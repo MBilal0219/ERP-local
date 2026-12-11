@@ -1,20 +1,20 @@
 <form class="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5" [formGroup]="form" (ngSubmit)="apply()">
   <div hlmField>
     <label hlmFieldLabel for="audit-user">User</label>
-    <hlm-native-select selectId="audit-user" formControlName="userId">
-      <option hlmNativeSelectOption value="">Everyone</option>
+    <app-select selectId="audit-user" formControlName="userId">
+      <app-option value="">Everyone</app-option>
       @for (user of users(); track user.id) {
-        <option hlmNativeSelectOption [value]="user.id">{{ user.fullName }}</option>
+        <app-option [value]="user.id">{{ user.fullName }}</app-option>
       }
-    </hlm-native-select>
+    </app-select>
   </div>
   <div hlmField>
     <label hlmFieldLabel for="audit-action">Action</label>
-    <hlm-native-select selectId="audit-action" formControlName="action">
+    <app-select selectId="audit-action" formControlName="action">
       @for (action of actions; track action.value) {
-        <option hlmNativeSelectOption [value]="action.value">{{ action.label }}</option>
+        <app-option [value]="action.value">{{ action.label }}</app-option>
       }
-    </hlm-native-select>
+    </app-select>
   </div>
   <div hlmField>
     <label hlmFieldLabel for="audit-from">From</label>

@@ -29,11 +29,11 @@
       <div class="grid grid-cols-2 gap-x-3 gap-y-3">
         <div hlmField>
           <label hlmFieldLabel for="unit-group">Group</label>
-          <hlm-native-select selectId="unit-group" formControlName="group" (valueChange)="groupChanged()">
+          <app-select selectId="unit-group" formControlName="group" (valueChange)="groupChanged()">
             @for (g of groups; track g.value) {
-              <option hlmNativeSelectOption [value]="g.value">{{ g.label }}</option>
+              <app-option [value]="g.value">{{ g.label }}</app-option>
             }
-          </hlm-native-select>
+          </app-select>
         </div>
         <div hlmField>
           <label hlmFieldLabel for="unit-sort">Sort order</label>
@@ -57,12 +57,12 @@
           <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
             <input hlmInput id="unit-qty" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="defQty" placeholder="50"
               aria-label="Quantity" />
-            <hlm-native-select selectId="unit-definer" formControlName="defUnitId" aria-label="Of unit">
-              <option hlmNativeSelectOption value="">Choose a unit…</option>
+            <app-select selectId="unit-definer" formControlName="defUnitId" aria-label="Of unit">
+              <app-option value="">Choose a unit…</app-option>
               @for (u of definers(); track u.id) {
-                <option hlmNativeSelectOption [value]="u.id">{{ u.code }} · {{ u.name }}</option>
+                <app-option [value]="u.id">{{ u.code }} · {{ u.name }}</app-option>
               }
-            </hlm-native-select>
+            </app-select>
           </div>
         </div>
       }

@@ -31,11 +31,11 @@
         @if (branches().length > 1) {
           <div hlmField>
             <label hlmFieldLabel for="voucher-branch">Branch</label>
-            <hlm-native-select selectId="voucher-branch" formControlName="branchId">
+            <app-select selectId="voucher-branch" formControlName="branchId">
               @for (b of branches(); track b.id) {
-                <option hlmNativeSelectOption [value]="b.id">{{ b.name }}</option>
+                <app-option [value]="b.id">{{ b.name }}</app-option>
               }
-            </hlm-native-select>
+            </app-select>
           </div>
         }
         <div hlmField>

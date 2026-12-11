@@ -11,7 +11,7 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmItemImports } from '@spartan-ng/helm/item';
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
@@ -73,7 +73,7 @@ interface Finding {
 @Component({
   selector: 'app-structure-designer-page',
   imports: [NgScrollbar, HlmScrollAreaImports, 
-    DatePipe, RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmNativeSelectImports, HlmSkeletonImports,
+    DatePipe, RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSkeletonImports,
     HlmSpinnerImports, HlmTableImports, FormErrorAlert, PageHeader, StatusBadge, HlmBadgeImports, HlmItemImports, HlmSwitchImports, HlmTabsImports,
   ],
   providers: [provideIcons({ lucideArrowUpRight, lucideChevronDown, lucideChevronRight, lucidePencil, lucidePlus, lucidePrinter, lucideRefreshCw, lucideSearch, lucideTriangleAlert })],

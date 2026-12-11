@@ -3,7 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ColDef } from 'ag-grid-community';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { liveRefresh } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
 import { HasPermissionDirective } from '../../../../core/permissions/has-permission.directive';
@@ -22,7 +22,7 @@ import { formatQty } from '../../data-access/units.api';
 /** /app/products/items — every product and variant with its units and base retail price. */
 @Component({
   selector: 'app-products-list-page',
-  imports: [RouterLink, HlmButtonImports, HlmInputImports, HlmNativeSelectImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
+  imports: [RouterLink, HlmButtonImports, HlmInputImports, SelectImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Products" description="Raw material, finished goods, scrap and more, each with its units and prices.">
@@ -36,12 +36,12 @@ import { formatQty } from '../../data-access/units.api';
         <button hlmBtn size="sm" type="button" [variant]="type() === t.value ? 'default' : 'outline'" (click)="type.set(t.value)">{{ t.label }}</button>
       }
       <div class="ms-auto flex w-full flex-wrap gap-2 sm:w-auto">
-        <hlm-native-select selectId="products-category" class="w-full sm:w-56" aria-label="Category" [value]="category()" (valueChange)="category.set($event ?? '')">
-          <option hlmNativeSelectOption value="">All categories</option>
+        <app-select selectId="products-category" class="w-full sm:w-56" aria-label="Category" [value]="category()" (valueChange)="category.set($event ?? '')">
+          <app-option value="">All categories</app-option>
           @for (c of categories.data() ?? []; track c.id) {
-            <option hlmNativeSelectOption [value]="c.id">{{ c.path }}</option>
+            <app-option [value]="c.id">{{ c.path }}</app-option>
           }
-        </hlm-native-select>
+        </app-select>
         <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search SKU, name…" aria-label="Search products"
           [value]="search()" (input)="search.set($any($event.target).value)" />
       </div>

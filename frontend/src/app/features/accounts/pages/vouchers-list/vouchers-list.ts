@@ -6,7 +6,7 @@ import { ColDef } from 'ag-grid-community';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { BranchStore } from '../../../../core/company/branch.store';
 import { liveRefresh } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
@@ -30,7 +30,7 @@ const PAGE_SIZE = 50;
 @Component({
   selector: 'app-vouchers-list-page',
   imports: [
-    NgIcon, HlmButtonImports, HlmDropdownMenuImports, HlmInputImports, HlmNativeSelectImports, HasPermissionDirective, DataGrid, DateRange,
+    NgIcon, HlmButtonImports, HlmDropdownMenuImports, HlmInputImports, SelectImports, HasPermissionDirective, DataGrid, DateRange,
     LivePulse, PageHeader, Pager,
   ],
   providers: [provideIcons({ lucideChevronDown })],
@@ -59,12 +59,12 @@ const PAGE_SIZE = 50;
     </app-page-header>
     <div class="flex flex-wrap items-end gap-2">
       <app-date-range [(span)]="span" />
-      <hlm-native-select selectId="voucher-type" [value]="type()" (valueChange)="type.set($any($event) ?? '')">
-        <option hlmNativeSelectOption value="">All types</option>
+      <app-select selectId="voucher-type" [value]="type()" (valueChange)="type.set($any($event) ?? '')">
+        <app-option value="">All types</app-option>
         @for (k of types; track k.type) {
-          <option hlmNativeSelectOption [value]="k.type">{{ k.label }}</option>
+          <app-option [value]="k.type">{{ k.label }}</app-option>
         }
-      </hlm-native-select>
+      </app-select>
       <input hlmInput type="search" class="w-full sm:w-56" placeholder="Voucher no, narration…" aria-label="Search vouchers" [value]="search()"
         (change)="search.set($any($event.target).value)" />
     </div>
