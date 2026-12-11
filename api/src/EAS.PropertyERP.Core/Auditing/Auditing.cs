@@ -62,6 +62,9 @@ public static class AuditActions
     public const string SeriesCreated = "series.created";
     public const string SeriesUpdated = "series.updated";
     public const string SeriesDeleted = "series.deleted";
+    public const string MeasureUnitCreated = "measure.unit.created";
+    public const string MeasureUnitUpdated = "measure.unit.updated";
+    public const string MeasureUnitDeleted = "measure.unit.deleted";
     public const string FiscalYearCreated = "fiscal.year.created";
     public const string FiscalYearClosed = "fiscal.year.closed";
     public const string FiscalYearReopened = "fiscal.year.reopened";

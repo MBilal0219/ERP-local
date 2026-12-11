@@ -2,6 +2,7 @@ using EAS.PropertyERP.Modules.Access;
 using EAS.PropertyERP.Modules.Accounts;
 using EAS.PropertyERP.Modules.Company;
 using EAS.PropertyERP.Modules.Platform;
+using EAS.PropertyERP.Modules.Products;
 using EAS.PropertyERP.Modules.Properties;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -22,6 +23,7 @@ public static class ModulesServiceCollection
         services.AddScoped<PropertyService>();
         services.AddCompanyModule();
         services.AddAccountsModule();
+        services.AddProductsModule();
         return services;
     }
 }

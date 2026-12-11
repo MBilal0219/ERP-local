@@ -30,7 +30,7 @@ public static class ErpModules
     [
         new(Accounts, "Accounts", "Chart of accounts, parties, vouchers, ledgers and financial statements", [], true),
         new(CashBank, "Cash, banks and cheques", "Cash boxes, bank accounts and the cheque register", [Accounts], false),
-        new(Products, "Products and units", "Products, variants, units of measure and packing", [], false),
+        new(Products, "Products and units", "Products, variants, units of measure and packing", [], true),
         new(Stock, "Stock", "Batches, stores and the stock ledger", [Products, Accounts], false),
         new(Purchasing, "Purchasing", "Purchase orders, goods received and vendor bills", [Stock, CashBank], false),
         new(Production, "Production and costing", "Lathe work, job cards and piece cost", [Stock], false),
