@@ -90,7 +90,7 @@ Follows eas-accounts' M172 item units (UOM_ItemSetting / UOM_ItemUnit), which is
   - Tests: `ProductsTests`.
 - **Not yet:**
   - Step 3, the BOM editor: built, see below.
-  - Step 4, import from Excel.
+  - Step 4, import from Excel: built, see below.
   - The stock account key (`INV_RAW`, `INV_FG`…), which comes with module 07 stock.
 
 ## Built (2026-12-11): step 3, bill of materials
@@ -124,4 +124,27 @@ Follows eas-accounts' footwear BOM (PRD_BomMain, PRD_BomAdditionalRate): a versi
   - Tests: `BomTests`.
 - **Done when** is met: MM-H-050 shows its units, prices, the BOM in use and its cost per piece (61.10 for 4.2 KG rod at
   1,500, 0.6 KG chips back at 900, turning 3 and electricity 0.5 per piece, for 100 Pcs).
-- **Not yet:** step 4, import from Excel.
+- **Not yet:** nothing of this module's build steps; step 4 is below.
+
+## Built (2026-12-11): step 4, import from Excel
+eas-accounts has no Excel import to follow, so this one runs every row through the product form's own checks.
+- **Template** (`GET api/products/import/template`, "Download template"):
+  - Products sheet: one product per row. SKU, name, type and base unit are needed. The other columns are the Urdu name,
+    category, family, weight per piece, cost rate, the retail, wholesale and dealer prices of the base unit, reorder level,
+    batch tracked, branches, attributes ("Size = 1/2\"; Finish = Chrome"), notes and active.
+  - Units sheet: more units and packings of a product, by SKU, in order. "Dozen" is a unit of measure. "Box, 12, Dozen" is
+    the product's own packing. Each has its own prices and can be the default purchase or sale unit.
+  - A Help sheet, and a Lists sheet with the company's types, units, categories, families and branches. The Type, Base unit
+    and Yes/No columns have drop-downs from it.
+- **Preview** (`POST api/products/import/preview`, on choosing the file): checks every row and saves nothing.
+  - Rows to fix are listed with every problem and the row number, including problems from their Units sheet rows.
+  - A SKU that already exists is "already there" and left alone, so the same file can be uploaded again after fixes.
+  - Shows the categories (path "Finished goods > Valves", levels split by › or >) and the families it will create. A new
+    family goes under the category of its first row.
+  - Types may be written as "Raw material" or "Finished goods". A unit may be its code or its name ("Piece" = Pcs).
+- **Import** (`POST api/products/import`): reads the file again and creates the new categories, families and products in one
+  transaction, or nothing while any row has a problem.
+  - One audit entry for the file (`product.imported`, with the SKUs) instead of one per product.
+  - At most 2,000 products and 5 MB a file.
+- **Where it lives:** Products → Import from Excel (`/app/products/items/import`, Products.Manage); `ProductImportService`
+  (ClosedXML); tests `ProductImportTests`.
