@@ -24,8 +24,10 @@ import { FormErrorAlert } from '../../../../shared/components/form-error-alert/f
 import { FormSection } from '../../../../shared/components/form-section/form-section';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import {
-  factorToBase, PRODUCT_TYPES, Product, ProductCategory, ProductFamily, ProductsApi, ProductType, ProductUnitKind, SaveProduct, SaveProductUnit,
+  BomVersion, factorToBase, isMade, PRODUCT_TYPES, Product, ProductCategory, ProductFamily, ProductsApi, ProductType, ProductUnitKind, SaveProduct,
+  SaveProductUnit,
 } from '../../data-access/products.api';
+import { formatMoney } from '../../../../shared/pipes/money.pipe';
 import { formatQty, MeasureUnit, UNIT_GROUPS, UnitGroup, UnitsApi } from '../../data-access/units.api';
 
 /** A row of the unit grid while editing. The base unit is not a row here: it is fixed at the top of the grid. */
@@ -112,6 +114,12 @@ export class ProductFormPage {
 
   protected readonly master = signal<MeasureUnit[]>([]);
   protected readonly categories = signal<ProductCategory[]>([]);
+  /** The saved product's BOM versions (made products). */
+  protected readonly boms = signal<BomVersion[]>([]);
+  protected readonly activeBom = computed(() => this.boms().find((b) => b.isActive) ?? null);
+  /** The BOM section shows for a saved semi-finished or finished product. */
+  protected readonly showBom = computed(() => !!this.product() && isMade(this.product()!.type));
+  protected readonly formatMoney = formatMoney;
   protected readonly families = signal<ProductFamily[]>([]);
 
   protected readonly form = new FormGroup({
@@ -124,6 +132,7 @@ export class ProductFormPage {
     baseUnitId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     weightPerPieceG: new FormControl<number | null>(null, { validators: [Validators.min(0.0001)] }),
     reorderLevel: new FormControl<number | null>(null, { validators: [Validators.min(0)] }),
+    costRate: new FormControl<number | null>(null, { validators: [Validators.min(0)] }),
     isBatchTracked: new FormControl(false, { nonNullable: true }),
     notes: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(1000)] }),
     isActive: new FormControl(true, { nonNullable: true }),
@@ -359,7 +368,8 @@ export class ProductFormPage {
     const body: SaveProduct = {
       sku: v.sku.trim(), name: v.name.trim(), nameUr: clean(v.nameUr), type: v.type, categoryId: v.categoryId || null, familyId: v.familyId || null,
       baseUnitId: v.baseUnitId, weightPerPieceG: this.wpp(), isBatchTracked: v.isBatchTracked,
-      reorderLevel: v.reorderLevel === null || `${v.reorderLevel}` === '' ? null : Number(v.reorderLevel), notes: clean(v.notes), isActive: v.isActive,
+      reorderLevel: v.reorderLevel === null || `${v.reorderLevel}` === '' ? null : Number(v.reorderLevel),
+      costRate: v.costRate === null || `${v.costRate}` === '' ? null : Number(v.costRate), notes: clean(v.notes), isActive: v.isActive,
       attributes: this.attributes().filter((a) => a.name.trim() || a.value.trim()).map((a) => ({ name: a.name.trim(), value: a.value.trim() })),
       branchIds: [...this.branchIds()], units,
     };
@@ -394,6 +404,10 @@ export class ProductFormPage {
     return this.router.navigate(['/app/products/items']);
   }
 
+  protected openBom(): Promise<boolean> {
+    return this.router.navigate(['/app/products/items', this.id(), 'bom']);
+  }
+
   // ------------------------------------------------------------------ loading
 
   private async loadLookups(): Promise<void> {
@@ -414,7 +428,9 @@ export class ProductFormPage {
   private async load(id: string): Promise<void> {
     this.loaded.set(false);
     try {
-      this.fill(await firstValueFrom(this.api.get(id)));
+      const product = await firstValueFrom(this.api.get(id));
+      this.fill(product);
+      this.boms.set(isMade(product.type) ? await firstValueFrom(this.api.boms(id)) : []);
     } catch (error) {
       this.error.set(problemMessage(error));
     } finally {
@@ -426,7 +442,7 @@ export class ProductFormPage {
     this.product.set(p);
     this.form.reset({
       sku: p.sku, name: p.name, nameUr: p.nameUr ?? '', type: p.type, familyId: p.familyId ?? '', categoryId: p.categoryId ?? '', baseUnitId: p.baseUnitId,
-      weightPerPieceG: p.weightPerPieceG, reorderLevel: p.reorderLevel, isBatchTracked: p.isBatchTracked, notes: p.notes ?? '', isActive: p.isActive,
+      weightPerPieceG: p.weightPerPieceG, reorderLevel: p.reorderLevel, costRate: p.costRate, isBatchTracked: p.isBatchTracked, notes: p.notes ?? '', isActive: p.isActive,
     });
     this.applyFamily(p.familyId ?? '');
     this.attributes.set(p.attributes.map((a) => ({ key: nextKey++, name: a.name, value: a.value })));

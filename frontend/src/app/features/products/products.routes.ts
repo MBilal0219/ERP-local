@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
-/** /app/products (Products.View, checked by the parent route). Modules 05–06: units of measure, categories & families, products. */
+/** /app/products (Products.View, checked by the parent route). Modules 05–06: units of measure, categories & families, products and their BOMs. */
 export const PRODUCTS_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'items' },
   {
@@ -19,6 +19,12 @@ export const PRODUCTS_ROUTES: Routes = [
         data: { breadcrumb: 'Product' },
         title: 'Product · EAS ERP',
         loadComponent: () => import('./pages/product-form/product-form').then((m) => m.ProductFormPage),
+      },
+      {
+        path: ':id/bom',
+        data: { breadcrumb: 'Bill of materials' },
+        title: 'Bill of materials · EAS ERP',
+        loadComponent: () => import('./pages/product-bom/product-bom').then((m) => m.ProductBomPage),
       },
     ],
   },
