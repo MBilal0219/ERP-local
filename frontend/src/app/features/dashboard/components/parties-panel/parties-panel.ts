@@ -111,9 +111,10 @@ const DOT_COLOURS = ['bg-chart-3', 'bg-chart-1', 'bg-chart-2', 'bg-chart-6'];
 })
 export class PartiesPanel {
   readonly data = input.required<AccountsDashboard>();
+  readonly period = input('this month');
   readonly canPost = input(false);
 
-  protected readonly insight = computed(() => attentionItems(this.data(), this.canPost()).find((a) => a.urgent) ?? null);
+  protected readonly insight = computed(() => attentionItems(this.data(), this.canPost(), this.period()).find((a) => a.urgent) ?? null);
 
   protected readonly slices = computed(() => {
     const d = this.data();

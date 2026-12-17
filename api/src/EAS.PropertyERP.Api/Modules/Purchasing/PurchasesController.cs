@@ -1,4 +1,6 @@
 using EAS.PropertyERP.Api.Security;
+using EAS.PropertyERP.Core.Common;
+using EAS.PropertyERP.Modules.Accounts;
 using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Purchasing;
 using EAS.PropertyERP.Core.Security;
@@ -79,6 +81,18 @@ public sealed class CancelPurchaseRequestValidator : AbstractValidator<CancelPur
 [RequireModule(ErpModules.Purchasing)]
 public sealed class PurchasesController(PurchaseService purchases, PayablesService payables) : ControllerBase
 {
+    /// <summary>Dashboard: purchases in the period against the period before, drafts, payables and overdue vendors.</summary>
+    [HttpGet("dashboard")]
+    [HasPermission(Permissions.Purchases.View)]
+    public Task<PurchasingDashboard> Dashboard([FromQuery] DateOnly? from, [FromQuery] DateOnly? to,
+        [FromServices] PurchasingDashboardService dashboard, [FromServices] IClock clock, CancellationToken ct)
+    {
+        var end = to ?? BusinessDate.Of(clock.UtcNow);
+        var start = from ?? new DateOnly(end.Year, end.Month, 1);
+        if (start > end) throw ProblemException.BadRequest("date_range_invalid", "The start date is after the end date.");
+        return dashboard.GetAsync(start, end, ct);
+    }
+
     [HttpGet("purchases")]
     [HasPermission(Permissions.Purchases.View)]
     public Task<IReadOnlyList<PurchaseListItem>> List(

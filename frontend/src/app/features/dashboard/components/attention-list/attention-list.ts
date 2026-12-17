@@ -52,7 +52,8 @@ import { attentionItems } from '../../util/dashboard.util';
 })
 export class AttentionList {
   readonly data = input.required<AccountsDashboard>();
+  readonly period = input('this month');
   readonly canPost = input(false);
 
-  protected readonly items = computed(() => attentionItems(this.data(), this.canPost()));
+  protected readonly items = computed(() => attentionItems(this.data(), this.canPost(), this.period()));
 }

@@ -1,41 +1,35 @@
 @if (me(); as me) {
-  <app-page-header [title]="greeting() + ', ' + me.user.fullName" [description]="(me.session.tenant?.name ?? '') + ' · ' + today">
-    <app-live-pulse [at]="updatedAt()" />
+  <app-page-header [title]="greeting() + ', ' + me.user.fullName" [description]="subtitle()">
+    <app-live-pulse [at]="store.updatedAt()" />
     @if (me.isOwner) {
       <app-status-badge variant="info" text="Owner" />
     }
-    @if (canPost()) {
-      <a hlmBtn variant="outline" size="sm" routerLink="/app/accounts/transactions/vouchers/new/cash-receipt">
-        <ng-icon name="lucideArrowDownLeft" />Cash receipt
-      </a>
-      <a hlmBtn variant="outline" size="sm" routerLink="/app/accounts/transactions/vouchers/new/cash-payment">
-        <ng-icon name="lucideArrowUpRight" />Cash payment
-      </a>
-    }
-    @if (canParties()) {
-      <a hlmBtn variant="outline" size="sm" routerLink="/app/accounts/chart/parties/new">
-        <ng-icon name="lucideUserPlus" />New party
-      </a>
-    }
-    @if (canPost()) {
-      <a hlmBtn size="sm" routerLink="/app/accounts/transactions/vouchers">
-        <ng-icon name="lucideFilePlus2" />New voucher
-      </a>
-    }
+    <app-quick-actions [focus]="plan().focus" />
   </app-page-header>
 
-  @if (canAccounts()) {
-    <app-accounts-overview />
+  @if (plan().sections.length && plan().focus !== 'team') {
+    <app-dashboard-toolbar />
   }
 
-  @if (canTeam()) {
-    <section class="flex flex-col gap-3" aria-labelledby="team-heading">
-      <h2 id="team-heading" class="text-muted-foreground text-sm font-medium">Team &amp; access</h2>
-      <app-team-overview />
+  @for (section of plan().sections; track section) {
+    <section class="flex flex-col gap-3" [attr.aria-labelledby]="'dash-' + section" [attr.data-testid]="'dash-' + section">
+      <h2 [id]="'dash-' + section" class="text-muted-foreground flex items-center gap-2 text-sm font-medium">
+        {{ headings[section] }}
+        @if (section === 'inventory' && store.store(); as s) {
+          <span class="text-foreground">· {{ s.name }}</span>
+        }
+      </h2>
+      @switch (section) {
+        @case ('money') { <app-accounts-overview /> }
+        @case ('branches') { <app-branch-comparison /> }
+        @case ('inventory') { <app-inventory-overview /> }
+        @case ('purchasing') { <app-purchasing-overview /> }
+        @case ('team') { <app-team-overview /> }
+      }
     </section>
   }
 
-  @if (!canAccounts() && !canTeam()) {
+  @if (!plan().sections.length) {
     <section hlmCard>
       <div hlmCardHeader>
         <h2 hlmCardTitle>You're in</h2>

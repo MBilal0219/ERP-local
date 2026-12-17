@@ -4,6 +4,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideActivity, lucideArrowRight, lucideBanknote, lucideBuilding2, lucideCalendarClock, lucideCircleSlash, lucideKeyRound,
   lucideMailPlus, lucideMinus, lucideShieldCheck, lucideStore, lucideTrendingDown, lucideTrendingUp, lucideUsers,
+  lucideArrowDownToLine, lucideArrowUpFromLine, lucideBoxes, lucideFileClock, lucideHandCoins, lucideShoppingCart, lucideTriangleAlert,
 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmCardImports } from '@spartan-ng/helm/card';
@@ -28,7 +29,8 @@ export interface StatDelta {
     provideIcons({
       lucideUsers, lucideMailPlus, lucideShieldCheck, lucideActivity, lucideBuilding2, lucideCircleSlash,
       lucideCalendarClock, lucideArrowRight, lucideBanknote, lucideKeyRound, lucideStore, lucideTrendingUp, lucideTrendingDown,
-      lucideMinus,
+      lucideMinus, lucideArrowDownToLine, lucideArrowUpFromLine, lucideBoxes, lucideFileClock, lucideHandCoins, lucideShoppingCart,
+      lucideTriangleAlert,
     }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

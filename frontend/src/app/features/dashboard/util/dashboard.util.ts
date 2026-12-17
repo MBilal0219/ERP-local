@@ -1,6 +1,7 @@
 import { StatDelta } from '../../../shared/components/stat-card/stat-card';
 import { formatCompact, formatWhole } from '../../../shared/pipes/money.pipe';
 import { AccountsDashboard } from '../../accounts/data-access/accounts.models';
+import { fiscalYearStart, monthStart, previousMonth } from '../../accounts/util/accounts.util';
 
 /** One problem rule from the books, with the action that fixes it. */
 export interface Attention {
@@ -14,7 +15,7 @@ export interface Attention {
 }
 
 /** Every open problem, most urgent first. Shared by the "Needs attention" list and the insight card. */
-export function attentionItems(d: AccountsDashboard, canPost: boolean): Attention[] {
+export function attentionItems(d: AccountsDashboard, canPost: boolean, period = 'this month'): Attention[] {
   const s = d.summary;
   const list: Attention[] = [];
   if (d.overCreditLimit > 0) {
@@ -31,7 +32,7 @@ export function attentionItems(d: AccountsDashboard, canPost: boolean): Attentio
   }
   if (s.monthProfit < 0) {
     list.push({
-      icon: 'lucideTrendingDown', title: 'Loss this month', fact: formatWhole(s.monthProfit), urgent: true,
+      icon: 'lucideTrendingDown', title: `Loss ${period}`, fact: formatWhole(s.monthProfit), urgent: true,
       action: 'Profit and loss', link: '/app/accounts/reports/profit-and-loss',
     });
   }
@@ -67,11 +68,52 @@ export function deltaOf(now: number, was: number, baseline: string, higherIsBett
   return { text: `${Math.abs(pct)}%`, direction, tone: good ? 'good' : 'bad', baseline };
 }
 
-/** "1–7 Nov" for the previous-period tooltip. */
+/** "1–7 Nov", "28 Nov – 4 Dec" or "1 Jul 2025 – 17 Jun 2026": a period in as few words as it needs. */
 export function dayRange(from: string, to: string): string {
   const a = new Date(`${from}T00:00:00`);
   const b = new Date(`${to}T00:00:00`);
-  return `${a.getDate()}–${b.getDate()} ${b.toLocaleString('en-US', { month: 'short' })}`;
+  const month = (d: Date) => d.toLocaleString('en-US', { month: 'short' });
+  if (a.getFullYear() !== b.getFullYear()) return `${a.getDate()} ${month(a)} ${a.getFullYear()} – ${b.getDate()} ${month(b)} ${b.getFullYear()}`;
+  if (a.getMonth() !== b.getMonth()) return `${a.getDate()} ${month(a)} – ${b.getDate()} ${month(b)}`;
+  return a.getDate() === b.getDate() ? `${a.getDate()} ${month(b)}` : `${a.getDate()}–${b.getDate()} ${month(b)}`;
+}
+
+export type PeriodPreset = 'month' | 'last' | 'quarter' | 'year' | 'custom';
+
+export interface DashboardPeriod {
+  preset: PeriodPreset;
+  from: string;
+  to: string;
+}
+
+export const PERIOD_PRESETS: { value: Exclude<PeriodPreset, 'custom'>; label: string }[] = [
+  { value: 'month', label: 'This month' },
+  { value: 'last', label: 'Last month' },
+  { value: 'quarter', label: 'This quarter' },
+  { value: 'year', label: 'This year' },
+];
+
+/** The dates of a preset, as of `day` (yyyy-MM-dd). "This year" is the financial year (July–June). */
+export function presetPeriod(preset: Exclude<PeriodPreset, 'custom'>, day: string): DashboardPeriod {
+  switch (preset) {
+    case 'month':
+      return { preset, from: monthStart(day), to: day };
+    case 'last':
+      return { preset, ...previousMonth(day) };
+    case 'quarter': {
+      const month = Number(day.slice(5, 7));
+      const first = String(month - ((month - 1) % 3)).padStart(2, '0');
+      return { preset, from: `${day.slice(0, 4)}-${first}-01`, to: day };
+    }
+    case 'year':
+      return { preset, from: fiscalYearStart(day), to: day };
+  }
+}
+
+/** What a headline number covers: "this month", "last month", "1 Jul – 18 Dec" … */
+export function periodLabel(p: DashboardPeriod): string {
+  const preset = PERIOD_PRESETS.find((x) => x.value === p.preset);
+  return preset ? preset.label.toLowerCase() : dayRange(p.from, p.to);
 }
 
 export function monthShort(month: string): string {

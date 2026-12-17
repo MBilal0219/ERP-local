@@ -230,9 +230,39 @@ export interface StockDocument {
   lines: StockDocumentLine[];
 }
 
+/** GET /api/stock/dashboard — what the stores hold now, what is low, and what moved in the period (api: StockDashboardService). */
+export interface StockDashboard {
+  from: string;
+  to: string;
+  storeId: string | null;
+  totalValue: number;
+  valueIn: number;
+  valueOut: number;
+  lowCount: number;
+  outCount: number;
+  stores: { storeId: string; name: string; branchId: string; branchName: string; kind: StoreKind; value: number; products: number }[];
+  types: { type: ProductType; value: number }[];
+  /** At or under the reorder level; qty ≤ 0 = out of stock. Base unit. */
+  low: { productId: string; sku: string; name: string; unit: string; qty: number; reorderLevel: number }[];
+  flows: { docType: string; valueIn: number; valueOut: number; documents: number }[];
+  months: { month: string; in: number; out: number }[];
+  recent: { id: string; docNo: string; kind: StockDocumentKind; date: string; storeName: string; toStoreName: string | null; value: number }[];
+}
+
+/** Stock ledger document types (api: StockDocTypes), as the dashboard names them. */
+export const STOCK_DOC_TYPE_LABELS: Record<string, string> = {
+  OPENING: 'Opening stock', GRN: 'Purchases received', GRN_CANCEL: 'Purchases cancelled', PURCHASE_RETURN: 'Purchase returns',
+  PROD_ISSUE: 'Issued to production', PROD_OUTPUT: 'Made in production', SCRAP_RECOVERY: 'Scrap recovered', SALE: 'Sold',
+  SALE_RETURN: 'Sale returns', SCRAP_SALE: 'Scrap sold', TRANSFER_OUT: 'Transferred out', TRANSFER_IN: 'Transferred in', ADJUSTMENT: 'Stock count',
+};
+
 @Injectable({ providedIn: 'root' })
 export class StockApi {
   private readonly http = inject(HttpClient);
+
+  dashboard(period: { from: string; to: string }, storeId: string | null): Observable<StockDashboard> {
+    return this.http.get<StockDashboard>('/api/stock/dashboard', { params: { from: period.from, to: period.to, ...(storeId ? { storeId } : {}) } });
+  }
 
   stores(): Observable<Store[]> {
     return this.http.get<Store[]>('/api/stock/stores');

@@ -48,7 +48,11 @@ public sealed class AccountReportsController(LedgerService ledger, StatementServ
 
     [HttpGet("reports/dashboard")]
     [HasPermission(Permissions.AccountReports.View)]
-    public Task<AccountsDashboard> Dashboard(CancellationToken ct) => statements.DashboardAsync(ct);
+    public Task<AccountsDashboard> Dashboard([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct)
+    {
+        var (start, end) = Range(from, to);
+        return statements.DashboardAsync(start, end, ct);
+    }
 
     private DateOnly Today => BusinessDate.Of(clock.UtcNow);
 

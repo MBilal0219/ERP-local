@@ -165,6 +165,26 @@ export interface PayablesReport {
   advances: number;
 }
 
+/** GET /api/purchasing/dashboard (api: PurchasingDashboardService). Payables: as on the Payables page on the period's last day. */
+export interface PurchasingDashboard {
+  from: string;
+  to: string;
+  total: number;
+  count: number;
+  previousFrom: string;
+  previousTo: string;
+  previousTotal: number;
+  drafts: number;
+  draftsValue: number;
+  payable: number;
+  overdue: number;
+  advances: number;
+  months: { month: string; total: number; count: number }[];
+  topVendors: { partyId: string; name: string; total: number; count: number }[];
+  branches: { branchId: string; name: string; total: number; count: number }[];
+  overdueVendors: { partyId: string; name: string; accountId: string; overdue: number; oldestDue: string | null }[];
+}
+
 const BASE = '/api/purchasing';
 
 @Injectable({ providedIn: 'root' })
@@ -200,6 +220,10 @@ export class PurchasingApi {
 
   cancel(id: string, date: string, reason: string): Observable<Purchase> {
     return this.http.post<Purchase>(`${BASE}/purchases/${id}/cancel`, { date, reason });
+  }
+
+  dashboard(period: { from: string; to: string }): Observable<PurchasingDashboard> {
+    return this.http.get<PurchasingDashboard>(`${BASE}/dashboard`, { params: { from: period.from, to: period.to } });
   }
 
   payables(asOf: string | null, search: string | null): Observable<PayablesReport> {

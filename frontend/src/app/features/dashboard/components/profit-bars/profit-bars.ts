@@ -36,7 +36,7 @@ import { DeltaChip } from '../delta-chip/delta-chip';
             <span class="text-2xl font-semibold tabular-nums" [class.text-destructive]="loss()">{{ headline() }}</span>
             <app-delta-chip [delta]="delta()" />
           </div>
-          <span class="text-muted-foreground text-xs">This month so far</span>
+          <span class="text-muted-foreground block text-xs first-letter:uppercase">{{ period() }}</span>
         </div>
         <ol class="flex min-h-36 flex-1 items-end gap-2" aria-label="Profit per month">
           @for (b of bars(); track b.month) {
@@ -55,6 +55,8 @@ import { DeltaChip } from '../delta-chip/delta-chip';
 })
 export class ProfitBars {
   readonly data = input.required<AccountsDashboard>();
+  /** What the headline covers (the dashboard period). */
+  readonly period = input('this month');
 
   protected readonly loss = computed(() => this.data().summary.monthProfit < 0);
   protected readonly headline = computed(() => formatWhole(this.data().summary.monthProfit));

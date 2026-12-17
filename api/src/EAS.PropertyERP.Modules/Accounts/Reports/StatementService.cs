@@ -37,14 +37,18 @@ public sealed record DashboardMonth(DateOnly Month, decimal Income, decimal Expe
 /// <summary>Balance is positive: what the party owes (receivables) or is owed (payables).</summary>
 public sealed record DashboardParty(Guid Id, string Code, string Name, PartyType Type, decimal Balance, decimal? CreditLimit);
 
+/// <summary>Income and costs of one branch in the period (only branches the caller sees).</summary>
+public sealed record DashboardBranch(Guid Id, string Name, decimal Income, decimal Expense);
+
 /// <summary>
-/// The owner's dashboard: the summary, last month to the same day (the baseline), the last six months,
-/// and the parties with the biggest balances on each side.
+/// The owner's dashboard for a period (default: this month so far): the summary (balances as of the period's last day),
+/// the period before it (the baseline, see <see cref="ReportPeriod"/>), six months to the period's end, the parties with
+/// the biggest balances on each side, and each visible branch's income and costs.
 /// </summary>
 public sealed record AccountsDashboard(
-    AccountsSummary Summary, DateOnly PreviousFrom, DateOnly PreviousTo, decimal PreviousIncome, decimal PreviousExpense,
+    AccountsSummary Summary, DateOnly PeriodTo, DateOnly PreviousFrom, DateOnly PreviousTo, decimal PreviousIncome, decimal PreviousExpense,
     IReadOnlyList<DashboardMonth> Months, int ReceivableParties, int PayableParties, int OverCreditLimit,
-    IReadOnlyList<DashboardParty> TopReceivables, IReadOnlyList<DashboardParty> TopPayables);
+    IReadOnlyList<DashboardParty> TopReceivables, IReadOnlyList<DashboardParty> TopPayables, IReadOnlyList<DashboardBranch> Branches);
 
 /// <summary>Trial balance, profit and loss, balance sheet and the dashboard figures — one tree, one set of lines.</summary>
 public sealed class StatementService(AppDbContext db, IBranchScope branches, BalanceReader balances, IClock clock)
@@ -113,13 +117,19 @@ public sealed class StatementService(AppDbContext db, IBranchScope branches, Bal
             totalAssets == totalLiabilities + totalEquity);
     }
 
-    public async Task<AccountsSummary> SummaryAsync(CancellationToken ct = default)
+    public Task<AccountsSummary> SummaryAsync(CancellationToken ct = default)
     {
         var today = BusinessDate.Of(clock.UtcNow);
-        var monthStart = new DateOnly(today.Year, today.Month, 1);
+        return SummaryAsync(new DateOnly(today.Year, today.Month, 1), today, ct);
+    }
+
+    /// <summary>Balances as of <paramref name="to"/>; income and costs of <paramref name="monthStart"/>..<paramref name="to"/>.</summary>
+    public async Task<AccountsSummary> SummaryAsync(DateOnly monthStart, DateOnly to, CancellationToken ct = default)
+    {
+        var today = BusinessDate.Of(clock.UtcNow);
         var visible = (await branches.GetAsync(ct)).VisibleIds;
         var leaves = (await NodesAsync(ct)).Where(n => n.IsPostable).ToDictionary(n => n.Id);
-        var own = await balances.MovementAsync(monthStart, today, visible, ct);
+        var own = await balances.MovementAsync(monthStart, to, visible, ct);
         decimal Sum(Func<AccountNode, bool> match, Func<Movement, decimal> value) => own.Where(m => match(leaves[m.Key])).Sum(m => value(m.Value));
         decimal OfType(AccountType type) => Sum(n => n.Type == type, m => m.Closing);
 
@@ -131,25 +141,28 @@ public sealed class StatementService(AppDbContext db, IBranchScope branches, Bal
             parties.Where(b => b > 0).Sum(), -parties.Where(b => b < 0).Sum(), monthStart, income, expense, income - expense, vouchers);
     }
 
-    public async Task<AccountsDashboard> DashboardAsync(CancellationToken ct = default)
+    public async Task<AccountsDashboard> DashboardAsync(DateOnly? from = null, DateOnly? to = null, CancellationToken ct = default)
     {
         const int months = 6, top = 5;
-        var summary = await SummaryAsync(ct);
         var today = BusinessDate.Of(clock.UtcNow);
+        var end = to ?? today;
+        var period = new ReportPeriod(from ?? new DateOnly(end.Year, end.Month, 1), end);
+        var summary = await SummaryAsync(period.From, period.To, ct);
         var visible = (await branches.GetAsync(ct)).VisibleIds;
         var nodes = await NodesAsync(ct);
         var nature = nodes.Where(n => n.IsPostable && n.Nature is AccountNature.Income or AccountNature.Expense)
             .ToDictionary(n => n.Id, n => n.Nature);
         var resultIds = nature.Keys.ToList();
 
-        // Income and costs per month, last six months including this one.
-        var first = summary.MonthStart.AddMonths(1 - months);
+        // Income and costs per month: six months up to the period's end.
+        var monthList = period.TrendMonths(months);
+        var first = monthList[0];
         var perMonth = await db.JournalLines.AsNoTracking()
-            .Where(l => visible.Contains(l.BranchId) && resultIds.Contains(l.AccountId) && l.EntryDate >= first && l.EntryDate <= today)
+            .Where(l => visible.Contains(l.BranchId) && resultIds.Contains(l.AccountId) && l.EntryDate >= first && l.EntryDate <= period.To)
             .GroupBy(l => new { l.EntryDate.Year, l.EntryDate.Month, l.AccountId })
             .Select(g => new { g.Key.Year, g.Key.Month, g.Key.AccountId, Net = g.Sum(l => l.Debit - l.Credit) })
             .ToListAsync(ct);
-        var trend = Enumerable.Range(0, months).Select(i => first.AddMonths(i)).Select(m =>
+        var trend = monthList.Select(m =>
         {
             var rows = perMonth.Where(r => r.Year == m.Year && r.Month == m.Month).ToList();
             return new DashboardMonth(m,
@@ -157,14 +170,28 @@ public sealed class StatementService(AppDbContext db, IBranchScope branches, Bal
                 rows.Where(r => nature[r.AccountId] == AccountNature.Expense).Sum(r => r.Net));
         }).ToList();
 
-        // Baseline: last month up to the same day (clamped to its last day).
-        var previousFrom = summary.MonthStart.AddMonths(-1);
-        var previousTo = previousFrom.AddDays(Math.Min(today.Day, DateTime.DaysInMonth(previousFrom.Year, previousFrom.Month)) - 1);
+        var (previousFrom, previousTo) = (period.PreviousFrom, period.PreviousTo);
         var previous = await db.JournalLines.AsNoTracking()
             .Where(l => visible.Contains(l.BranchId) && resultIds.Contains(l.AccountId) && l.EntryDate >= previousFrom && l.EntryDate <= previousTo)
             .GroupBy(l => l.AccountId)
             .Select(g => new { g.Key, Net = g.Sum(l => l.Debit - l.Credit) })
             .ToListAsync(ct);
+
+        // Each visible branch's income and costs in the period.
+        var perBranch = await db.JournalLines.AsNoTracking()
+            .Where(l => visible.Contains(l.BranchId) && resultIds.Contains(l.AccountId) && l.EntryDate >= period.From && l.EntryDate <= period.To)
+            .GroupBy(l => new { l.BranchId, l.AccountId })
+            .Select(g => new { g.Key.BranchId, g.Key.AccountId, Net = g.Sum(l => l.Debit - l.Credit) })
+            .ToListAsync(ct);
+        var branchNames = await db.Branches.AsNoTracking().Where(b => visible.Contains(b.Id)).OrderBy(b => b.Name)
+            .Select(b => new { b.Id, b.Name }).ToListAsync(ct);
+        var branchRows = branchNames.Select(b =>
+        {
+            var rows = perBranch.Where(r => r.BranchId == b.Id).ToList();
+            return new DashboardBranch(b.Id, b.Name,
+                -rows.Where(r => nature[r.AccountId] == AccountNature.Income).Sum(r => r.Net),
+                rows.Where(r => nature[r.AccountId] == AccountNature.Expense).Sum(r => r.Net));
+        }).ToList();
 
         // Party balances (debit positive) up to today.
         var parties = await db.Parties.AsNoTracking()
@@ -173,7 +200,7 @@ public sealed class StatementService(AppDbContext db, IBranchScope branches, Bal
             .ToListAsync(ct);
         var ledgerIds = parties.Select(p => p.LedgerAccountId).ToList();
         var balances = await db.JournalLines.AsNoTracking()
-            .Where(l => visible.Contains(l.BranchId) && ledgerIds.Contains(l.AccountId) && l.EntryDate <= today)
+            .Where(l => visible.Contains(l.BranchId) && ledgerIds.Contains(l.AccountId) && l.EntryDate <= period.To)
             .GroupBy(l => l.AccountId)
             .Select(g => new { g.Key, Balance = g.Sum(l => l.Debit - l.Credit) })
             .ToDictionaryAsync(x => x.Key, x => x.Balance, ct);
@@ -181,11 +208,11 @@ public sealed class StatementService(AppDbContext db, IBranchScope branches, Bal
         var owing = rows.Where(p => p.Balance > 0).OrderByDescending(p => p.Balance).ToList();
         var owed = rows.Where(p => p.Balance < 0).Select(p => p with { Balance = -p.Balance }).OrderByDescending(p => p.Balance).ToList();
 
-        return new AccountsDashboard(summary, previousFrom, previousTo,
+        return new AccountsDashboard(summary, period.To, previousFrom, previousTo,
             -previous.Where(r => nature[r.Key] == AccountNature.Income).Sum(r => r.Net),
             previous.Where(r => nature[r.Key] == AccountNature.Expense).Sum(r => r.Net),
             trend, owing.Count, owed.Count, owing.Count(p => p.CreditLimit is > 0 && p.Balance > p.CreditLimit),
-            owing.Take(top).ToList(), owed.Take(top).ToList());
+            owing.Take(top).ToList(), owed.Take(top).ToList(), branchRows);
     }
 
     private Task<List<AccountNode>> NodesAsync(CancellationToken ct) => db.AccountNodes.AsNoTracking().OrderBy(n => n.Code).ToListAsync(ct);

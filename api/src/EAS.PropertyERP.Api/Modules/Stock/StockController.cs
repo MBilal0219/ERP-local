@@ -1,4 +1,6 @@
 using EAS.PropertyERP.Api.Security;
+using EAS.PropertyERP.Core.Common;
+using EAS.PropertyERP.Modules.Accounts;
 using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Products;
 using EAS.PropertyERP.Core.Security;
@@ -89,6 +91,18 @@ public sealed class PostCountRequestValidator : AbstractValidator<PostCountReque
 [RequireModule(ErpModules.Stock)]
 public sealed class StockController(StockReportService reports, StockDocumentService documents) : ControllerBase
 {
+    /// <summary>Dashboard: stock held now, low items, and movements in the period (default: this month so far).</summary>
+    [HttpGet("dashboard")]
+    [HasPermission(Permissions.Stock.View)]
+    public Task<StockDashboard> Dashboard([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] Guid? storeId,
+        [FromServices] StockDashboardService dashboard, [FromServices] IClock clock, CancellationToken ct)
+    {
+        var end = to ?? BusinessDate.Of(clock.UtcNow);
+        var start = from ?? new DateOnly(end.Year, end.Month, 1);
+        if (start > end) throw ProblemException.BadRequest("date_range_invalid", "The start date is after the end date.");
+        return dashboard.GetAsync(start, end, storeId, ct);
+    }
+
     [HttpGet("balances")]
     [HasPermission(Permissions.Stock.View)]
     public Task<StockBalanceReport> Balances(

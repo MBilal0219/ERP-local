@@ -9,6 +9,7 @@ public static class PurchasingModule
     {
         services.AddScoped<PurchaseService>();
         services.AddScoped<PayablesService>();
+        services.AddScoped<PurchasingDashboardService>();
         return services;
     }
 }

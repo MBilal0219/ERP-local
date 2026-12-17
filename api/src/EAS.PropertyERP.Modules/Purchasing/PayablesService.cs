@@ -4,6 +4,7 @@ using EAS.PropertyERP.Core.Company;
 using EAS.PropertyERP.Core.Purchasing;
 using EAS.PropertyERP.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using EAS.PropertyERP.Modules.Accounts;
 
 namespace EAS.PropertyERP.Modules.Purchasing;
 
@@ -22,7 +23,7 @@ public sealed class PayablesService(AppDbContext db, IBranchScope branches, IClo
     public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<PayableBill>>> OpenBillsAsync(
         IReadOnlyCollection<Guid> accountIds, DateOnly? asOf = null, CancellationToken ct = default)
     {
-        var day = asOf ?? DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+        var day = asOf ?? BusinessDate.Of(clock.UtcNow);
         var allowed = (await branches.GetAsync(ct)).AllowedIds;
         var rows = await (from l in db.JournalLines.AsNoTracking()
                           join e in db.JournalEntries on l.JournalEntryId equals e.Id
@@ -85,7 +86,7 @@ public sealed class PayablesService(AppDbContext db, IBranchScope branches, IClo
     /// <summary>Every vendor with a balance, split into not due / 1–30 / 31–60 / 61–90 / over 90 days late.</summary>
     public async Task<PayablesReport> AgeingAsync(DateOnly? asOf, string? search, CancellationToken ct = default)
     {
-        var day = asOf ?? DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+        var day = asOf ?? BusinessDate.Of(clock.UtcNow);
         var vendors = await db.Parties.AsNoTracking().Where(p => (p.Roles & PartyRoles.Vendor) != 0)
             .Select(p => new { p.Id, p.Code, p.Name, p.LedgerAccountId, p.CreditDays }).ToListAsync(ct);
         if (!string.IsNullOrWhiteSpace(search))

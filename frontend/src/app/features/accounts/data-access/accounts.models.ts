@@ -487,7 +487,9 @@ export interface DashboardParty {
 
 /** GET /api/accounts/reports/dashboard — the summary plus last month to the same day, six months and top parties. */
 export interface AccountsDashboard {
+  /** Balances are as of this day; income and costs are from summary.monthStart to it. */
   summary: AccountsSummary;
+  periodTo: string;
   previousFrom: string;
   previousTo: string;
   previousIncome: number;
@@ -498,6 +500,15 @@ export interface AccountsDashboard {
   overCreditLimit: number;
   topReceivables: DashboardParty[];
   topPayables: DashboardParty[];
+  /** Each branch the caller sees: income and costs in the period. */
+  branches: DashboardBranch[];
+}
+
+export interface DashboardBranch {
+  id: string;
+  name: string;
+  income: number;
+  expense: number;
 }
 
 // cheques (module 04)

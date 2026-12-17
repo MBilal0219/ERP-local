@@ -21,8 +21,8 @@ interface Stats {
   imports: [ActivityList, StatCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="grid gap-4 xl:grid-cols-3">
-      <div class="grid content-start gap-4 sm:grid-cols-3 xl:grid-cols-1">
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
+      <div class="grid grid-cols-[minmax(0,1fr)] content-start gap-4 sm:grid-cols-3 xl:grid-cols-1">
         @if (canUsers()) {
           <app-stat-card label="Active users" icon="lucideUsers" [value]="stats().activeUsers ?? null" [loading]="loading()"
             [hint]="(stats().invited ?? 0) + ' invited'" link="/app/settings/users" />

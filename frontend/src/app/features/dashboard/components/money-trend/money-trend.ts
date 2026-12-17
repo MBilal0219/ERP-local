@@ -31,7 +31,7 @@ let uid = 0;
         <h3 hlmCardTitle class="flex items-center gap-2"><ng-icon name="lucideChartLine" size="1.125rem" class="text-primary shrink-0" aria-hidden="true" />Income trend</h3>
         <div class="flex items-baseline gap-2">
           <span class="text-2xl font-semibold tabular-nums">{{ headline() }}</span>
-          <span class="text-muted-foreground text-sm">this month</span>
+          <span class="text-muted-foreground text-sm">{{ period() }}</span>
           <app-delta-chip [delta]="delta()" />
         </div>
         <div hlmCardAction class="text-muted-foreground flex items-center gap-3 text-xs">
@@ -100,6 +100,8 @@ let uid = 0;
 })
 export class MoneyTrend {
   readonly data = input.required<AccountsDashboard>();
+  /** What the headline covers (the dashboard period). */
+  readonly period = input('this month');
 
   protected readonly W = W;
   protected readonly H = H;

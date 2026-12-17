@@ -255,7 +255,8 @@ export class AccountsApi {
     return this.http.get<AccountsSummary>(`${BASE}/reports/summary`);
   }
 
-  dashboard(): Observable<AccountsDashboard> {
-    return this.http.get<AccountsDashboard>(`${BASE}/reports/dashboard`);
+  /** Default period: this month so far. */
+  dashboard(period?: { from: string; to: string }): Observable<AccountsDashboard> {
+    return this.http.get<AccountsDashboard>(`${BASE}/reports/dashboard`, { params: period ? { from: period.from, to: period.to } : {} });
   }
 }
