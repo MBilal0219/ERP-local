@@ -96,6 +96,15 @@ public static class Permissions
         public const string Post = "Purchases.Post";
     }
 
+    public static class Sales
+    {
+        public const string View = "Sales.View";
+        /// <summary>Create, edit and delete draft invoices.</summary>
+        public const string Manage = "Sales.Manage";
+        /// <summary>Post an invoice (stock out, customer debited) and cancel a posted one.</summary>
+        public const string Post = "Sales.Post";
+    }
+
     public static class Settings
     {
         public const string Manage = "Settings.Manage";
@@ -135,6 +144,9 @@ public static class Permissions
         new(Purchases.View, "Purchasing", "See purchases, vendor bills and payables", ErpModules.Purchasing),
         new(Purchases.Manage, "Purchasing", "Enter and edit draft purchases", ErpModules.Purchasing),
         new(Purchases.Post, "Purchasing", "Post purchases into stock and cancel posted ones", ErpModules.Purchasing),
+        new(Sales.View, "Sales", "See sales invoices, customers' bills and receivables", ErpModules.Sales),
+        new(Sales.Manage, "Sales", "Enter and edit draft sales invoices", ErpModules.Sales),
+        new(Sales.Post, "Sales", "Post sales invoices out of stock and cancel posted ones", ErpModules.Sales),
         new(Settings.Manage, "Settings", "Change organization settings"),
         new(Audit.View, "Audit", "See the audit log"),
     ];

@@ -34,7 +34,7 @@ public static class ErpModules
         new(Stock, "Stock", "Batches, stores and the stock ledger", [Products, Accounts], true),
         new(Purchasing, "Purchasing", "Purchase orders, goods received and vendor bills", [Stock], true),   // cash & bank lives in Accounts today
         new(Production, "Production and costing", "Lathe work, job cards and piece cost", [Stock], false),
-        new(Sales, "Sales", "Sale invoices and customer receipts", [Stock, CashBank], false),
+        new(Sales, "Sales", "Sale invoices and customer receipts", [Stock], true),   // cash & bank lives in Accounts today
         new(Returns, "Returns", "Sale and purchase returns", [Sales, Purchasing], false),
         new(Scrap, "Scrap sales", "Brass sand and scrap sold by weight", [Stock], false),
         new(Expenses, "Expenses", "Daily expenses and bills", [CashBank], false),

@@ -38,6 +38,8 @@ public static class LiveTopics
     public const string StockChanged = "stock.changed";
     /// <summary>A purchase was saved, posted or cancelled.</summary>
     public const string PurchasesChanged = "purchases.changed";
+    /// <summary>A sales invoice was saved, posted or cancelled, or the sales rules changed.</summary>
+    public const string SalesChanged = "sales.changed";
     public const string FiscalChanged = "fiscal.changed";
     public const string AuditChanged = "audit.changed";
     /// <summary>A role's permissions or the tenant's roles changed: every member re-reads its own permissions.</summary>

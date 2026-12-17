@@ -87,6 +87,11 @@ public static class AuditActions
     public const string PurchaseDeleted = "purchase.deleted";
     public const string PurchasePosted = "purchase.posted";
     public const string PurchaseCancelled = "purchase.cancelled";
+    public const string SaleSaved = "sale.saved";
+    public const string SaleDeleted = "sale.deleted";
+    public const string SalePosted = "sale.posted";
+    public const string SaleCancelled = "sale.cancelled";
+    public const string SalesSettingsChanged = "sales.settings.changed";
     public const string FiscalYearCreated = "fiscal.year.created";
     public const string FiscalYearClosed = "fiscal.year.closed";
     public const string FiscalYearReopened = "fiscal.year.reopened";
