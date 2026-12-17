@@ -21,6 +21,9 @@ export const LiveTopics = {
   series: 'series.changed',
   units: 'units.changed',
   products: 'products.changed',
+  stores: 'stores.changed',
+  /** Stock moved: a stock document, batch or ledger row was written. */
+  stock: 'stock.changed',
   fiscal: 'fiscal.changed',
   audit: 'audit.changed',
   /** A role's permissions changed: every member re-reads its own permissions (menu, buttons, guards). */

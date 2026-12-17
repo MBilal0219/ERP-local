@@ -1,0 +1,186 @@
+@if (kind(); as k) {
+  <app-page-header [title]="k.label" [description]="k.hint">
+    <button hlmBtn variant="outline" type="button" (click)="cancel()">Cancel</button>
+    <button hlmBtn type="submit" form="stock-form" [disabled]="pending()">
+      @if (pending()) {
+        <hlm-spinner />
+      }
+      Post {{ k.label | lowercase }}
+    </button>
+  </app-page-header>
+
+  <form id="stock-form" class="flex flex-col gap-4" (submit)="$event.preventDefault(); save()" novalidate>
+    <app-form-error-alert [message]="error()" [title]="'Could not post the ' + (k.label | lowercase)" />
+
+    <app-form-section title="Document" [cols]="3">
+      @if (nextNo(); as n) {
+        <div sectionAction class="flex items-center gap-2 text-sm">
+          @if (n.text) {
+            <span class="text-muted-foreground">Number</span>
+            <span class="bidi-ltr font-mono font-medium tabular-nums" data-testid="next-doc-no">{{ n.text }}</span>
+          } @else {
+            <span class="text-destructive">{{ n.error }}</span>
+          }
+        </div>
+      }
+      <div hlmField [attr.data-invalid]="(submitted() && !date()) || null">
+        <label hlmFieldLabel for="stock-date">Date</label>
+        <input hlmInput id="stock-date" type="date" [value]="date()" (change)="date.set($any($event.target).value)" />
+      </div>
+      <div hlmField [attr.data-invalid]="(submitted() && !storeId()) || null">
+        <label hlmFieldLabel for="stock-store">{{ isTransfer() ? 'From store' : 'Store' }}</label>
+        <app-select selectId="stock-store" [value]="storeId()" (valueChange)="chooseStore($event)">
+          @for (s of activeStores(); track s.id) {
+            <app-option [value]="s.id">{{ storeLabel(s) }}</app-option>
+          }
+        </app-select>
+        @if (activeStores().length === 0) {
+          <p hlmFieldDescription>No store yet. <a routerLink="/app/stock/stores" class="underline">Add one in Stores</a>.</p>
+        }
+      </div>
+      @if (isTransfer()) {
+        <div hlmField [attr.data-invalid]="(submitted() && !toStoreId()) || null">
+          <label hlmFieldLabel for="stock-to-store">To store</label>
+          <app-select selectId="stock-to-store" [value]="toStoreId()" (valueChange)="toStoreId.set($event ?? '')">
+            @for (s of toStores(); track s.id) {
+              <app-option [value]="s.id">{{ storeLabel(s) }}</app-option>
+            }
+          </app-select>
+          @if (toStore() && store() && toStore()!.branchId !== store()!.branchId) {
+            <p hlmFieldDescription>Another branch: a voucher moves the value to {{ toStore()!.branchName }}.</p>
+          }
+        </div>
+      }
+      <div hlmField [class]="isTransfer() ? 'md:col-span-3' : ''">
+        <label hlmFieldLabel for="stock-notes">Notes <span class="text-muted-foreground font-normal">(optional)</span></label>
+        <input hlmInput id="stock-notes" maxlength="500" autocomplete="off" [value]="notes()" (input)="notes.set($any($event.target).value)" />
+      </div>
+    </app-form-section>
+
+    <app-form-section [cols]="1" [title]="isCount() ? 'Counted' : 'Products'"
+      [description]="isOpening() ? 'Cost per unit as bought. Two prices of one product make two batches.'
+        : isTransfer() ? 'Batches leave oldest first at their own cost, unless you choose one.'
+        : 'Enter what is there now. Book is what the books say; the difference is posted.'">
+      @if (isCount()) {
+        <div sectionAction>
+          <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!storeId() || loadingSheet()" (click)="loadCountSheet()">
+            @if (loadingSheet()) {
+              <hlm-spinner />
+            } @else {
+              <ng-icon animate name="lucideListChecks" />
+            }
+            Add everything in this store
+          </button>
+        </div>
+      }
+      @for (line of lines(); track line.key; let i = $index) {
+        @let a = availability(line);
+        @let u = unit(line);
+        @let issued = issue(line);
+        @let problem = submitted() ? lineProblem(line) : null;
+        <div class="grid items-end gap-3 rounded-lg border p-3 md:grid-cols-12" [attr.data-testid]="'stock-line-' + i">
+          <div hlmField class="md:col-span-4" [attr.data-invalid]="(submitted() && !line.productId) || null">
+            <label hlmFieldLabel [for]="'line-product-' + line.key">Product</label>
+            <app-entity-select [inputId]="'line-product-' + line.key" noun="product" placeholder="Choose a product…" searchPlaceholder="Search products…"
+              [options]="productOptions()" [value]="line.productId || null" [invalid]="submitted() && !line.productId" (valueChange)="pickProduct(line.key, $event)" />
+          </div>
+          <div hlmField class="md:col-span-2">
+            <label hlmFieldLabel [for]="'line-unit-' + line.key">Unit</label>
+            <app-select [selectId]="'line-unit-' + line.key" [value]="line.productUnitId" [disabled]="!line.productId"
+              (valueChange)="patch(line.key, { productUnitId: $event ?? '' })">
+              @for (x of unitsOf(line); track x.id) {
+                <app-option [value]="x.id">{{ x.code }}</app-option>
+              }
+            </app-select>
+          </div>
+          <div hlmField class="md:col-span-2" [attr.data-invalid]="(submitted() && line.qty === null) || null">
+            <label hlmFieldLabel [for]="'line-qty-' + line.key">{{ isCount() ? 'Counted' : 'Quantity' }}</label>
+            <input hlmInput [id]="'line-qty-' + line.key" type="number" min="0" step="any" class="text-end tabular-nums" [value]="line.qty ?? ''"
+              (input)="patch(line.key, { qty: num($event) })" />
+          </div>
+          @if (isOpening()) {
+            <div hlmField class="md:col-span-2" [attr.data-invalid]="(submitted() && line.rate === null) || null">
+              <label hlmFieldLabel [for]="'line-rate-' + line.key">Cost / {{ u?.code || 'unit' }}</label>
+              <input hlmInput [id]="'line-rate-' + line.key" type="number" min="0" step="any" class="text-end tabular-nums" [value]="line.rate ?? ''"
+                (input)="patch(line.key, { rate: num($event) })" />
+            </div>
+            <div hlmField class="md:col-span-1">
+              <label hlmFieldLabel [for]="'line-batch-' + line.key">Lot no</label>
+              <input hlmInput [id]="'line-batch-' + line.key" maxlength="60" autocomplete="off" placeholder="Auto" [value]="line.batchNo"
+                (input)="patch(line.key, { batchNo: $any($event.target).value })" />
+            </div>
+          } @else {
+            <div hlmField class="md:col-span-3">
+              <label hlmFieldLabel [for]="'line-batchsel-' + line.key">Batch</label>
+              <app-select [selectId]="'line-batchsel-' + line.key" [value]="line.batchId" [disabled]="!line.productId"
+                (valueChange)="patch(line.key, { batchId: $event ?? '' })">
+                <app-option value="">Oldest first (FIFO)</app-option>
+                @for (b of batchOptions(line); track b.batchId) {
+                  <app-option [value]="b.batchId">{{ b.batchNo }} · {{ fmt(b.qty) }} {{ baseCode(line) }} &#64; {{ b.unitCost | money: '' : false }}</app-option>
+                }
+              </app-select>
+            </div>
+          }
+          <div class="md:col-span-1 md:text-end">
+            <button hlmBtn variant="ghost" size="icon-sm" type="button" [attr.aria-label]="'Remove line ' + (i + 1)" (click)="remove(line.key)">
+              <ng-icon animate name="lucideTrash2" />
+            </button>
+          </div>
+
+          @if (line.productId) {
+            <div class="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm tabular-nums md:col-span-12">
+              @if (u && !u.isBase && baseQty(line) !== null) {
+                <span class="bidi-ltr">= {{ fmt(baseQty(line)!) }} {{ baseCode(line) }}</span>
+              }
+              @if (a) {
+                @if (a.loading) {
+                  <span>Reading stock…</span>
+                } @else if (a.error) {
+                  <span class="text-destructive">{{ a.error }}</span>
+                } @else {
+                  <span class="bidi-ltr">{{ isCount() ? 'Book' : 'In store' }} <b class="text-foreground">{{ fmt(a.available) }} {{ baseCode(line) }}</b></span>
+                }
+              }
+              @if (isCount() && difference(line) !== null) {
+                @let d = difference(line)!;
+                <span class="bidi-ltr" [class.text-destructive]="d < 0" [class.text-foreground]="d > 0">
+                  {{ d === 0 ? 'No difference' : (d > 0 ? 'Gain +' : 'Loss ') + fmt(d) + ' ' + baseCode(line) }}
+                </span>
+              }
+              @if (issued) {
+                @for (p of issued.parts; track p.batchId) {
+                  <span class="bidi-ltr">{{ p.batchNo }}: {{ fmt(p.qty) }} &#64; {{ p.unitCost | money: '' : false }}</span>
+                }
+              }
+              @if (lineValue(line); as v) {
+                <span class="ms-auto">Value <b class="text-foreground" [class.text-destructive]="v < 0">{{ v | money: '' : false }}</b></span>
+              }
+            </div>
+            @if (isCount() && (difference(line) ?? 0) > 0) {
+              <div class="grid gap-3 md:col-span-12 md:grid-cols-12">
+                <div hlmField class="md:col-span-3">
+                  <label hlmFieldLabel [for]="'line-gainrate-' + line.key">Cost of the gain / {{ u?.code || 'unit' }}</label>
+                  <input hlmInput [id]="'line-gainrate-' + line.key" type="number" min="0" step="any" class="text-end tabular-nums" placeholder="Latest cost"
+                    [value]="line.rate ?? ''" (input)="patch(line.key, { rate: num($event) })" />
+                </div>
+              </div>
+            }
+            @if (problem) {
+              <p class="text-destructive text-sm md:col-span-12" role="alert">{{ problem }}</p>
+            } @else if (issued && issued.short > 0) {
+              <p class="text-destructive text-sm md:col-span-12" role="alert">Only {{ fmt(a?.available ?? 0) }} {{ baseCode(line) }} in this store.</p>
+            }
+          }
+        </div>
+      }
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <button hlmBtn variant="outline" size="sm" type="button" (click)="add()"><ng-icon animate name="lucidePlus" /> Add line</button>
+        <div class="text-sm tabular-nums" aria-live="polite">
+          {{ lines().length }} lines · {{ isCount() ? 'Net' : 'Total' }} <b [class.text-destructive]="totalValue() < 0">{{ totalValue() | money }}</b>
+        </div>
+      </div>
+    </app-form-section>
+  </form>
+} @else {
+  <app-empty-state icon="lucideCircleAlert" title="Unknown stock document" />
+}

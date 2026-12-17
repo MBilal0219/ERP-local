@@ -7,6 +7,7 @@ using EAS.PropertyERP.Core.Live;
 using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Products;
 using EAS.PropertyERP.Core.Properties;
+using EAS.PropertyERP.Core.Stock;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -103,6 +104,15 @@ public static partial class LiveChangeMap
             case ProductCategory or ProductFamily or ProductAttribute or ProductBranch or ProductUnit or ProductUnitPrice
                 or ProductBom or ProductBomLine or ProductBomLabour or ProductBomOverhead:
                 set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.ProductsChanged);
+                break;
+            case Store st:
+                set.Tenant(st.TenantId, LiveTopics.StoresChanged, st.Id);
+                break;
+            case StockDocument sd:
+                set.Tenant(sd.TenantId, LiveTopics.StockChanged, sd.Id);
+                break;
+            case StockBatch or StockLedgerEntry or StockDocumentLine:
+                set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.StockChanged);
                 break;
             case DocumentSeriesCounter:
                 break;   // changes with every document; that document's own topic is enough

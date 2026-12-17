@@ -93,6 +93,15 @@ export const TENANT_MENU: MenuGroup[] = [
     ],
   },
   {
+    // Visible only with the STOCK module on (module 07).
+    label: 'Stock',
+    items: [
+      { label: 'Stock on hand', icon: 'lucideBoxes', route: '/app/stock/on-hand', permission: Permissions.Stock.View },
+      { label: 'Stock documents', icon: 'lucideClipboardList', route: '/app/stock/documents', permission: Permissions.Stock.View },
+      { label: 'Stores', icon: 'lucideWarehouse', route: '/app/stock/stores', permission: Permissions.Stock.View },
+    ],
+  },
+  {
     // Visible only with the PROPERTY module on: its permissions do not exist otherwise.
     label: 'Property',
     items: [{ label: 'Plazas & shops', icon: 'lucideBuilding2', route: '/app/plazas', permission: Permissions.Plazas.View }],
