@@ -87,6 +87,15 @@ public static class Permissions
         public const string Post = "Stock.Post";
     }
 
+    public static class Purchases
+    {
+        public const string View = "Purchases.View";
+        /// <summary>Create, edit and delete draft purchases.</summary>
+        public const string Manage = "Purchases.Manage";
+        /// <summary>Post a purchase (stock in, vendor credited) and cancel a posted one.</summary>
+        public const string Post = "Purchases.Post";
+    }
+
     public static class Settings
     {
         public const string Manage = "Settings.Manage";
@@ -123,6 +132,9 @@ public static class Permissions
         new(Stock.View, "Stock", "See stores, stock, batches and the stock ledger", ErpModules.Stock),
         new(Stock.Manage, "Stock", "Create, edit and close stores", ErpModules.Stock),
         new(Stock.Post, "Stock", "Post opening stock, stock transfers and stock counts", ErpModules.Stock),
+        new(Purchases.View, "Purchasing", "See purchases, vendor bills and payables", ErpModules.Purchasing),
+        new(Purchases.Manage, "Purchasing", "Enter and edit draft purchases", ErpModules.Purchasing),
+        new(Purchases.Post, "Purchasing", "Post purchases into stock and cancel posted ones", ErpModules.Purchasing),
         new(Settings.Manage, "Settings", "Change organization settings"),
         new(Audit.View, "Audit", "See the audit log"),
     ];

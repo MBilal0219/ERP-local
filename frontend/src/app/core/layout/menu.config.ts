@@ -102,6 +102,14 @@ export const TENANT_MENU: MenuGroup[] = [
     ],
   },
   {
+    // Visible only with the PURCHASING module on (module 08).
+    label: 'Purchasing',
+    items: [
+      { label: 'Purchases', icon: 'lucideShoppingCart', route: '/app/purchasing/purchases', permission: Permissions.Purchases.View },
+      { label: 'Payables', icon: 'lucideScale', route: '/app/purchasing/payables', permission: Permissions.Purchases.View },
+    ],
+  },
+  {
     // Visible only with the PROPERTY module on: its permissions do not exist otherwise.
     label: 'Property',
     items: [{ label: 'Plazas & shops', icon: 'lucideBuilding2', route: '/app/plazas', permission: Permissions.Plazas.View }],
