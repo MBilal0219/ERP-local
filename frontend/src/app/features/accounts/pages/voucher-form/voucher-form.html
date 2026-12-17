@@ -25,7 +25,7 @@
         }
         <div hlmField>
           <label hlmFieldLabel for="voucher-date">Date</label>
-          <input hlmInput id="voucher-date" type="date" formControlName="date" />
+          <app-date-picker inputId="voucher-date" formControlName="date" />
           <hlm-field-error validator="required">Enter the date.</hlm-field-error>
         </div>
         @if (branches().length > 1) {

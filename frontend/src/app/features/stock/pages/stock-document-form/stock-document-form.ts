@@ -26,6 +26,7 @@ import { Product, ProductListItem, ProductsApi, ProductUnit, productTypeLabel } 
 import { formatQty } from '../../../products/data-access/units.api';
 import { BatchBalance, STOCK_DOCUMENT_KINDS, StockApi, StockLineInput, Store } from '../../data-access/stock.api';
 import { DraftLine, fifo, FifoResult, newLine, round } from './stock-lines';
+import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
 
 /** Series document types (api: Core/Company/SeriesEntities.cs). */
 const SERIES: Record<string, string> = { opening: 'OST', transfer: 'STN', count: 'SCN' };
@@ -44,7 +45,7 @@ interface Availability {
  */
 @Component({
   selector: 'app-stock-document-form-page',
-  imports: [
+  imports: [AppDatePicker, 
     LowerCasePipe, RouterLink, NgIcon, AnimateIcon, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports, SelectImports,
     EmptyState, EntitySelect, FormErrorAlert, FormSection, MoneyPipe, PageHeader,
   ],

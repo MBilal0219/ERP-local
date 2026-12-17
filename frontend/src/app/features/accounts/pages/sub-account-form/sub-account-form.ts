@@ -22,6 +22,7 @@ import { headRows, PARTY_KIND, today, typeLabel } from '../../util/accounts.util
 import { BankDetails, BankDetailsSection, EMPTY_BANK } from '../../components/bank-details/bank-details';
 import { FormSection } from '../../../../shared/components/form-section/form-section';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
 
 const MAX_LEVEL = 8;
 
@@ -32,7 +33,7 @@ const MAX_LEVEL = 8;
  */
 @Component({
   selector: 'app-sub-account-form-page',
-  imports: [PageHeader, FormSection, BankDetailsSection, 
+  imports: [AppDatePicker, PageHeader, FormSection, BankDetailsSection, 
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSkeletonImports,
     HlmSpinnerImports, AccountOptions, EntitySelect, FormErrorAlert, StatusBadge,
   ],

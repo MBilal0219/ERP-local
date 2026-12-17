@@ -11,6 +11,7 @@ import { NEW_PASSWORD_ERRORS, NEW_PASSWORD_HINT, passwordClasses, passwordsMatch
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
 import { CreateTenant, TenantDetails } from '../../data-access/platform.models';
 import { FormSection } from '../../../../shared/components/form-section/form-section';
+import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
 
 const CODE = /^(?=.{3,64}$)[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -20,7 +21,7 @@ const CODE = /^(?=.{3,64}$)[a-z0-9]+(-[a-z0-9]+)*$/;
  */
 @Component({
   selector: 'app-tenant-form',
-  imports: [FormSection, 
+  imports: [AppDatePicker, FormSection, 
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports,
     EntitySelect, FormErrorAlert, PasswordField,
   ],

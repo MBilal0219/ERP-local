@@ -14,6 +14,7 @@ import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountOption, BounceChargesTo, Cheque, ChequeAction, ChequeActionBody } from '../../data-access/accounts.models';
 import { AccountSelect } from '../account-select/account-select';
 import { today } from '../../util/accounts.util';
+import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
 
 /** Reasons banks give for returning a cheque (as kept in eas-accounts); "Other" asks for the words. */
 export const BOUNCE_REASONS = [
@@ -30,7 +31,7 @@ interface ActionText { title: string; description: string; button: string; destr
 /** One step of a cheque's life, asked inline on the cheque page: deposit, clear, bounce, endorse or cancel. */
 @Component({
   selector: 'app-cheque-action-form',
-  imports: [HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSpinnerImports, AccountSelect, FormErrorAlert, MoneyPipe],
+  imports: [AppDatePicker, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSpinnerImports, AccountSelect, FormErrorAlert, MoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let c = cheque();
@@ -45,7 +46,7 @@ interface ActionText { title: string; description: string; button: string; destr
         <div class="grid gap-4 md:grid-cols-3">
           <div hlmField>
             <label hlmFieldLabel for="action-date">Date</label>
-            <input hlmInput id="action-date" type="date" [value]="date()" [min]="minDate()" (change)="date.set($any($event.target).value)" />
+            <app-date-picker inputId="action-date" [value]="date()" [min]="minDate()" (valueChange)="date.set($event)" />
           </div>
 
           @if (needsBank()) {

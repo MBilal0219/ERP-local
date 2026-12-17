@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { HlmCardImports } from '@spartan-ng/helm/card';
-import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { BranchStore } from '../../../../core/company/branch.store';
@@ -15,11 +14,12 @@ import { StatementTable } from '../../components/statement-table/statement-table
 import { AccountsApi } from '../../data-access/accounts.api';
 import { BalanceSheet } from '../../data-access/accounts.models';
 import { fiscalYearStart, today } from '../../util/accounts.util';
+import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
 
 /** /app/accounts/reports/balance-sheet — assets = liabilities + equity on any date. */
 @Component({
   selector: 'app-balance-sheet-page',
-  imports: [HlmCardImports, HlmInputImports, HlmLabelImports, HlmSkeletonImports, EmptyState, LivePulse, PageHeader, StatementTable, StatusBadge],
+  imports: [AppDatePicker, HlmCardImports, HlmLabelImports, HlmSkeletonImports, EmptyState, LivePulse, PageHeader, StatementTable, StatusBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Balance sheet" description="What the business owns, owes and is worth.">
@@ -30,7 +30,7 @@ import { fiscalYearStart, today } from '../../util/accounts.util';
     </app-page-header>
     <div class="flex w-44 flex-col gap-1">
       <label hlmLabel for="bs-date" class="text-xs">As on</label>
-      <input hlmInput id="bs-date" type="date" [value]="asOf()" (change)="$any($event.target).value && asOf.set($any($event.target).value)" />
+      <app-date-picker inputId="bs-date" [value]="asOf()" (valueChange)="$event && asOf.set($event)" />
     </div>
     @if (report.error(); as message) {
       <app-empty-state icon="lucideCircleAlert" title="Could not load the balance sheet" [description]="message" />

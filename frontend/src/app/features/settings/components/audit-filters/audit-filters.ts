@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, effect, input, output } from '@angu
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
-import { HlmInputImports } from '@spartan-ng/helm/input';
 import { SelectImports } from '../../../../shared/components/select/select';
 import { UserRow } from '../../data-access/settings.models';
+import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
 
 export interface AuditFilterValue {
   userId: string | null;
@@ -16,7 +16,7 @@ export interface AuditFilterValue {
 /** Audit log filters: user, action prefix, date range (dates are local days; the page converts to UTC instants). */
 @Component({
   selector: 'app-audit-filters',
-  imports: [ReactiveFormsModule, HlmButtonImports, HlmFieldImports, HlmInputImports, SelectImports],
+  imports: [AppDatePicker, ReactiveFormsModule, HlmButtonImports, HlmFieldImports, SelectImports],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './audit-filters.html',
 })

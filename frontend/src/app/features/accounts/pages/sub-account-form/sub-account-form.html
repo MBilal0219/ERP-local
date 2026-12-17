@@ -72,7 +72,7 @@
         </div>
         <div hlmField>
           <label hlmFieldLabel for="sub-opening-date">As on</label>
-          <input hlmInput id="sub-opening-date" type="date" formControlName="openingDate" />
+          <app-date-picker inputId="sub-opening-date" formControlName="openingDate" />
         </div>
         @if (branches().length > 1) {
           <div hlmField>

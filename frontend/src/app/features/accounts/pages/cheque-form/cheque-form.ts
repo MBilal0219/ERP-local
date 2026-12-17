@@ -22,6 +22,7 @@ import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountOption, AccountType } from '../../data-access/accounts.models';
 import { CHEQUE_VOUCHERS, daysBetween, today } from '../../util/accounts.util';
 import { SuggestInput } from '../../../../shared/components/suggest-input/suggest-input';
+import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
 
 /** Accounts that are never the other side of a cheque. */
 const MONEY: AccountType[] = ['Cash', 'Bank', 'ChequesInHand', 'IssuedCheques'];
@@ -32,7 +33,7 @@ const MONEY: AccountType[] = ['Cash', 'Bank', 'ChequesInHand', 'IssuedCheques'];
  */
 @Component({
   selector: 'app-cheque-form-page',
-  imports: [SuggestInput, 
+  imports: [AppDatePicker, SuggestInput, 
     ReactiveFormsModule, RouterLink, HlmButtonImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSpinnerImports,
     AccountSelect, EmptyState, FormErrorAlert, FormSection, PageHeader,
   ],
@@ -89,12 +90,12 @@ const MONEY: AccountType[] = ['Cash', 'Bank', 'ChequesInHand', 'IssuedCheques'];
 
           <div hlmField>
             <label hlmFieldLabel for="cheque-date">Cheque date</label>
-            <input hlmInput id="cheque-date" type="date" formControlName="chequeDate" />
+            <app-date-picker inputId="cheque-date" formControlName="chequeDate" />
             <p hlmFieldDescription [class.text-warning]="postDated() > 0">{{ dateHint() }}</p>
           </div>
           <div hlmField>
             <label hlmFieldLabel for="cheque-entry">{{ received() ? 'Date received' : 'Date issued' }}</label>
-            <input hlmInput id="cheque-entry" type="date" formControlName="entryDate" />
+            <app-date-picker inputId="cheque-entry" formControlName="entryDate" />
             <hlm-field-error validator="required">Enter the date.</hlm-field-error>
           </div>
           @if (branches().length > 1) {

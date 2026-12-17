@@ -25,7 +25,7 @@
       }
       <div hlmField [attr.data-invalid]="(submitted() && !date()) || null">
         <label hlmFieldLabel for="stock-date">Date</label>
-        <input hlmInput id="stock-date" type="date" [value]="date()" (change)="date.set($any($event.target).value)" />
+        <app-date-picker inputId="stock-date" [value]="date()" [invalid]="submitted() && !date()" (valueChange)="date.set($event)" />
       </div>
       <div hlmField [attr.data-invalid]="(submitted() && !storeId()) || null">
         <label hlmFieldLabel for="stock-store">{{ isTransfer() ? 'From store' : 'Store' }}</label>
