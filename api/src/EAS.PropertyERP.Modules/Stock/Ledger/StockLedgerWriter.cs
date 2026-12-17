@@ -1,0 +1,143 @@
+using EAS.PropertyERP.Core.Common;
+using EAS.PropertyERP.Core.Stock;
+using EAS.PropertyERP.Core.Tenancy;
+using EAS.PropertyERP.Infrastructure.Persistence;
+using EAS.PropertyERP.Modules.Accounts;
+using Microsoft.EntityFrameworkCore;
+
+namespace EAS.PropertyERP.Modules.Stock.Ledger;
+
+/// <summary>
+/// The only writer of the stock ledger (ERP module 07 steps 2–3). Every document that moves stock (opening, GRN, production,
+/// sale, return, transfer, count) calls it inside the transaction that saves the document and posts its voucher, so
+/// stock and money never disagree. Receipts create batches; issues take FIFO (oldest batch first) unless a batch is chosen.
+/// Stock never goes below zero per batch. Callers check the store (see StoreService.ForWriteAsync).
+/// </summary>
+public sealed class StockLedgerWriter(AppDbContext db, ITenantContext tenant, IClock clock)
+{
+    private Guid TenantId => tenant.TenantId ?? throw new TenantContextMissingException();
+
+    /// <summary>Batches with stock left in a store, oldest first (the FIFO order).</summary>
+    public async Task<IReadOnlyList<BatchBalance>> BalancesAsync(Guid storeId, Guid productId, CancellationToken ct = default)
+    {
+        var sums = await db.StockLedger.AsNoTracking().Where(l => l.StoreId == storeId && l.ProductId == productId)
+            .GroupBy(l => l.BatchId)
+            .Select(g => new { BatchId = g.Key, Qty = g.Sum(l => l.QtyIn - l.QtyOut), Value = g.Sum(l => l.ValueIn - l.ValueOut) })
+            .Where(x => x.Qty > 0)
+            .ToListAsync(ct);
+        var ids = sums.Select(s => s.BatchId).ToList();
+        var batches = await db.StockBatches.AsNoTracking().Where(b => ids.Contains(b.Id)).ToDictionaryAsync(b => b.Id, ct);
+        return sums.Select(s => (s, b: batches[s.BatchId]))
+            .OrderBy(x => x.b.ReceivedDate).ThenBy(x => x.b.CreatedAt).ThenBy(x => x.b.Id)
+            .Select(x => new BatchBalance(x.b.Id, x.b.BatchNo, x.b.ReceivedDate, x.b.UnitCost, x.s.Qty, x.s.Value))
+            .ToList();
+    }
+
+    /// <summary>What an issue would take, without writing: one part per batch. Throws when the store has too little.</summary>
+    public async Task<IReadOnlyList<StockPart>> PickAsync(Guid storeId, Guid productId, decimal baseQty, Guid? batchId, CancellationToken ct = default)
+    {
+        if (baseQty <= 0) throw ProblemException.BadRequest(StockErrors.DocumentInvalid, "The quantity must be above 0.");
+        var balances = await BalancesAsync(storeId, productId, ct);
+        if (batchId is { } chosen)
+        {
+            if (!await db.StockBatches.AnyAsync(b => b.Id == chosen && b.ProductId == productId, ct))
+                throw ProblemException.BadRequest(StockErrors.BatchNotFound, "Choose a batch of this product.");
+            balances = balances.Where(b => b.BatchId == chosen).ToList();
+        }
+
+        var available = balances.Sum(b => b.Qty);
+        if (available < baseQty)
+            throw new ProblemException(409, StockErrors.Insufficient, await ShortMessageAsync(storeId, productId, available, baseQty, batchId is not null, ct));
+
+        var parts = new List<StockPart>();
+        var left = baseQty;
+        foreach (var b in balances)
+        {
+            if (left <= 0) break;
+            var take = Math.Min(left, b.Qty);
+            // The last of a batch takes exactly what is left of its value, so rounding never strands a few paisa.
+            var value = take == b.Qty ? b.Value : Math.Min(b.Value, Money(take * b.UnitCost));
+            parts.Add(new StockPart(b.BatchId, b.BatchNo, b.ReceivedDate, take, b.UnitCost, value));
+            left -= take;
+        }
+        return parts;
+    }
+
+    /// <summary>Stock in: a new batch and its first ledger row.</summary>
+    public Task<StockPart> ReceiveAsync(StockReceipt r, CancellationToken ct = default) => db.InTransactionAsync(async () =>
+    {
+        if (r.BaseQty <= 0) throw ProblemException.BadRequest(StockErrors.DocumentInvalid, "The quantity must be above 0.");
+        if (r.UnitCost < 0) throw ProblemException.BadRequest(StockErrors.DocumentInvalid, "The cost cannot be below 0.");
+        var store = await StoreAsync(r.StoreId, ct);
+        await LockAsync(r.ProductId, ct);
+
+        var batchNo = r.BatchNo?.Trim() is { Length: > 0 } typed ? typed
+            : $"{r.DocNo ?? r.DocType}/{await db.StockBatches.CountAsync(b => b.SourceId == r.DocId, ct) + 1}";
+        if (await db.StockBatches.AnyAsync(b => b.ProductId == r.ProductId && b.BatchNo == batchNo, ct))
+            throw new ProblemException(409, StockErrors.BatchNoTaken, $"Batch {batchNo} already exists for this product.");
+
+        var unitCost = Math.Round(r.UnitCost, 4, MidpointRounding.AwayFromZero);
+        var value = r.Value is { } v ? Money(v) : Money(r.BaseQty * unitCost);
+        var batch = new StockBatch
+        {
+            Id = Uuid.New(), ProductId = r.ProductId, BatchNo = batchNo, SourceType = r.DocType, SourceId = r.DocId, ReceivedDate = r.Date,
+            UnitCost = unitCost, QtyIn = r.BaseQty, Expiry = r.Expiry, LastPurchasePrice = r.LastPurchasePrice, Notes = Clean(r.Notes), CreatedAt = clock.UtcNow,
+        };
+        db.StockBatches.Add(batch);
+        db.StockLedger.Add(Row(store, r.ProductId, batch.Id, r.DocType, r.DocId, r.DocLineId, r.DocNo, r.Date, r.BaseQty, 0, unitCost, value, 0));
+        await db.SaveChangesAsync(ct);
+        return new StockPart(batch.Id, batch.BatchNo, batch.ReceivedDate, r.BaseQty, unitCost, value);
+    }, ct);
+
+    /// <summary>Stock out of a store, FIFO or from the chosen batch. Returns what each batch gave, at its own cost.</summary>
+    public Task<IReadOnlyList<StockPart>> IssueAsync(StockIssue i, CancellationToken ct = default) => db.InTransactionAsync(async () =>
+    {
+        var store = await StoreAsync(i.StoreId, ct);
+        await LockAsync(i.ProductId, ct);
+        var parts = await PickAsync(i.StoreId, i.ProductId, i.BaseQty, i.BatchId, ct);
+        foreach (var p in parts)
+            db.StockLedger.Add(Row(store, i.ProductId, p.BatchId, i.DocType, i.DocId, i.DocLineId, i.DocNo, i.Date, 0, p.Qty, p.UnitCost, 0, p.Value));
+        await db.SaveChangesAsync(ct);
+        return parts;
+    }, ct);
+
+    /// <summary>The other half of a transfer: the same batches, at the same cost, arrive in another store.</summary>
+    public Task MoveInAsync(
+        Guid storeId, Guid productId, IReadOnlyList<StockPart> parts, DateOnly date, string docType, Guid docId, Guid? docLineId, string? docNo,
+        CancellationToken ct = default) => db.InTransactionAsync(async () =>
+    {
+        var store = await StoreAsync(storeId, ct);
+        foreach (var p in parts)
+            db.StockLedger.Add(Row(store, productId, p.BatchId, docType, docId, docLineId, docNo, date, p.Qty, 0, p.UnitCost, p.Value, 0));
+        await db.SaveChangesAsync(ct);
+    }, ct);
+
+    private StockLedgerEntry Row(
+        Store store, Guid productId, Guid batchId, string docType, Guid docId, Guid? docLineId, string? docNo, DateOnly date,
+        decimal qtyIn, decimal qtyOut, decimal unitCost, decimal valueIn, decimal valueOut) => new()
+    {
+        Id = Uuid.New(), BranchId = store.BranchId, StoreId = store.Id, ProductId = productId, BatchId = batchId, DocType = docType, DocId = docId,
+        DocLineId = docLineId, DocNo = docNo, Date = date, QtyIn = qtyIn, QtyOut = qtyOut, UnitCost = unitCost, ValueIn = valueIn, ValueOut = valueOut,
+        CreatedAt = clock.UtcNow,
+    };
+
+    private async Task<Store> StoreAsync(Guid storeId, CancellationToken ct) =>
+        await db.Stores.AsNoTracking().FirstOrDefaultAsync(s => s.Id == storeId, ct)
+        ?? throw ProblemException.NotFound(StockErrors.StoreNotFound, "Store not found.");
+
+    /// <summary>One writer per product at a time: two issues must not take the same batch.</summary>
+    private Task LockAsync(Guid productId, CancellationToken ct) => AccountsLock.AcquireAsync(db, TenantId, $"stock:{productId:N}", ct);
+
+    private async Task<string> ShortMessageAsync(Guid storeId, Guid productId, decimal available, decimal wanted, bool oneBatch, CancellationToken ct)
+    {
+        var p = await (from x in db.Products.AsNoTracking()
+                       join u in db.MeasureUnits on x.BaseUnitId equals u.Id
+                       where x.Id == productId
+                       select new { x.Name, u.Code }).FirstOrDefaultAsync(ct);
+        var store = await db.Stores.Where(s => s.Id == storeId).Select(s => s.Name).FirstOrDefaultAsync(ct);
+        return $"{p?.Name}: only {available:0.###} {p?.Code} {(oneBatch ? "left in this batch" : "in stock")} in {store}; {wanted:0.###} needed.";
+    }
+
+    private static decimal Money(decimal v) => Math.Round(v, 2, MidpointRounding.AwayFromZero);
+    private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+}

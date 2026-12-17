@@ -152,12 +152,14 @@ public sealed class ProductService(
                   after = Snapshot(product, plan) }), ct);
     }, ct);
 
-    /// <summary>Until stock and documents exist (modules 07–10) a product can be deleted; they will add their own guard here.</summary>
+    /// <summary>A product with stock movements or on a stock document cannot be deleted (switch it off); later modules add their documents here.</summary>
     public Task DeleteAsync(Guid id, CancellationToken ct = default) => db.InTransactionAsync(async () =>
     {
         var product = await (await VisibleAsync(ct, tracked: true)).FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw NotFound();
         if (await UsedInBomOfAsync(id, ct) is { } user)
             throw new ProblemException(409, ProductErrors.ProductInUse, $"This product is a material of {user}'s bill of materials; take it out there first.");
+        if (await db.StockLedger.AnyAsync(l => l.ProductId == id, ct) || await db.StockDocumentLines.AnyAsync(l => l.ProductId == id, ct))
+            throw new ProblemException(409, ProductErrors.ProductInUse, "This product has stock movements. Switch it off instead of deleting it.");
         db.Products.Remove(product);
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.ProductDeleted, TenantId, ActorId, "Product", id, new { product.Sku, product.Name }), ct);
@@ -202,6 +204,10 @@ public sealed class ProductService(
         var master = await db.MeasureUnits.AsNoTracking().ToDictionaryAsync(u => u.Id, ct);
         if (!master.TryGetValue(c.BaseUnitId, out var baseUnit) || (!baseUnit.IsActive && product.BaseUnitId != c.BaseUnitId))
             throw Invalid("Choose the base (stock) unit from the units of measure.");
+        // Stock is kept in the base unit and valued in the type's stock account: both are fixed once stock moved.
+        if ((product.BaseUnitId != c.BaseUnitId && product.BaseUnitId != Guid.Empty || product.Type != c.Type && product.Type != 0)
+            && await db.StockLedger.AnyAsync(l => l.ProductId == product.Id, ct))
+            throw Invalid("This product has stock movements, so its base unit and type cannot change.");
 
         var attributes = new List<ProductAttributeItem>();
         foreach (var a in c.Attributes ?? [])
@@ -341,6 +347,8 @@ public sealed class ProductService(
         }
         var removed = existing.Where(e => !kept.Contains(e.Id)).ToList();
         var removedIds = removed.Select(e => e.Id).ToList();
+        if (removedIds.Count > 0 && await db.StockDocumentLines.AnyAsync(l => removedIds.Contains(l.ProductUnitId), ct))
+            throw new ProblemException(409, ProductErrors.ProductUnitInUse, "A removed unit is used on stock documents; keep it (switch it off) instead.");
         if (removedIds.Count > 0 && await db.ProductBomLines.Where(l => removedIds.Contains(l.ProductUnitId))
                 .Join(db.ProductBoms, l => l.BomId, b => b.Id, (l, b) => new { l.ProductUnitId, b.ProductId })
                 .Join(db.Products, x => x.ProductId, p => p.Id, (x, p) => new { x.ProductUnitId, p.Name }).FirstOrDefaultAsync(ct) is { } used)

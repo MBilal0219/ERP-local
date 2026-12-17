@@ -33,6 +33,9 @@ public static class LiveTopics
     public const string SeriesChanged = "series.changed";
     public const string UnitsChanged = "units.changed";
     public const string ProductsChanged = "products.changed";
+    public const string StoresChanged = "stores.changed";
+    /// <summary>Stock moved: a stock document, batch or ledger row was written.</summary>
+    public const string StockChanged = "stock.changed";
     public const string FiscalChanged = "fiscal.changed";
     public const string AuditChanged = "audit.changed";
     /// <summary>A role's permissions or the tenant's roles changed: every member re-reads its own permissions.</summary>

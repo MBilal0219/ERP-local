@@ -45,6 +45,8 @@ public static class VoucherTypes
     public const string ChequeReceived = "CQR";
     /// <summary>Cheque issued: Dr party / Cr Issued cheques.</summary>
     public const string ChequeIssued = "CQI";
+    /// <summary>Opening stock, stock count gain / loss and branch transfers (module 07).</summary>
+    public const string Stock = "STV";
 
     /// <summary>Types a user can enter on the voucher screen. Others are only posted by their module's documents.</summary>
     public static readonly IReadOnlyList<string> Manual = [Journal, CashReceipt, CashPayment, BankReceipt, BankPayment, Contra, Opening];
@@ -57,6 +59,8 @@ public static class VoucherSources
     public const string AccountOpening = "ACCOUNT_OPENING";
     /// <summary>Every step of a cheque (module 04); SourceId is the cheque.</summary>
     public const string Cheque = "CHEQUE";
+    /// <summary>A stock document (module 07); SourceId is the document.</summary>
+    public const string StockDocument = "STOCK_DOC";
 }
 
 /// <summary>

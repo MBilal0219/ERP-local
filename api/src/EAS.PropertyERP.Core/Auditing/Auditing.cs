@@ -79,6 +79,10 @@ public static class AuditActions
     public const string ProductBomUpdated = "product.bom.updated";
     public const string ProductBomActivated = "product.bom.activated";
     public const string ProductBomDeleted = "product.bom.deleted";
+    public const string StoreCreated = "stock.store.created";
+    public const string StoreUpdated = "stock.store.updated";
+    public const string StoreDeleted = "stock.store.deleted";
+    public const string StockDocumentPosted = "stock.document.posted";
     public const string FiscalYearCreated = "fiscal.year.created";
     public const string FiscalYearClosed = "fiscal.year.closed";
     public const string FiscalYearReopened = "fiscal.year.reopened";

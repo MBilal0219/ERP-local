@@ -78,6 +78,15 @@ public static class Permissions
         public const string Manage = "Products.Manage";
     }
 
+    public static class Stock
+    {
+        public const string View = "Stock.View";
+        /// <summary>Stores of a branch.</summary>
+        public const string Manage = "Stock.Manage";
+        /// <summary>Opening stock, transfers and stock counts.</summary>
+        public const string Post = "Stock.Post";
+    }
+
     public static class Settings
     {
         public const string Manage = "Settings.Manage";
@@ -111,6 +120,9 @@ public static class Permissions
         new(Plazas.Manage, "Plazas", "Create, edit and delete plazas and their shops / units", ErpModules.Property),
         new(Products.View, "Products", "See products, units of measure and packings", ErpModules.Products),
         new(Products.Manage, "Products", "Create and edit products, units of measure and packings", ErpModules.Products),
+        new(Stock.View, "Stock", "See stores, stock, batches and the stock ledger", ErpModules.Stock),
+        new(Stock.Manage, "Stock", "Create, edit and close stores", ErpModules.Stock),
+        new(Stock.Post, "Stock", "Post opening stock, stock transfers and stock counts", ErpModules.Stock),
         new(Settings.Manage, "Settings", "Change organization settings"),
         new(Audit.View, "Audit", "See the audit log"),
     ];
