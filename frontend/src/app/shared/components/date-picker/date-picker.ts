@@ -1,5 +1,8 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, computed, forwardRef, input, linkedSignal, output, signal } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { MaskitoDirective } from '@maskito/angular';
+import { MaskitoOptions } from '@maskito/core';
+import { maskitoDate } from '@maskito/kit';
 import { HlmDatePickerImports } from '@spartan-ng/helm/date-picker';
 
 let nextId = 0;
@@ -56,21 +59,21 @@ export function formatPickerDate(date: Date): string {
 }
 
 /**
- * The app's date field: spartan's Date Picker with its typing input. Type the date (17/12/2026, 17-12-26, 17 dec…)
- * or pick it from the calendar; it reads dd-MMM-yyyy once you leave the field.
+ * The app's date field: spartan's Date Picker with its typing input, masked to dd/mm/yyyy like the browser's date
+ * input (digits only, the slashes come by themselves, no day 32 or month 13). The calendar icon opens spartan's calendar.
  * The value is a plain "yyyy-MM-dd" string, the same as the API's dates.
  * Works with reactive forms (`formControlName`) or `[value]` + `(valueChange)`.
  */
 @Component({
   selector: 'app-date-picker',
-  imports: [HlmDatePickerImports],
+  imports: [HlmDatePickerImports, MaskitoDirective],
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => AppDatePicker), multi: true }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
     <hlm-date-picker #picker [date]="date()" [minDate]="minDate()" [maxDate]="maxDate()" [disabled]="isDisabled()" captionLayout="dropdown"
-      [formatDate]="format" autoCloseOnSelect align="start" (dateChange)="pick($event)">
-      <hlm-date-picker-input hlmDatePickerAnchor [hlmDatePickerAnchorFor]="picker.popover()" [inputId]="inputId()" [placeholder]="placeholder()"
+      [formatDate]="typed" autoCloseOnSelect align="start" (dateChange)="pick($event)">
+      <hlm-date-picker-input [maskito]="mask()" hlmDatePickerAnchor [hlmDatePickerAnchorFor]="picker.popover()" [inputId]="inputId()" [placeholder]="placeholder()"
         [parseDate]="parse" [formatInputDate]="typed" [showClear]="false" [forceInvalid]="invalid()" (focusout)="onTouched()" />
     </hlm-date-picker>
   `,
@@ -92,7 +95,9 @@ export class AppDatePicker implements ControlValueAccessor {
   protected readonly minDate = computed(() => isoToDate(this.min()));
   protected readonly maxDate = computed(() => isoToDate(this.max()));
   protected readonly isDisabled = computed(() => this.disabled() || this.formDisabled());
-  protected readonly format = formatPickerDate;
+  protected readonly mask = computed<MaskitoOptions>(() =>
+    maskitoDate({ mode: 'dd/mm/yyyy', separator: '/', min: this.minDate(), max: this.maxDate() }),
+  );
   protected readonly typed = formatTypedDate;
   protected readonly parse = (text: string) => parseTypedDate(text);
 
