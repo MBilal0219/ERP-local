@@ -10,6 +10,7 @@ import { AccountsOverview } from '../../components/accounts-overview/accounts-ov
 import { BranchComparison } from '../../components/branch-comparison/branch-comparison';
 import { DashboardToolbar } from '../../components/dashboard-toolbar/dashboard-toolbar';
 import { ErpModules } from '../../components/erp-modules/erp-modules';
+import { KeyNumbers } from '../../components/key-numbers/key-numbers';
 import { InventoryOverview } from '../../components/inventory-overview/inventory-overview';
 import { PurchasingOverview } from '../../components/purchasing-overview/purchasing-overview';
 import { QuickActions } from '../../components/quick-actions/quick-actions';
@@ -28,7 +29,7 @@ import { dayRange } from '../../util/dashboard.util';
 @Component({
   selector: 'app-tenant-home-page',
   imports: [
-    HlmCardImports, AccountsOverview, BranchComparison, DashboardToolbar, ErpModules, InventoryOverview, LivePulse, PageHeader, PurchasingOverview,
+    HlmCardImports, AccountsOverview, BranchComparison, DashboardToolbar, ErpModules, InventoryOverview, KeyNumbers, LivePulse, PageHeader, PurchasingOverview,
     QuickActions, StatusBadge, TeamOverview,
   ],
   providers: [DashboardStore],

@@ -6,11 +6,9 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
-import { StatCard, StatDelta } from '../../../../shared/components/stat-card/stat-card';
 import { formatAppDate } from '../../../../shared/pipes/app-date.pipe';
-import { formatCompact, formatWhole } from '../../../../shared/pipes/money.pipe';
+import { formatWhole } from '../../../../shared/pipes/money.pipe';
 import { DashboardStore } from '../../data-access/dashboard.store';
-import { dayRange, deltaOf } from '../../util/dashboard.util';
 import { BarList, BarRow } from '../bar-list/bar-list';
 import { MonthBars, MonthSeries } from '../month-bars/month-bars';
 
@@ -18,13 +16,13 @@ const BOUGHT: MonthSeries[] = [{ label: 'Purchases', lit: 'bg-chart-1', pale: 'b
 
 /**
  * Purchasing (playbook: finance, payables side) — question: "what are we buying, and whom do we owe?".
- *   KPIs: purchases in the period vs the period before (spend: grey delta) · payables · overdue (warm) · drafts to post
+ *   (its headline numbers — purchases, owed to vendors, overdue, drafts — are in the dashboard's key numbers row)
  *   then: purchases per month · biggest vendors in the period · vendors with overdue bills (open their ledger)
  * Purchases follow the top-bar branch; payables are those of the Payables page (every branch the user may see).
  */
 @Component({
   selector: 'app-purchasing-overview',
-  imports: [RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmSkeletonImports, BarList, FormErrorAlert, MonthBars, StatCard],
+  imports: [RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmSkeletonImports, BarList, FormErrorAlert, MonthBars],
   providers: [provideIcons({ lucideArrowUpRight, lucideCalendarClock, lucideChartColumn, lucideCircleCheck, lucideTruck })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col gap-4' },
@@ -33,17 +31,6 @@ const BOUGHT: MonthSeries[] = [{ label: 'Purchases', lit: 'bg-chart-1', pale: 'b
     @if (store.buying.error(); as error) {
       <app-form-error-alert [message]="error" />
     }
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <app-stat-card label="Purchases" icon="lucideShoppingCart" [loading]="!d" [value]="d ? compact(d.total) : null" [exact]="d ? whole(d.total) : null"
-        [delta]="delta()" [hint]="d ? store.periodText() + ' · ' + d.count + (d.count === 1 ? ' bill' : ' bills') : null" link="/app/purchasing/purchases" />
-      <app-stat-card label="Owed to vendors" icon="lucideHandCoins" [loading]="!d" [value]="d ? compact(d.payable) : null" [exact]="d ? whole(d.payable) : null"
-        [hint]="d && d.advances ? 'Advances ' + whole(d.advances) : 'Payables'" link="/app/purchasing/payables" />
-      <app-stat-card label="Overdue" icon="lucideCalendarClock" [loading]="!d" [value]="d ? compact(d.overdue) : null" [exact]="d ? whole(d.overdue) : null"
-        [alert]="(d?.overdue ?? 0) > 0" [hint]="d ? overdueHint() : null" link="/app/purchasing/payables" />
-      <app-stat-card label="Drafts to post" icon="lucideFileClock" [loading]="!d" [value]="d ? d.drafts : null" [alert]="(d?.drafts ?? 0) > 0"
-        [hint]="d && d.drafts ? whole(d.draftsValue) + ' not in stock yet' : 'None waiting'" link="/app/purchasing/purchases" />
-    </div>
-
     @if (d) {
       <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <section hlmCard>
@@ -101,20 +88,6 @@ export class PurchasingOverview {
   protected readonly store = inject(DashboardStore);
   protected readonly bought = BOUGHT;
   protected readonly whole = (v: number) => formatWhole(v);
-  protected readonly compact = (v: number) => `PKR ${formatCompact(v)}`;
-
-  /** Spend is neither good nor bad: the change is shown in grey. */
-  protected readonly delta = computed<StatDelta | null>(() => {
-    const d = this.store.buying.data();
-    if (!d) return null;
-    const change = deltaOf(d.total, d.previousTotal, `${dayRange(d.previousFrom, d.previousTo)}: ${formatWhole(d.previousTotal)}`);
-    return change ? { ...change, tone: 'neutral' } : null;
-  });
-
-  protected readonly overdueHint = computed(() => {
-    const n = this.store.buying.data()?.overdueVendors.length ?? 0;
-    return n ? `${n} ${n === 1 ? 'vendor' : 'vendors'} past due` : 'Nothing past due';
-  });
 
   protected readonly months = computed(() => (this.store.buying.data()?.months ?? []).map((m) => ({ month: m.month, values: [m.total] })));
 

@@ -7,7 +7,6 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { EmptyState } from '../../../../shared/components/empty-state/empty-state';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
-import { StatCard } from '../../../../shared/components/stat-card/stat-card';
 import { formatAppDate } from '../../../../shared/pipes/app-date.pipe';
 import { formatCompact, formatWhole } from '../../../../shared/pipes/money.pipe';
 import { productTypeLabel } from '../../../products/data-access/products.api';
@@ -24,7 +23,7 @@ const IN_OUT: MonthSeries[] = [
 
 /**
  * Inventory (playbook: ops) — question: "is the stock healthy, and where is it?".
- *   KPIs: stock value now · received in the period · issued in the period · low stock (warm when any)
+ *   (its headline numbers — stock value, in / out, low stock — are in the dashboard's key numbers row)
  *   where: value by store (click = store filter) · value by product type · what is low (opens the product's stock)
  *   flow:  in vs out per month · the period's movements by kind · latest stock documents
  * Values are at cost, from the stock ledger, in the branches (and store) in view.
@@ -32,7 +31,7 @@ const IN_OUT: MonthSeries[] = [
 @Component({
   selector: 'app-inventory-overview',
   imports: [
-    RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmSkeletonImports, BarList, EmptyState, FormErrorAlert, MonthBars, StatCard,
+    RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmSkeletonImports, BarList, EmptyState, FormErrorAlert, MonthBars,
   ],
   providers: [provideIcons({ lucideArrowUpRight, lucideBoxes, lucideChartColumn, lucideCircleCheck, lucideClipboardList, lucideShapes, lucideTriangleAlert, lucideWarehouse })],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,17 +41,6 @@ const IN_OUT: MonthSeries[] = [
     @if (store.stock.error(); as error) {
       <app-form-error-alert [message]="error" />
     }
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <app-stat-card label="Stock value" icon="lucideBoxes" [loading]="!d" [value]="d ? compact(d.totalValue) : null" [exact]="d ? whole(d.totalValue) : null"
-        [hint]="d ? storesHint() : null" link="/app/stock/on-hand" />
-      <app-stat-card label="Received" icon="lucideArrowDownToLine" [loading]="!d" [value]="d ? compact(d.valueIn) : null" [exact]="d ? whole(d.valueIn) : null"
-        [hint]="store.periodText()" />
-      <app-stat-card label="Issued" icon="lucideArrowUpFromLine" [loading]="!d" [value]="d ? compact(d.valueOut) : null" [exact]="d ? whole(d.valueOut) : null"
-        [hint]="store.periodText()" />
-      <app-stat-card label="Low stock" icon="lucideTriangleAlert" [loading]="!d" [value]="d ? d.lowCount : null" [alert]="(d?.lowCount ?? 0) > 0"
-        [hint]="d ? (d.outCount ? d.outCount + ' out of stock' : 'At or under reorder level') : null" link="/app/stock/on-hand" />
-    </div>
-
     @if (d) {
       <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <section hlmCard>
@@ -152,16 +140,8 @@ export class InventoryOverview {
   protected readonly store = inject(DashboardStore);
   protected readonly inOut = IN_OUT;
   protected readonly whole = (v: number) => formatWhole(v);
-  protected readonly compact = (v: number) => `PKR ${formatCompact(v)}`;
 
   protected readonly running = computed(() => this.store.period().preset !== 'last');
-  protected readonly storesHint = computed(() => {
-    const d = this.store.stock.data();
-    if (!d) return null;
-    const picked = this.store.store();
-    return picked ? picked.name : `${d.stores.length} ${d.stores.length === 1 ? 'store' : 'stores'} · as of ${formatAppDate(d.to)}`;
-  });
-
   protected readonly storeRows = computed<BarRow[]>(() => {
     const d = this.store.stock.data();
     if (!d) return [];

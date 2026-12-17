@@ -9,6 +9,7 @@
 
   @if (plan().sections.length && plan().focus !== 'team') {
     <app-dashboard-toolbar />
+    <app-key-numbers [focus]="plan().focus" />
   }
 
   @for (section of plan().sections; track section) {
