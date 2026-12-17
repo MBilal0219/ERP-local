@@ -60,7 +60,7 @@ export const routes: Routes = [
       },
       {
         path: 'settings',
-        data: { breadcrumb: 'Settings' },
+        data: { breadcrumb: 'Administration' },
         loadChildren: () => import('./features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),
       },
     ],
