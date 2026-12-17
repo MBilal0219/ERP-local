@@ -21,6 +21,8 @@ public sealed class PostingService(
     {
         var branchId = await branches.ResolveForWriteAsync(command.BranchId, ct);
         var lines = Normalize(command.Lines);
+        foreach (var other in lines.Select(l => l.BranchId).OfType<Guid>().Where(b => b != branchId).Distinct())
+            await branches.ResolveForWriteAsync(other, ct);
         var accounts = await LoadAccountsAsync(lines.Select(l => l.AccountId), requireActive: true, ct);
         var entry = await AddEntryAsync(command.VoucherType, branchId, command.Date, command.Narration, command.Reference, command.SourceType, command.SourceId, lines, accounts, ct);
         await SaveEntryAsync(entry, ct);
@@ -39,7 +41,7 @@ public sealed class PostingService(
         if (original.Status == JournalStatus.Reversed) throw new ProblemException(409, AccountsErrors.VoucherAlreadyReversed, "This voucher is already reversed.");
         if (date < original.EntryDate) throw ProblemException.BadRequest(AccountsErrors.VoucherInvalid, "The reversal cannot be dated before the voucher.");
 
-        var lines = original.Lines.OrderBy(l => l.LineNo).Select(l => new PostLine(l.AccountId, l.Credit, l.Debit, l.Narration)).ToList();
+        var lines = original.Lines.OrderBy(l => l.LineNo).Select(l => new PostLine(l.AccountId, l.Credit, l.Debit, l.Narration, l.BranchId)).ToList();
         // An account deactivated since then must not block the correction.
         var accounts = await LoadAccountsAsync(lines.Select(l => l.AccountId), requireActive: false, ct);
         var reversal = await AddEntryAsync(original.VoucherType, original.BranchId, date, $"Reversal of {original.VoucherNo}: {reason.Trim()}",
@@ -73,7 +75,7 @@ public sealed class PostingService(
         foreach (var l in lines)
             entry.Lines.Add(new JournalLine
             {
-                Id = Uuid.New(), LineNo = ++no, BranchId = branchId, EntryDate = date, AccountId = l.AccountId, PartyId = accounts[l.AccountId].PartyId,
+                Id = Uuid.New(), LineNo = ++no, BranchId = l.BranchId ?? branchId, EntryDate = date, AccountId = l.AccountId, PartyId = accounts[l.AccountId].PartyId,
                 Debit = l.Debit, Credit = l.Credit, Narration = Clean(l.Narration),
             });
         db.JournalEntries.Add(entry);

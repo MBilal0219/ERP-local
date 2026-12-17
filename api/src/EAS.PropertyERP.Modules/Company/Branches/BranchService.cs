@@ -31,6 +31,9 @@ public sealed class BranchService(AppDbContext db, ITenantContext tenant, IAudit
         Apply(branch, command);
         db.Branches.Add(branch);
         await db.SaveChangesAsync(ct);
+        // Module 07: while the company keeps stock, a new branch starts with the usual stores.
+        if (await db.Stores.AnyAsync(s => s.BranchId != branch.Id, ct))
+            await Stock.Stores.StoreService.EnsureDefaultsAsync(db, branch.Id, ActorId, clock.UtcNow, ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.BranchCreated, TenantId, ActorId, "Branch", branch.Id, Snapshot(branch)), ct);
         return branch.Id;
     }

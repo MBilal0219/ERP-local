@@ -1,6 +1,7 @@
 namespace EAS.PropertyERP.Modules.Accounts.Posting;
 
-public sealed record PostLine(Guid AccountId, decimal Debit, decimal Credit, string? Narration = null)
+/// <param name="BranchId">Null = the voucher's branch. Another branch only for documents that move value between branches (stock transfers).</param>
+public sealed record PostLine(Guid AccountId, decimal Debit, decimal Credit, string? Narration = null, Guid? BranchId = null)
 {
     public static PostLine Dr(Guid accountId, decimal amount, string? narration = null) => new(accountId, amount, 0, narration);
     public static PostLine Cr(Guid accountId, decimal amount, string? narration = null) => new(accountId, 0, amount, narration);
