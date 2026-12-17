@@ -57,6 +57,15 @@ export const TENANT_MENU: MenuGroup[] = [
     ],
   },
   {
+    // SALES module (10).
+    label: 'Sales',
+    items: [
+      { label: 'Sales invoices', icon: 'lucideReceipt', route: '/app/sales/invoices', permission: Permissions.Sales.View },
+      { label: 'Receivables', icon: 'lucideCoins', route: '/app/sales/receivables', permission: Permissions.Sales.View },
+      { label: 'Sales rules', icon: 'lucideListChecks', route: '/app/sales/settings', permission: Permissions.Sales.View },
+    ],
+  },
+  {
     // ACCOUNTS module (03–04).
     label: 'Accounts',
     items: [

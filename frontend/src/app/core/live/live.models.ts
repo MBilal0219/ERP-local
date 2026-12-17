@@ -26,6 +26,8 @@ export const LiveTopics = {
   stock: 'stock.changed',
   /** A purchase was saved, posted or cancelled. */
   purchases: 'purchases.changed',
+  /** A sale invoice was saved, posted or cancelled, or the sales rules changed. */
+  sales: 'sales.changed',
   fiscal: 'fiscal.changed',
   audit: 'audit.changed',
   /** A role's permissions changed: every member re-reads its own permissions (menu, buttons, guards). */
