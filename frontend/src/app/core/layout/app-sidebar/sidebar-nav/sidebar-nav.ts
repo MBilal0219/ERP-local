@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, ou
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideCheck } from '@ng-icons/lucide';
 import { HlmCollapsibleImports } from '@spartan-ng/helm/collapsible';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmSidebarImports, HlmSidebarService } from '@spartan-ng/helm/sidebar';
 import { filter, map } from 'rxjs';
 import { MENU_ICONS } from '../../menu-icons';
@@ -14,12 +16,13 @@ import { AnimateIcon } from '../../../../shared/components/animated-icon/animate
  * - Exactly one item is active: the menu route the URL sits under most closely (activeMenuRoute).
  * - One sub-menu is open at a time; going to a page opens the sub-menu that holds it.
  * - A closed sub-menu (or any sub-menu while the sidebar shows icons only) lights its parent when it holds the page.
- * - With icons only, a parent opens the sidebar and its sub-menu instead of toggling content nobody can see.
+ * - With icons only, a parent opens its sub-menu as a dropdown beside the rail (spartan dropdown-menu); a child that
+ *   has children of its own opens the next menu on hover, to any depth.
  */
 @Component({
   selector: 'app-sidebar-nav',
-  imports: [AnimateIcon, RouterLink, NgIcon, HlmCollapsibleImports, HlmSidebarImports],
-  providers: [provideIcons(MENU_ICONS)],
+  imports: [AnimateIcon, RouterLink, NgIcon, HlmCollapsibleImports, HlmDropdownMenuImports, HlmSidebarImports],
+  providers: [provideIcons({ ...MENU_ICONS, lucideCheck })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sidebar-nav.html',
 })
@@ -65,8 +68,9 @@ export class SidebarNav {
     return !!item.route && item.route === this.active();
   }
 
+  /** True when the current page sits anywhere under the item, at any depth. */
   protected hasActiveChild(item: MenuItem): boolean {
-    return (item.children ?? []).some((c) => this.isActive(c));
+    return (item.children ?? []).some((c) => this.isActive(c) || this.hasActiveChild(c));
   }
 
   /** The parent shows as current when its page is hidden from view. */
@@ -79,8 +83,4 @@ export class SidebarNav {
     else if (this.openKey() === key) this.openKey.set(null);
   }
 
-  protected expandTo(key: string): void {
-    this.openKey.set(key);
-    this.sidebar.setOpen(true);
-  }
 }

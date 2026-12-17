@@ -62,3 +62,20 @@ describe('menu structure', () => {
     expect(visible[1].items.map((i) => i.label)).toEqual(['Transactions', 'Cash & bank']);
   });
 });
+
+describe('nested sub-menus (icon-mode flyouts go any depth)', () => {
+  const deep = [{
+    label: 'G',
+    items: [{
+      label: 'Parent', icon: 'x', children: [
+        { label: 'Mid', icon: 'x', children: [{ label: 'Deep', icon: 'x', route: '/app/a/b/c' }] },
+        { label: 'Leaf', icon: 'x', route: '/app/a' },
+      ],
+    }],
+  }];
+
+  it('finds leaves and the active route below the second level', () => {
+    expect(menuLeaves(deep).map((i) => i.label)).toEqual(['Deep', 'Leaf']);
+    expect(activeMenuRoute(deep, '/app/a/b/c/42')).toBe('/app/a/b/c');
+  });
+});

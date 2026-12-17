@@ -174,9 +174,10 @@ export function activeMenuRoute(groups: MenuGroup[], path: string): string | nul
   return best;
 }
 
-/** Flattened leaf items (for dashboard shortcuts and tests). */
+/** Flattened leaf items at any depth (for the active route, dashboard shortcuts and tests). */
 export function menuLeaves(groups: MenuGroup[]): MenuItem[] {
-  return groups.flatMap((g) => g.items.flatMap((i) => i.children ?? [i]));
+  const leaves = (item: MenuItem): MenuItem[] => (item.children ? item.children.flatMap(leaves) : [item]);
+  return groups.flatMap((g) => g.items.flatMap(leaves));
 }
 
 /** An organization the user can switch to (sidebar header). */

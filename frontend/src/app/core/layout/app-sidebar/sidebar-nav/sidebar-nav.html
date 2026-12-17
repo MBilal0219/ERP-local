@@ -1,6 +1,6 @@
 @for (group of groups(); track group.label) {
   <div hlmSidebarGroup>
-    <div hlmSidebarGroupLabel>{{ group.label }}</div>
+    <div hlmSidebarGroupLabel class="group-data-[collapsible=icon]:pointer-events-none">{{ group.label }}</div>
     <div hlmSidebarGroupContent>
       <ul hlmSidebarMenu>
         @for (item of group.items; track item.label) {
@@ -9,7 +9,16 @@
             <hlm-collapsible [expanded]="openKey() === key" (expandedChange)="toggled(key, $event)" class="group/collapsible">
               <li hlmSidebarMenuItem>
                 @if (iconsOnly()) {
-                  <button hlmSidebarMenuButton type="button" [tooltip]="item.label" [isActive]="parentActive(group, item)" (click)="expandTo(key)">
+                  <button
+                    hlmSidebarMenuButton
+                    type="button"
+                    [isActive]="parentActive(group, item)"
+                    [hlmDropdownMenuTrigger]="flyout"
+                    [hlmDropdownMenuTriggerData]="{ $implicit: item }"
+                    side="right"
+                    align="start"
+                    [attr.aria-label]="item.label"
+                  >
                     <ng-icon animate [name]="item.icon" />
                     <span>{{ item.label }}</span>
                   </button>
@@ -67,3 +76,84 @@
     </div>
   </div>
 }
+
+<!-- Icons only: a parent opens its sub-menu as a dropdown beside the rail; a child with children opens the next one on
+     hover (flyoutSub uses itself, so any depth). Items sit directly inside each menu so the CDK menu sees them (keys, focus). -->
+<ng-template #flyout let-item>
+  <hlm-dropdown-menu class="min-w-48">
+    <hlm-dropdown-menu-label>{{ item.label }}</hlm-dropdown-menu-label>
+    @for (child of item.children; track child.label) {
+      @if (child.children?.length) {
+        <button
+          hlmDropdownMenuItem
+          type="button"
+          [hlmDropdownMenuSubTrigger]="flyoutSub"
+          [hlmDropdownMenuTriggerData]="{ $implicit: child }"
+          side="right"
+          align="start"
+          [class.font-medium]="hasActiveChild(child)"
+        >
+          @if (child.icon) {
+            <ng-icon [name]="child.icon" />
+          }
+          {{ child.label }}
+          <hlm-dropdown-menu-item-sub-indicator />
+        </button>
+      } @else if (child.route) {
+        <a
+          hlmDropdownMenuItem
+          [routerLink]="child.route"
+          [class.font-medium]="isActive(child)"
+          [attr.aria-current]="isActive(child) ? 'page' : null"
+        >
+          @if (child.icon) {
+            <ng-icon [name]="child.icon" />
+          }
+          {{ child.label }}
+          @if (isActive(child)) {
+            <ng-icon name="lucideCheck" class="ms-auto" />
+          }
+        </a>
+      }
+    }
+  </hlm-dropdown-menu>
+</ng-template>
+
+<ng-template #flyoutSub let-item>
+  <hlm-dropdown-menu-sub class="min-w-48">
+    @for (child of item.children; track child.label) {
+      @if (child.children?.length) {
+        <button
+          hlmDropdownMenuItem
+          type="button"
+          [hlmDropdownMenuSubTrigger]="flyoutSub"
+          [hlmDropdownMenuTriggerData]="{ $implicit: child }"
+          side="right"
+          align="start"
+          [class.font-medium]="hasActiveChild(child)"
+        >
+          @if (child.icon) {
+            <ng-icon [name]="child.icon" />
+          }
+          {{ child.label }}
+          <hlm-dropdown-menu-item-sub-indicator />
+        </button>
+      } @else if (child.route) {
+        <a
+          hlmDropdownMenuItem
+          [routerLink]="child.route"
+          [class.font-medium]="isActive(child)"
+          [attr.aria-current]="isActive(child) ? 'page' : null"
+        >
+          @if (child.icon) {
+            <ng-icon [name]="child.icon" />
+          }
+          {{ child.label }}
+          @if (isActive(child)) {
+            <ng-icon name="lucideCheck" class="ms-auto" />
+          }
+        </a>
+      }
+    }
+  </hlm-dropdown-menu-sub>
+</ng-template>
