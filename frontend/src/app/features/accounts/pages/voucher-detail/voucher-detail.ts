@@ -31,11 +31,12 @@ import { lucidePrinter } from '@ng-icons/lucide';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
+import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
 
 /** /app/accounts/transactions/vouchers/:id — a posted voucher and, with the right, its reversal. */
 @Component({
   selector: 'app-voucher-detail-page',
-  imports: [AnimateIcon, NgScrollbar, HlmScrollAreaImports, 
+  imports: [AppDatePicker, AnimateIcon, NgScrollbar, HlmScrollAreaImports, 
     NgIcon, RouterLink, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
     AppDatePipe, EmptyState, FormErrorAlert, LivePulse, MoneyPipe, PageHeader, StatusBadge,
   ],
@@ -67,7 +68,7 @@ import { AnimateIcon } from '../../../../shared/components/animated-icon/animate
             <div class="grid gap-4 md:grid-cols-3">
               <div hlmField>
                 <label hlmFieldLabel for="reverse-date">Date</label>
-                <input hlmInput id="reverse-date" type="date" [value]="date()" [min]="v.date" (change)="date.set($any($event.target).value)" />
+                <app-date-picker inputId="reverse-date" [value]="date()" [min]="v.date" (valueChange)="date.set($event)" />
               </div>
               <div hlmField class="md:col-span-2">
                 <label hlmFieldLabel for="reverse-reason">Reason</label>

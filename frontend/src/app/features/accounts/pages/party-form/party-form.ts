@@ -24,13 +24,14 @@ import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountControl, AccountDetails, AccountHeadOption, ChartNode, Party, PartyProfile, PartyType } from '../../data-access/accounts.models';
 import { formatSide, PARTY_TYPES, today } from '../../util/accounts.util';
 import { FormSection } from '../../../../shared/components/form-section/form-section';
+import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
 
 const text = (max: number, ...more: ValidatorFn[]) => new FormControl('', { nonNullable: true, validators: [Validators.maxLength(max), ...more] });
 
 /** /app/accounts/chart/parties/new?type=… and /app/accounts/chart/parties/:id. */
 @Component({
   selector: 'app-party-form-page',
-  imports: [FormSection, 
+  imports: [AppDatePicker, FormSection, 
     ReactiveFormsModule, RouterLink, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports,
     SelectImports, HlmSkeletonImports, HlmSpinnerImports, HlmTextareaImports, AccountOptions, FormErrorAlert, PageHeader,
   ],

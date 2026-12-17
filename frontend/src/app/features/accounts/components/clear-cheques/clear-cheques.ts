@@ -20,6 +20,7 @@ import { AccountSelect } from '../account-select/account-select';
 import { chequeStatus, today } from '../../util/accounts.util';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
 
 /**
  * Clear several cheques on one bank statement date (eas-accounts "cheque clearance"): the waiting cheques dated on or
@@ -27,7 +28,7 @@ import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
  */
 @Component({
   selector: 'app-clear-cheques',
-  imports: [NgScrollbar, HlmScrollAreaImports, 
+  imports: [AppDatePicker, NgScrollbar, HlmScrollAreaImports, 
     HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
     AccountSelect, AppDatePipe, FormErrorAlert, MoneyPipe, StatusBadge,
   ],
@@ -43,7 +44,7 @@ import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
         <div class="grid gap-4 md:grid-cols-3">
           <div hlmField>
             <label hlmFieldLabel for="clear-date">Statement date</label>
-            <input hlmInput id="clear-date" type="date" [value]="date()" (change)="date.set($any($event.target).value)" />
+            <app-date-picker inputId="clear-date" [value]="date()" (valueChange)="date.set($event)" />
           </div>
           @if (needsBank()) {
             <div hlmField class="md:col-span-2" [attr.data-invalid]="(tried() && !bank()) || null">
