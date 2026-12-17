@@ -21,14 +21,43 @@ export interface MenuGroup {
   items: MenuItem[];
 }
 
+/*
+ * Navigation conventions (sidebar and search palette both read this list):
+ * - One section per ERP module, in the order the work flows: buy → hold stock → (make → sell) → money → admin.
+ *   Production and Sales take their place between Inventory and Accounts when they are built.
+ * - A section with up to six pages lists them directly. A bigger one (Accounts) groups them into sub-menus,
+ *   each owning one URL segment (/app/accounts/<chart|transactions|cash-bank|reports|setup>/...).
+ * - Labels are sentence case and plural for lists; a child does not repeat its section's name.
+ * - Every item the sidebar shows has its own icon; a sub-menu's icon is that of its main page.
+ * - `permission` and the module switches decide visibility (filterMenu); routes never change here.
+ */
 export const TENANT_MENU: MenuGroup[] = [
   {
     label: 'Overview',
     items: [{ label: 'Dashboard', icon: 'lucideLayoutDashboard', route: '/app', exact: true }],
   },
   {
-    // Visible only with the ACCOUNTS module on: its permissions do not exist otherwise.
-    // Each parent is one part of the work and owns one URL segment: /app/accounts/<chart|transactions|reports|setup>/...
+    // PURCHASING module (08).
+    label: 'Purchasing',
+    items: [
+      { label: 'Purchases', icon: 'lucideShoppingCart', route: '/app/purchasing/purchases', permission: Permissions.Purchases.View },
+      { label: 'Payables', icon: 'lucideHandCoins', route: '/app/purchasing/payables', permission: Permissions.Purchases.View },
+    ],
+  },
+  {
+    // PRODUCTS (05–06) and STOCK (07) modules: what is kept, where, and how much. Daily pages first, then masters.
+    label: 'Inventory',
+    items: [
+      { label: 'Stock on hand', icon: 'lucideBoxes', route: '/app/stock/on-hand', permission: Permissions.Stock.View },
+      { label: 'Stock documents', icon: 'lucideClipboardList', route: '/app/stock/documents', permission: Permissions.Stock.View },
+      { label: 'Products', icon: 'lucidePackage', route: '/app/products/items', permission: Permissions.Products.View },
+      { label: 'Categories & families', icon: 'lucideShapes', route: '/app/products/catalog', permission: Permissions.Products.View },
+      { label: 'Units of measure', icon: 'lucideRuler', route: '/app/products/units', permission: Permissions.Products.View },
+      { label: 'Stores', icon: 'lucideWarehouse', route: '/app/stock/stores', permission: Permissions.Stock.View },
+    ],
+  },
+  {
+    // ACCOUNTS module (03–04).
     label: 'Accounts',
     items: [
       {
@@ -46,11 +75,10 @@ export const TENANT_MENU: MenuGroup[] = [
         icon: 'lucideReceiptText',
         children: [
           { label: 'Vouchers', icon: 'lucideReceiptText', route: '/app/accounts/transactions/vouchers', permission: Permissions.Vouchers.View },
-          { label: 'Ledger', icon: 'lucideScrollText', route: '/app/accounts/transactions/ledger', permission: Permissions.AccountReports.View },
+          { label: 'Ledger', icon: 'lucideBookText', route: '/app/accounts/transactions/ledger', permission: Permissions.AccountReports.View },
         ],
       },
       {
-        // Module 04: cash boxes, bank accounts and the cheque register.
         label: 'Cash & bank',
         icon: 'lucideLandmark',
         children: [
@@ -60,74 +88,43 @@ export const TENANT_MENU: MenuGroup[] = [
         ],
       },
       {
-        label: 'Reports',
+        label: 'Financial reports',
         icon: 'lucideChartLine',
         children: [
-          { label: 'Trial balance', icon: 'lucideScrollText', route: '/app/accounts/reports/trial-balance', permission: Permissions.AccountReports.View },
-          { label: 'Profit and loss', icon: 'lucideScrollText', route: '/app/accounts/reports/profit-and-loss', permission: Permissions.AccountReports.View },
-          { label: 'Balance sheet', icon: 'lucideScrollText', route: '/app/accounts/reports/balance-sheet', permission: Permissions.AccountReports.View },
+          { label: 'Trial balance', icon: 'lucideScale', route: '/app/accounts/reports/trial-balance', permission: Permissions.AccountReports.View },
+          { label: 'Profit and loss', icon: 'lucideTrendingUp', route: '/app/accounts/reports/profit-and-loss', permission: Permissions.AccountReports.View },
+          { label: 'Balance sheet', icon: 'lucideSheet', route: '/app/accounts/reports/balance-sheet', permission: Permissions.AccountReports.View },
         ],
       },
       {
         // In the order a new company is set up.
-        label: 'Accounts setup',
+        label: 'Setup',
         icon: 'lucideSlidersHorizontal',
         children: [
-          { label: 'Financial years', icon: 'lucideCalendar', route: '/app/accounts/setup/financial-years', permission: Permissions.Accounts.View },
+          { label: 'Financial years', icon: 'lucideCalendarRange', route: '/app/accounts/setup/financial-years', permission: Permissions.Accounts.View },
           { label: 'Types & currencies', icon: 'lucideTags', route: '/app/accounts/setup/types-currencies', permission: Permissions.Accounts.View },
           { label: 'Hierarchy levels', icon: 'lucideLayers', route: '/app/accounts/setup/levels', permission: Permissions.Accounts.View },
           { label: 'Structure designer', icon: 'lucideNetwork', route: '/app/accounts/setup/designer', permission: Permissions.Accounts.View },
-          { label: 'Account control', icon: 'lucideShieldCheck', route: '/app/accounts/setup/control', permission: Permissions.Accounts.View },
+          { label: 'Account control', icon: 'lucideLock', route: '/app/accounts/setup/control', permission: Permissions.Accounts.View },
           { label: 'Account mappings', icon: 'lucideWaypoints', route: '/app/accounts/setup/mappings', permission: Permissions.Accounts.View },
         ],
       },
     ],
   },
   {
-    // Visible only with the PRODUCTS module on (modules 05–06).
-    label: 'Products',
-    items: [
-      { label: 'Products', icon: 'lucidePackage', route: '/app/products/items', permission: Permissions.Products.View },
-      { label: 'Categories & families', icon: 'lucideShapes', route: '/app/products/catalog', permission: Permissions.Products.View },
-      { label: 'Units of measure', icon: 'lucideRuler', route: '/app/products/units', permission: Permissions.Products.View },
-    ],
-  },
-  {
-    // Visible only with the STOCK module on (module 07).
-    label: 'Stock',
-    items: [
-      { label: 'Stock on hand', icon: 'lucideBoxes', route: '/app/stock/on-hand', permission: Permissions.Stock.View },
-      { label: 'Stock documents', icon: 'lucideClipboardList', route: '/app/stock/documents', permission: Permissions.Stock.View },
-      { label: 'Stores', icon: 'lucideWarehouse', route: '/app/stock/stores', permission: Permissions.Stock.View },
-    ],
-  },
-  {
-    // Visible only with the PURCHASING module on (module 08).
-    label: 'Purchasing',
-    items: [
-      { label: 'Purchases', icon: 'lucideShoppingCart', route: '/app/purchasing/purchases', permission: Permissions.Purchases.View },
-      { label: 'Payables', icon: 'lucideScale', route: '/app/purchasing/payables', permission: Permissions.Purchases.View },
-    ],
-  },
-  {
-    // Visible only with the PROPERTY module on: its permissions do not exist otherwise.
+    // PROPERTY module (the original property app).
     label: 'Property',
     items: [{ label: 'Plazas & shops', icon: 'lucideBuilding2', route: '/app/plazas', permission: Permissions.Plazas.View }],
   },
   {
+    // Company-wide settings: five pages, so listed directly instead of under one "Settings" parent.
     label: 'Administration',
     items: [
-      {
-        label: 'Settings',
-        icon: 'lucideSettings',
-        children: [
-          { label: 'Users', icon: 'lucideUsers', route: '/app/settings/users', permission: Permissions.Users.View },
-          { label: 'Roles', icon: 'lucideShieldCheck', route: '/app/settings/roles', permission: Permissions.Roles.View },
-          { label: 'Branches', icon: 'lucideStore', route: '/app/settings/branches', permission: Permissions.Branches.View },
-          { label: 'Series setup', icon: 'lucideHash', route: '/app/settings/numbering', permission: Permissions.Settings.Manage },
-          { label: 'Audit log', icon: 'lucideScrollText', route: '/app/settings/audit', permission: Permissions.Audit.View },
-        ],
-      },
+      { label: 'Users', icon: 'lucideUsers', route: '/app/settings/users', permission: Permissions.Users.View },
+      { label: 'Roles', icon: 'lucideShieldCheck', route: '/app/settings/roles', permission: Permissions.Roles.View },
+      { label: 'Branches', icon: 'lucideMapPinned', route: '/app/settings/branches', permission: Permissions.Branches.View },
+      { label: 'Series setup', icon: 'lucideHash', route: '/app/settings/numbering', permission: Permissions.Settings.Manage },
+      { label: 'Audit log', icon: 'lucideHistory', route: '/app/settings/audit', permission: Permissions.Audit.View },
     ],
   },
 ];

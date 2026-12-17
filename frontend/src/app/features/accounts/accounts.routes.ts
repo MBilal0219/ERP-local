@@ -135,7 +135,7 @@ export const ACCOUNTS_ROUTES: Routes = [
   {
     path: 'reports',
     canActivate: can(P.AccountReports.View),
-    data: { breadcrumb: 'Reports' },
+    data: { breadcrumb: 'Financial reports' },
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'trial-balance' },
       {
