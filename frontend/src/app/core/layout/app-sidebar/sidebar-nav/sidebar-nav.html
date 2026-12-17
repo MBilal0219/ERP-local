@@ -14,6 +14,7 @@
                     type="button"
                     [isActive]="parentActive(group, item)"
                     [hlmDropdownMenuTrigger]="flyout"
+                    appFlyoutHover
                     [hlmDropdownMenuTriggerData]="{ $implicit: item }"
                     side="right"
                     align="start"
@@ -77,10 +78,11 @@
   </div>
 }
 
-<!-- Icons only: a parent opens its sub-menu as a dropdown beside the rail; a child with children opens the next one on
+<!-- Icons only: a parent opens its sub-menu as a dropdown beside the rail on hover or click (it closes a moment after
+     the pointer leaves the trigger and every open menu); a child with children opens the next one on
      hover (flyoutSub uses itself, so any depth). Items sit directly inside each menu so the CDK menu sees them (keys, focus). -->
 <ng-template #flyout let-item>
-  <hlm-dropdown-menu class="min-w-48">
+  <hlm-dropdown-menu class="min-w-48" (mouseenter)="hover.stay()" (mouseleave)="hover.leave()">
     <hlm-dropdown-menu-label>{{ item.label }}</hlm-dropdown-menu-label>
     @for (child of item.children; track child.label) {
       @if (child.children?.length) {
@@ -120,7 +122,7 @@
 </ng-template>
 
 <ng-template #flyoutSub let-item>
-  <hlm-dropdown-menu-sub class="min-w-48">
+  <hlm-dropdown-menu-sub class="min-w-48" (mouseenter)="hover.stay()" (mouseleave)="hover.leave()">
     @for (child of item.children; track child.label) {
       @if (child.children?.length) {
         <button
