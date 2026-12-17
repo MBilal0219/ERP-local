@@ -1,0 +1,378 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
+import { firstValueFrom } from 'rxjs';
+import { toast } from '@spartan-ng/brain/sonner';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmFieldImports } from '@spartan-ng/helm/field';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
+import { problemMessage } from '../../../../core/http/problem';
+import { liveRefresh } from '../../../../core/live/live-refresh';
+import { LiveTopics } from '../../../../core/live/live.models';
+import { PermissionService } from '../../../../core/permissions/permission.service';
+import { Permissions } from '../../../../core/permissions/permissions';
+import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
+import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
+import { EmptyState } from '../../../../shared/components/empty-state/empty-state';
+import { EntityOption, EntitySelect } from '../../../../shared/components/entity-select/entity-select';
+import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
+import { FormSection } from '../../../../shared/components/form-section/form-section';
+import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import { SelectImports } from '../../../../shared/components/select/select';
+import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
+import { AccountsApi } from '../../../accounts/data-access/accounts.api';
+import { CashBankAccount, Party } from '../../../accounts/data-access/accounts.models';
+import { today } from '../../../accounts/util/accounts.util';
+import { SeriesApi } from '../../../company/series/data-access/series.api';
+import { Product, ProductListItem, ProductsApi, ProductUnit, productTypeLabel } from '../../../products/data-access/products.api';
+import { formatQty } from '../../../products/data-access/units.api';
+import { StockApi, Store } from '../../../stock/data-access/stock.api';
+import { LandedCostBasis, Purchase, PurchasingApi, SavePurchase } from '../../data-access/purchasing.api';
+import { DraftPurchaseLine, lineAmounts, newPurchaseLine, round, spread } from './purchase-lines';
+
+/**
+ * /app/purchasing/purchases/new and /:id/edit — a purchase as on the vendor's bill (eas-accounts' purchase screen):
+ * vendor, bill no, bilty and vehicle; lines with rate and discount; freight, other charges and a bill discount spread
+ * into each batch's cost; and what was paid on the spot. Save as a draft, or save and post into stock.
+ */
+@Component({
+  selector: 'app-purchase-form-page',
+  imports: [
+    RouterLink, NgIcon, AnimateIcon, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, SelectImports,
+    AppDatePicker, EmptyState, EntitySelect, FormErrorAlert, FormSection, MoneyPipe, PageHeader,
+  ],
+  providers: [provideIcons({ lucidePlus, lucideTrash2 })],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './purchase-form.html',
+})
+export class PurchaseFormPage {
+  private readonly api = inject(PurchasingApi);
+  private readonly stockApi = inject(StockApi);
+  private readonly accountsApi = inject(AccountsApi);
+  private readonly productsApi = inject(ProductsApi);
+  private readonly seriesApi = inject(SeriesApi);
+  private readonly router = inject(Router);
+
+  /** Set on /:id/edit. */
+  readonly id = input<string | null>(null);
+
+  protected readonly canPost = inject(PermissionService).can(Permissions.Purchases.Post);
+
+  protected readonly vendors = signal<Party[]>([]);
+  protected readonly stores = signal<Store[]>([]);
+  protected readonly cashBank = signal<CashBankAccount[]>([]);
+  protected readonly products = signal<ProductListItem[]>([]);
+  protected readonly details = signal<ReadonlyMap<string, Product>>(new Map());
+
+  protected readonly loading = signal(false);
+  protected readonly loadError = signal<string | null>(null);
+  protected readonly vendorId = signal('');
+  protected readonly storeId = signal('');
+  protected readonly date = signal(today());
+  protected readonly dueDate = signal('');
+  protected readonly vendorBillNo = signal('');
+  protected readonly biltyNo = signal('');
+  protected readonly vehicleNo = signal('');
+  protected readonly notes = signal('');
+  protected readonly discount = signal<number | null>(null);
+  protected readonly freight = signal<number | null>(null);
+  protected readonly otherCharges = signal<number | null>(null);
+  protected readonly landedBasis = signal<LandedCostBasis>('Value');
+  protected readonly paidAmount = signal<number | null>(null);
+  protected readonly paidFromId = signal('');
+  protected readonly lines = signal<DraftPurchaseLine[]>([newPurchaseLine()]);
+
+  protected readonly submitted = signal(false);
+  protected readonly pending = signal<'draft' | 'post' | null>(null);
+  protected readonly error = signal<string | null>(null);
+  protected readonly nextNo = signal<{ text?: string; error?: string } | null>(null);
+
+  protected readonly vendor = computed(() => this.vendors().find((v) => v.id === this.vendorId()) ?? null);
+  protected readonly store = computed(() => this.stores().find((s) => s.id === this.storeId()) ?? null);
+  protected readonly activeStores = computed(() => this.stores().filter((s) => s.isActive || s.id === this.storeId()));
+  protected readonly multiBranch = computed(() => new Set(this.stores().map((s) => s.branchId)).size > 1);
+  protected readonly vendorOptions = computed<EntityOption[]>(() =>
+    this.vendors().filter((v) => v.isActive || v.id === this.vendorId()).map((v) => ({
+      id: v.id, label: v.name, hint: [v.code, v.city, v.creditDays ? `${v.creditDays} days credit` : null].filter(Boolean).join(' · '),
+    })));
+  protected readonly productOptions = computed<EntityOption[]>(() => {
+    const branch = this.store()?.branchId;
+    return this.products()
+      .filter((p) => p.isActive && (!branch || p.branchIds.length === 0 || p.branchIds.includes(branch)))
+      .map((p) => ({ id: p.id, label: p.name, hint: `${p.sku} · ${productTypeLabel(p.type)} · ${p.baseUnitCode}` }));
+  });
+  protected readonly payAccounts = computed(() => this.cashBank().filter((a) => (a.isActive && !a.isFrozen) || a.id === this.paidFromId()));
+
+  /** Every line's sums and its share of the charges, like the server works them out. */
+  protected readonly sums = computed(() => {
+    const rows = this.lines().map((l) => ({ ...lineAmounts(l), baseQty: this.baseQty(l) ?? 0 }));
+    const subtotal = round(rows.reduce((s, r) => s + r.amount, 0), 2);
+    const discount = this.discount() ?? 0;
+    const extra = round((this.freight() ?? 0) + (this.otherCharges() ?? 0) - discount, 2);
+    const shares = spread(rows, extra, this.landedBasis());
+    const total = round(subtotal + extra, 2);
+    const paid = this.paidAmount() ?? 0;
+    return { rows, shares, subtotal, extra, total, paid, balance: round(total - paid, 2) };
+  });
+
+  protected readonly fmt = (v: number) => formatQty(round(v, 3));
+  protected readonly storeLabel = (s: Store) => (this.multiBranch() ? `${s.name} · ${s.branchName}` : s.name);
+
+  constructor() {
+    effect(() => {
+      const id = this.id();
+      untracked(() => (id ? void this.loadPurchase(id) : this.reset()));
+    });
+    effect(() => {
+      this.date();
+      this.storeId();
+      untracked(() => void this.loadNextNo());
+    });
+    liveRefresh([LiveTopics.parties], () => this.loadVendors());
+    liveRefresh([LiveTopics.stores], () => this.loadStores());
+    liveRefresh([LiveTopics.accounts], () => this.loadCashBank());
+    liveRefresh([LiveTopics.products, LiveTopics.units], () => this.loadProducts());
+    liveRefresh([LiveTopics.series], () => this.loadNextNo());
+    void this.loadVendors();
+    void this.loadStores();
+    void this.loadCashBank();
+    void this.loadProducts();
+  }
+
+  // ------------------------------------------------------------------ header
+
+  protected chooseVendor(id: string | null): void {
+    this.vendorId.set(id ?? '');
+  }
+
+  /** The vendor's credit days, when no due date was typed. */
+  protected readonly dueHint = computed(() => {
+    const days = this.vendor()?.creditDays;
+    if (this.dueDate() || !days) return null;
+    const d = new Date(`${this.date()}T00:00:00`);
+    d.setDate(d.getDate() + days);
+    return `${days} days credit: due ${d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-')}`;
+  });
+
+  // ------------------------------------------------------------------ lines
+
+  protected patch(key: number, change: Partial<DraftPurchaseLine>): void {
+    this.lines.update((list) => list.map((l) => (l.key === key ? { ...l, ...change } : l)));
+  }
+
+  protected num(event: Event): number | null {
+    const value = (event.target as HTMLInputElement).valueAsNumber;
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  }
+
+  protected add(): void {
+    this.lines.update((list) => [...list, newPurchaseLine()]);
+  }
+
+  protected remove(key: number): void {
+    this.lines.update((list) => (list.length > 1 ? list.filter((l) => l.key !== key) : [newPurchaseLine()]));
+  }
+
+  protected async pickProduct(key: number, productId: string | null): Promise<void> {
+    this.patch(key, { productId: productId ?? '', productUnitId: '' });
+    if (!productId) return;
+    const product = await this.ensureProduct(productId);
+    const line = this.lines().find((l) => l.key === key);
+    if (!product || line?.productId !== productId) return;
+    const unit = product.units.find((u) => u.isActive && u.isPurchaseDefault) ?? product.units.find((u) => u.isBase);
+    this.patch(key, { productUnitId: unit?.id ?? '', rate: line.rate ?? product.costRate ?? null });
+  }
+
+  protected unitsOf(line: DraftPurchaseLine): ProductUnit[] {
+    return this.details().get(line.productId)?.units.filter((u) => u.isActive || u.id === line.productUnitId) ?? [];
+  }
+
+  protected unit(line: DraftPurchaseLine): ProductUnit | null {
+    return this.unitsOf(line).find((u) => u.id === line.productUnitId) ?? null;
+  }
+
+  protected baseCode(line: DraftPurchaseLine): string {
+    return this.details().get(line.productId)?.baseUnitCode ?? '';
+  }
+
+  protected baseQty(line: DraftPurchaseLine): number | null {
+    const unit = this.unit(line);
+    return unit && line.qty !== null ? round(line.qty * unit.factorToBase, 3) : null;
+  }
+
+  /** Cost per base unit the batch will get: (amount + share) / base qty. */
+  protected unitCost(index: number): number | null {
+    const s = this.sums();
+    const row = s.rows[index];
+    return row && row.baseQty > 0 ? round((row.amount + s.shares[index]) / row.baseQty, 4) : null;
+  }
+
+  protected lineProblem(line: DraftPurchaseLine): string | null {
+    if (!line.productId) return 'Choose a product.';
+    if (!line.productUnitId) return 'Choose a unit.';
+    if (line.qty === null || line.qty <= 0) return 'Enter the quantity.';
+    if (line.rate === null) return 'Enter the rate.';
+    const a = lineAmounts(line);
+    if (!line.discountIsAmount && (line.discount ?? 0) > 100) return 'The discount cannot be over 100%.';
+    if (a.discount > a.gross) return 'The discount is more than the line.';
+    return null;
+  }
+
+  // ------------------------------------------------------------------ save
+
+  protected async save(post: boolean): Promise<void> {
+    if (this.pending()) return;
+    this.submitted.set(true);
+    this.error.set(null);
+    if (!this.vendorId() || !this.storeId() || !this.date()) return this.error.set('Choose the vendor and the store, and enter the date.');
+    const lines = this.lines();
+    const bad = lines.findIndex((l) => this.lineProblem(l) !== null);
+    if (bad >= 0) return this.error.set(`Line ${bad + 1}: ${this.lineProblem(lines[bad])}`);
+    const s = this.sums();
+    if ((this.discount() ?? 0) > s.subtotal) return this.error.set('The bill discount cannot be more than the lines’ total.');
+    if (s.paid > s.total) return this.error.set('Paid now cannot be more than the bill total.');
+    if (s.paid > 0 && !this.paidFromId()) return this.error.set('Choose the cash or bank account it was paid from.');
+
+    const body: SavePurchase = {
+      vendorPartyId: this.vendorId(), storeId: this.storeId(), date: this.date(), dueDate: this.dueDate() || null,
+      vendorBillNo: this.vendorBillNo().trim() || null, biltyNo: this.biltyNo().trim() || null, vehicleNo: this.vehicleNo().trim() || null,
+      notes: this.notes().trim() || null, discount: this.discount() ?? 0, freight: this.freight() ?? 0, otherCharges: this.otherCharges() ?? 0,
+      landedBasis: this.landedBasis(), paidAmount: s.paid, paidFromAccountId: s.paid > 0 ? this.paidFromId() : null,
+      lines: lines.map((l) => ({
+        productId: l.productId, productUnitId: l.productUnitId, qty: l.qty!, rate: l.rate!,
+        discountPercent: l.discountIsAmount ? null : l.discount, discountAmount: l.discountIsAmount ? (l.discount ?? 0) : null,
+        batchNo: l.batchNo.trim() || null, weightSlipNo: l.weightSlipNo.trim() || null, notes: l.notes.trim() || null,
+      })),
+    };
+    this.pending.set(post ? 'post' : 'draft');
+    try {
+      const id = this.id();
+      let saved: Purchase;
+      if (id) {
+        saved = await firstValueFrom(this.api.update(id, body));
+        if (post) saved = await firstValueFrom(this.api.post(id));
+      } else {
+        saved = await firstValueFrom(this.api.create(body, post));
+      }
+      toast.success(post ? `${saved.purchaseNo} posted into stock` : 'Draft saved');
+      await this.router.navigate(['/app/purchasing/purchases', saved.id]);
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    } finally {
+      this.pending.set(null);
+    }
+  }
+
+  protected cancel(): void {
+    const id = this.id();
+    void this.router.navigate(id ? ['/app/purchasing/purchases', id] : ['/app/purchasing/purchases']);
+  }
+
+  // ------------------------------------------------------------------ loading
+
+  private reset(): void {
+    this.lines.set([newPurchaseLine()]);
+    this.submitted.set(false);
+    this.error.set(null);
+  }
+
+  private async loadPurchase(id: string): Promise<void> {
+    this.loading.set(true);
+    this.loadError.set(null);
+    try {
+      const p = await firstValueFrom(this.api.purchase(id));
+      if (p.status !== 'Draft') {
+        this.loadError.set(`${p.purchaseNo} is ${p.status.toLowerCase()}: only drafts can be changed.`);
+        return;
+      }
+      await Promise.all(p.lines.map((l) => this.ensureProduct(l.productId)));
+      this.vendorId.set(p.vendorPartyId);
+      this.storeId.set(p.storeId);
+      this.date.set(p.date);
+      this.dueDate.set(p.dueDate ?? '');
+      this.vendorBillNo.set(p.vendorBillNo ?? '');
+      this.biltyNo.set(p.biltyNo ?? '');
+      this.vehicleNo.set(p.vehicleNo ?? '');
+      this.notes.set(p.notes ?? '');
+      this.discount.set(p.discount || null);
+      this.freight.set(p.freight || null);
+      this.otherCharges.set(p.otherCharges || null);
+      this.landedBasis.set(p.landedBasis);
+      this.paidAmount.set(p.paidAmount || null);
+      this.paidFromId.set(p.paidFromAccountId ?? '');
+      this.lines.set(p.lines.map((l) => newPurchaseLine({
+        productId: l.productId, productUnitId: l.productUnitId, qty: l.qty, rate: l.rate,
+        discount: l.discountPercent ? l.discountPercent : l.discountAmount || null, discountIsAmount: !l.discountPercent && l.discountAmount > 0,
+        batchNo: l.batchNo ?? '', weightSlipNo: l.weightSlipNo ?? '', notes: l.notes ?? '',
+      })));
+    } catch (error) {
+      this.loadError.set(problemMessage(error));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  private async loadVendors(): Promise<void> {
+    try {
+      this.vendors.set(await firstValueFrom(this.accountsApi.parties('Vendor')));
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    }
+  }
+
+  private async loadStores(): Promise<void> {
+    try {
+      const stores = await firstValueFrom(this.stockApi.stores());
+      this.stores.set(stores);
+      if (!this.storeId() && !this.id()) {
+        const first = stores.find((s) => s.isActive && s.kind === 'Raw') ?? stores.find((s) => s.isActive);
+        if (first) this.storeId.set(first.id);
+      }
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    }
+  }
+
+  private async loadCashBank(): Promise<void> {
+    try {
+      this.cashBank.set((await firstValueFrom(this.accountsApi.cashBank())).accounts);
+    } catch {
+      this.cashBank.set([]);   // without cash & bank rights the purchase is on credit only
+    }
+  }
+
+  private async loadProducts(): Promise<void> {
+    try {
+      this.products.set(await firstValueFrom(this.productsApi.list(false)));
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    }
+  }
+
+  private async ensureProduct(id: string): Promise<Product | null> {
+    const known = this.details().get(id);
+    if (known) return known;
+    try {
+      const product = await firstValueFrom(this.productsApi.get(id));
+      this.details.update((m) => new Map(m).set(id, product));
+      return product;
+    } catch {
+      return null;
+    }
+  }
+
+  private async loadNextNo(): Promise<void> {
+    const branchId = untracked(this.store)?.branchId ?? null;
+    const date = untracked(this.date);
+    if (!date) return this.nextNo.set(null);
+    try {
+      const preview = await firstValueFrom(this.seriesApi.next('PUR', branchId, date));
+      this.nextNo.set({ text: preview.text });
+    } catch (error) {
+      this.nextNo.set({ error: problemMessage(error) });
+    }
+  }
+}

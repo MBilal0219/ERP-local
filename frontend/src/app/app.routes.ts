@@ -39,6 +39,13 @@ export const routes: Routes = [
         data: { breadcrumb: 'Stock' },
         loadChildren: () => import('./features/stock/stock.routes').then((m) => m.STOCK_ROUTES),
       },
+      // Reachable only with the PURCHASING module on (its permissions do not exist otherwise).
+      {
+        path: 'purchasing',
+        canActivate: [permissionGuard(Permissions.Purchases.View)],
+        data: { breadcrumb: 'Purchasing' },
+        loadChildren: () => import('./features/purchasing/purchasing.routes').then((m) => m.PURCHASING_ROUTES),
+      },
       // Reachable only with the PROPERTY module on (its permissions do not exist otherwise).
       {
         path: 'plazas',

@@ -1,0 +1,288 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { toast } from '@spartan-ng/brain/sonner';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmCardImports } from '@spartan-ng/helm/card';
+import { HlmFieldImports } from '@spartan-ng/helm/field';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import { NgScrollbar } from 'ngx-scrollbar';
+import { problemMessage } from '../../../../core/http/problem';
+import { liveRefresh, touches } from '../../../../core/live/live-refresh';
+import { LiveTopics } from '../../../../core/live/live.models';
+import { PermissionService } from '../../../../core/permissions/permission.service';
+import { Permissions } from '../../../../core/permissions/permissions';
+import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
+import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
+import { EmptyState } from '../../../../shared/components/empty-state/empty-state';
+import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
+import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
+import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
+import { AppDatePipe } from '../../../../shared/pipes/app-date.pipe';
+import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
+import { ResourceState } from '../../../../shared/util/resource-state';
+import { today } from '../../../accounts/util/accounts.util';
+import { formatQty } from '../../../products/data-access/units.api';
+import { Purchase, PurchaseLine, PurchasingApi, purchaseStatus } from '../../data-access/purchasing.api';
+
+/** /app/purchasing/purchases/:id — a purchase: its lines at landed cost, the batches they made, its vouchers, and what is still owed. */
+@Component({
+  selector: 'app-purchase-detail-page',
+  imports: [
+    RouterLink, NgScrollbar, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
+    AppDatePicker, AppDatePipe, EmptyState, FormErrorAlert, LivePulse, MoneyPipe, PageHeader, StatusBadge,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (doc.error(); as message) {
+      <app-empty-state icon="lucideCircleAlert" title="Could not load the purchase" [description]="message">
+        <a hlmBtn variant="outline" routerLink="/app/purchasing/purchases">Back to purchases</a>
+      </app-empty-state>
+    } @else if (doc.data(); as p) {
+      @let st = status(p);
+      <app-page-header [title]="p.purchaseNo ?? 'Draft purchase'" [description]="p.vendorName">
+        <app-live-pulse [at]="updatedAt()" />
+        <a hlmBtn variant="outline" routerLink="/app/purchasing/purchases">Back</a>
+        @if (p.status === 'Draft' && canManage()) {
+          <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="remove(p)" data-testid="purchase-delete">Delete</button>
+          <a hlmBtn variant="outline" [routerLink]="['/app/purchasing/purchases', p.id, 'edit']" data-testid="purchase-edit">Edit</a>
+          @if (canPost()) {
+            <button hlmBtn type="button" [disabled]="busy()" (click)="post(p)" data-testid="purchase-post">
+              @if (busy()) {
+                <hlm-spinner />
+              }
+              Post into stock
+            </button>
+          }
+        }
+      </app-page-header>
+
+      <app-form-error-alert [message]="error()" title="Could not do that" />
+
+      <section hlmCard>
+        <div hlmCardHeader>
+          <h2 hlmCardTitle class="flex flex-wrap items-center gap-2">
+            <span class="tabular-nums">{{ p.total | money }}</span>
+            <app-status-badge [variant]="st.variant" [text]="st.label" />
+            @if (overdue(p)) {
+              <app-status-badge variant="danger" text="Overdue" />
+            }
+          </h2>
+          <p hlmCardDescription>
+            {{ p.date | appDate }} · {{ p.branchName }} · {{ p.storeName }}
+            @if (p.vendorBillNo) { · bill {{ p.vendorBillNo }} }
+            @if (p.biltyNo) { · bilty {{ p.biltyNo }} }
+            @if (p.vehicleNo) { · vehicle {{ p.vehicleNo }} }
+            @if (p.dueDate) { · due {{ p.dueDate | appDate }} }
+          </p>
+          <div class="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+            <a class="underline" [routerLink]="['/app/accounts/transactions/ledger', p.vendorAccountId]">Vendor ledger</a>
+            @if (p.journalEntryId) {
+              <span>Purchase voucher <a class="bidi-ltr font-medium underline" [routerLink]="['/app/accounts/transactions/vouchers', p.journalEntryId]">{{ p.voucherNo }}</a></span>
+            }
+            @if (p.paymentEntryId) {
+              <span>Payment <a class="bidi-ltr font-medium underline" [routerLink]="['/app/accounts/transactions/vouchers', p.paymentEntryId]">{{ p.paymentVoucherNo }}</a></span>
+            }
+          </div>
+          @if (p.status === 'Cancelled') {
+            <p class="text-destructive text-sm">Cancelled {{ p.cancelDate | appDate }}{{ p.cancelReason ? ': ' + p.cancelReason : '' }}</p>
+          }
+          @if (p.notes) {
+            <p class="text-sm">{{ p.notes }}</p>
+          }
+        </div>
+        <div hlmCardContent class="flex flex-col gap-4">
+          <ng-scrollbar hlm orientation="horizontal">
+            <table hlmTable>
+              <thead hlmTHead>
+                <tr hlmTr>
+                  <th hlmTh>#</th>
+                  <th hlmTh>Product</th>
+                  <th hlmTh class="text-end">Quantity</th>
+                  <th hlmTh class="text-end">Rate</th>
+                  <th hlmTh class="text-end">Discount</th>
+                  <th hlmTh class="text-end">Amount</th>
+                  <th hlmTh class="text-end">Charges</th>
+                  <th hlmTh class="text-end">Cost / unit</th>
+                  <th hlmTh>Batch</th>
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (l of p.lines; track l.id) {
+                  <tr hlmTr>
+                    <td hlmTd class="tabular-nums">{{ l.lineNo }}</td>
+                    <td hlmTd>
+                      <span class="font-medium">{{ l.productName }}</span>
+                      <span class="text-muted-foreground block text-xs bidi-ltr">{{ l.sku }}{{ l.weightSlipNo ? ' · slip ' + l.weightSlipNo : '' }}{{ l.notes ? ' · ' + l.notes : '' }}</span>
+                    </td>
+                    <td hlmTd class="bidi-ltr text-end tabular-nums">{{ qtyText(l) }}</td>
+                    <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.rate | money: '' : false }}</td>
+                    <td hlmTd class="bidi-ltr text-end tabular-nums">
+                      @if (l.discountAmount) {
+                        {{ l.discountAmount | money: '' : false }}{{ l.discountPercent ? ' (' + l.discountPercent + '%)' : '' }}
+                      } @else { — }
+                    </td>
+                    <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.amount | money: '' : false }}</td>
+                    <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.landedShare ? (l.landedShare | money: '' : false) : '—' }}</td>
+                    <td hlmTd class="bidi-ltr text-end tabular-nums">
+                      @if (l.unitCost !== null) {
+                        {{ l.unitCost | money: '' : false }} / {{ l.baseUnitCode }}
+                      } @else { — }
+                    </td>
+                    <td hlmTd class="bidi-ltr">{{ l.batchNo ?? '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </ng-scrollbar>
+          <dl class="ms-auto grid w-full max-w-sm grid-cols-2 gap-x-4 gap-y-1 text-sm tabular-nums" data-testid="purchase-detail-totals">
+            <dt class="text-muted-foreground">Subtotal</dt><dd class="text-end">{{ p.subtotal | money }}</dd>
+            @if (p.freight) {
+              <dt class="text-muted-foreground">Freight</dt><dd class="text-end">{{ p.freight | money }}</dd>
+            }
+            @if (p.otherCharges) {
+              <dt class="text-muted-foreground">Other charges</dt><dd class="text-end">{{ p.otherCharges | money }}</dd>
+            }
+            @if (p.discount) {
+              <dt class="text-muted-foreground">Bill discount</dt><dd class="text-end">−{{ p.discount | money }}</dd>
+            }
+            <dt class="font-medium">Bill total</dt><dd class="text-end font-medium">{{ p.total | money }}</dd>
+            @if (p.paidAmount) {
+              <dt class="text-muted-foreground">Paid now{{ p.paidFromName ? ' · ' + p.paidFromName : '' }}</dt><dd class="text-end">{{ p.paidAmount | money }}</dd>
+            }
+            @if (p.outstanding !== null) {
+              <dt class="font-medium">Still owed</dt>
+              <dd class="text-end font-medium" [class.text-destructive]="overdue(p)" data-testid="purchase-outstanding">{{ p.outstanding | money }}</dd>
+            }
+          </dl>
+        </div>
+      </section>
+
+      @if (p.status === 'Posted' && canCancelPerm()) {
+        <section hlmCard>
+          <div hlmCardHeader>
+            <h2 hlmCardTitle>Cancel this purchase</h2>
+            <p hlmCardDescription>
+              @if (p.canCancel) {
+                Takes the stock back out of {{ p.storeName }} and reverses its vouchers.
+              } @else {
+                Some of its stock has already been used or moved, so it cannot be cancelled. Return it to the vendor instead.
+              }
+            </p>
+          </div>
+          @if (p.canCancel) {
+            <div hlmCardContent class="grid items-end gap-3 md:grid-cols-12">
+              <div hlmField class="md:col-span-3">
+                <label hlmFieldLabel for="cancel-date">Date</label>
+                <app-date-picker inputId="cancel-date" [value]="cancelDate()" [min]="p.date" (valueChange)="cancelDate.set($event)" />
+              </div>
+              <div hlmField class="md:col-span-6">
+                <label hlmFieldLabel for="cancel-reason">Reason</label>
+                <input hlmInput id="cancel-reason" maxlength="500" autocomplete="off" [value]="cancelReason()" (input)="cancelReason.set($any($event.target).value)" />
+              </div>
+              <div class="md:col-span-3">
+                <button hlmBtn variant="destructive" type="button" class="w-full" [disabled]="busy() || !cancelReason().trim() || !cancelDate()"
+                  (click)="cancel(p)" data-testid="purchase-cancel">
+                  @if (busy()) {
+                    <hlm-spinner />
+                  }
+                  Cancel purchase
+                </button>
+              </div>
+            </div>
+          }
+        </section>
+      }
+    } @else {
+      <hlm-skeleton class="h-48 w-full" />
+    }
+  `,
+})
+export class PurchaseDetailPage {
+  private readonly api = inject(PurchasingApi);
+  private readonly confirm = inject(ConfirmService);
+  private readonly router = inject(Router);
+  private readonly permissions = inject(PermissionService);
+
+  readonly id = input.required<string>();
+
+  protected readonly canManage = this.permissions.can(Permissions.Purchases.Manage);
+  protected readonly canPost = this.permissions.can(Permissions.Purchases.Post);
+  /** Cancelling a posted purchase needs the same right as posting one. */
+  protected readonly canCancelPerm = this.canPost;
+
+  protected readonly doc = new ResourceState<Purchase>();
+  protected readonly updatedAt = liveRefresh([LiveTopics.purchases, LiveTopics.vouchers], () => this.doc.refresh(this.api.purchase(this.id())), {
+    when: touches(() => this.id()),
+  });
+  protected readonly busy = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly cancelDate = signal(today());
+  protected readonly cancelReason = signal('');
+
+  protected readonly status = (p: Purchase) => purchaseStatus(p.status);
+  protected readonly fmt = (v: number) => formatQty(Math.round(v * 1000) / 1000);
+  private readonly todayIso = computed(() => today());
+
+  constructor() {
+    effect(() => {
+      const id = this.id();
+      untracked(() => void this.doc.load(this.api.purchase(id)));
+    });
+  }
+
+  protected overdue(p: Purchase): boolean {
+    return p.status === 'Posted' && (p.outstanding ?? 0) > 0 && !!p.dueDate && p.dueDate < this.todayIso();
+  }
+
+  protected qtyText(l: PurchaseLine): string {
+    return l.unitCode === l.baseUnitCode ? `${this.fmt(l.qty)} ${l.unitCode}` : `${this.fmt(l.qty)} ${l.unitCode} (${this.fmt(l.baseQty)} ${l.baseUnitCode})`;
+  }
+
+  protected async post(p: Purchase): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Post this purchase?',
+      description: `Brings the stock into ${p.storeName} at landed cost and adds ${p.total.toLocaleString('en-PK')} to ${p.vendorName}'s account. It cannot be edited after.`,
+      confirmLabel: 'Post',
+    });
+    if (ok) await this.run(this.api.post(p.id), (r) => `${r.purchaseNo} posted into stock`);
+  }
+
+  protected async cancel(p: Purchase): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: `Cancel ${p.purchaseNo}?`,
+      description: 'Its stock goes back out and both vouchers are reversed.',
+      confirmLabel: 'Cancel purchase',
+      cancelLabel: 'Keep it',
+      destructive: true,
+    });
+    if (ok) await this.run(this.api.cancel(p.id, this.cancelDate(), this.cancelReason().trim()), (r) => `${r.purchaseNo} cancelled`);
+  }
+
+  protected async remove(p: Purchase): Promise<void> {
+    const deleted = await this.confirm.remove({
+      what: 'this draft purchase',
+      request: () => this.api.remove(p.id),
+      success: 'Draft deleted',
+    });
+    if (deleted) await this.router.navigate(['/app/purchasing/purchases']);
+  }
+
+  private async run(request: ReturnType<PurchasingApi['post']>, message: (p: Purchase) => string): Promise<void> {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      const result = await firstValueFrom(request);
+      this.doc.data.set(result);
+      toast.success(message(result));
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}
