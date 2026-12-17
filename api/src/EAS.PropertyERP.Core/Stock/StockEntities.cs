@@ -141,6 +141,8 @@ public static class StockDocTypes
 {
     public const string Opening = "OPENING";
     public const string Grn = "GRN";
+    /// <summary>A cancelled purchase taking its untouched batches back out.</summary>
+    public const string GrnCancel = "GRN_CANCEL";
     public const string PurchaseReturn = "PURCHASE_RETURN";
     public const string ProductionIssue = "PROD_ISSUE";
     public const string ProductionOutput = "PROD_OUTPUT";

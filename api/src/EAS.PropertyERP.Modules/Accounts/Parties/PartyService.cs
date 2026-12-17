@@ -122,6 +122,8 @@ public sealed class PartyService(
         var accountIds = accounts.Select(a => a.Id).ToList();
         if (await db.JournalLines.AnyAsync(l => accountIds.Contains(l.AccountId), ct))
             throw new ProblemException(409, AccountsErrors.PartyInUse, "This party has ledger entries. Deactivate it instead.");
+        if (await db.Purchases.AnyAsync(p => p.VendorPartyId == id, ct))
+            throw new ProblemException(409, AccountsErrors.PartyInUse, "This party has purchases. Deactivate it instead.");
         db.Parties.Remove(party);
         await db.SaveChangesAsync(ct);
         db.AccountNodes.RemoveRange(accounts);

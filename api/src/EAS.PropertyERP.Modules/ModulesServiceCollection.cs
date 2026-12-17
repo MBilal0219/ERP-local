@@ -4,6 +4,7 @@ using EAS.PropertyERP.Modules.Company;
 using EAS.PropertyERP.Modules.Platform;
 using EAS.PropertyERP.Modules.Products;
 using EAS.PropertyERP.Modules.Properties;
+using EAS.PropertyERP.Modules.Purchasing;
 using EAS.PropertyERP.Modules.Stock;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -26,6 +27,7 @@ public static class ModulesServiceCollection
         services.AddAccountsModule();
         services.AddProductsModule();
         services.AddStockModule();
+        services.AddPurchasingModule();
         return services;
     }
 }

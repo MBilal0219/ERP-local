@@ -64,14 +64,17 @@ public static class DocumentTypes
         Voucher(VoucherTypes.ChequeReceived, "Cheque received voucher"),
         Voucher(VoucherTypes.ChequeIssued, "Cheque issued voucher"),
         Voucher(VoucherTypes.Stock, "Stock voucher"),
+        Voucher(VoucherTypes.Purchase, "Purchase voucher"),
         new(StockOpening, "Opening stock", ErpModules.Stock, "OST-{FY}-", SeriesReset.FiscalYear),
         new(StockTransfer, "Stock transfer", ErpModules.Stock, "STN-{FY}-", SeriesReset.FiscalYear),
         new(StockCount, "Stock count", ErpModules.Stock, "SCN-{FY}-", SeriesReset.FiscalYear),
+        new(Purchase, "Purchase", ErpModules.Purchasing, "PUR-{FY}-", SeriesReset.FiscalYear),
     ];
 
     public const string StockOpening = "OST";
     public const string StockTransfer = "STN";
     public const string StockCount = "SCN";
+    public const string Purchase = "PUR";
 
     private static readonly Dictionary<string, DocumentTypeInfo> ByCode = All.ToDictionary(t => t.Code);
 

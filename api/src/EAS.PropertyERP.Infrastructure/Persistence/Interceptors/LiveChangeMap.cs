@@ -7,6 +7,7 @@ using EAS.PropertyERP.Core.Live;
 using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Products;
 using EAS.PropertyERP.Core.Properties;
+using EAS.PropertyERP.Core.Purchasing;
 using EAS.PropertyERP.Core.Stock;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Identity;
@@ -113,6 +114,12 @@ public static partial class LiveChangeMap
                 break;
             case StockBatch or StockLedgerEntry or StockDocumentLine:
                 set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.StockChanged);
+                break;
+            case Purchase pu:
+                set.Tenant(pu.TenantId, LiveTopics.PurchasesChanged, pu.Id);
+                break;
+            case PurchaseLine pl:
+                set.Tenant(pl.TenantId, LiveTopics.PurchasesChanged, pl.PurchaseId);
                 break;
             case DocumentSeriesCounter:
                 break;   // changes with every document; that document's own topic is enough

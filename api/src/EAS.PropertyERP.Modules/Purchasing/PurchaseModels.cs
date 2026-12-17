@@ -1,0 +1,47 @@
+using EAS.PropertyERP.Core.Products;
+using EAS.PropertyERP.Core.Purchasing;
+
+namespace EAS.PropertyERP.Modules.Purchasing;
+
+/// <param name="Rate">Price per unit of the line.</param>
+/// <param name="DiscountPercent">Line discount as a percent of qty × rate; ignored when <paramref name="DiscountAmount"/> is given.</param>
+/// <param name="BatchNo">Lot no.; empty = "{PurchaseNo}/{line}".</param>
+public sealed record PurchaseLineInput(
+    Guid ProductId, Guid ProductUnitId, decimal Qty, decimal Rate, decimal? DiscountPercent = null, decimal? DiscountAmount = null,
+    string? BatchNo = null, string? WeightSlipNo = null, string? Notes = null);
+
+public sealed record SavePurchaseCommand(
+    Guid VendorPartyId, Guid StoreId, DateOnly Date, string? VendorBillNo, DateOnly? DueDate, string? BiltyNo, string? VehicleNo, string? Notes,
+    decimal Discount, decimal Freight, decimal OtherCharges, LandedCostBasis LandedBasis, decimal PaidAmount, Guid? PaidFromAccountId,
+    IReadOnlyList<PurchaseLineInput> Lines);
+
+/// <param name="Outstanding">Posted bills: what is still owed on it, after the vendor's payments (oldest bill first).</param>
+public sealed record PurchaseListItem(
+    Guid Id, PurchaseStatus Status, string? PurchaseNo, DateOnly Date, Guid VendorPartyId, string VendorName, string? VendorBillNo, Guid BranchId,
+    string StoreName, int LineCount, decimal Total, decimal PaidAmount, decimal? Outstanding, DateOnly? DueDate, string? VoucherNo);
+
+public sealed record PurchaseLineItem(
+    Guid Id, int LineNo, Guid ProductId, string Sku, string ProductName, ProductType ProductType, Guid ProductUnitId, string UnitCode,
+    decimal Qty, decimal Factor, decimal BaseQty, string BaseUnitCode, decimal Rate, decimal DiscountPercent, decimal DiscountAmount, decimal Amount,
+    decimal LandedShare, decimal? UnitCost, string? BatchNo, Guid? BatchId, string? WeightSlipNo, string? Notes);
+
+/// <param name="CanCancel">Posted and none of its stock has been used yet.</param>
+public sealed record PurchaseDetail(
+    Guid Id, PurchaseStatus Status, string? PurchaseNo, DateOnly Date, Guid VendorPartyId, string VendorName, Guid VendorAccountId,
+    string? VendorBillNo, DateOnly? DueDate, string? BiltyNo, string? VehicleNo, string? Notes, Guid BranchId, string BranchName, Guid StoreId,
+    string StoreName, decimal Subtotal, decimal Discount, decimal Freight, decimal OtherCharges, LandedCostBasis LandedBasis, decimal Total,
+    decimal PaidAmount, Guid? PaidFromAccountId, string? PaidFromName, decimal? Outstanding, Guid? JournalEntryId, string? VoucherNo,
+    Guid? PaymentEntryId, string? PaymentVoucherNo, DateTimeOffset? PostedAt, DateOnly? CancelDate, string? CancelReason, bool CanCancel,
+    DateTimeOffset CreatedAt, IReadOnlyList<PurchaseLineItem> Lines);
+
+/// <summary>One vendor bill (or opening / journal credit) still owed, oldest first.</summary>
+public sealed record PayableBill(
+    Guid EntryId, string VoucherNo, DateOnly Date, DateOnly DueDate, Guid? PurchaseId, string? Reference, decimal Amount, decimal Outstanding,
+    int DaysOverdue);
+
+/// <summary>A vendor's payable split by how late it is. <c>Balance</c> &lt; 0 = an advance paid to the vendor.</summary>
+public sealed record PayablesRow(
+    Guid PartyId, string Code, string Name, Guid AccountId, int? CreditDays, decimal Balance, decimal NotDue, decimal Days1To30,
+    decimal Days31To60, decimal Days61To90, decimal Over90, DateOnly? OldestDue);
+
+public sealed record PayablesReport(DateOnly AsOf, IReadOnlyList<PayablesRow> Rows, decimal Total, decimal Advances);

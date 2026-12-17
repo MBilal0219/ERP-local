@@ -158,7 +158,8 @@ public sealed class ProductService(
         var product = await (await VisibleAsync(ct, tracked: true)).FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw NotFound();
         if (await UsedInBomOfAsync(id, ct) is { } user)
             throw new ProblemException(409, ProductErrors.ProductInUse, $"This product is a material of {user}'s bill of materials; take it out there first.");
-        if (await db.StockLedger.AnyAsync(l => l.ProductId == id, ct) || await db.StockDocumentLines.AnyAsync(l => l.ProductId == id, ct))
+        if (await db.StockLedger.AnyAsync(l => l.ProductId == id, ct) || await db.StockDocumentLines.AnyAsync(l => l.ProductId == id, ct)
+            || await db.PurchaseLines.AnyAsync(l => l.ProductId == id, ct))
             throw new ProblemException(409, ProductErrors.ProductInUse, "This product has stock movements. Switch it off instead of deleting it.");
         db.Products.Remove(product);
         await db.SaveChangesAsync(ct);
@@ -347,8 +348,9 @@ public sealed class ProductService(
         }
         var removed = existing.Where(e => !kept.Contains(e.Id)).ToList();
         var removedIds = removed.Select(e => e.Id).ToList();
-        if (removedIds.Count > 0 && await db.StockDocumentLines.AnyAsync(l => removedIds.Contains(l.ProductUnitId), ct))
-            throw new ProblemException(409, ProductErrors.ProductUnitInUse, "A removed unit is used on stock documents; keep it (switch it off) instead.");
+        if (removedIds.Count > 0 && (await db.StockDocumentLines.AnyAsync(l => removedIds.Contains(l.ProductUnitId), ct)
+                || await db.PurchaseLines.AnyAsync(l => removedIds.Contains(l.ProductUnitId), ct)))
+            throw new ProblemException(409, ProductErrors.ProductUnitInUse, "A removed unit is used on stock documents or purchases; keep it (switch it off) instead.");
         if (removedIds.Count > 0 && await db.ProductBomLines.Where(l => removedIds.Contains(l.ProductUnitId))
                 .Join(db.ProductBoms, l => l.BomId, b => b.Id, (l, b) => new { l.ProductUnitId, b.ProductId })
                 .Join(db.Products, x => x.ProductId, p => p.Id, (x, p) => new { x.ProductUnitId, p.Name }).FirstOrDefaultAsync(ct) is { } used)
