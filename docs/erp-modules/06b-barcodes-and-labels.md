@@ -1,0 +1,172 @@
+# Module 06b: Barcodes, QR codes and labels
+
+## Purpose
+Today the brass works counts goods into a bag and hands them over. Nothing carries a code. This module gives every
+company a complete barcode and QR setup from day one, so that when a business starts labelling, scanning or printing
+codes on invoices, the ERP is already ready. The same setup must suit any business the ERP will serve: a shop that sells
+to retail chains, a factory that labels bags and cartons, a store with racks, an office that tags assets.
+
+Three promises:
+1. **Every type.** The ERP can draw and read every common barcode and 2D code, and picks the right one by default.
+2. **Any printer.** Labels come out sharp and scannable on an A4 laser, a sticker sheet, a thermal label roll or an
+   80 mm receipt printer.
+3. **The user decides.** What a label shows, its size, which code type, and on which screens and documents codes appear
+   are all settings the company changes itself, with a live preview. Nothing is hard-coded per customer.
+
+eas-accounts builds a barcode from the department and prints it with `window.print()`. That idea (a code built from a
+rule) is kept, and grown into number rules, templates and printer profiles.
+
+## The one rule
+**A code is only a key.** It holds one unique value (an item's code, a batch number, a document number). Name, price
+and stock are always read from the ERP by that key, never printed into the code and trusted later. A price change
+therefore never needs new labels.
+
+## 1. Code types
+All types are drawn by one renderer, `bwip-js` (MIT, 100+ types, all GS1 forms, SVG output). The table is the default
+per use; any type in the renderer can still be chosen in a template.
+
+| Type | Default for | Why |
+|---|---|---|
+| Code 128 | Item, pack, batch, rack/bin, gate pass labels | Every scanner and printer reads it; letters and digits |
+| EAN-13 / UPC-A | Goods sold to retail chains | What chains ask for; needs a GS1 company prefix |
+| EAN-8 | Very small retail items | Short EAN |
+| ITF-14, GS1-128 | Cartons and shipments | Carries GTIN, batch, qty and date as GS1 fields |
+| QR Code | Invoices, challans, quotations, asset tags, any label read by phone | Phone cameras read it; holds a link |
+| Data Matrix (and GS1 Data Matrix) | Laser marking on brass parts, very small labels | Smallest 2D code; reads even when worn |
+| Code 39, Codabar, PDF417, Aztec | Only when a machine or customer asks | Supported, never the default |
+
+The renderer is told the type's own rules, and the ERP never lets a user break them: the check digit is computed, the
+quiet zone (blank margin) is kept, the bar width never goes below what the printer's DPI can print, and only dark on
+light is allowed.
+
+## 2. What gets a code
+A new table `barcodes` holds every code the company uses. One thing can have several codes; one code means one thing.
+
+```
+barcodes   id, tenant_id, target_type, target_id, unit_id?, qty, code, symbology,
+           source (Generated | Supplier | Manual), is_primary, is_active, created_at, created_by
+           unique (tenant_id, code)
+```
+
+`target_type` is one of: `Product` (with `unit_id` for a pack, e.g. a dozen or a carton, and `qty` = how many base
+units it holds), `Batch`, `Store` (a rack or bin), `Party`, `Employee`, `Asset`, `Custom`. Documents (invoice,
+challan, voucher) do not get rows: their QR is built from the document number when printed.
+
+- **Several codes per item.** The company's own code, the supplier's code, and one per pack. Scanning a carton code
+  adds 12 pieces when the carton holds 12.
+- **Lookup.** `GET api/barcodes/lookup?code=` returns what the code points at (type, id, name, unit, qty) in one call.
+  Every scan in the ERP uses it.
+- Codes that were printed are deactivated, not deleted, so an old label still says what it was.
+
+## 3. Number rules (settings)
+The company sets how new codes are made, per target type:
+
+- **Pattern** from tokens: `{PREFIX}`, `{CATEGORY}`, `{FAMILY}`, `{BRANCH}`, `{YEAR}`, `{SEQ:6}`, `{CHECK}`. Example
+  `EAS-{CATEGORY}-{SEQ:5}` gives `EAS-TAP-00012`. The editor shows the next code live.
+- **EAN-13.** With a GS1 company prefix the ERP makes real GTINs (prefix + item number + check digit). Without one it
+  uses the in-store range (numbers starting `2`), which is valid for the company's own scanning but not for chains;
+  the screen says so.
+- **When.** Make a code automatically when an item, pack or batch is created, or only when asked. Existing items get
+  codes in one go from the settings screen.
+- Codes are unique per company; a typed or supplier code that is already used is refused with the item it belongs to.
+
+## 4. QR content and the company logo
+A QR template chooses what the QR holds:
+- **The code only** (same key as a barcode).
+- **A link**, e.g. `https://<company domain>/v/<document no>` to verify an invoice, or a GS1 Digital Link for an item.
+- **Text built from fields**, e.g. `{SKU} | {BATCH} | {DATE}`.
+- **Contact card** (vCard) for visiting cards and shop labels.
+
+**Logo in the middle of the QR (owner's request, 2026-12-18).** When the company has a logo (company setup gets a logo
+upload in step 1), a QR can show it in its centre:
+- QR codes repair up to 30% damage at the highest error correction level (H). A logo is "damage", so with a logo the
+  error correction is forced to H, and the logo covers at most 20% of the QR's area, centred, on a white pad with a
+  small margin. The user moves a size slider; it stops at the safe limit.
+- Logos go only inside QR codes. Barcodes and Data Matrix put the logo beside the code on the label, never inside.
+- On a thermal printer (black only) the logo is turned to black and white first, and the preview shows exactly that.
+- **Scan test.** Before every print and on every template save, the ERP reads its own rendered code back
+  (browser `BarcodeDetector`, with `zxing-wasm` where the browser lacks it). If it does not read, or reads a different
+  value, printing is blocked with the reason ("Logo too big for this size: make it smaller or the QR bigger").
+
+## 5. Label templates (designer)
+A template is one label's design. The designer looks like the sidebar designer: a list on the left, the label on a
+canvas in the middle with a mm grid, properties on the right, and a live preview with a real item.
+
+- **Size** in mm (presets: 50×25, 38×25, 40×30, 60×40, 100×50, 100×150; or any size). **Sheet layout** for A4 sticker
+  sheets (columns, rows, gaps, margins; presets for common sheets) or **roll** (one label at a time, gap between).
+- **Elements**, placed by drag and arrow keys, snapped to 0.5 mm: code (barcode or QR), field text, fixed text, logo,
+  line, box. Field text binds to: name, Urdu name, SKU, unit/pack, qty, price list price, batch no, date, store,
+  company name, branch phone, or a product attribute (colour, size).
+- **Text** has size, weight, alignment, max lines and shrink-to-fit. Urdu fields use the app's Urdu font and right to
+  left.
+- Built-in starter templates (item label, pack label, carton, batch, rack/bin, asset tag, QR sticker) are copied into
+  the company on first use, then edited freely. A template in use can be duplicated but not deleted.
+- Each template has a **target type** (what it can print) and a **default printer profile**.
+
+## 6. Printer profiles (settings)
+A profile describes one printer, per branch:
+
+| Field | Values |
+|---|---|
+| Kind | A4 sheet, label roll, receipt roll (58 / 80 mm) |
+| DPI | 203, 300, 600 (A4 is treated as 600) |
+| Offset | x / y in mm, to fix a printer that prints a little off; a "print calibration page" button helps set it |
+| Method | Browser print (step 3); raw ZPL / TSPL through a small local print agent (later, only if needed) |
+
+Browser print uses exact `@page` sizes in mm and draws codes as SVG, so they stay sharp at any DPI. The bar width is
+rounded to whole printer dots for the chosen DPI, which is what keeps cheap thermal printers readable.
+
+## 7. Printing from anywhere
+One shared piece does all printing: `LabelPrintService.print(template, rows)`, where each row is a target and how many
+labels. Every place below just calls it.
+
+- **Standalone screen "Print labels"** (the owner's main ask): pick anything (items, packs, batches, racks, parties, or
+  type free text), set how many of each, choose template and printer, see the sheet preview, print. A **quick code**
+  box makes a single barcode or QR from typed text, for a bag sticker in seconds.
+- **Buttons on existing screens:** product form and list (selected items), purchase receipt and stock receive (labels
+  for the received qty, one per bag or per piece), batch view, store racks, production output.
+- **QR on documents:** sales invoice, challan, quotation, voucher. A **placements** setting per document type says
+  whether it carries a QR, what it holds and where (header right, footer), and the A4 and thermal prints follow it.
+- A print log (who printed which labels, how many) is kept for batches and serial labels.
+
+## 8. Scanning
+- **Scanners act as keyboards.** A shared `scanInput` directive tells a scanner from typing (characters arrive under
+  ~30 ms apart and end with Enter) and calls the lookup. It is used on the sales and purchase line entry, stock
+  receive, stock count and the item search.
+- **Scan anywhere.** Scanning on any screen with no field focused opens what the code points at (like Ctrl+K).
+- **Phone camera.** A scan button opens the camera on phones and tablets (same detector as the scan test), for
+  godown work and stock counts.
+- Settings: the scanner's prefix/suffix, and what a scan of an unknown code does (ask to link it to an item, or warn).
+- Recommended hardware for customers: a **2D imager scanner** (reads 1D and QR, from screens too) and a 203 or 300 DPI
+  thermal label printer.
+
+## 9. Permissions and menu
+| Permission | Allows |
+|---|---|
+| `Barcodes.View` | See codes on items; scan lookup (every user with any stock or sales page has it through those pages) |
+| `Barcodes.Print` | The Print labels screen and print buttons |
+| `Barcodes.Manage` | Settings: number rules, templates, printer profiles, placements; edit an item's codes |
+
+Pages in the menu catalog: **Print labels** (`Barcodes.Print`) and **Barcode settings** (`Barcodes.Manage`). The module
+is part of Products (module 06); its pages show when Products is on. Changes publish `barcodes.changed` on the live
+hub so open screens and printers' templates update at once. Saves of rules, templates and profiles are audited.
+
+## 10. Settings screen
+One page, **Barcode settings**, with tabs (spartan `hlm-tabs`): **General** (default types per use, GS1 prefix, logo use),
+**Number rules**, **Templates** (list → designer), **Printers**, **Documents** (placements), **Scanning**. Every tab has
+its own Save and shows a live sample of what it changes. All dropdowns are `app-entity-select`; nothing new is
+hand-built where a helm component exists.
+
+## Build steps
+Each step is its own branch, tested, and merged only on the owner's word.
+
+1. **Codes on items.** `barcodes` table with RLS, lookup API, number rules, codes on the product form (several per
+   item, per pack), generate for existing items. Company logo upload in company setup. Shared `app-barcode` component
+   (bwip-js, SVG) with the scan test.
+2. **Templates.** Label template table, built-in starters, the designer with live preview, QR content and logo rules.
+3. **Printing.** Printer profiles, `LabelPrintService`, the Print labels screen with quick code, print buttons on
+   product, purchase receipt, stock receive and batch screens, print log.
+4. **QR on documents.** Placements setting; QR on the sales invoice, challan and voucher prints (A4 and thermal), with
+   the verify link page.
+5. **Scanning.** `scanInput` directive on line entry, stock count and search; scan anywhere; phone camera scan.
+6. **Later, only if asked:** raw ZPL/TSPL print agent, serial number per piece, GS1 carton labels with SSCC.

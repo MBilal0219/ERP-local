@@ -16,6 +16,7 @@ Build order (each module depends on the ones above it):
 | 04 | Cash, banks and cheques | 03 |
 | 05 | Units of measure and packing | 02 |
 | 06 | Products, variants, BOM | 05 |
+| 06b | Barcodes, QR codes and labels: number rules, label designer, printing anywhere, scanning | 06, 07 |
 | 07 | Batches, stores, stock ledger | 06 |
 | 08 | Purchasing | 03, 04, 07 |
 | 09 | Production and costing | 06, 07, 08 |
