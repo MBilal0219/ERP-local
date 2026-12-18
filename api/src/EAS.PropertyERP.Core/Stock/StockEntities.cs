@@ -148,6 +148,8 @@ public static class StockDocTypes
     public const string ProductionOutput = "PROD_OUTPUT";
     public const string ScrapRecovery = "SCRAP_RECOVERY";
     public const string Sale = "SALE";
+    /// <summary>A cancelled sales invoice bringing its batches back into the store, at their own cost.</summary>
+    public const string SaleCancel = "SALE_CANCEL";
     public const string SaleReturn = "SALE_RETURN";
     public const string ScrapSale = "SCRAP_SALE";
     public const string TransferOut = "TRANSFER_OUT";

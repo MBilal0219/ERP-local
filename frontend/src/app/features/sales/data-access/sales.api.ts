@@ -1,0 +1,268 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import { ProductType } from '../../products/data-access/products.api';
+
+/** api: Core/Sales/SaleEntities.cs. */
+export type SaleStatus = 'Draft' | 'Posted' | 'Cancelled';
+export type PriceList = 'Retail' | 'Wholesale' | 'Dealer';
+export type SaleRuleMode = 'Warn' | 'Block';
+
+export const SALE_STATUSES: { value: SaleStatus; label: string; variant: 'neutral' | 'success' | 'warning' }[] = [
+  { value: 'Draft', label: 'Draft', variant: 'neutral' },
+  { value: 'Posted', label: 'Posted', variant: 'success' },
+  { value: 'Cancelled', label: 'Cancelled', variant: 'warning' },
+];
+
+export const saleStatus = (s: SaleStatus) => SALE_STATUSES.find((x) => x.value === s) ?? SALE_STATUSES[0];
+
+export const PRICE_LISTS: { value: PriceList; label: string }[] = [
+  { value: 'Retail', label: 'Retail' },
+  { value: 'Wholesale', label: 'Wholesale' },
+  { value: 'Dealer', label: 'Dealer' },
+];
+
+/** api: Modules/Sales/SaleModels.cs. */
+export interface SaleLineInput {
+  productId: string;
+  productUnitId: string;
+  qty: number;
+  rate: number;
+  discountPercent?: number | null;
+  discountAmount?: number | null;
+  /** Take only this batch; null = FIFO. */
+  batchId?: string | null;
+  notes?: string | null;
+}
+
+/** customerPartyId null = walk-in cash customer: receivedAmount must be the whole total. */
+export interface SaveSale {
+  customerPartyId: string | null;
+  walkInName: string | null;
+  walkInPhone: string | null;
+  storeId: string;
+  date: string;
+  priceList: PriceList;
+  dueDate: string | null;
+  customerRef: string | null;
+  biltyNo: string | null;
+  vehicleNo: string | null;
+  notes: string | null;
+  discount: number;
+  freight: number;
+  receivedAmount: number;
+  receivedAccountId: string | null;
+  lines: SaleLineInput[];
+}
+
+export interface SaleListItem {
+  id: string;
+  status: SaleStatus;
+  invoiceNo: string | null;
+  date: string;
+  customerPartyId: string | null;
+  customerName: string;
+  branchId: string;
+  storeName: string;
+  lineCount: number;
+  total: number;
+  receivedAmount: number;
+  /** Posted: still to be received on it (oldest invoice paid first). */
+  outstanding: number | null;
+  /** Posted: subtotal − discount − cost. */
+  profit: number | null;
+  dueDate: string | null;
+  voucherNo: string | null;
+}
+
+export interface SaleLineBatch {
+  batchId: string;
+  batchNo: string;
+  baseQty: number;
+  unitCost: number;
+  value: number;
+}
+
+export interface SaleLine {
+  id: string;
+  lineNo: number;
+  productId: string;
+  sku: string;
+  productName: string;
+  productNameUr: string | null;
+  productType: ProductType;
+  productUnitId: string;
+  unitCode: string;
+  qty: number;
+  factor: number;
+  baseQty: number;
+  baseUnitCode: string;
+  rate: number;
+  discountPercent: number;
+  discountAmount: number;
+  amount: number;
+  batchId: string | null;
+  batchNo: string | null;
+  costAmount: number | null;
+  profit: number | null;
+  notes: string | null;
+  batches: SaleLineBatch[];
+}
+
+export interface Sale {
+  id: string;
+  status: SaleStatus;
+  invoiceNo: string | null;
+  date: string;
+  customerPartyId: string | null;
+  customerName: string;
+  customerNameUr: string | null;
+  customerAccountId: string | null;
+  customerPhone: string | null;
+  customerAddress: string | null;
+  walkInName: string | null;
+  walkInPhone: string | null;
+  priceList: PriceList;
+  dueDate: string | null;
+  customerRef: string | null;
+  biltyNo: string | null;
+  vehicleNo: string | null;
+  notes: string | null;
+  branchId: string;
+  branchName: string;
+  storeId: string;
+  storeName: string;
+  subtotal: number;
+  discount: number;
+  freight: number;
+  total: number;
+  receivedAmount: number;
+  receivedAccountId: string | null;
+  receivedAccountName: string | null;
+  costTotal: number | null;
+  profit: number | null;
+  outstanding: number | null;
+  /** The customer's balance before this invoice (posted: just before it; draft: now). */
+  customerBalance: number | null;
+  creditLimit: number | null;
+  journalEntryId: string | null;
+  voucherNo: string | null;
+  receiptEntryId: string | null;
+  receiptVoucherNo: string | null;
+  postedAt: string | null;
+  cancelDate: string | null;
+  cancelReason: string | null;
+  createdAt: string;
+  lines: SaleLine[];
+}
+
+export interface SalePreviewLine {
+  lineNo: number;
+  baseQty: number;
+  cost: number | null;
+  profit: number | null;
+  short: boolean;
+  available: number;
+  belowCost: boolean;
+}
+
+/** What posting would do, without writing. `blocked`: posting would be refused (a stop rule, or not enough stock). */
+export interface SalePreview {
+  subtotal: number;
+  total: number;
+  cost: number | null;
+  profit: number | null;
+  customerBalance: number | null;
+  newBalance: number | null;
+  creditLimit: number | null;
+  lines: SalePreviewLine[];
+  warnings: string[];
+  blocked: boolean;
+}
+
+/** Balance < 0 = an advance received from the customer. */
+export interface ReceivablesRow {
+  partyId: string;
+  code: string;
+  name: string;
+  accountId: string;
+  creditDays: number | null;
+  creditLimit: number | null;
+  balance: number;
+  notDue: number;
+  days1To30: number;
+  days31To60: number;
+  days61To90: number;
+  over90: number;
+  oldestDue: string | null;
+}
+
+export interface ReceivablesReport {
+  asOf: string;
+  rows: ReceivablesRow[];
+  total: number;
+  advances: number;
+}
+
+export interface SalesSettings {
+  creditLimit: SaleRuleMode;
+  belowCost: SaleRuleMode;
+  defaultPriceList: PriceList;
+}
+
+const BASE = '/api/sales';
+
+@Injectable({ providedIn: 'root' })
+export class SalesApi {
+  private readonly http = inject(HttpClient);
+
+  invoices(filter: { status?: SaleStatus | null; customerId?: string | null; from?: string | null; to?: string | null } = {}): Observable<SaleListItem[]> {
+    let params = new HttpParams();
+    for (const [k, v] of Object.entries(filter)) if (v) params = params.set(k, v);
+    return this.http.get<SaleListItem[]>(`${BASE}/invoices`, { params });
+  }
+
+  invoice(id: string): Observable<Sale> {
+    return this.http.get<Sale>(`${BASE}/invoices/${id}`);
+  }
+
+  preview(body: SaveSale): Observable<SalePreview> {
+    return this.http.post<SalePreview>(`${BASE}/invoices/preview`, body);
+  }
+
+  /** A new draft; `post` also posts it. */
+  create(body: SaveSale, post: boolean): Observable<Sale> {
+    return this.http.post<Sale>(`${BASE}/invoices`, body, { params: post ? { post: true } : {} });
+  }
+
+  update(id: string, body: SaveSale): Observable<Sale> {
+    return this.http.put<Sale>(`${BASE}/invoices/${id}`, body);
+  }
+
+  remove(id: string): Observable<void> {
+    return this.http.delete<void>(`${BASE}/invoices/${id}`);
+  }
+
+  post(id: string): Observable<Sale> {
+    return this.http.post<Sale>(`${BASE}/invoices/${id}/post`, {});
+  }
+
+  cancel(id: string, date: string, reason: string): Observable<Sale> {
+    return this.http.post<Sale>(`${BASE}/invoices/${id}/cancel`, { date, reason });
+  }
+
+  receivables(asOf: string | null, search: string | null): Observable<ReceivablesReport> {
+    let params = new HttpParams();
+    if (asOf) params = params.set('asOf', asOf);
+    if (search) params = params.set('search', search);
+    return this.http.get<ReceivablesReport>(`${BASE}/receivables`, { params });
+  }
+
+  settings(): Observable<SalesSettings> {
+    return this.http.get<SalesSettings>(`${BASE}/settings`);
+  }
+
+  saveSettings(body: SalesSettings): Observable<SalesSettings> {
+    return this.http.put<SalesSettings>(`${BASE}/settings`, body);
+  }
+}

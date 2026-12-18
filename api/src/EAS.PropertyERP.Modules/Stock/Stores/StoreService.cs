@@ -59,7 +59,7 @@ public sealed class StoreService(AppDbContext db, ITenantContext tenant, IBranch
         var store = await FindVisibleAsync(id, ct);
         await branches.ResolveForWriteAsync(store.BranchId, ct);
         if (await db.StockLedger.AnyAsync(l => l.StoreId == id, ct) || await db.StockDocuments.AnyAsync(d => d.StoreId == id || d.ToStoreId == id, ct)
-            || await db.Purchases.AnyAsync(p => p.StoreId == id, ct))
+            || await db.Purchases.AnyAsync(p => p.StoreId == id, ct) || await db.SaleInvoices.AnyAsync(s => s.StoreId == id, ct))
             throw new ProblemException(409, StockErrors.StoreInUse, "This store has stock movements. Close it instead of deleting it.");
         db.Stores.Remove(store);
         await db.SaveChangesAsync(ct);
