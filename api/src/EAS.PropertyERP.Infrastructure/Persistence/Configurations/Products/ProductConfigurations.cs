@@ -309,3 +309,30 @@ internal sealed class LabelTemplateConfiguration : IEntityTypeConfiguration<Labe
         b.HasIndex(x => new { x.TenantId, x.TargetType });
     }
 }
+
+internal sealed class PrinterProfileConfiguration : IEntityTypeConfiguration<PrinterProfile>
+{
+    public void Configure(EntityTypeBuilder<PrinterProfile> b)
+    {
+        b.ToTable("PrinterProfiles", t => t.HasCheckConstraint("CK_PrinterProfiles_Dpi", "[Dpi] IN (203, 300, 600)"));
+        b.Property(x => x.Name).HasMaxLength(60).IsRequired();
+        b.Property(x => x.Kind).HasConversion<int>();
+        b.Property(x => x.OffsetXMm).HasPrecision(5, 2);
+        b.Property(x => x.OffsetYMm).HasPrecision(5, 2);
+        b.Property(x => x.Remarks).HasMaxLength(200);
+        b.HasIndex(x => new { x.TenantId, x.Name }, "UX_PrinterProfiles_Name").IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.BranchId });
+    }
+}
+
+internal sealed class LabelPrintLogConfiguration : IEntityTypeConfiguration<LabelPrintLog>
+{
+    public void Configure(EntityTypeBuilder<LabelPrintLog> b)
+    {
+        b.ToTable("LabelPrintLogs", t => t.HasCheckConstraint("CK_LabelPrintLogs_Labels", "[Labels] > 0"));
+        b.Property(x => x.Source).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Summary).HasMaxLength(400);
+        b.HasIndex(x => new { x.TenantId, x.TemplateId });
+        b.HasIndex(x => new { x.TenantId, x.CreatedAt });
+    }
+}

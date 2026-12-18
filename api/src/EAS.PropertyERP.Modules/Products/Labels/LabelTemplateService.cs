@@ -20,15 +20,20 @@ public sealed class LabelTemplateService(AppDbContext db, ITenantContext tenant,
     public async Task<IReadOnlyList<LabelTemplateItem>> ListAsync(CancellationToken ct = default)
     {
         var rows = await db.LabelTemplates.AsNoTracking().OrderBy(t => t.TargetType).ThenByDescending(t => t.IsDefault).ThenBy(t => t.Name).ToListAsync(ct);
-        return rows.Select(ToItem).ToList();
+        var printed = (await db.LabelPrintLogs.AsNoTracking().Select(l => l.TemplateId).Distinct().ToListAsync(ct)).ToHashSet();
+        return rows.Select(t => ToItem(t, printed.Contains(t.Id))).ToList();
     }
 
-    public async Task<LabelTemplateItem> GetAsync(Guid id, CancellationToken ct = default) =>
-        ToItem(await db.LabelTemplates.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id, ct) ?? throw NotFound());
+    public async Task<LabelTemplateItem> GetAsync(Guid id, CancellationToken ct = default)
+    {
+        var row = await db.LabelTemplates.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id, ct) ?? throw NotFound();
+        return ToItem(row, await db.LabelPrintLogs.AnyAsync(l => l.TemplateId == id, ct));
+    }
 
     public Task<Guid> CreateAsync(SaveLabelTemplateCommand command, CancellationToken ct = default) => db.InTransactionAsync(async () =>
     {
         Check(command);
+        await EnsurePrinterAsync(command.PrinterProfileId, ct);
         if (command.StarterKey is { } key && LabelStarters.Find(key) is null)
             throw ProblemException.NotFound(LabelErrors.StarterNotFound, "That starter design does not exist.");
         var name = command.Name.Trim();
@@ -49,6 +54,7 @@ public sealed class LabelTemplateService(AppDbContext db, ITenantContext tenant,
     public Task UpdateAsync(Guid id, SaveLabelTemplateCommand command, CancellationToken ct = default) => db.InTransactionAsync(async () =>
     {
         Check(command);
+        await EnsurePrinterAsync(command.PrinterProfileId, ct);
         var row = await db.LabelTemplates.FirstOrDefaultAsync(t => t.Id == id, ct) ?? throw NotFound();
         var name = command.Name.Trim();
         await EnsureNameFreeAsync(name, id, ct);
@@ -74,7 +80,7 @@ public sealed class LabelTemplateService(AppDbContext db, ITenantContext tenant,
         var row = new LabelTemplate
         {
             Id = Guid.CreateVersion7(), TenantId = TenantId, Name = name, TargetType = source.TargetType, WidthMm = source.WidthMm, HeightMm = source.HeightMm,
-            Design = source.Design, StarterKey = source.StarterKey, IsDefault = false, IsActive = true, CreatedAt = clock.UtcNow,
+            Design = source.Design, StarterKey = source.StarterKey, PrinterProfileId = source.PrinterProfileId, IsDefault = false, IsActive = true, CreatedAt = clock.UtcNow,
             CreatedByUserId = tenant.UserId ?? Guid.Empty,
         };
         db.LabelTemplates.Add(row);
@@ -85,11 +91,13 @@ public sealed class LabelTemplateService(AppDbContext db, ITenantContext tenant,
 
     /// <summary>
     /// Removes a template. The default of its kind stays while other templates of that kind exist: make another the
-    /// default first. (Step 3 also keeps templates that were printed with: the print log needs them.)
+    /// default first. A template that was printed with is kept (the print log names it): switch it off instead.
     /// </summary>
     public Task DeleteAsync(Guid id, CancellationToken ct = default) => db.InTransactionAsync(async () =>
     {
         var row = await db.LabelTemplates.FirstOrDefaultAsync(t => t.Id == id, ct) ?? throw NotFound();
+        if (await db.LabelPrintLogs.AnyAsync(l => l.TemplateId == id, ct))
+            throw new ProblemException(409, LabelErrors.TemplatePrinted, $"{row.Name} has been printed with, so it is kept for the print log: switch it off instead.");
         if (row.IsDefault && await db.LabelTemplates.AnyAsync(t => t.Id != id && t.TargetType == row.TargetType, ct))
             throw new ProblemException(409, LabelErrors.TemplateIsDefault, $"{row.Name} is the default: make another template the default first.");
         db.LabelTemplates.Remove(row);
@@ -100,6 +108,12 @@ public sealed class LabelTemplateService(AppDbContext db, ITenantContext tenant,
     private static void Check(SaveLabelTemplateCommand command)
     {
         if (LabelRules.Problem(command) is { } problem) throw ProblemException.BadRequest(LabelErrors.TemplateInvalid, problem);
+    }
+
+    private async Task EnsurePrinterAsync(Guid? printerId, CancellationToken ct)
+    {
+        if (printerId is { } id && !await db.PrinterProfiles.AnyAsync(p => p.Id == id, ct))
+            throw ProblemException.NotFound(LabelErrors.PrinterNotFound, "That printer does not exist.");
     }
 
     private async Task EnsureNameFreeAsync(string name, Guid? id, CancellationToken ct)
@@ -118,7 +132,7 @@ public sealed class LabelTemplateService(AppDbContext db, ITenantContext tenant,
     private static void Apply(LabelTemplate row, SaveLabelTemplateCommand c)
     {
         (row.Name, row.TargetType, row.WidthMm, row.HeightMm) = (c.Name, c.TargetType, c.WidthMm, c.HeightMm);
-        (row.IsDefault, row.IsActive, row.StarterKey) = (c.IsDefault && c.IsActive, c.IsActive, c.StarterKey);
+        (row.IsDefault, row.IsActive, row.StarterKey, row.PrinterProfileId) = (c.IsDefault && c.IsActive, c.IsActive, c.StarterKey, c.PrinterProfileId);
         row.Design = JsonSerializer.Serialize(c.Design, LabelRules.Json);
     }
 
@@ -126,10 +140,10 @@ public sealed class LabelTemplateService(AppDbContext db, ITenantContext tenant,
         audit.WriteAsync(new AuditEntry(action, TenantId, tenant.UserId ?? Guid.Empty, "LabelTemplate", row.Id,
             new { row.Name, TargetType = row.TargetType.ToString(), row.WidthMm, row.HeightMm, row.IsDefault, row.IsActive }), ct);
 
-    public static LabelTemplateItem ToItem(LabelTemplate t) => new(
+    public static LabelTemplateItem ToItem(LabelTemplate t, bool printed = false) => new(
         t.Id, t.Name, t.TargetType, t.WidthMm, t.HeightMm,
         JsonSerializer.Deserialize<LabelDesign>(t.Design, LabelRules.Json) ?? new LabelDesign(new LabelSheet(), []),
-        t.StarterKey, t.IsDefault, t.IsActive, t.CreatedAt, t.UpdatedAt);
+        t.StarterKey, t.IsDefault, t.IsActive, t.CreatedAt, t.UpdatedAt, t.PrinterProfileId, printed);
 
     private static ProblemException NotFound() => ProblemException.NotFound(LabelErrors.TemplateNotFound, "This label template does not exist.");
 }

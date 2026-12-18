@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePackagePlus, lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
 import { firstValueFrom } from 'rxjs';
@@ -90,7 +90,7 @@ const PRICE_LISTS = [
  */
 @Component({
   selector: 'app-product-form-page',
-  imports: [AnimateIcon, ProductVariants, ProductBarcodes, NgScrollbar, HlmScrollAreaImports, 
+  imports: [RouterLink, AnimateIcon, ProductVariants, ProductBarcodes, NgScrollbar, HlmScrollAreaImports, 
     ReactiveFormsModule, NgIcon, HlmButtonImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSkeletonImports,
     HlmSpinnerImports, HlmTableImports, HlmTextareaImports, FormErrorAlert, FormSection, PageHeader,
   ],
@@ -111,6 +111,7 @@ export class ProductFormPage {
   protected readonly formatQty = formatQty;
   protected readonly branches = inject(BranchStore).branches;
   protected readonly canManage = inject(PermissionService).can(Permissions.Products.Manage);
+  protected readonly canPrint = inject(PermissionService).can(Permissions.Barcodes.Print);
   protected readonly isNew = computed(() => !this.id());
   protected readonly product = signal<Product | null>(null);
   protected readonly loaded = signal(false);

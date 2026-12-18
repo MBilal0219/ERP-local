@@ -252,3 +252,34 @@ Each step is its own branch, tested, and merged only on the owner's word.
   - Codes fill their box: bars stretch evenly and the digits are printed as text.
   - Text shrinks to fit.
   - With thermal on, the logo is turned black and white, so the preview matches the print.
+
+## Built (2026-12-18): step 3, printing
+
+- **Printers** (Barcode settings → Printers): a profile per printer with name, branch (or all branches), paper (label
+  roll, A4 sheet, 58 / 80 mm receipt roll), resolution (203, 300 or 600 dpi; A4 is treated as 600), offset across and
+  down (±10 mm), default for its branch, in use and remarks. The first printer of a branch becomes its default; there
+  is one default per branch. Each card has **Calibration page**: a frame with 5 mm ticks and a centre cross, printed
+  with the offset, to correct a printer that prints a little off.
+- **Template printer:** the designer has a Printer choice (Branch default, or one printer). A print starts with the
+  template's printer, else the branch's default, else the all-branches default.
+- **Print labels** (`/app/products/print-labels`, Inventory menu, `Barcodes.Print`):
+  - Add items with the product picker, by scanning a code, or as a quick code (any text printed as Code 128).
+  - Each line has its colour / size, pack and number of labels; up to 2,000 labels at a time.
+  - Template and printer choices, and a live preview of the first page.
+  - Opened with `?source=product|purchase|stock|batch&id=`, the lines are filled for you: a product's variants; a
+    purchase's or stock document's lines with one label per unit received (1–1,000 each); a batch with its batch no.
+  - **Print** opens the browser's print with the exact page size (`@page`), one page per roll label or the A4 grid
+    with its margins and gaps. Bars are rounded to whole printer dots, so thermal labels scan.
+  - **Recent prints** lists who printed what, with which template and printer.
+- **Print buttons:** product form, purchase detail, stock document detail, and each batch row on a product's stock page.
+- **Print log:** every print is stored (template, printer, source, labels, items, summary, who and when) and raises an
+  audit event and notification. The browser cannot report a cancelled print, so a cancelled dialog is logged too.
+- **Templates that have printed** show a Printed badge. They cannot be deleted (409 `label_template_printed`); they
+  can be switched off instead.
+- **API:**
+  - `GET/POST api/labels/printers`, `PUT/DELETE api/labels/printers/{id}`
+  - `GET api/labels/print/rows?source=&id=`
+  - `POST api/labels/print/data` (1–300 rows)
+  - `POST api/labels/print/log`, `GET api/labels/print/log?sourceId=&take=`
+- **Permissions:** `Barcodes.Print` can print and read templates and settings without `Barcodes.View`; printers are
+  managed with `Barcodes.Manage`.

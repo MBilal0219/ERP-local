@@ -56,7 +56,7 @@ public sealed class BarcodesController(BarcodeService barcodes, BarcodeSettingsS
         new(await barcodes.GenerateAsync(body.ProductId, ct));
 
     [HttpGet("settings")]
-    [HasPermission(Permissions.Barcodes.View)]
+    [HasPermission(Permissions.Barcodes.View, Permissions.Barcodes.Print)]
     public Task<BarcodeSettingsItem> Settings(CancellationToken ct) => settings.GetAsync(ct);
 
     [HttpPut("settings")]

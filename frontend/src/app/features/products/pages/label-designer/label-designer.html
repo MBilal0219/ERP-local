@@ -340,6 +340,15 @@
             <hlm-switch id="t-thermal" [checked]="d.design.thermal" [disabled]="!canManage()" (checkedChange)="patchDesign({ thermal: $event })" />
             <label hlmFieldLabel for="t-thermal">Thermal printer (black only)</label>
           </div>
+          <div hlmField class="col-span-2">
+            <span hlmFieldLabel>Printer</span>
+            <app-select selectId="t-printer" size="sm" [value]="d.printerProfileId ?? ''" [disabled]="!canManage()" (valueChange)="patch({ printerProfileId: $event || null })">
+              <app-option value="">Branch default</app-option>
+              @for (p of printers(); track p.id) {
+                <app-option [value]="p.id">{{ p.name }} · {{ p.dpi }} dpi</app-option>
+              }
+            </app-select>
+          </div>
           <div hlmField orientation="horizontal" class="col-span-2 items-center">
             <hlm-switch id="t-default" [checked]="d.isDefault" [disabled]="!canManage() || !d.isActive" (checkedChange)="patch({ isDefault: $event })" />
             <label hlmFieldLabel for="t-default">Default for {{ d.targetType === 'Variant' ? 'items' : 'this kind' }}</label>

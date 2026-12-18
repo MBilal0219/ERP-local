@@ -24,6 +24,7 @@ import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { SelectImports } from '../../../../shared/components/select/select';
 import { LabelTemplates } from './label-templates';
+import { PrinterProfiles } from './printer-profiles';
 import { BarcodesApi, BarcodeSettings, BarcodeSymbology, SYMBOLOGIES } from '../../data-access/barcodes.api';
 
 /** The number rule's tokens, as buttons that add them to the pattern. */
@@ -55,7 +56,7 @@ const QR_SAMPLE = 'https://eas.local/i/TAP-1';
   selector: 'app-barcode-settings-page',
   imports: [
     HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports, HlmSwitchImports, HlmTabsImports,
-    Barcode, FormErrorAlert, FormSection, LabelTemplates, LivePulse, PageHeader, SelectImports,
+    Barcode, FormErrorAlert, FormSection, LabelTemplates, PrinterProfiles, LivePulse, PageHeader, SelectImports,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './barcode-settings.html',
@@ -75,6 +76,8 @@ export class BarcodeSettingsPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   protected readonly tab = signal<SettingsTab>(tabOf(this.route.snapshot.queryParamMap.get('tab')));
+  /** Templates and printers use the whole width (no sample card). */
+  protected readonly wide = computed(() => this.tab() === 'templates' || this.tab() === 'printers');
   protected readonly saved = signal<BarcodeSettings | null>(null);
   protected readonly draft = signal<BarcodeSettings | null>(null);
   protected readonly sample = signal<{ code: string | null; error: string | null }>({ code: null, error: null });
@@ -259,10 +262,10 @@ export class BarcodeSettingsPage {
   }
 }
 
-type SettingsTab = 'general' | 'rules' | 'templates';
+type SettingsTab = 'general' | 'rules' | 'templates' | 'printers';
 
 function tabOf(value: string | null): SettingsTab {
-  return value === 'rules' || value === 'templates' ? value : 'general';
+  return value === 'rules' || value === 'templates' || value === 'printers' ? value : 'general';
 }
 
 /** The fields a user edits (the sample is the server's). */

@@ -20,7 +20,7 @@ public sealed class LabelDataService(AppDbContext db, ITenantContext tenant, Pro
     /// The label of one variant (and pack). Without a variant: an item that has a code, else any active item, so the
     /// designer always shows something real. Null when the company has no products yet.
     /// </summary>
-    public async Task<LabelData?> ForVariantAsync(Guid? variantId, Guid? productUnitId, CancellationToken ct = default)
+    public async Task<LabelData?> ForVariantAsync(Guid? variantId, Guid? productUnitId, CancellationToken ct = default, Guid? batchId = null)
     {
         var target = variantId is { } id
             ? await db.ProductVariants.AsNoTracking().Where(v => v.Id == id).Select(v => new { v.Id, v.ProductId }).FirstOrDefaultAsync(ct)
@@ -42,7 +42,8 @@ public sealed class LabelDataService(AppDbContext db, ITenantContext tenant, Pro
         var code = await db.Barcodes.AsNoTracking()
             .Where(b => b.TargetType == BarcodeTargetType.Variant && b.TargetId == variant.Id && b.IsActive && b.ProductUnitId == (unit.IsBase ? null : unit.Id))
             .OrderByDescending(b => b.IsPrimary).ThenBy(b => b.CreatedAt).Select(b => new { b.Code, b.Symbology }).FirstOrDefaultAsync(ct);
-        var batch = await db.StockBatches.AsNoTracking().Where(b => b.VariantId == variant.Id)
+        // a chosen batch (a purchase or stock receipt prints its own), else the latest of this item
+        var batch = await db.StockBatches.AsNoTracking().Where(b => b.VariantId == variant.Id && (batchId == null || b.Id == batchId))
             .OrderByDescending(b => b.ReceivedDate).Select(b => new { b.BatchNo, b.ReceivedDate }).FirstOrDefaultAsync(ct);
         var company = await CompanyAsync(ct);
         var store = await db.Stores.AsNoTracking().OrderBy(s => s.Name).Select(s => s.Name).FirstOrDefaultAsync(ct);

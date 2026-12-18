@@ -47,6 +47,9 @@ import { Purchase, PurchaseLine, PurchasingApi, purchaseStatus } from '../../dat
       <app-page-header [title]="p.purchaseNo ?? 'Draft purchase'" [description]="p.vendorName">
         <app-live-pulse [at]="updatedAt()" />
         <a hlmBtn variant="outline" routerLink="/app/purchasing/purchases">Back</a>
+        @if (canPrint()) {
+          <a hlmBtn variant="outline" routerLink="/app/products/print-labels" [queryParams]="{ source: 'purchase', id: p.id }" data-testid="purchase-labels">Print labels</a>
+        }
         @if (p.status === 'Draft' && canManage()) {
           <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="remove(p)" data-testid="purchase-delete">Delete</button>
           <a hlmBtn variant="outline" [routerLink]="['/app/purchasing/purchases', p.id, 'edit']" data-testid="purchase-edit">Edit</a>
@@ -215,6 +218,7 @@ export class PurchaseDetailPage {
 
   protected readonly canManage = this.permissions.can(Permissions.Purchases.Manage);
   protected readonly canPost = this.permissions.can(Permissions.Purchases.Post);
+  protected readonly canPrint = this.permissions.can(Permissions.Barcodes.Print);
   /** Cancelling a posted purchase needs the same right as posting one. */
   protected readonly canCancelPerm = this.canPost;
 

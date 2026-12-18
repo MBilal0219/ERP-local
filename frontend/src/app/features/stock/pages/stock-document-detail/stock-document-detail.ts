@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { PermissionService } from '../../../../core/permissions/permission.service';
+import { Permissions } from '../../../../core/permissions/permissions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
@@ -35,6 +37,9 @@ import { StockApi, StockDocument, StockDocumentLine, stockDocumentLabel } from '
       <app-page-header [title]="d.docNo" [description]="label(d)">
         <app-live-pulse [at]="updatedAt()" />
         <a hlmBtn variant="outline" routerLink="/app/stock/documents">Back</a>
+        @if (canPrint()) {
+          <a hlmBtn variant="outline" routerLink="/app/products/print-labels" [queryParams]="{ source: 'stock', id: d.id }" data-testid="stock-labels">Print labels</a>
+        }
       </app-page-header>
 
       <section hlmCard>
@@ -124,6 +129,7 @@ import { StockApi, StockDocument, StockDocumentLine, stockDocumentLabel } from '
 })
 export class StockDocumentDetailPage {
   private readonly api = inject(StockApi);
+  protected readonly canPrint = inject(PermissionService).can(Permissions.Barcodes.Print);
 
   readonly id = input.required<string>();
 

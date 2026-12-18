@@ -26,6 +26,8 @@ public static class ProductsModule
         services.AddScoped<Barcodes.CompanyLogoService>();
         services.AddScoped<Labels.LabelTemplateService>();
         services.AddScoped<Labels.LabelDataService>();
+        services.AddScoped<Labels.PrinterProfileService>();
+        services.AddScoped<Labels.LabelPrintService>();
         return services;
     }
 }
