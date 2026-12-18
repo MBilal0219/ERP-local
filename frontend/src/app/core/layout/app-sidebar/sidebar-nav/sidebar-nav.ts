@@ -33,6 +33,10 @@ export class SidebarNav {
   protected readonly hover = inject(FlyoutHover);
 
   readonly groups = input.required<MenuGroup[]>();
+  /** The menu is on its way (e.g. switching organization): show item-shaped placeholders instead of an empty bar. */
+  readonly loading = input(false);
+  /** Rows of the placeholder: three sections of four, five and three items. */
+  protected readonly skeleton = [[1, 2, 3, 4], [1, 2, 3, 4, 5], [1, 2, 3]];
   readonly action = output<NonNullable<MenuItem['action']>>();
 
   private readonly url = toSignal(

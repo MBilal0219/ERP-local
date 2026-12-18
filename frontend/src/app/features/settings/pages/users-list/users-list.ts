@@ -56,7 +56,7 @@ export class UsersListPage implements OnInit {
   private actionsFor(user: UserRow): RowAction[] {
     if (!this.canManage() || user.isOwner) return [];
     const self = user.id === this.me()?.user.id;
-    const actions: RowAction[] = [{ label: 'Edit roles', run: () => void this.router.navigate(['/app/settings/users', user.id]) }];
+    const actions: RowAction[] = [{ label: 'Edit roles and access', run: () => void this.router.navigate(['/app/settings/users', user.id]) }];
     if (user.status === 'Invited') actions.push({ label: 'Resend invitation', run: () => void this.act(this.api.resendInvite(user.id), 'Invitation sent again') });
     if (user.status === 'Deactivated') actions.push({ label: 'Reactivate', run: () => void this.act(this.api.reactivate(user.id), `${user.fullName} reactivated`) });
     else if (!self) actions.push({ label: 'Deactivate', run: () => void this.deactivate(user) });

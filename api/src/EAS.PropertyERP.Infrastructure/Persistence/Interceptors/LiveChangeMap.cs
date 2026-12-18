@@ -48,6 +48,10 @@ public static partial class LiveChangeMap
                 set.Tenant(rp.TenantId, LiveTopics.RolesChanged, rp.RoleId);
                 set.Tenant(rp.TenantId, LiveTopics.PermissionsChanged);
                 break;
+            case UserPermissionOverride o:
+                set.Tenant(o.TenantId, LiveTopics.UsersChanged, o.UserId);
+                set.User(o.UserId, LiveTopics.MeChanged);   // their menu, buttons and guards follow at once
+                break;
             case UserInvite i:
                 set.Tenant(i.TenantId, LiveTopics.UsersChanged, i.UserId);
                 break;

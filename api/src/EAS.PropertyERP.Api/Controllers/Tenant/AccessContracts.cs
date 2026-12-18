@@ -63,3 +63,5 @@ public sealed class ListQueryValidator : AbstractValidator<ListQuery>
         RuleFor(x => x.Search).MaximumLength(100);
     }
 }
+
+public sealed record SetUserAccessRequest(IReadOnlyList<string>? Grant, IReadOnlyList<string>? Deny);

@@ -103,6 +103,34 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.ToTable("RolePermissions", (string)null);
                 });
 
+            modelBuilder.Entity("EAS.PropertyERP.Core.Access.UserPermissionOverride", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PermissionCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Effect")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("SetAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("SetBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("TenantId", "UserId", "PermissionCode");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("UserPermissionOverrides", (string)null);
+                });
+
             modelBuilder.Entity("EAS.PropertyERP.Core.Access.UserPlazaAccess", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -3399,6 +3427,16 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "RoleId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Access.UserPermissionOverride", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Tenancy.TenantMembership", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UserId")
+                        .HasPrincipalKey("TenantId", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

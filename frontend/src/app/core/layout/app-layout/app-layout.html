@@ -1,6 +1,7 @@
 @if (me(); as me) {
   <app-shell
     [groups]="groups()"
+    [menuLoading]="switching()"
     [side]="side()"
     [userName]="me.user.fullName"
     [userEmail]="me.user.email"

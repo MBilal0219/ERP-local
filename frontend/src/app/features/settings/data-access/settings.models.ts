@@ -56,17 +56,6 @@ export interface SaveRole {
   permissions: string[];
 }
 
-export interface PermissionItem {
-  code: string;
-  action: string;
-  description: string;
-}
-
-export interface PermissionGroup {
-  module: string;
-  permissions: PermissionItem[];
-}
-
 export interface AuditRow {
   id: string;
   at: string;
@@ -87,4 +76,38 @@ export interface AuditFilter {
   to?: string | null;
   page: number;
   pageSize: number;
+}
+
+/** ERP module 02b: the access matrix as module → page → the permissions of that page. */
+export interface AccessPermission {
+  code: string;
+  action: string;
+  description: string;
+  /** This permission shows the page and opens its route. */
+  opensPage: boolean;
+  /** Other pages it also opens or acts on. */
+  alsoOn: string[];
+}
+
+export interface AccessPage {
+  key: string;
+  label: string;
+  icon: string;
+  permissions: AccessPermission[];
+}
+
+export interface AccessModule {
+  code: string | null;
+  name: string;
+  pages: AccessPage[];
+}
+
+/** One user's access: what their roles give, their own Grant / Deny, and the result. */
+export interface UserAccess {
+  userId: string;
+  isOwner: boolean;
+  fromRoles: string[];
+  grant: string[];
+  deny: string[];
+  effective: string[];
 }

@@ -362,3 +362,10 @@ Each step is its own branch and can be released on its own. After step 1 nothing
   - `Core/Navigation/MenuCatalog.cs` (pages with operations, `DefaultLayout`) and `MenuLayout.cs` (layout model, `MenuResolver`).
   - `me.menu` in `GET api/auth/me`. The client draws it, and `TENANT_MENU` and `filterMenu` are gone.
   - Tests: `MenuCatalogTests`, `MeMenuTests`.
+- **Step 2 (2026-12-18, `feature/user-access-overrides`).**
+  - `UserPermissionOverrides` table (RLS 015). `PermissionService` = roles ∪ Grant − Deny.
+  - `GET/PUT api/users/{id}/access` and `GET api/access/catalog` (module → page → permissions; each permission listed under
+    its home page).
+  - Shared `app-access-tree`. The role editor uses it as checkboxes; the user page's "Access for this person" card uses it as
+    "As role / Allow / Block". The old permission matrix was removed.
+  - The sidebar shows item-shaped skeletons while the menu is on its way (switching organization).

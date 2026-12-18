@@ -39,6 +39,7 @@ import { AnimateIcon } from '../../../shared/components/animated-icon/animate-ic
 export class Shell {
   protected readonly sidebar = inject(HlmSidebarService);
   readonly groups = input.required<MenuGroup[]>();
+  readonly menuLoading = input(false);
   readonly side = input<'left' | 'right'>('left');
   readonly platform = input(false);
   readonly userName = input.required<string>();

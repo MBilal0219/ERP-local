@@ -78,3 +78,18 @@ internal sealed class UserPlazaAccessConfiguration : IEntityTypeConfiguration<Us
         // PlazaId FK is added by M04 when the Plazas table exists.
     }
 }
+
+internal sealed class UserPermissionOverrideConfiguration : IEntityTypeConfiguration<UserPermissionOverride>
+{
+    public void Configure(EntityTypeBuilder<UserPermissionOverride> b)
+    {
+        b.ToTable("UserPermissionOverrides");
+        b.HasKey(x => new { x.TenantId, x.UserId, x.PermissionCode });
+        b.Property(x => x.PermissionCode).HasMaxLength(100);
+        b.Property(x => x.Effect).HasConversion<int>();
+        b.HasOne<TenantMembership>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.UserId })
+            .HasPrincipalKey(m => new { m.TenantId, m.UserId })
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

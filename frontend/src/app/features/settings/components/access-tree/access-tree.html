@@ -1,0 +1,110 @@
+<div class="flex flex-col gap-3">
+  <div class="flex flex-wrap items-center gap-3">
+    <div hlmInputGroup class="max-w-sm">
+      <div hlmInputGroupAddon><ng-icon name="lucideSearch" size="16" /></div>
+      <input hlmInputGroupInput type="search" placeholder="Find a page or action…" aria-label="Find a page or action"
+        [value]="search()" (input)="search.set($any($event.target).value)" />
+    </div>
+    @if (mode() === 'user') {
+      <label class="flex items-center gap-2 text-sm">
+        <hlm-switch [checked]="onlyChanges()" (checkedChange)="onlyChanges.set($event)" aria-label="Only this person's changes" />
+        Only this person's changes
+        @if (changedCount()) {
+          <span hlmBadge variant="secondary">{{ changedCount() }}</span>
+        }
+      </label>
+    }
+  </div>
+
+  @if (visible().length === 0) {
+    <div hlmEmpty class="border-border rounded-lg border">
+      <div hlmEmptyHeader>
+        <div hlmEmptyTitle>{{ onlyChanges() ? 'No changes for this person' : 'Nothing matches' }}</div>
+        <div hlmEmptyDescription>{{ onlyChanges() ? 'Everything follows their roles.' : 'Try another word.' }}</div>
+      </div>
+    </div>
+  } @else {
+    <ng-scrollbar hlm orientation="horizontal" class="border-border rounded-lg border">
+      <table hlmTable>
+        <thead hlmTHead>
+          <tr hlmTr>
+            <th hlmTh class="text-start">Page and action</th>
+            @if (mode() === 'user') {
+              <th hlmTh class="text-center">Roles give</th>
+              <th hlmTh class="text-start">For this person</th>
+              <th hlmTh class="text-center">Result</th>
+            } @else {
+              <th hlmTh class="w-24 text-center">Allowed</th>
+            }
+          </tr>
+        </thead>
+        <tbody hlmTBody>
+          @for (module of visible(); track module.name) {
+            @let count = moduleCount(module);
+            <tr hlmTr class="bg-muted/50 hover:bg-muted/50">
+              <td hlmTd class="font-semibold">
+                {{ module.name }}
+                <span class="text-muted-foreground ms-2 text-xs font-normal tabular-nums">{{ count.on }} of {{ count.all }} allowed</span>
+              </td>
+              @if (mode() === 'user') {
+                <td hlmTd colspan="3"></td>
+              } @else {
+                <td hlmTd>
+                  <div class="flex justify-center">
+                    <hlm-checkbox [aria-label]="'Everything in ' + module.name" [checked]="count.on === count.all"
+                      [disabled]="readonly()" (checkedChange)="toggleModule(module, $event)" />
+                  </div>
+                </td>
+              }
+            </tr>
+            @for (page of module.pages; track page.key) {
+              <tr hlmTr class="hover:bg-transparent">
+                <td hlmTd [attr.colspan]="mode() === 'user' ? 4 : 2" class="ps-4 pb-1 font-medium">
+                  <span class="inline-flex items-center gap-2"><ng-icon [name]="page.icon" size="16" class="text-muted-foreground" />{{ page.label }}</span>
+                </td>
+              </tr>
+              @for (p of page.permissions; track p.code) {
+                @let on = allowed(p.code);
+                <tr hlmTr [attr.data-testid]="'access-' + p.code">
+                  <td hlmTd class="ps-10">
+                    <div class="flex flex-col gap-0.5">
+                      <span class="inline-flex flex-wrap items-center gap-2">
+                        <span hlmBadge variant="outline">{{ actionLabel(p.action) }}</span>
+                        <span>{{ p.description }}</span>
+                      </span>
+                      @if (p.alsoOn.length) {
+                        <span class="text-muted-foreground text-xs">Also {{ p.opensPage ? 'opens' : 'used on' }}: {{ p.alsoOn.join(', ') }}</span>
+                      }
+                    </div>
+                  </td>
+                  @if (mode() === 'user') {
+                    <td hlmTd class="text-center">
+                      <span class="text-muted-foreground text-sm">{{ fromRoles().has(p.code) ? 'Yes' : 'No' }}</span>
+                    </td>
+                    <td hlmTd>
+                      <hlm-toggle-group type="single" variant="outline" size="sm" [value]="choice(p.code)" [disabled]="readonly()"
+                        [attr.aria-label]="p.description + ' for this person'" (valueChange)="setChoice(p.code, $event)">
+                        <button hlmToggleGroupItem value="role" type="button">As role</button>
+                        <button hlmToggleGroupItem value="allow" type="button">Allow</button>
+                        <button hlmToggleGroupItem value="block" type="button">Block</button>
+                      </hlm-toggle-group>
+                    </td>
+                    <td hlmTd class="text-center">
+                      <span hlmBadge [variant]="on ? 'default' : 'secondary'">{{ on ? 'Allowed' : 'Not allowed' }}</span>
+                    </td>
+                  } @else {
+                    <td hlmTd>
+                      <div class="flex justify-center">
+                        <hlm-checkbox [aria-label]="p.description" [checked]="on" [disabled]="readonly()" (checkedChange)="toggle(p.code, $event)" />
+                      </div>
+                    </td>
+                  }
+                </tr>
+              }
+            }
+          }
+        </tbody>
+      </table>
+    </ng-scrollbar>
+  }
+</div>
