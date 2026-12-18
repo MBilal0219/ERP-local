@@ -1,4 +1,4 @@
-import type { MenuGroup } from '../../layout/menu.config';
+import type { MenuGroup, MenuItem } from '../../layout/menu.config';
 /** Contracts of /api/auth (docs/modules/02-authentication.md §6). */
 
 export interface TokenResponse {
@@ -36,6 +36,8 @@ export interface MeResponse {
   branches: MeBranch[];
   /** The user's sidebar, filtered by the server (ERP module 02b); empty for a platform session. */
   menu: MenuGroup[];
+  /** Pages hidden from the sidebar that the user may still open: the search palette (Ctrl+K) lists them. */
+  menuHidden?: MenuItem[];
 }
 
 export interface MeBranch {

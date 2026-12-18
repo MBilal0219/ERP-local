@@ -65,6 +65,18 @@ public static class MenuResolver
         return sections;
     }
 
+    /// <summary>
+    /// Pages left out of the sidebar on purpose that the user may still open: the search palette (Ctrl+K) lists them, since
+    /// hiding a page arranges the sidebar and never takes the page away.
+    /// </summary>
+    public static IReadOnlyList<MenuItemView> HiddenPages(MenuLayout layout, Func<string?, bool> canOpen) =>
+        layout.Hidden.Distinct()
+            .Select(MenuCatalog.Find)
+            .OfType<MenuPage>()
+            .Where(p => canOpen(p.Permission))
+            .Select(p => PageView(p, null, null))
+            .ToList();
+
     private static MenuItemView PageView(MenuPage page, string? label, string? icon) =>
         new(page.Key, label ?? page.Label, icon ?? page.Icon, page.Route, page.Exact, page.Action, null);
 }

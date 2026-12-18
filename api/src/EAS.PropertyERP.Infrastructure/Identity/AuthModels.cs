@@ -43,7 +43,9 @@ public sealed record MeResult(
     /// <summary>Active branches this user may work in.</summary>
     IReadOnlyList<MeBranch> Branches,
     /// <summary>The user's sidebar, already filtered (ERP module 02b); empty for a platform session.</summary>
-    IReadOnlyList<MenuSectionView> Menu);
+    IReadOnlyList<MenuSectionView> Menu,
+    /// <summary>Pages hidden from the sidebar that the user may still open: for the search palette only.</summary>
+    IReadOnlyList<MenuItemView> MenuHidden);
 
 public sealed record InviteInfo(string Email, string TenantName, bool ExistingUser);
 

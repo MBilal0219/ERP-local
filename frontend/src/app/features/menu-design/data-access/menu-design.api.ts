@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { MenuGroup } from '../../../core/layout/menu.config';
-import { MenuDesignCatalog, MenuLayout, MenuLayoutState } from './menu-design.models';
+import { MenuDesignCatalog, MenuLayout, MenuLayoutState, UserMenu, UserMenuChanges } from './menu-design.models';
 
 /** `scope` is 'company' or a role id. */
 @Injectable({ providedIn: 'root' })
@@ -35,5 +35,13 @@ export class MenuDesignApi {
 
   preview(layout: MenuLayout, roleId: string | null, userId: string | null): Observable<MenuGroup[]> {
     return this.http.post<MenuGroup[]>('/api/menu/preview', { layout, roleId, userId });
+  }
+
+  userMenu(userId: string): Observable<UserMenu> {
+    return this.http.get<UserMenu>(`/api/users/${userId}/menu`);
+  }
+
+  setUserMenu(userId: string, menuRoleId: string | null, changes: UserMenuChanges): Observable<UserMenu> {
+    return this.http.put<UserMenu>(`/api/users/${userId}/menu`, { menuRoleId, ...changes });
   }
 }

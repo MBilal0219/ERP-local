@@ -2,6 +2,7 @@
   <app-shell
     [groups]="groups()"
     [menuLoading]="switching()"
+    [hiddenPages]="switching() ? [] : me.menuHidden ?? []"
     [side]="side()"
     [userName]="me.user.fullName"
     [userEmail]="me.user.email"

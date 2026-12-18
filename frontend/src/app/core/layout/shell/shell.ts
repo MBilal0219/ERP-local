@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, output, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
@@ -40,6 +40,10 @@ export class Shell {
   protected readonly sidebar = inject(HlmSidebarService);
   readonly groups = input.required<MenuGroup[]>();
   readonly menuLoading = input(false);
+  /** Pages hidden from the sidebar that search still finds. */
+  readonly hiddenPages = input<MenuItem[]>([]);
+  protected readonly searchGroups = computed<MenuGroup[]>(() =>
+    this.hiddenPages().length ? [...this.groups(), { label: 'Not in the sidebar', items: this.hiddenPages() }] : this.groups());
   readonly side = input<'left' | 'right'>('left');
   readonly platform = input(false);
   readonly userName = input.required<string>();

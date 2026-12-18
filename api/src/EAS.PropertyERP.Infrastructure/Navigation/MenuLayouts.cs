@@ -4,15 +4,28 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EAS.PropertyERP.Infrastructure.Navigation;
 
+/// <param name="RoleId">The role whose own sidebar is used; null = the company's (or the default).</param>
+/// <param name="Settings">The person's "Sidebar from" and changes, if any.</param>
+public sealed record UserMenuBase(MenuLayout Layout, Guid? RoleId, UserMenuSettings? Settings);
+
 /// <summary>Which published sidebar a user gets (ERP module 02b): their role's own, else the company's, else the code default.</summary>
 public static class MenuLayouts
 {
-    /// <summary>
-    /// The layout for one member of the request's tenant. With several roles that have their own sidebar, the role first by
-    /// name wins (the user's "Sidebar from" setting picks one explicitly, step 4).
-    /// </summary>
+    /// <summary>The layout one member of the request's tenant gets: <see cref="BaseForUserAsync"/> plus their own changes.</summary>
     public static async Task<MenuLayout> ForUserAsync(AppDbContext db, Guid userId, CancellationToken ct)
     {
+        var b = await BaseForUserAsync(db, userId, ct);
+        return UserMenuChanges.Deserialize(b.Settings?.ChangesJson).ApplyTo(b.Layout);
+    }
+
+    /// <summary>
+    /// The published sidebar a member starts from, before their own changes: the "Sidebar from" role's own sidebar when they
+    /// picked one of their roles (that role without its own = the company's); otherwise their role first by name that has its
+    /// own; else the company's; else the code default.
+    /// </summary>
+    public static async Task<UserMenuBase> BaseForUserAsync(AppDbContext db, Guid userId, CancellationToken ct)
+    {
+        var settings = await db.UserMenuSettings.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId, ct);
         var rows = await (
                 from l in db.MenuLayouts.AsNoTracking()
                 where l.PublishedJson != null
@@ -22,9 +35,13 @@ public static class MenuLayouts
                 select new { l.RoleId, l.PublishedJson, RoleName = r == null ? null : r.Name })
             .ToListAsync(ct);
 
-        var chosen = rows.Where(x => x.RoleId != null).OrderBy(x => x.RoleName).FirstOrDefault()
+        var own = rows.Where(x => x.RoleId != null).OrderBy(x => x.RoleName).ToList();
+        var picked = settings?.MenuRoleId is { } pick
+                     && await db.UserRoles.AnyAsync(ur => ur.UserId == userId && ur.RoleId == pick, ct);
+        var chosen = (picked ? own.FirstOrDefault(x => x.RoleId == settings!.MenuRoleId) : own.FirstOrDefault())
                      ?? rows.FirstOrDefault(x => x.RoleId == null);
-        return MenuLayoutRules.Deserialize(chosen?.PublishedJson) ?? MenuCatalog.DefaultLayout;
+        var layout = MenuLayoutRules.Deserialize(chosen?.PublishedJson) ?? MenuCatalog.DefaultLayout;
+        return new UserMenuBase(layout, chosen?.RoleId, settings);
     }
 
     /// <summary>The company's published sidebar, or the code default: what a role without its own starts from.</summary>

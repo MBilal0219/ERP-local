@@ -1,3 +1,5 @@
+import { MenuGroup } from '../../../core/layout/menu.config';
+
 /** Contracts of /api/menu (ERP module 02b): the sidebar designer. */
 
 export interface MenuLayoutNode {
@@ -54,4 +56,36 @@ export interface MenuLayoutState {
   version: number;
   publishedAt: string | null;
   draftSavedAt: string | null;
+}
+
+/** ERP module 02b step 4: one person's sidebar (`/api/users/{id}/menu`). */
+export interface UserMenuAdd {
+  key: string;
+  /** A section or folder id of the person's sidebar; null or gone = "Other pages". */
+  under: string | null;
+}
+
+export interface UserMenuChanges {
+  hide: string[];
+  add: UserMenuAdd[];
+}
+
+export interface UserMenuRole {
+  id: string;
+  name: string;
+  hasOwn: boolean;
+}
+
+export interface UserMenu {
+  userId: string;
+  isOwner: boolean;
+  roles: UserMenuRole[];
+  menuRoleId: string | null;
+  baseRoleId: string | null;
+  base: MenuLayout;
+  changes: UserMenuChanges;
+  /** Pages the person may open. */
+  pages: MenuCatalogPage[];
+  /** The sidebar the person sees now. */
+  result: MenuGroup[];
 }

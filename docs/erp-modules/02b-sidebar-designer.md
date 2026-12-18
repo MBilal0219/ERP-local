@@ -385,3 +385,16 @@ Each step is its own branch and can be released on its own. After step 1 nothing
     - the ⋯ menu and keys (Alt+arrows, F2, Delete) as twins for every drag;
     - 1 s autosave, undo and redo, "Start from the default sidebar", and publish notes.
   - Tests: `MenuLayoutRulesTests`, `MenuDesignTests`, and the frontend `menu-tree.spec.ts`.
+- **Step 4 (2026-12-18, `feature/user-sidebar`).**
+  - `UserMenuSettings` table (RLS 017) stores "Sidebar from" (one of the person's roles) and only the differences:
+    `{hide, add: [{key, under}]}`.
+  - `UserMenuChanges.ApplyTo`: hidden pages leave the sidebar; added pages go to the end of their section or folder; a
+    page whose place is gone falls to Other pages. `MenuLayouts.ForUserAsync` applies it, and so does the designer's
+    "Preview as" a person.
+  - `GET/PUT api/users/{id}/menu` (`Users.Manage`; the owner is refused). Removing a person removes their settings.
+  - `/me` gains `menuHidden`: pages hidden from the sidebar that the person may open. The search palette lists them under
+    "Not in the sidebar", so hiding never takes a page away.
+  - User page card "Sidebar for this person": the role's sidebar with an eye per page, Add a page (with Where), Sidebar
+    from (only with several roles), Save, Reset to role, and Undo changes. Checked: the cashier's sidebar lost a hidden page
+    1 s after Save, with no reload; Ctrl+K still found it.
+  - Tests: `UserMenuChangesTests`, `UserMenuTests`, and the frontend `user-menu.spec.ts`.

@@ -94,6 +94,21 @@ internal sealed class UserPermissionOverrideConfiguration : IEntityTypeConfigura
     }
 }
 
+internal sealed class UserMenuSettingsConfiguration : IEntityTypeConfiguration<EAS.PropertyERP.Core.Navigation.UserMenuSettings>
+{
+    public void Configure(EntityTypeBuilder<EAS.PropertyERP.Core.Navigation.UserMenuSettings> b)
+    {
+        b.ToTable("UserMenuSettings");
+        b.HasKey(x => new { x.TenantId, x.UserId });
+        b.Property(x => x.ChangesJson).HasMaxLength(20000);
+        // MenuRoleId has no foreign key: a role the person no longer has is ignored when the sidebar is read.
+        b.HasOne<TenantMembership>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.UserId })
+            .HasPrincipalKey(m => new { m.TenantId, m.UserId })
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class MenuLayoutRecordConfiguration : IEntityTypeConfiguration<EAS.PropertyERP.Core.Navigation.MenuLayoutRecord>
 {
     public void Configure(EntityTypeBuilder<EAS.PropertyERP.Core.Navigation.MenuLayoutRecord> b)

@@ -163,6 +163,10 @@ public sealed class MenuDesignService(
             if (!await db.TenantMemberships.AnyAsync(m => m.TenantId == TenantId && m.UserId == uid, ct))
                 throw ProblemException.NotFound(Access.AccessErrors.UserNotFound, "User not found.");
             granted = await permissions.GetAsync(TenantId, uid, ct);
+            // The person's own changes (step 4) apply on top, as they would after publishing.
+            var changes = UserMenuChanges.Deserialize(
+                await db.UserMenuSettings.AsNoTracking().Where(x => x.UserId == uid).Select(x => x.ChangesJson).FirstOrDefaultAsync(ct));
+            layout = changes.ApplyTo(layout);
         }
         else if (roleId is { } rid)
         {
@@ -210,7 +214,7 @@ public sealed class MenuDesignService(
     private static object Summary(MenuLayout layout) =>
         layout.Sections.Select(s => new { s.Label, items = s.Items.Count }).ToList();
 
-    private static string ModuleName(MenuPage page)
+    internal static string ModuleName(MenuPage page)
     {
         if (page.Permission is null) return "General";   // open to everyone, e.g. the dashboard
         var code = Permissions.Find(page.Permission)?.ErpModule;

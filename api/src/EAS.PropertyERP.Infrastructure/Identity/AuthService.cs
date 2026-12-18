@@ -128,7 +128,7 @@ public sealed class AuthService(
 
         var me = new MeUser(user.Id, user.FullName, user.Email!);
         if (session.TenantId is not { } tenantId)
-            return new MeResult(me, new MeSession("platform", null), [], [], false, [], [], []);
+            return new MeResult(me, new MeSession("platform", null), [], [], false, [], [], [], []);
 
         var memberships = await ActiveTenantsAsync(userId, ct);
         var current = memberships.FirstOrDefault(m => m.Id == tenantId);
@@ -145,6 +145,8 @@ public sealed class AuthService(
                 select new MeBranch(b.Id, b.Code, b.Name, b.IsHeadOffice, link != null && link.IsDefault, b.DefaultCashAccountId))
             .ToListAsync(ct);
 
+        var layout = await MenuLayouts.ForUserAsync(db, userId, ct);
+        bool CanOpen(string? p) => p is null || granted.Contains(p);
         return new MeResult(
             me,
             new MeSession("tenant", new MeTenant(tenantId, tenantName)),
@@ -153,7 +155,8 @@ public sealed class AuthService(
             isOwner,
             (await modules.EnabledAsync(tenantId, ct)).Order().ToList(),
             branches,
-            MenuResolver.Resolve(await MenuLayouts.ForUserAsync(db, userId, ct), p => p is null || granted.Contains(p)));
+            MenuResolver.Resolve(layout, CanOpen),
+            MenuResolver.HiddenPages(layout, CanOpen));
     }
 
     /// <summary>Bump → all access tokens (tv claim) and sessions of the user are invalid.</summary>

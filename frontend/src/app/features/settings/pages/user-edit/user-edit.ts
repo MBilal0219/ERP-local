@@ -20,6 +20,7 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
 import { UserBranchesCard } from '../../../company/branches/components/user-branches-card/user-branches-card';
 import { RoleChecklist } from '../../components/role-checklist/role-checklist';
+import { UserSidebarCard } from '../../../menu-design/components/user-sidebar-card/user-sidebar-card';
 import { UserAccessCard } from '../../components/user-access-card/user-access-card';
 import { SettingsApi } from '../../data-access/settings.api';
 import { Role, UserRow } from '../../data-access/settings.models';
@@ -31,7 +32,7 @@ import { USER_STATUS } from '../users-list/users-columns';
  */
 @Component({
   selector: 'app-user-edit-page',
-  imports: [HlmButtonImports, HlmCardImports, HlmSkeletonImports, HlmSpinnerImports, ChangedElsewhere, FormErrorAlert, LivePulse, PageHeader, StatusBadge, RoleChecklist, UserBranchesCard, UserAccessCard],
+  imports: [HlmButtonImports, HlmCardImports, HlmSkeletonImports, HlmSpinnerImports, ChangedElsewhere, FormErrorAlert, LivePulse, PageHeader, StatusBadge, RoleChecklist, UserBranchesCard, UserAccessCard, UserSidebarCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-edit.html',
 })

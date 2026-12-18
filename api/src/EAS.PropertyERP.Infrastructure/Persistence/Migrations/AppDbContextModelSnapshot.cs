@@ -1373,6 +1373,35 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.ToTable("MenuLayouts", (string)null);
                 });
 
+            modelBuilder.Entity("EAS.PropertyERP.Core.Navigation.UserMenuSettings", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ChangesJson")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("MenuRoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("TenantId", "UserId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("UserMenuSettings", (string)null);
+                });
+
             modelBuilder.Entity("EAS.PropertyERP.Core.Products.MeasureUnit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3787,6 +3816,16 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "RoleId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Navigation.UserMenuSettings", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Tenancy.TenantMembership", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UserId")
+                        .HasPrincipalKey("TenantId", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Products.MeasureUnit", b =>

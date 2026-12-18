@@ -20,6 +20,7 @@ public static class ModulesServiceCollection
         services.AddScoped<UserManagementService>();
         services.AddScoped<UserAccessService>();
         services.AddScoped<Navigation.MenuDesignService>();
+        services.AddScoped<Navigation.UserMenuService>();
         services.AddScoped<RoleService>();
         services.AddScoped<AuditQueryService>();
         services.AddScoped<ProvisioningService>();

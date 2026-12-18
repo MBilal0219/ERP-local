@@ -53,6 +53,10 @@ public static partial class LiveChangeMap
                 set.Tenant(o.TenantId, LiveTopics.UsersChanged, o.UserId);
                 set.User(o.UserId, LiveTopics.MeChanged);   // their menu, buttons and guards follow at once
                 break;
+            case Core.Navigation.UserMenuSettings ums:
+                set.Tenant(ums.TenantId, LiveTopics.UsersChanged, ums.UserId);
+                set.User(ums.UserId, LiveTopics.MeChanged);   // their sidebar follows at once
+                break;
             case Core.Navigation.MenuLayoutRecord ml:
                 set.Tenant(ml.TenantId, LiveTopics.MenuChanged, ml.Id);
                 // Only a publish (or removing a role's sidebar) changes what users see; a draft autosave must not make every
