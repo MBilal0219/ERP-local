@@ -1,0 +1,297 @@
+<div class="flex flex-col gap-4">
+  <app-page-header title="Sidebar design" description="Drag pages into the sidebar. People only see the pages their roles allow.">
+    @if (catalog()) {
+      <div class="flex flex-wrap items-center gap-2">
+        <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Undo" [hlmTooltip]="'Undo (Ctrl+Z)'" [disabled]="!canUndo() || !editable()" (click)="undo()">
+          <ng-icon name="lucideUndo2" />
+        </button>
+        <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Redo" [hlmTooltip]="'Redo (Ctrl+Y)'" [disabled]="!canRedo() || !editable()" (click)="redo()">
+          <ng-icon name="lucideRedo2" />
+        </button>
+        @if (hasDraft()) {
+          <button hlmBtn variant="outline" size="sm" type="button" [disabled]="busy()" (click)="discard()">Discard draft</button>
+        }
+        <button hlmBtn size="sm" type="button" data-testid="publish" [disabled]="busy() || !hasDraft() || status() === 'conflict'" (click)="publish()">
+          @if (busy()) { <hlm-spinner /> }
+          Publish
+        </button>
+      </div>
+    }
+  </app-page-header>
+
+  <app-form-error-alert [message]="loadError()" />
+
+  <div class="hidden max-lg:block">
+    <div hlmAlert>
+      <ng-icon name="lucideTriangleAlert" />
+      <h4 hlmAlertTitle>Use a wider screen</h4>
+      <p hlmAlertDescription>The sidebar designer needs a screen at least 1024 px wide.</p>
+    </div>
+  </div>
+
+  @if (!catalog() && !loadError()) {
+    <div class="grid gap-4 max-lg:hidden lg:grid-cols-[18rem_18rem_1fr]">
+      <div hlmSkeleton class="h-96"></div>
+      <div hlmSkeleton class="h-96"></div>
+      <div hlmSkeleton class="h-96"></div>
+    </div>
+  }
+
+  @if (catalog(); as cat) {
+    <div class="flex flex-wrap items-end gap-3 max-lg:hidden">
+      <div hlmField class="w-72">
+        <label hlmFieldLabel for="menu-scope">Editing</label>
+        <app-entity-select inputId="menu-scope" noun="sidebar" [options]="scopeOptions()" [value]="scope()" (valueChange)="changeScope($event)" />
+      </div>
+      <span hlmBadge [variant]="status() === 'error' || status() === 'conflict' ? 'destructive' : hasDraft() ? 'secondary' : 'outline'" data-testid="menu-status" aria-live="polite">
+        @if (status() === 'saving' || status() === 'pending') { <hlm-spinner class="size-3" /> }
+        {{ statusText() }}
+      </span>
+      @if (isRole()) {
+        @if (editable()) {
+          <button hlmBtn variant="outline" size="sm" type="button" [disabled]="busy()" (click)="useCompany()">Use the company sidebar again</button>
+        } @else {
+          <button hlmBtn variant="outline" size="sm" type="button" (click)="customize()">Customize for this role</button>
+        }
+      }
+      <div class="ms-auto w-72" hlmField>
+        <label hlmFieldLabel for="menu-preview">Preview as</label>
+        <app-entity-select inputId="menu-preview" noun="person" placeholder="No preview" [options]="previewOptions()" [value]="previewAs()" (valueChange)="previewAs.set($event)" />
+      </div>
+    </div>
+
+    <app-changed-elsewhere [show]="status() === 'conflict'" what="This sidebar" (reload)="reload()" />
+
+    <div class="grid items-start gap-4 max-lg:hidden lg:grid-cols-[18rem_18rem_1fr]">
+      <!-- Pages -->
+      <section hlmCard class="gap-3 py-4" aria-labelledby="pages-title">
+        <div hlmCardHeader class="px-4">
+          <h2 hlmCardTitle id="pages-title">Pages</h2>
+          <p hlmCardDescription>
+            Drag into the sidebar, or click to add.
+            @if (newCount()) { <span hlmBadge variant="secondary">{{ newCount() }} not placed</span> }
+          </p>
+        </div>
+        <div hlmCardContent class="flex flex-col gap-3 px-4">
+          <hlm-input-group>
+            <ng-icon hlmInputGroupAddon name="lucideSearch" />
+            <input hlmInputGroupInput type="search" placeholder="Find a page…" aria-label="Find a page" [value]="search()" (input)="search.set($any($event.target).value)" />
+          </hlm-input-group>
+
+          <div cdkDropList #pagesList="cdkDropList" id="menu-pages" cdkDropListSortingDisabled [cdkDropListConnectedTo]="['menu-tree']"
+            [cdkDropListEnterPredicate]="sidebarRowsOnly" (cdkDropListDropped)="dropOnPages($event)"
+            class="flex max-h-[60vh] flex-col gap-3 overflow-y-auto pe-1">
+            @for (group of paletteGroups(); track group.module) {
+              <div class="flex flex-col gap-0.5">
+                <div class="text-muted-foreground px-2 text-xs font-medium">{{ group.module }}</div>
+                @for (page of group.pages; track page.key) {
+                  @let isPlaced = placed().has(page.key);
+                  <div cdkDrag [cdkDragData]="page" [cdkDragDisabled]="isPlaced || !editable()"
+                    class="hover:bg-accent group/page flex items-center gap-2 rounded-md px-2 py-1.5 text-sm"
+                    [class.opacity-60]="isPlaced" [class.cursor-grab]="!isPlaced && editable()" [attr.data-page]="page.key">
+                    <ng-icon [name]="page.icon" size="16" class="shrink-0" />
+                    <span class="truncate">{{ page.label }}</span>
+                    <span class="ms-auto flex items-center gap-1">
+                      @if (isPlaced) {
+                        <button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Show ' + page.label + ' in the sidebar'" [hlmTooltip]="'In the sidebar · show it'" (click)="locate(page.key)">
+                          <ng-icon name="lucideCheck" />
+                        </button>
+                      } @else if (editable()) {
+                        <button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Add ' + page.label + ' to…'" [hlmDropdownMenuTrigger]="addMenu" align="end">
+                          <ng-icon name="lucidePlus" />
+                        </button>
+                        <ng-template #addMenu>
+                          <hlm-dropdown-menu class="w-56">
+                            <hlm-dropdown-menu-label>Add to</hlm-dropdown-menu-label>
+                            @for (t of sectionsAndFolders(); track t.uid) {
+                              <button hlmDropdownMenuItem type="button" [class.ps-6]="t.kind === 'folder'" (triggered)="addPageTo(page.key, t.uid)">
+                                <ng-icon [name]="t.kind === 'folder' ? iconOf(t) : 'lucidePanelLeft'" />
+                                {{ labelOf(t) }}
+                              </button>
+                            }
+                            @if (!sectionsAndFolders().length) {
+                              <button hlmDropdownMenuItem type="button" (triggered)="addSection()">New section</button>
+                            }
+                            <hlm-dropdown-menu-separator />
+                            <button hlmDropdownMenuItem type="button" (triggered)="hide(page.key)">
+                              <ng-icon name="lucideEyeOff" /> Leave out on purpose
+                            </button>
+                          </hlm-dropdown-menu>
+                        </ng-template>
+                      }
+                    </span>
+                  </div>
+                }
+              </div>
+            } @empty {
+              <p class="text-muted-foreground px-2 text-sm">No page matches “{{ search() }}”.</p>
+            }
+
+            @if (hiddenPages().length) {
+              <div class="flex flex-col gap-0.5 border-t pt-3">
+                <div class="text-muted-foreground px-2 text-xs font-medium" [hlmTooltip]="'Not in the sidebar on purpose. Still found by search (Ctrl+K).'">Left out</div>
+                @for (page of hiddenPages(); track page.key) {
+                  <div class="text-muted-foreground flex items-center gap-2 rounded-md px-2 py-1.5 text-sm">
+                    <ng-icon [name]="page.icon" size="16" />
+                    <span class="truncate">{{ page.label }}</span>
+                    @if (editable()) {
+                      <button hlmBtn variant="ghost" size="icon-xs" type="button" class="ms-auto" [attr.aria-label]="'Show ' + page.label + ' again'" [hlmTooltip]="'Show again'" (click)="showAgain(page.key)">
+                        <ng-icon name="lucideEye" />
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- Sidebar -->
+      <section hlmCard class="bg-sidebar text-sidebar-foreground gap-2 py-3" aria-labelledby="tree-title">
+        <div class="flex items-center gap-1 px-3">
+          <h2 id="tree-title" class="text-sm font-medium">Sidebar</h2>
+          @if (editable()) {
+            <button hlmBtn variant="ghost" size="sm" type="button" class="ms-auto" (click)="addSection()"><ng-icon name="lucidePlus" /> Section</button>
+          <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Start from the default sidebar" [hlmTooltip]="'Start from the default sidebar'" (click)="startFromDefault()">
+            <ng-icon name="lucideRotateCcw" />
+          </button>
+          }
+        </div>
+        @if (!editable()) {
+          <p class="text-muted-foreground px-3 text-xs">This role uses the company sidebar. Customize it to give the role its own.</p>
+        }
+        <div cdkDropList id="menu-tree" [cdkDropListData]="rows()" [cdkDropListConnectedTo]="['menu-pages']" [cdkDropListDisabled]="!editable()"
+          (cdkDropListDropped)="dropOnTree($event)" (cdkDropListSorted)="sorted($event.currentIndex)"
+          role="tree" aria-label="Sidebar" class="flex min-h-40 flex-col px-2" [class.opacity-70]="!editable()">
+          @for (row of rows(); track row.uid; let i = $index) {
+            <div cdkDrag [cdkDragData]="row" (cdkDragStarted)="dragStarted(i)" (cdkDragMoved)="dragMoved($event, i)"
+              [id]="'row-' + row.uid" [attr.data-row-uid]="row.uid" tabindex="0" role="treeitem" [attr.aria-level]="row.depth + 1"
+              [attr.aria-selected]="selectedUid() === row.uid" [attr.data-kind]="row.kind"
+              class="group/row focus-visible:ring-ring relative flex h-8 items-center gap-2 rounded-md pe-1 text-sm outline-none focus-visible:ring-2"
+              [class.mt-3]="row.kind === 'section' && i > 0"
+              [class.bg-sidebar-accent]="selectedUid() === row.uid"
+              [style.padding-inline-start.px]="row.depth * indent + 4"
+              (click)="selectedUid.set(row.uid)" (dblclick)="editable() && startRename(row.uid)">
+              <ng-icon cdkDragHandle name="lucideGripVertical" size="14" class="text-muted-foreground shrink-0 cursor-grab opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100" [class.invisible]="!editable()" />
+              @if (row.kind !== 'section') { <ng-icon [name]="iconOf(row)" size="16" class="shrink-0" /> }
+              @if (renamingUid() === row.uid) {
+                <input hlmInput [id]="'rename-' + row.uid" class="h-7 flex-1 px-2" [value]="labelOf(row)" [attr.maxlength]="cat.maxLabelLength"
+                  [attr.aria-label]="'Name of ' + labelOf(row)"
+                  (keydown.enter)="$any($event.target).blur()" (keydown.escape)="renamingUid.set(null)" (blur)="renamingUid() === row.uid && rename(row.uid, $any($event.target).value)" />
+              } @else {
+                @if (row.kind === 'section') {
+                  <span class="text-sidebar-foreground/70 truncate text-xs font-medium">{{ labelOf(row) }}</span>
+                } @else {
+                  <span class="truncate">{{ labelOf(row) }}</span>
+                }
+              }
+              @if (editable() && renamingUid() !== row.uid) {
+                <span class="ms-auto flex items-center opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100" [class.opacity-100]="selectedUid() === row.uid">
+                  @if (row.kind === 'section') {
+                    <button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'Add a folder to ' + labelOf(row)" [hlmTooltip]="'Add a folder'" (click)="addFolder(row.uid); $event.stopPropagation()">
+                      <ng-icon name="lucideFolderPlus" />
+                    </button>
+                  }
+                  <button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="'More for ' + labelOf(row)" [hlmDropdownMenuTrigger]="rowMenu" align="end" (click)="selectedUid.set(row.uid)">
+                    <ng-icon name="lucideEllipsis" />
+                  </button>
+                  <ng-template #rowMenu>
+                    <hlm-dropdown-menu class="w-52">
+                      <button hlmDropdownMenuItem type="button" (triggered)="startRename(row.uid)">Rename <hlm-dropdown-menu-shortcut>F2</hlm-dropdown-menu-shortcut></button>
+                      <button hlmDropdownMenuItem type="button" (triggered)="moveUp(row.uid)"><ng-icon name="lucideArrowUp" /> Move up <hlm-dropdown-menu-shortcut>Alt+↑</hlm-dropdown-menu-shortcut></button>
+                      <button hlmDropdownMenuItem type="button" (triggered)="moveDown(row.uid)"><ng-icon name="lucideArrowDown" /> Move down <hlm-dropdown-menu-shortcut>Alt+↓</hlm-dropdown-menu-shortcut></button>
+                      @if (row.kind !== 'section') {
+                        <button hlmDropdownMenuItem type="button" (triggered)="indentRow(row.uid)"><ng-icon name="lucideIndentIncrease" /> Move in <hlm-dropdown-menu-shortcut>Alt+→</hlm-dropdown-menu-shortcut></button>
+                        <button hlmDropdownMenuItem type="button" (triggered)="outdentRow(row.uid)"><ng-icon name="lucideIndentDecrease" /> Move out <hlm-dropdown-menu-shortcut>Alt+←</hlm-dropdown-menu-shortcut></button>
+                      }
+                      <hlm-dropdown-menu-separator />
+                      @if (row.key) {
+                        <button hlmDropdownMenuItem type="button" (triggered)="hide(row.key!)"><ng-icon name="lucideEyeOff" /> Leave out on purpose</button>
+                      }
+                      <button hlmDropdownMenuItem variant="destructive" type="button" (triggered)="remove(row.uid)">Remove <hlm-dropdown-menu-shortcut>Del</hlm-dropdown-menu-shortcut></button>
+                    </hlm-dropdown-menu>
+                  </ng-template>
+                </span>
+              }
+              <div *cdkDragPlaceholder class="flex h-8 items-center rounded-md border-2 border-dashed px-2 text-xs"
+                [class.border-primary]="!drag()?.error" [class.border-destructive]="drag()?.error" [class.text-destructive]="drag()?.error"
+                [style.margin-inline-start.px]="(drag()?.depth ?? 0) * indent">
+                {{ drag()?.error ?? '' }}
+              </div>
+            </div>
+          } @empty {
+            <div hlmEmpty class="py-8">
+              <div hlmEmptyHeader>
+                <div hlmEmptyTitle>Empty sidebar</div>
+                <div hlmEmptyDescription>Add a section, then drag pages into it.</div>
+              </div>
+            </div>
+          }
+        </div>
+        @if (editable() && rows().length) {
+          <p class="text-muted-foreground px-3 text-xs">Drag sideways to move in or out. Max {{ cat.maxDepth }} levels under a section.</p>
+        }
+      </section>
+
+      <!-- Selected item / preview -->
+      <div class="flex flex-col gap-4">
+        @if (selected(); as sel) {
+          <section hlmCard class="gap-3 py-4" aria-labelledby="props-title">
+            <div hlmCardHeader class="px-4">
+              <h2 hlmCardTitle id="props-title">{{ sel.kind === 'section' ? 'Section' : sel.kind === 'folder' ? 'Folder' : 'Page' }}</h2>
+              @if (selectedPage(); as page) {
+                <p hlmCardDescription>{{ page.module }} · opens with “{{ page.permission ?? 'everyone' }}”</p>
+              }
+            </div>
+            <div hlmCardContent class="flex flex-col gap-4 px-4">
+              <div hlmField>
+                <label hlmFieldLabel for="prop-name">Name</label>
+                <input hlmInput id="prop-name" [value]="labelOf(sel)" [disabled]="!editable()" [attr.maxlength]="cat.maxLabelLength" (change)="rename(sel.uid, $any($event.target).value)" />
+                @if (selectedPage(); as page) {
+                  <p hlmFieldDescription>Page name: {{ page.label }}</p>
+                }
+              </div>
+              @if (sel.kind !== 'section') {
+                <div hlmField>
+                  <label hlmFieldLabel for="prop-icon">Icon</label>
+                  <app-icon-picker inputId="prop-icon" [value]="iconOf(sel)" (valueChange)="setIcon(sel.uid, $event)" />
+                </div>
+              }
+              @if (sel.kind !== 'section' && editable()) {
+                <div hlmField>
+                  <label hlmFieldLabel for="prop-move">Move to</label>
+                  @for (n of [moves()]; track n) {
+                    <app-entity-select inputId="prop-move" noun="place" placeholder="Pick a section or folder"
+                      [options]="moveOptions()" (valueChange)="moveTo(sel.uid, $event)" />
+                  }
+                </div>
+              }
+              @if (sel.kind === 'page' && editable() && (sel.label || sel.icon)) {
+                <button hlmBtn variant="outline" size="sm" type="button" class="self-start" (click)="resetPage(sel.uid)">
+                  <ng-icon name="lucideRotateCcw" /> Reset name and icon
+                </button>
+              }
+            </div>
+          </section>
+        }
+
+        <section hlmCard class="gap-3 py-4" aria-labelledby="preview-title">
+          <div hlmCardHeader class="px-4">
+            <h2 hlmCardTitle id="preview-title">Preview</h2>
+            <p hlmCardDescription>
+              @if (previewAs()) { What this person will see after you publish. } @else { Pick someone in “Preview as” to see their sidebar. }
+            </p>
+          </div>
+          @if (previewAs()) {
+            <div hlmCardContent class="px-2">
+              <div class="bg-sidebar text-sidebar-foreground pointer-events-none w-64 rounded-md border py-2" inert data-testid="menu-preview">
+                <app-sidebar-nav [groups]="preview() ?? []" [loading]="!preview()" />
+              </div>
+            </div>
+          }
+        </section>
+      </div>
+    </div>
+  }
+</div>

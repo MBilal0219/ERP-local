@@ -32,6 +32,8 @@ export const LiveTopics = {
   audit: 'audit.changed',
   /** A role's permissions changed: every member re-reads its own permissions (menu, buttons, guards). */
   permissions: 'permissions.changed',
+  /** A sidebar layout (company or role) was saved, published or removed. */
+  menu: 'menu.changed',
   /** The tenant itself changed (name, status): re-read the session; a suspension signs members out. */
   tenant: 'tenant.changed',
   dashboard: 'dashboard.changed',

@@ -24,6 +24,8 @@ public static class ErpModules
     public const string Payroll = "PAYROLL";
     public const string Reports = "REPORTS";
     public const string Property = "PROPERTY";
+    /// <summary>ERP module 02b: the company arranges its own sidebar and the sidebar of each role.</summary>
+    public const string SidebarDesign = "SIDEBAR_DESIGN";
 
     /// <summary>Catalog order = order on screen; every module comes after the ones it depends on.</summary>
     public static IReadOnlyList<ErpModuleDefinition> All { get; } =
@@ -41,6 +43,7 @@ public static class ErpModules
         new(Payroll, "Payroll", "Attendance, wages, advances and salaries", [Accounts], false),
         new(Reports, "Reports", "Business reports across modules", [Accounts], false),
         new(Property, "Property", "Plazas, shops and units", [], true),
+        new(SidebarDesign, "Sidebar design", "The company arranges its own sidebar and one for each role", [], true),
     ];
 
     private static readonly Dictionary<string, ErpModuleDefinition> ByCode = All.ToDictionary(m => m.Code);

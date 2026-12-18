@@ -369,3 +369,19 @@ Each step is its own branch and can be released on its own. After step 1 nothing
   - Shared `app-access-tree`. The role editor uses it as checkboxes; the user page's "Access for this person" card uses it as
     "As role / Allow / Block". The old permission matrix was removed.
   - The sidebar shows item-shaped skeletons while the menu is on its way (switching organization).
+- **Step 3 (2026-12-18, `feature/sidebar-designer`).**
+  - Module `SIDEBAR_DESIGN` and permission `Menu.Design`. Page "Sidebar design" at `/app/settings/sidebar`.
+  - `MenuLayouts` table (RLS 016): one company row and at most one per role. Draft and published JSON. `Version` guards
+    concurrent saves (409 `menu_layout_changed`).
+  - `MenuLayoutRules` checks a layout (names, icons, depth, duplicates). `MenuLayouts.ForUserAsync` picks the role's own
+    sidebar, then the company's, then the default.
+  - `api/menu`: catalog, layouts/{company|roleId} (get, draft, publish, discard), DELETE role layout, preview.
+  - Publish raises `permissions.changed`, so open sessions re-read `/me`. Checked: the cashier's sidebar changed 1.2 s
+    after Publish, with no reload.
+  - Designer screen:
+    - three columns (pages, sidebar, the selected item plus Preview as);
+    - CDK drag and drop, with the sideways pointer choosing the level and the refusal reason shown in the placeholder;
+    - drag a row back onto the pages list to remove it;
+    - the ⋯ menu and keys (Alt+arrows, F2, Delete) as twins for every drag;
+    - 1 s autosave, undo and redo, "Start from the default sidebar", and publish notes.
+  - Tests: `MenuLayoutRulesTests`, `MenuDesignTests`, and the frontend `menu-tree.spec.ts`.

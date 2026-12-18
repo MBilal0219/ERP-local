@@ -1,4 +1,5 @@
 using EAS.PropertyERP.Core.Navigation;
+using EAS.PropertyERP.Infrastructure.Navigation;
 using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Common;
 using EAS.PropertyERP.Core.Modules;
@@ -152,7 +153,7 @@ public sealed class AuthService(
             isOwner,
             (await modules.EnabledAsync(tenantId, ct)).Order().ToList(),
             branches,
-            MenuResolver.Resolve(MenuCatalog.DefaultLayout, p => p is null || granted.Contains(p)));
+            MenuResolver.Resolve(await MenuLayouts.ForUserAsync(db, userId, ct), p => p is null || granted.Contains(p)));
     }
 
     /// <summary>Bump → all access tokens (tv claim) and sessions of the user are invalid.</summary>

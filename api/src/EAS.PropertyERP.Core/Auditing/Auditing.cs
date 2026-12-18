@@ -24,6 +24,8 @@ public static class AuditActions
     public const string UserInviteResent = "user.invite.resent";
     public const string UserRolesChanged = "user.roles.changed";
     public const string UserAccessChanged = "user.access.changed";
+    public const string MenuPublished = "menu.published";
+    public const string MenuRoleLayoutRemoved = "menu.role-layout.removed";
     public const string UserDeactivated = "user.deactivated";
     public const string UserReactivated = "user.reactivated";
     public const string UserRemoved = "user.removed";

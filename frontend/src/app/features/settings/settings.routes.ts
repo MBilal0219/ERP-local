@@ -68,4 +68,11 @@ export const SETTINGS_ROUTES: Routes = [
     title: 'Audit log · EAS ERP',
     loadComponent: () => import('./pages/audit-log/audit-log').then((m) => m.AuditLogPage),
   },
+  {
+    path: 'sidebar',
+    canActivate: [permissionGuard(Permissions.Menu.Design)],
+    data: { breadcrumb: 'Sidebar design' },
+    title: 'Sidebar design · EAS ERP',
+    loadComponent: () => import('../menu-design/pages/menu-designer/menu-designer').then((m) => m.MenuDesignerPage),
+  },
 ];

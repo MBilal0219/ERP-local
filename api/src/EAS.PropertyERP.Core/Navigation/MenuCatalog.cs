@@ -87,6 +87,7 @@ public static class MenuCatalog
             Permissions.Branches.Manage, Permissions.Branches.ViewAll),
         P("admin.numbering", "Series setup", "lucideHash", "/app/settings/numbering", Permissions.Settings.Manage),
         P("admin.audit", "Audit log", "lucideHistory", "/app/settings/audit", Permissions.Audit.View),
+        P("admin.sidebar", "Sidebar design", "lucidePanelLeft", "/app/settings/sidebar", Permissions.Menu.Design),
     ];
 
     private static readonly Dictionary<string, MenuPage> ByKey = Pages.ToDictionary(p => p.Key);
@@ -129,6 +130,9 @@ public static class MenuCatalog
         ]),
         new("property", "Property", [Page("property.plazas")]),
         new("administration", "Administration",
-            [Page("admin.users"), Page("admin.roles"), Page("admin.branches"), Page("admin.numbering"), Page("admin.audit")]),
+            [
+                Page("admin.users"), Page("admin.roles"), Page("admin.branches"), Page("admin.numbering"), Page("admin.audit"),
+                Page("admin.sidebar"),
+            ]),
     ], []);
 }

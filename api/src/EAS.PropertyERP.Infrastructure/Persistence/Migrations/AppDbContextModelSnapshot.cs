@@ -1327,6 +1327,52 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.ToTable("TenantModules", (string)null);
                 });
 
+            modelBuilder.Entity("EAS.PropertyERP.Core.Navigation.MenuLayoutRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DraftJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset?>("DraftSavedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("PublishedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PublishedJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("RoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_MenuLayouts_Company")
+                        .HasFilter("[RoleId] IS NULL");
+
+                    b.HasIndex("TenantId", "RoleId")
+                        .IsUnique()
+                        .HasFilter("[RoleId] IS NOT NULL");
+
+                    b.ToTable("MenuLayouts", (string)null);
+                });
+
             modelBuilder.Entity("EAS.PropertyERP.Core.Products.MeasureUnit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3732,6 +3778,15 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Navigation.MenuLayoutRecord", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Access.Role", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RoleId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Products.MeasureUnit", b =>

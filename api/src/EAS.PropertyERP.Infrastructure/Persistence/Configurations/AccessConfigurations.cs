@@ -93,3 +93,21 @@ internal sealed class UserPermissionOverrideConfiguration : IEntityTypeConfigura
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class MenuLayoutRecordConfiguration : IEntityTypeConfiguration<EAS.PropertyERP.Core.Navigation.MenuLayoutRecord>
+{
+    public void Configure(EntityTypeBuilder<EAS.PropertyERP.Core.Navigation.MenuLayoutRecord> b)
+    {
+        b.ToTable("MenuLayouts");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        // One company layout (RoleId null) and at most one per role.
+        b.HasIndex(x => new { x.TenantId, x.RoleId }).IsUnique().HasFilter("[RoleId] IS NOT NULL");
+        b.HasIndex(x => x.TenantId).IsUnique().HasFilter("[RoleId] IS NULL").HasDatabaseName("IX_MenuLayouts_Company");
+        b.Property(x => x.Version).IsConcurrencyToken();
+        b.HasOne<Role>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.RoleId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

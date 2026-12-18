@@ -89,6 +89,7 @@ public sealed class RoleService(
 
         var codes = await CodesAsync(id, ct);
         db.RolePermissions.RemoveRange(await db.RolePermissions.Where(rp => rp.RoleId == id).ToListAsync(ct));
+        db.MenuLayouts.RemoveRange(await db.MenuLayouts.Where(l => l.RoleId == id).ToListAsync(ct));   // its own sidebar, if any
         db.Roles.Remove(role);
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.RoleDeleted, TenantId, ActorId, "Role", id, new { role.Name, permissions = codes }), ct);

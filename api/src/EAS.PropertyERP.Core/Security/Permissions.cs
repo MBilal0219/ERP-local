@@ -105,6 +105,12 @@ public static class Permissions
         public const string Post = "Sales.Post";
     }
 
+    public static class Menu
+    {
+        /// <summary>ERP module 02b: arrange the company sidebar and the sidebar of each role.</summary>
+        public const string Design = "Menu.Design";
+    }
+
     public static class Settings
     {
         public const string Manage = "Settings.Manage";
@@ -147,6 +153,7 @@ public static class Permissions
         new(Sales.View, "Sales", "See sales invoices, customers' bills and receivables", ErpModules.Sales),
         new(Sales.Manage, "Sales", "Enter and edit draft sales invoices", ErpModules.Sales),
         new(Sales.Post, "Sales", "Post sales invoices out of stock and cancel posted ones", ErpModules.Sales),
+        new(Menu.Design, "Menu", "Arrange the sidebar for the company and for each role", ErpModules.SidebarDesign),
         new(Settings.Manage, "Settings", "Change organization settings"),
         new(Audit.View, "Audit", "See the audit log"),
     ];
