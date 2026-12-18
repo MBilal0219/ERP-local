@@ -6,12 +6,13 @@ using EAS.PropertyERP.Core.Products;
 using EAS.PropertyERP.Core.Stock;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
-using EAS.PropertyERP.Modules.Accounts;
 using EAS.PropertyERP.Modules.Accounts.Fiscal;
 using EAS.PropertyERP.Modules.Accounts.Mappings;
 using EAS.PropertyERP.Modules.Accounts.Posting;
+using EAS.PropertyERP.Modules.Accounts;
 using EAS.PropertyERP.Modules.Company.Series;
 using EAS.PropertyERP.Modules.Products.Items;
+using EAS.PropertyERP.Modules.Products.Variants;
 using EAS.PropertyERP.Modules.Stock.Ledger;
 using EAS.PropertyERP.Modules.Stock.Stores;
 using Microsoft.EntityFrameworkCore;
@@ -91,13 +92,15 @@ public sealed class StockDocumentService(
                             select new { l.DocLineId, l.QtyIn, l.QtyOut, l.UnitCost, l.ValueIn, l.ValueOut, l.BatchId, b.BatchNo, StoreName = s.Name }).ToListAsync(ct))
             .ToLookup(x => x.DocLineId);
 
+        var variants = await db.VariantLabelsAsync(d.Lines.Select(l => l.VariantId), ct);
         var lines = d.Lines.OrderBy(l => l.LineNo).Select(l =>
         {
             var p = productRows[l.ProductId];
+            var v = variants[l.VariantId];
             return new StockDocumentLineItem(l.Id, l.LineNo, l.ProductId, p.Sku, p.Name, p.Type, l.ProductUnitId, unitCodes.GetValueOrDefault(l.ProductUnitId, "?"),
                 l.Qty, l.Factor, l.BaseQty, p.BaseCode, l.BookQty, l.BookQty is { } book ? l.BaseQty - book : null, l.UnitCost, l.BatchNo, l.Value, l.Notes,
                 parts[l.Id].Select(x => new StockLinePart(x.QtyIn > 0 ? "In" : "Out", x.BatchId, x.BatchNo, x.StoreName, x.QtyIn > 0 ? x.QtyIn : x.QtyOut,
-                    x.UnitCost, x.QtyIn > 0 ? x.ValueIn : x.ValueOut)).ToList());
+                    x.UnitCost, x.QtyIn > 0 ? x.ValueIn : x.ValueOut)).ToList(), v.Id, v.Sku, v.Name);
         }).ToList();
 
         return new StockDocumentDetail(d.Id, d.Kind, d.DocNo, d.Date, d.BranchId, branchNames.GetValueOrDefault(d.BranchId, "?"), d.StoreId,
@@ -125,7 +128,7 @@ public sealed class StockDocumentService(
         {
             var value = Money(l.Input.Qty * l.Input.Rate!.Value);
             var part = await ledger.ReceiveAsync(new StockReceipt(store.Id, l.Product.Id, row.BaseQty, l.Input.Rate.Value / row.Factor, c.Date,
-                StockDocTypes.Opening, doc.Id, row.Id, doc.DocNo, l.Input.BatchNo, Notes: l.Input.Notes, Value: value), ct);
+                StockDocTypes.Opening, doc.Id, row.Id, doc.DocNo, l.Input.BatchNo, Notes: l.Input.Notes, Value: value, VariantId: row.VariantId), ct);
             (row.UnitCost, row.Value, row.BatchId, row.BatchNo) = (part.UnitCost, part.Value, part.BatchId, part.BatchNo);
             values.Add((l.Product.Type, part.Value));
         }
@@ -157,7 +160,7 @@ public sealed class StockDocumentService(
         foreach (var (l, row) in lines.Zip(doc.Lines))
         {
             var parts = await ledger.IssueAsync(new StockIssue(from.Id, l.Product.Id, row.BaseQty, c.Date, StockDocTypes.TransferOut, doc.Id, row.Id, doc.DocNo,
-                l.Input.BatchId), ct);
+                l.Input.BatchId, row.VariantId), ct);
             await ledger.MoveInAsync(to.Id, l.Product.Id, parts, c.Date, StockDocTypes.TransferIn, doc.Id, row.Id, doc.DocNo, ct);
             row.Value = parts.Sum(p => p.Value);
             if (parts.Count == 1) (row.BatchId, row.BatchNo) = (parts[0].BatchId, parts[0].BatchNo);
@@ -182,7 +185,7 @@ public sealed class StockDocumentService(
         var store = await stores.ForWriteAsync(c.StoreId, ct);
         await fiscal.EnsureOpenAsync(c.Date, ct);
         var lines = await ResolveLinesAsync(c.Lines, store.BranchId, allowZero: true, ct);
-        if (lines.Select(l => l.Product.Id).Distinct().Count() != lines.Count) throw Invalid("Count each product once.");
+        if (lines.Select(l => l.Variant.Id).Distinct().Count() != lines.Count) throw Invalid("Count each product (and each colour or size) once.");
         var doc = await NewDocumentAsync(StockDocumentKind.Adjustment, DocumentTypes.StockCount, store, null, c.Date, c.Notes, lines, ct);
 
         var gains = new List<(ProductType Type, decimal Value)>();
@@ -190,21 +193,21 @@ public sealed class StockDocumentService(
         foreach (var (l, row) in lines.Zip(doc.Lines))
         {
             await AccountsLock.AcquireAsync(db, TenantId, $"stock:{l.Product.Id:N}", ct);
-            var book = (await ledger.BalancesAsync(store.Id, l.Product.Id, ct)).Sum(b => b.Qty);
+            var book = (await ledger.BalancesAsync(store.Id, l.Product.Id, row.VariantId, ct)).Sum(b => b.Qty);
             row.BookQty = book;
             var diff = row.BaseQty - book;
             if (diff > 0)
             {
                 var unitCost = l.Input.Rate is { } rate ? rate / row.Factor : await LatestCostAsync(l.Product, ct);
                 var part = await ledger.ReceiveAsync(new StockReceipt(store.Id, l.Product.Id, diff, unitCost, c.Date, StockDocTypes.Adjustment, doc.Id, row.Id,
-                    doc.DocNo, l.Input.BatchNo, Notes: l.Input.Notes), ct);
+                    doc.DocNo, l.Input.BatchNo, Notes: l.Input.Notes, VariantId: row.VariantId), ct);
                 (row.UnitCost, row.Value, row.BatchId, row.BatchNo) = (part.UnitCost, part.Value, part.BatchId, part.BatchNo);
                 gains.Add((l.Product.Type, part.Value));
             }
             else if (diff < 0)
             {
                 var parts = await ledger.IssueAsync(new StockIssue(store.Id, l.Product.Id, -diff, c.Date, StockDocTypes.Adjustment, doc.Id, row.Id, doc.DocNo,
-                    l.Input.BatchId), ct);
+                    l.Input.BatchId, row.VariantId), ct);
                 row.Value = -parts.Sum(p => p.Value);
                 if (parts.Count == 1) (row.BatchId, row.BatchNo) = (parts[0].BatchId, parts[0].BatchNo);
                 losses.Add((l.Product.Type, -row.Value));
@@ -223,7 +226,7 @@ public sealed class StockDocumentService(
 
     // ------------------------------------------------------------------ helpers
 
-    private sealed record ResolvedLine(StockLineInput Input, ProductDetail Product, ProductUnitItem Unit, decimal BaseQty);
+    private sealed record ResolvedLine(StockLineInput Input, ProductDetail Product, ProductUnitItem Unit, decimal BaseQty, ProductVariantItem Variant, decimal Factor);
 
     private async Task<IReadOnlyList<ResolvedLine>> ResolveLinesAsync(IReadOnlyList<StockLineInput> inputs, Guid branchId, bool allowZero, CancellationToken ct)
     {
@@ -240,9 +243,11 @@ public sealed class StockDocumentService(
             var unit = p.Units.FirstOrDefault(u => u.Id == i.ProductUnitId && u.IsActive) ?? throw Invalid($"{p.Name}: choose one of its units.");
             if (i.Qty < 0 || (!allowZero && i.Qty == 0)) throw Invalid($"{p.Name}: the quantity must be above 0.");
             if (i.Rate is < 0) throw Invalid($"{p.Name}: the cost cannot be below 0.");
-            var baseQty = Math.Round(i.Qty * unit.FactorToBase, ProductService.BaseQtyDecimals, MidpointRounding.AwayFromZero);
+            var variant = ProductService.VariantOf(p, i.VariantId);
+            var factor = ProductService.FactorFor(p, unit, variant);
+            var baseQty = Math.Round(i.Qty * factor, ProductService.BaseQtyDecimals, MidpointRounding.AwayFromZero);
             if (baseQty == 0 && !allowZero) throw Invalid($"{p.Name}: the quantity is too small for its base unit.");
-            result.Add(new ResolvedLine(i, p, unit, baseQty));
+            result.Add(new ResolvedLine(i, p, unit, baseQty, variant, factor));
         }
         return result;
     }
@@ -260,7 +265,7 @@ public sealed class StockDocumentService(
         foreach (var l in lines)
             doc.Lines.Add(new StockDocumentLine
             {
-                Id = Uuid.New(), LineNo = ++no, ProductId = l.Product.Id, ProductUnitId = l.Unit.Id, Qty = l.Input.Qty, Factor = l.Unit.FactorToBase,
+                Id = Uuid.New(), LineNo = ++no, ProductId = l.Product.Id, VariantId = l.Variant.Id, ProductUnitId = l.Unit.Id, Qty = l.Input.Qty, Factor = l.Factor,
                 BaseQty = l.BaseQty, Notes = Clean(l.Input.Notes),
             });
         db.StockDocuments.Add(doc);

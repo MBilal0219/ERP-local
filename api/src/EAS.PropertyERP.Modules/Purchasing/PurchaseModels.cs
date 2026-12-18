@@ -8,7 +8,7 @@ namespace EAS.PropertyERP.Modules.Purchasing;
 /// <param name="BatchNo">Lot no.; empty = "{PurchaseNo}/{line}".</param>
 public sealed record PurchaseLineInput(
     Guid ProductId, Guid ProductUnitId, decimal Qty, decimal Rate, decimal? DiscountPercent = null, decimal? DiscountAmount = null,
-    string? BatchNo = null, string? WeightSlipNo = null, string? Notes = null);
+    string? BatchNo = null, string? WeightSlipNo = null, string? Notes = null, Guid? VariantId = null);
 
 public sealed record SavePurchaseCommand(
     Guid VendorPartyId, Guid StoreId, DateOnly Date, string? VendorBillNo, DateOnly? DueDate, string? BiltyNo, string? VehicleNo, string? Notes,
@@ -23,7 +23,8 @@ public sealed record PurchaseListItem(
 public sealed record PurchaseLineItem(
     Guid Id, int LineNo, Guid ProductId, string Sku, string ProductName, ProductType ProductType, Guid ProductUnitId, string UnitCode,
     decimal Qty, decimal Factor, decimal BaseQty, string BaseUnitCode, decimal Rate, decimal DiscountPercent, decimal DiscountAmount, decimal Amount,
-    decimal LandedShare, decimal? UnitCost, string? BatchNo, Guid? BatchId, string? WeightSlipNo, string? Notes);
+    decimal LandedShare, decimal? UnitCost, string? BatchNo, Guid? BatchId, string? WeightSlipNo, string? Notes, Guid VariantId, string VariantSku,
+    string? VariantName);
 
 /// <param name="CanCancel">Posted and none of its stock has been used yet.</param>
 public sealed record PurchaseDetail(

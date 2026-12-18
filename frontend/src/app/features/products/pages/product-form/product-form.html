@@ -152,6 +152,10 @@
     </app-form-section>
   }
 
+  @if (product(); as p) {
+    <app-product-variants [product]="p" [canManage]="canManage()" (saved)="variantsSaved($event)" />
+  }
+
   <app-form-section title="Units and prices" [cols]="1"
     description="Standard units come from Units of measure; a packing is this product's own (Packet of 500 = 500 Pcs). A price left empty is the base price × factor.">
     <ng-scrollbar hlm orientation="horizontal">
@@ -293,7 +297,7 @@
     </div>
   </app-form-section>
 
-  <app-form-section title="Variant attributes" description="Size, finish, rod type… as data, so a new measurement needs no change." [cols]="1">
+  <app-form-section title="Specifications" description="Rod type, thread, finish… describe the product. Colours and sizes that make variants are set in Colours &amp; sizes." [cols]="1">
     @for (a of attributes(); track a.key) {
       <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] items-center gap-3">
         <input hlmInput aria-label="Attribute" placeholder="Size" autocomplete="off" [value]="a.name" [disabled]="!canManage()"

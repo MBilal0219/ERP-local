@@ -91,6 +91,10 @@ export class ProductsListPage {
     },
     { headerName: 'Category', field: 'categoryPath', minWidth: 150, flex: 1, tooltipField: 'categoryPath' },
     { headerName: 'Family', field: 'familyName', minWidth: 140, flex: 1 },
+    {
+      headerName: 'Variants', field: 'variantCount', type: 'rightAligned', minWidth: 100, maxWidth: 120, cellClass: 'ag-right-aligned-cell tabular-nums',
+      valueFormatter: ({ value }) => (value ? String(value) : ''), headerTooltip: 'Active colours and sizes',
+    },
     { headerName: 'Units', field: 'unitsText', minWidth: 160, flex: 1.2, tooltipField: 'unitsText', cellClass: 'bidi-ltr' },
     {
       headerName: 'Retail', colId: 'retail', type: 'rightAligned', minWidth: 120, cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums',

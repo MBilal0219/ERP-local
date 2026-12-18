@@ -25,6 +25,10 @@ import { SeriesApi } from '../../../company/series/data-access/series.api';
 import { Product, ProductListItem, ProductsApi, ProductUnit, productTypeLabel } from '../../../products/data-access/products.api';
 import { formatQty } from '../../../products/data-access/units.api';
 import { BatchBalance, STOCK_DOCUMENT_KINDS, StockApi, StockLineInput, Store } from '../../data-access/stock.api';
+import { CodeScan } from '../../../products/components/code-scan/code-scan';
+import { VariantGrid, VariantQty } from '../../../products/components/variant-grid/variant-grid';
+import { ProductLookup } from '../../../products/data-access/products.api';
+import { hasVariants, variantCost, variantFactor, variantOf, variantOptions } from '../../../products/data-access/variants';
 import { DraftLine, fifo, FifoResult, newLine, round } from './stock-lines';
 import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
 
@@ -45,7 +49,7 @@ interface Availability {
  */
 @Component({
   selector: 'app-stock-document-form-page',
-  imports: [AppDatePicker, 
+  imports: [AppDatePicker, CodeScan, VariantGrid, 
     LowerCasePipe, RouterLink, NgIcon, AnimateIcon, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports, SelectImports,
     EmptyState, EntitySelect, FormErrorAlert, FormSection, MoneyPipe, PageHeader,
   ],
@@ -70,7 +74,7 @@ export class StockDocumentFormPage {
   protected readonly products = signal<ProductListItem[]>([]);
   /** Full products (their units), by id. */
   protected readonly details = signal<ReadonlyMap<string, Product>>(new Map());
-  /** By `${storeId}:${productId}`. */
+  /** By `${storeId}:${productId}:${variantId}` (variant '' for a product without colours or sizes). */
   protected readonly stock = signal<ReadonlyMap<string, Availability>>(new Map());
 
   protected readonly date = signal(today());
@@ -118,7 +122,7 @@ export class StockDocumentFormPage {
       const store = this.storeId();
       untracked(() => {
         if (!store) return;
-        for (const id of new Set(this.lines().map((l) => l.productId).filter(Boolean))) void this.loadStock(store, id);
+        for (const l of this.lines()) if (this.stockReady(l)) void this.loadStock(store, l.productId, l.variantId);
       });
     });
     liveRefresh([LiveTopics.stock], () => this.reloadStock());
@@ -154,12 +158,84 @@ export class StockDocumentFormPage {
   }
 
   protected async pickProduct(key: number, productId: string | null): Promise<void> {
-    this.patch(key, { productId: productId ?? '', productUnitId: '', batchId: '' });
+    this.patch(key, { productId: productId ?? '', variantId: '', productUnitId: '', batchId: '' });
     if (!productId) return;
-    const [product] = await Promise.all([this.ensureProduct(productId), this.storeId() ? this.loadStock(this.storeId(), productId) : Promise.resolve()]);
+    const product = await this.ensureProduct(productId);
     const line = this.lines().find((l) => l.key === key);
     if (!product || line?.productId !== productId) return;
     this.patch(key, { productUnitId: product.units.find((u) => u.isBase)?.id ?? '' });
+    if (this.storeId() && !hasVariants(product)) await this.loadStock(this.storeId(), productId, '');
+  }
+
+  protected hasVariants(line: DraftLine): boolean {
+    return hasVariants(this.details().get(line.productId));
+  }
+
+  /** Stock can be read once the line says which variant (a product with colours or sizes needs one). */
+  private stockReady(line: DraftLine): boolean {
+    return !!line.productId && (!!line.variantId || !this.hasVariants(line));
+  }
+
+  protected variantOptionsOf(line: DraftLine): EntityOption[] {
+    const product = this.details().get(line.productId);
+    const options = variantOptions(product);
+    const chosen = variantOf(product, line.variantId);
+    if (chosen && line.variantId && !options.some((o) => o.id === chosen.id)) {
+      options.push({ id: chosen.id, label: chosen.name ?? 'No colour / size (old stock)', hint: chosen.sku });
+    }
+    return options;
+  }
+
+  protected async pickVariant(line: DraftLine, variantId: string | null): Promise<void> {
+    const id = variantId ?? '';
+    const product = this.details().get(line.productId);
+    const unit = this.unit(line);
+    const cost = this.isOpening() && product && unit ? variantCost(product, unit, variantOf(product, id)) : null;
+    this.patch(line.key, { variantId: id, batchId: '', ...(line.rate === null && cost !== null ? { rate: cost } : {}) });
+    if (id && this.storeId()) await this.loadStock(this.storeId(), line.productId, id);
+  }
+
+  /** A scanned or typed code: one more of it on its line, else a new line. */
+  protected async scanned(hit: ProductLookup): Promise<void> {
+    const product = await this.ensureProduct(hit.productId);
+    if (!product) return;
+    const variantId = hit.isDefault ? '' : hit.variantId;
+    const unit = product.units.find((u) => u.isBase);
+    const same = this.lines().find((l) => l.productId === hit.productId && l.variantId === variantId && l.productUnitId === unit?.id && !l.batchId);
+    if (same) return this.patch(same.key, { qty: (same.qty ?? 0) + 1 });
+    const rate = this.isOpening() && unit ? variantCost(product, unit, variantOf(product, variantId)) : null;
+    this.place([newLine({ productId: hit.productId, variantId, productUnitId: unit?.id ?? '', qty: 1, rate })]);
+    if (this.storeId()) void this.loadStock(this.storeId(), hit.productId, variantId);
+    toast.success(hit.variantName ? `${hit.productName} · ${hit.variantName}` : hit.productName);
+  }
+
+  /** The line whose colour × size grid is open. */
+  protected readonly gridKey = signal<number | null>(null);
+  protected readonly gridLine = computed(() => this.lines().find((l) => l.key === this.gridKey()) ?? null);
+
+  /** One line per colour / size typed in the grid, in place of the line it was opened from. */
+  protected gridAdded(rows: VariantQty[]): void {
+    const line = this.gridLine();
+    this.gridKey.set(null);
+    const product = line ? this.details().get(line.productId) : undefined;
+    if (!line || !product) return;
+    const unit = this.unit(line);
+    const { key, ...rest } = line;
+    const lines = rows.map((r, i) => {
+      const cost = this.isOpening() && unit ? variantCost(product, unit, variantOf(product, r.variantId)) : null;
+      const next = newLine({ ...rest, variantId: r.variantId, qty: r.qty, batchId: '', rate: line.rate ?? cost });
+      return i === 0 ? { ...next, key } : next;
+    });
+    this.lines.update((list) => list.flatMap((l) => (l.key === line.key ? lines : [l])));
+    if (this.storeId()) for (const r of rows) void this.loadStock(this.storeId(), line.productId, r.variantId);
+  }
+
+  /** New lines: the empty last line takes the first. */
+  private place(lines: DraftLine[]): void {
+    this.lines.update((list) => {
+      const last = list[list.length - 1];
+      return last && !last.productId ? [...list.slice(0, -1), { ...lines[0], key: last.key }, ...lines.slice(1)] : [...list, ...lines];
+    });
   }
 
   protected unitsOf(line: DraftLine): ProductUnit[] {
@@ -176,11 +252,16 @@ export class StockDocumentFormPage {
 
   protected baseQty(line: DraftLine): number | null {
     const unit = this.unit(line);
-    return unit && line.qty !== null ? round(line.qty * unit.factorToBase, 3) : null;
+    return unit && line.qty !== null ? round(line.qty * this.factor(line, unit), 3) : null;
+  }
+
+  private factor(line: DraftLine, unit: ProductUnit): number {
+    const product = this.details().get(line.productId);
+    return product ? variantFactor(product, unit, variantOf(product, line.variantId)) : unit.factorToBase;
   }
 
   protected availability(line: DraftLine): Availability | null {
-    return line.productId && this.storeId() ? (this.stock().get(`${this.storeId()}:${line.productId}`) ?? null) : null;
+    return this.stockReady(line) && this.storeId() ? (this.stock().get(`${this.storeId()}:${line.productId}:${line.variantId}`) ?? null) : null;
   }
 
   /** Counts: counted − book, in base units. */
@@ -206,7 +287,7 @@ export class StockDocumentFormPage {
     if (diff === null || diff === 0) return diff === 0 ? 0 : null;
     if (diff < 0) return -(this.issue(line)?.value ?? 0);
     const unit = this.unit(line);
-    return line.rate !== null && unit ? round((diff / unit.factorToBase) * line.rate, 2) : null;
+    return line.rate !== null && unit ? round((diff / this.factor(line, unit)) * line.rate, 2) : null;
   }
 
   protected batchOptions(line: DraftLine): BatchBalance[] {
@@ -221,10 +302,14 @@ export class StockDocumentFormPage {
     try {
       const rows = await firstValueFrom(this.api.countSheet(store));
       await Promise.all(rows.map((r) => this.ensureProduct(r.productId)));
-      await Promise.all(rows.map((r) => this.loadStock(store, r.productId)));
-      const have = new Set(this.lines().map((l) => l.productId).filter(Boolean));
-      const added = rows.filter((r) => !have.has(r.productId)).map((r) =>
-        newLine({ productId: r.productId, productUnitId: this.details().get(r.productId)?.units.find((u) => u.isBase)?.id ?? '', qty: r.qty }));
+      // A product with colours or sizes is counted per variant: one line each.
+      const sheet = rows.flatMap((r) => r.variants.length
+        ? r.variants.map((v) => ({ productId: r.productId, variantId: hasVariants(this.details().get(r.productId)) || !v.isDefault ? v.variantId : '', qty: v.qty }))
+        : [{ productId: r.productId, variantId: '', qty: r.qty }]);
+      await Promise.all(sheet.map((r) => this.loadStock(store, r.productId, r.variantId)));
+      const have = new Set(this.lines().filter((l) => l.productId).map((l) => `${l.productId}:${l.variantId}`));
+      const added = sheet.filter((r) => !have.has(`${r.productId}:${r.variantId}`)).map((r) =>
+        newLine({ productId: r.productId, variantId: r.variantId, productUnitId: this.details().get(r.productId)?.units.find((u) => u.isBase)?.id ?? '', qty: r.qty }));
       this.lines.update((list) => [...list.filter((l) => l.productId), ...added]);
       if (this.lines().length === 0) this.lines.set([newLine()]);
       toast.success(added.length ? `${added.length} products added at their book quantity` : 'Every product in this store is already listed');
@@ -239,6 +324,7 @@ export class StockDocumentFormPage {
 
   protected lineProblem(line: DraftLine): string | null {
     if (!line.productId) return 'Choose a product.';
+    if (!line.variantId && this.hasVariants(line)) return 'Choose the colour or size.';
     if (!line.productUnitId) return 'Choose a unit.';
     if (line.qty === null || (!this.isCount() && line.qty <= 0)) return this.isCount() ? 'Enter the counted quantity.' : 'Enter the quantity.';
     if (this.isOpening() && line.rate === null) return 'Enter the cost.';
@@ -258,7 +344,7 @@ export class StockDocumentFormPage {
     if (bad >= 0) return this.error.set(`Line ${bad + 1}: ${this.lineProblem(lines[bad])}`);
 
     const body: StockLineInput[] = lines.map((l) => ({
-      productId: l.productId, productUnitId: l.productUnitId, qty: l.qty!, rate: l.rate, batchId: l.batchId || null,
+      productId: l.productId, variantId: l.variantId || null, productUnitId: l.productUnitId, qty: l.qty!, rate: l.rate, batchId: l.batchId || null,
       batchNo: l.batchNo.trim() || null, notes: l.notes.trim() || null,
     }));
     const common = { date: this.date(), notes: this.notes().trim() || null, lines: body };
@@ -333,12 +419,12 @@ export class StockDocumentFormPage {
     }
   }
 
-  private async loadStock(storeId: string, productId: string): Promise<void> {
-    const key = `${storeId}:${productId}`;
+  private async loadStock(storeId: string, productId: string, variantId: string): Promise<void> {
+    const key = `${storeId}:${productId}:${variantId}`;
     const before = this.stock().get(key);
     this.stock.update((m) => new Map(m).set(key, { loading: !before, batches: before?.batches ?? [], available: before?.available ?? 0 }));
     try {
-      const preview = await firstValueFrom(this.api.pick(storeId, productId, null, null));
+      const preview = await firstValueFrom(this.api.pick(storeId, productId, variantId || null, null, null));
       this.stock.update((m) => new Map(m).set(key, { loading: false, batches: preview.batches, available: preview.available }));
     } catch (error) {
       this.stock.update((m) => new Map(m).set(key, { loading: false, batches: [], available: 0, error: problemMessage(error) }));
@@ -347,8 +433,8 @@ export class StockDocumentFormPage {
 
   private async reloadStock(): Promise<void> {
     await Promise.all([...this.stock().keys()].map((key) => {
-      const [store, product] = key.split(':');
-      return this.loadStock(store, product);
+      const [store, product, variant] = key.split(':');
+      return this.loadStock(store, product, variant ?? '');
     }));
   }
 

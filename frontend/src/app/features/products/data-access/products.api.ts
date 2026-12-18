@@ -100,6 +100,93 @@ export interface ProductAttribute {
 }
 
 /** api: Modules/Products/Items/ProductModels.cs. */
+/** A value of a variant attribute. Used: some variant has it (switch it off instead of removing it). */
+export interface VariantValue {
+  id: string;
+  value: string;
+  code: string;
+  sortOrder: number;
+  isActive: boolean;
+  used: boolean;
+}
+
+/** Colour, Size, Finish… with its values (module 06, variants under one product). */
+export interface VariantAttribute {
+  id: string;
+  name: string;
+  sortOrder: number;
+  isActive: boolean;
+  productCount: number;
+  values: VariantValue[];
+}
+
+export interface SaveVariantAttribute {
+  name: string;
+  sortOrder?: number | null;
+  isActive: boolean;
+  values: { id: string | null; value: string; code: string | null; isActive: boolean }[];
+}
+
+/** One value of a product's variant: "Colour = Red". */
+export interface VariantValueRef {
+  attributeId: string;
+  attribute: string;
+  valueId: string;
+  value: string;
+}
+
+/** A variant of a product. The default variant carries the product's SKU and has no values. */
+export interface ProductVariant {
+  id: string;
+  sku: string;
+  isDefault: boolean;
+  isActive: boolean;
+  values: VariantValueRef[];
+  /** "Red · 1/2""; null for the default variant. */
+  name: string | null;
+  /** Overrides; null = the product's. Prices are per base unit. */
+  weightPerPieceG: number | null;
+  costRate: number | null;
+  retailPrice: number | null;
+  wholesalePrice: number | null;
+  dealerPrice: number | null;
+  /** Stock or a document points at it: it keeps its values and can only be switched off. */
+  used: boolean;
+}
+
+export interface SaveVariant {
+  id: string | null;
+  valueIds: string[];
+  sku: string | null;
+  isActive: boolean;
+  weightPerPieceG: number | null;
+  costRate: number | null;
+  retailPrice: number | null;
+  wholesalePrice: number | null;
+  dealerPrice: number | null;
+}
+
+export interface SaveVariants {
+  attributeIds: string[];
+  variants: SaveVariant[];
+}
+
+export interface CombineProducts {
+  attributeIds: string[];
+  targetValueIds: string[];
+  items: { productId: string; valueIds: string[] }[];
+}
+
+/** What a scanned or typed code points at. */
+export interface ProductLookup {
+  productId: string;
+  productName: string;
+  variantId: string;
+  sku: string;
+  variantName: string | null;
+  isDefault: boolean;
+}
+
 export interface ProductListItem {
   id: string;
   sku: string;
@@ -119,6 +206,8 @@ export interface ProductListItem {
   retailPrice: number | null;
   isActive: boolean;
   branchIds: string[];
+  /** Active colours / sizes; 0 = a plain product. */
+  variantCount: number;
 }
 
 /**
@@ -173,6 +262,8 @@ export interface Product {
   attributes: ProductAttribute[];
   branchIds: string[];
   units: ProductUnit[];
+  /** Every product has its default variant; more come with colours and sizes. */
+  variants: ProductVariant[];
 }
 
 export interface SaveProductUnit {
@@ -373,12 +464,42 @@ export class ProductsApi {
     return this.http.delete<void>(`/api/products/families/${id}`);
   }
 
+  variantAttributes(): Observable<VariantAttribute[]> {
+    return this.http.get<VariantAttribute[]>('/api/products/variant-attributes');
+  }
+
+  createVariantAttribute(body: SaveVariantAttribute): Observable<VariantAttribute> {
+    return this.http.post<VariantAttribute>('/api/products/variant-attributes', body);
+  }
+
+  updateVariantAttribute(id: string, body: SaveVariantAttribute): Observable<VariantAttribute> {
+    return this.http.put<VariantAttribute>(`/api/products/variant-attributes/${id}`, body);
+  }
+
+  deleteVariantAttribute(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/products/variant-attributes/${id}`);
+  }
+
   list(includeInactive = true): Observable<ProductListItem[]> {
     return this.http.get<ProductListItem[]>('/api/products', { params: new HttpParams().set('includeInactive', includeInactive) });
   }
 
   get(id: string): Observable<Product> {
     return this.http.get<Product>(`/api/products/${id}`);
+  }
+
+  saveVariants(id: string, body: SaveVariants): Observable<Product> {
+    return this.http.put<Product>(`/api/products/${id}/variants`, body);
+  }
+
+  /** Other products become this one's colours / sizes, with their stock and documents (they are then deleted). */
+  combine(id: string, body: CombineProducts): Observable<Product> {
+    return this.http.post<Product>(`/api/products/${id}/combine`, body);
+  }
+
+  /** The product and variant an exact code (SKU) points at; 404 when none. */
+  lookup(code: string): Observable<ProductLookup> {
+    return this.http.get<ProductLookup>('/api/products/lookup', { params: { code } });
   }
 
   create(body: SaveProduct): Observable<Product> {

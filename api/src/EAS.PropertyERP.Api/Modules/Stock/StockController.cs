@@ -12,9 +12,11 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace EAS.PropertyERP.Api.Modules.Stock;
 
-public sealed record StockLineRequest(Guid ProductId, Guid ProductUnitId, decimal Qty, decimal? Rate = null, Guid? BatchId = null, string? BatchNo = null, string? Notes = null)
+public sealed record StockLineRequest(
+    Guid ProductId, Guid ProductUnitId, decimal Qty, decimal? Rate = null, Guid? BatchId = null, string? BatchNo = null, string? Notes = null,
+    Guid? VariantId = null)
 {
-    public StockLineInput ToInput() => new(ProductId, ProductUnitId, Qty, Rate, BatchId, BatchNo, Notes);
+    public StockLineInput ToInput() => new(ProductId, ProductUnitId, Qty, Rate, BatchId, BatchNo, Notes, VariantId);
 }
 
 public sealed record PostOpeningRequest(Guid StoreId, DateOnly Date, string? Notes, IReadOnlyList<StockLineRequest> Lines)
@@ -115,16 +117,23 @@ public sealed class StockController(StockReportService reports, StockDocumentSer
     public Task<IReadOnlyList<StockBatchRow>> Batches(Guid productId, [FromQuery] Guid? storeId, [FromQuery] bool includeEmpty = false, CancellationToken ct = default) =>
         reports.BatchesAsync(productId, storeId, includeEmpty, ct);
 
+    /// <summary>Stock of each variant of a product (colour × size picker); a store narrows it.</summary>
+    [HttpGet("products/{productId:guid}/variants")]
+    [HasPermission(Permissions.Stock.View)]
+    public Task<IReadOnlyList<StockVariantRow>> Variants(Guid productId, [FromQuery] Guid? storeId, CancellationToken ct) =>
+        reports.VariantStockAsync(productId, storeId, ct);
+
     [HttpGet("products/{productId:guid}/movements")]
     [HasPermission(Permissions.Stock.View)]
     public Task<StockMovementReport> Movements(Guid productId, [FromQuery] Guid? storeId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct) =>
         reports.MovementsAsync(productId, storeId, from, to, ct);
 
-    /// <summary>Batches of a product in a store and what a quantity (in base units) would take FIFO.</summary>
+    /// <summary>Batches of a product's variant (none = the default variant) in a store and what a quantity (in base units) would take FIFO.</summary>
     [HttpGet("pick")]
     [HasPermission(Permissions.Stock.View)]
-    public Task<StockPickPreview> Pick([FromQuery] Guid storeId, [FromQuery] Guid productId, [FromQuery] decimal? qty, [FromQuery] Guid? batchId, CancellationToken ct) =>
-        reports.PickAsync(storeId, productId, qty, batchId, ct);
+    public Task<StockPickPreview> Pick(
+        [FromQuery] Guid storeId, [FromQuery] Guid productId, [FromQuery] decimal? qty, [FromQuery] Guid? batchId, [FromQuery] Guid? variantId, CancellationToken ct) =>
+        reports.PickAsync(storeId, productId, variantId, qty, batchId, ct);
 
     [HttpGet("stores/{storeId:guid}/count-sheet")]
     [HasPermission(Permissions.Stock.View)]

@@ -198,3 +198,63 @@ internal sealed class ProductBomOverheadConfiguration : IEntityTypeConfiguration
         b.HasOne<ProductBom>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BomId }).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+internal sealed class VariantAttributeConfiguration : IEntityTypeConfiguration<VariantAttribute>
+{
+    public void Configure(EntityTypeBuilder<VariantAttribute> b)
+    {
+        b.ToTable("VariantAttributes");
+        b.Property(x => x.Name).HasMaxLength(60).IsRequired();
+        b.HasIndex(x => new { x.TenantId, x.Name }, "UX_VariantAttributes_Name").IsUnique();
+    }
+}
+
+internal sealed class VariantAttributeValueConfiguration : IEntityTypeConfiguration<VariantAttributeValue>
+{
+    public void Configure(EntityTypeBuilder<VariantAttributeValue> b)
+    {
+        b.ToTable("VariantAttributeValues");
+        b.Property(x => x.Value).HasMaxLength(60).IsRequired();
+        b.Property(x => x.Code).HasMaxLength(10).IsRequired();
+        b.HasIndex(x => new { x.TenantId, x.AttributeId, x.Value }, "UX_VariantAttributeValues_Value").IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.AttributeId, x.Code }, "UX_VariantAttributeValues_Code").IsUnique();
+        b.HasOne<VariantAttribute>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.AttributeId }).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class ProductVariantConfiguration : IEntityTypeConfiguration<ProductVariant>
+{
+    public void Configure(EntityTypeBuilder<ProductVariant> b)
+    {
+        b.ToTable("ProductVariants", t =>
+        {
+            t.HasCheckConstraint("CK_ProductVariants_Weight", "[WeightPerPieceG] IS NULL OR [WeightPerPieceG] > 0");
+            t.HasCheckConstraint("CK_ProductVariants_CostRate", "[CostRate] IS NULL OR [CostRate] >= 0");
+            t.HasCheckConstraint("CK_ProductVariants_Prices",
+                "([RetailPrice] IS NULL OR [RetailPrice] >= 0) AND ([WholesalePrice] IS NULL OR [WholesalePrice] >= 0) AND ([DealerPrice] IS NULL OR [DealerPrice] >= 0)");
+        });
+        b.Property(x => x.RetailPrice).HasPrecision(18, 4);
+        b.Property(x => x.WholesalePrice).HasPrecision(18, 4);
+        b.Property(x => x.DealerPrice).HasPrecision(18, 4);
+        b.Property(x => x.Sku).HasMaxLength(40).IsRequired();
+        b.Property(x => x.WeightPerPieceG).HasPrecision(18, 4);
+        b.Property(x => x.CostRate).HasPrecision(18, 4);
+        b.HasIndex(x => new { x.TenantId, x.Sku }, "UX_ProductVariants_Sku").IsUnique();
+        // One default variant per product.
+        b.HasIndex(x => new { x.TenantId, x.ProductId }, "UX_ProductVariants_Default").IsUnique().HasFilter("[IsDefault] = 1");
+        b.HasOne<Product>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ProductId }).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class ProductVariantValueConfiguration : IEntityTypeConfiguration<ProductVariantValue>
+{
+    public void Configure(EntityTypeBuilder<ProductVariantValue> b)
+    {
+        b.ToTable("ProductVariantValues");
+        b.HasKey(x => new { x.TenantId, x.VariantId, x.AttributeId });
+        b.HasIndex(x => new { x.TenantId, x.ValueId });
+        b.HasOne<ProductVariant>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.VariantId }).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<VariantAttribute>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.AttributeId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<VariantAttributeValue>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ValueId }).OnDelete(DeleteBehavior.Restrict);
+    }
+}

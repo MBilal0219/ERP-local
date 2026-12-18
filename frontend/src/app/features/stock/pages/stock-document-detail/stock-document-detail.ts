@@ -86,7 +86,10 @@ import { StockApi, StockDocument, StockDocumentLine, stockDocumentLabel } from '
                     <td hlmTd class="tabular-nums">{{ l.lineNo }}</td>
                     <td hlmTd>
                       <span class="font-medium">{{ l.productName }}</span>
-                      <span class="text-muted-foreground block text-xs bidi-ltr">{{ l.sku }}{{ l.notes ? ' · ' + l.notes : '' }}</span>
+                      @if (l.variantName) {
+                        <span class="text-muted-foreground ms-1 text-sm">· {{ l.variantName }}</span>
+                      }
+                      <span class="text-muted-foreground block text-xs bidi-ltr">{{ l.variantName ? l.variantSku : l.sku }}{{ l.notes ? ' · ' + l.notes : '' }}</span>
                     </td>
                     @if (d.kind === 'Adjustment') {
                       <td hlmTd class="bidi-ltr text-end tabular-nums">{{ fmt(l.bookQty ?? 0) }} {{ l.baseUnitCode }}</td>

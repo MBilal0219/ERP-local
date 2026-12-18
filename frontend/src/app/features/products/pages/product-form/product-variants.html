@@ -1,0 +1,120 @@
+<app-form-section title="Colours & sizes" [cols]="1"
+  description="One product, many variants: each colour × size gets its own SKU and stock. An empty field uses the product's value.">
+  @if (canManage()) {
+    <div sectionAction class="flex items-center gap-2">
+      @if (canCombine() && !dirty()) {
+        <button hlmBtn variant="outline" size="sm" type="button" (click)="combining.set(true)" data-testid="combine-open">Combine products…</button>
+      }
+      @if (dirty()) {
+        <button hlmBtn variant="ghost" size="sm" type="button" (click)="reset(product())">Undo changes</button>
+      }
+      <button hlmBtn size="sm" type="button" [disabled]="pending() || !dirty()" (click)="save()" data-testid="save-variants">
+        @if (pending()) {
+          <hlm-spinner />
+        }
+        Save variants
+      </button>
+    </div>
+  }
+
+  <app-form-error-alert [message]="error()" title="Could not save the colours and sizes" />
+
+  @if (masters().length === 0) {
+    <p class="text-muted-foreground text-sm">
+      No colours or sizes yet. Make them in <a class="text-primary underline-offset-4 hover:underline" routerLink="/app/products/variants">Colours & sizes</a>.
+    </p>
+  } @else {
+    <div hlmField>
+      <span hlmFieldLabel id="variant-attributes-label">Varies by <span class="text-muted-foreground font-normal">(up to {{ maxAttributes }})</span></span>
+      <hlm-toggle-group type="multiple" variant="outline" size="sm" class="flex-wrap" aria-labelledby="variant-attributes-label"
+        [value]="attributeIds()" [disabled]="!canManage() || attributesLocked()" (valueChange)="setAttributes($event)" data-testid="variant-attributes">
+        @for (a of attributeOptions(); track a.id) {
+          <button hlmToggleGroupItem type="button" [value]="a.id"
+            [disabled]="!attributeIds().includes(a.id) && attributeIds().length >= maxAttributes">{{ a.name }}</button>
+        }
+      </hlm-toggle-group>
+      @if (attributesLocked()) {
+        <p hlmFieldDescription>Some variants have stock or documents: they keep their colour and size. Switch them off instead.</p>
+      }
+    </div>
+
+    @for (a of chosenAttributes(); track a.id) {
+      <div hlmField>
+        <span hlmFieldLabel [id]="'variant-values-' + a.id">{{ a.name }}</span>
+        <hlm-toggle-group type="multiple" variant="outline" size="sm" class="flex-wrap" [attr.aria-labelledby]="'variant-values-' + a.id"
+          [value]="valueIds()[a.id] ?? []" [disabled]="!canManage()" (valueChange)="setValues(a.id, $event)" [attr.data-testid]="'variant-values-' + a.name">
+          @for (v of activeValues(a); track v.id) {
+            <button hlmToggleGroupItem type="button" [value]="v.id" [disabled]="lockedValues().has(v.id)">{{ v.value }}</button>
+          }
+        </hlm-toggle-group>
+      </div>
+    }
+
+    @if (rows().length) {
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-muted-foreground text-sm tabular-nums">
+          {{ createCount() }} of {{ rows().length }} combinations
+          @if (removedCount()) {
+            · <span class="text-destructive">{{ removedCount() }} saved will be removed</span>
+          }
+        </span>
+        @if (canManage()) {
+          <div class="flex items-center gap-1">
+            <button hlmBtn variant="ghost" size="sm" type="button" (click)="setAll(true)">All on</button>
+            <button hlmBtn variant="ghost" size="sm" type="button" (click)="setAll(false)">All off</button>
+          </div>
+        }
+      </div>
+      <ng-scrollbar hlm orientation="horizontal">
+        <table hlmTable class="min-w-[960px]" data-testid="variant-rows">
+          <thead hlmTHead>
+            <tr hlmTr>
+              <th hlmTh class="w-16 text-center">Active</th>
+              <th hlmTh>Variant</th>
+              <th hlmTh class="w-52">SKU</th>
+              @for (c of columns; track c.key) {
+                <th hlmTh class="w-28 text-end">{{ c.label }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody hlmTBody>
+            @for (r of rows(); track r.key) {
+              <tr hlmTr [class.opacity-60]="!r.isActive">
+                <td hlmTd class="text-center">
+                  <hlm-checkbox [checked]="r.isActive" [disabled]="!canManage()" [attr.aria-label]="'Active: ' + r.name"
+                    (checkedChange)="patch(r.key, { isActive: !!$event })" />
+                </td>
+                <td hlmTd>
+                  <span class="font-medium">{{ r.name }}</span>
+                  @if (r.used) {
+                    <span hlmBadge variant="secondary" class="ms-2">in use</span>
+                  } @else if (!r.id) {
+                    <span class="text-muted-foreground ms-2 text-xs">new</span>
+                  }
+                </td>
+                <td hlmTd>
+                  <input hlmInput class="h-8 uppercase" autocomplete="off" maxlength="40" [attr.aria-label]="'SKU: ' + r.name"
+                    [placeholder]="r.codes" [value]="r.sku" [disabled]="!canManage()" (input)="patch(r.key, { sku: text($event).toUpperCase() })" />
+                </td>
+                @for (c of columns; track c.key) {
+                  <td hlmTd>
+                    <input hlmInput type="number" min="0" step="any" class="h-8 text-end tabular-nums" [attr.aria-label]="c.label + ': ' + r.name"
+                      [placeholder]="basePrices()[c.key] ?? ''" [value]="r[c.key] ?? ''" [disabled]="!canManage()"
+                      (input)="setOverride(r.key, c.key, num($event))" />
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </ng-scrollbar>
+      <p class="text-muted-foreground text-xs">Prices are per {{ product().baseUnitCode }}; other units follow by their factor. Weight changes the units sold by weight.</p>
+    } @else if (attributeIds().length) {
+      <p class="text-muted-foreground text-sm">Tick at least one value of each.</p>
+    }
+  }
+</app-form-section>
+
+@if (canCombine()) {
+  <app-combine-products [open]="combining()" [product]="product()" [masters]="masters()" (combined)="combined($event)" (closed)="combining.set(false)" />
+}

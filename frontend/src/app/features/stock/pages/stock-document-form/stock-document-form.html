@@ -61,8 +61,9 @@
       [description]="isOpening() ? 'Cost per unit as bought. Two prices of one product make two batches.'
         : isTransfer() ? 'Batches leave oldest first at their own cost, unless you choose one.'
         : 'Enter what is there now. Book is what the books say; the difference is posted.'">
+      <div sectionAction class="flex flex-wrap items-start gap-2">
+        <app-code-scan testId="stock-scan" (found)="scanned($event)" />
       @if (isCount()) {
-        <div sectionAction>
           <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!storeId() || loadingSheet()" (click)="loadCountSheet()">
             @if (loadingSheet()) {
               <hlm-spinner />
@@ -71,19 +72,34 @@
             }
             Add everything in this store
           </button>
-        </div>
       }
+      </div>
       @for (line of lines(); track line.key; let i = $index) {
         @let a = availability(line);
         @let u = unit(line);
         @let issued = issue(line);
         @let problem = submitted() ? lineProblem(line) : null;
         <div class="grid items-end gap-3 rounded-lg border p-3 md:grid-cols-12" [attr.data-testid]="'stock-line-' + i">
-          <div hlmField class="md:col-span-4" [attr.data-invalid]="(submitted() && !line.productId) || null">
+          @let hv = hasVariants(line);
+          <div hlmField [class]="hv ? 'md:col-span-2' : 'md:col-span-4'" [attr.data-invalid]="(submitted() && !line.productId) || null">
             <label hlmFieldLabel [for]="'line-product-' + line.key">Product</label>
             <app-entity-select [inputId]="'line-product-' + line.key" noun="product" placeholder="Choose a product…" searchPlaceholder="Search products…"
               [options]="productOptions()" [value]="line.productId || null" [invalid]="submitted() && !line.productId" (valueChange)="pickProduct(line.key, $event)" />
           </div>
+          @if (hv) {
+            <div hlmField class="md:col-span-2" [attr.data-invalid]="(submitted() && !line.variantId) || null">
+              <label hlmFieldLabel [for]="'line-variant-' + line.key">
+                Colour / size
+                @if (!isCount()) {
+                  <button type="button" class="text-primary ms-auto text-xs font-normal underline-offset-4 hover:underline" (click)="gridKey.set(line.key)"
+                    [attr.data-testid]="'stock-line-grid-' + i">Grid</button>
+                }
+              </label>
+              <app-entity-select [inputId]="'line-variant-' + line.key" noun="variant" placeholder="Choose…" searchPlaceholder="Search colours and sizes…"
+                [options]="variantOptionsOf(line)" [value]="line.variantId || null" [invalid]="submitted() && !line.variantId"
+                (valueChange)="pickVariant(line, $event)" />
+            </div>
+          }
           <div hlmField class="md:col-span-2">
             <label hlmFieldLabel [for]="'line-unit-' + line.key">Unit</label>
             <app-select [selectId]="'line-unit-' + line.key" [value]="line.productUnitId" [disabled]="!line.productId"
@@ -174,6 +190,8 @@
         </div>
       }
       <div class="flex flex-wrap items-center justify-between gap-3">
+        <app-variant-grid [open]="gridLine() !== null" [product]="gridLine() ? (details().get(gridLine()!.productId) ?? null) : null"
+          [unitCode]="gridLine() ? (unit(gridLine()!)?.code ?? '') : ''" (added)="gridAdded($event)" (closed)="gridKey.set(null)" />
         <button hlmBtn variant="outline" size="sm" type="button" (click)="add()"><ng-icon animate name="lucidePlus" /> Add line</button>
         <div class="text-sm tabular-nums" aria-live="polite">
           {{ lines().length }} lines · {{ isCount() ? 'Net' : 'Total' }} <b [class.text-destructive]="totalValue() < 0">{{ totalValue() | money }}</b>

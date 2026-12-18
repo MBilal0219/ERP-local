@@ -33,6 +33,7 @@ internal sealed class StockBatchConfiguration : IEntityTypeConfiguration<StockBa
         b.HasIndex(x => new { x.TenantId, x.ProductId, x.BatchNo }, "UX_StockBatches_No").IsUnique();
         b.HasIndex(x => new { x.TenantId, x.SourceType, x.SourceId });
         b.HasOne<Product>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ProductId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ProductVariant>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.VariantId }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -60,6 +61,7 @@ internal sealed class StockLedgerEntryConfiguration : IEntityTypeConfiguration<S
         b.HasOne<Branch>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BranchId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Store>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.StoreId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Product>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ProductId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ProductVariant>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.VariantId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<StockBatch>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BatchId }).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -98,6 +100,7 @@ internal sealed class StockDocumentLineConfiguration : IEntityTypeConfiguration<
         b.Property(x => x.Notes).HasMaxLength(300);
         b.HasIndex(x => new { x.TenantId, x.DocumentId, x.LineNo }).IsUnique();
         b.HasOne<Product>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ProductId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ProductVariant>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.VariantId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<ProductUnit>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ProductUnitId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<StockBatch>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BatchId }).OnDelete(DeleteBehavior.Restrict);
     }

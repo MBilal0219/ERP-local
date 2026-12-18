@@ -7,7 +7,8 @@ public sealed record ProductAttributeItem(string Name, string Value);
 /// <summary>A row of the product list. RetailPrice: the base unit's retail price.</summary>
 public sealed record ProductListItem(
     Guid Id, string Sku, string Name, string? NameUr, ProductType Type, Guid? CategoryId, string? CategoryPath, Guid? FamilyId, string? FamilyName,
-    Guid BaseUnitId, string BaseUnitCode, decimal? WeightPerPieceG, string UnitsText, decimal? RetailPrice, bool IsActive, IReadOnlyList<Guid> BranchIds);
+    Guid BaseUnitId, string BaseUnitCode, decimal? WeightPerPieceG, string UnitsText, decimal? RetailPrice, bool IsActive, IReadOnlyList<Guid> BranchIds,
+    int VariantCount);
 
 /// <summary>
 /// One unit of the product as the grid shows it. Code: the unit's short name or the packing's name.
@@ -22,7 +23,19 @@ public sealed record ProductUnitItem(
 public sealed record ProductDetail(
     Guid Id, string Sku, string Name, string? NameUr, ProductType Type, Guid? CategoryId, string? CategoryPath, Guid? FamilyId, string? FamilyName,
     Guid BaseUnitId, string BaseUnitCode, UnitGroup BaseGroup, decimal? WeightPerPieceG, bool IsBatchTracked, decimal? ReorderLevel, decimal? CostRate,
-    string? Notes, bool IsActive, IReadOnlyList<ProductAttributeItem> Attributes, IReadOnlyList<Guid> BranchIds, IReadOnlyList<ProductUnitItem> Units);
+    string? Notes, bool IsActive, IReadOnlyList<ProductAttributeItem> Attributes, IReadOnlyList<Guid> BranchIds, IReadOnlyList<ProductUnitItem> Units,
+    IReadOnlyList<ProductVariantItem> Variants);
+
+/// <summary>One value of a variant: "Colour = Red".</summary>
+public sealed record VariantValueRef(Guid AttributeId, string Attribute, Guid ValueId, string Value);
+
+/// <summary>
+/// A variant of the product. The default variant carries the product's SKU and has no values. Name: "Red · 1/2"".
+/// Overrides null = the product's value; prices are per base unit. Used: stock or a document points at it.
+/// </summary>
+public sealed record ProductVariantItem(
+    Guid Id, string Sku, bool IsDefault, bool IsActive, IReadOnlyList<VariantValueRef> Values, string? Name, decimal? WeightPerPieceG,
+    decimal? CostRate, decimal? RetailPrice, decimal? WholesalePrice, decimal? DealerPrice, bool Used);
 
 /// <summary>
 /// A unit row to save. Standard: UnitId, optionally overridden by DefQty × DefRef ("U:{unit id}"). Pack: PackName defined by
@@ -47,3 +60,6 @@ public sealed record SaveProductCommand(
 public sealed record Conversion(
     Guid ProductId, Guid ProductUnitId, string UnitCode, decimal Qty, decimal Factor, decimal BaseQty, string BaseUnitCode, string Text,
     bool AllowLineOverride, decimal? RetailRate, decimal? WholesaleRate, decimal? DealerRate);
+
+/// <summary>What a scanned or typed code points at: the product and its variant (the default variant for a product SKU).</summary>
+public sealed record ProductLookup(Guid ProductId, string ProductName, Guid VariantId, string Sku, string? VariantName, bool IsDefault);

@@ -32,6 +32,7 @@ import { formatQty, MeasureUnit, UNIT_GROUPS, UnitGroup, UnitsApi } from '../../
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
+import { ProductVariants } from './product-variants';
 
 /** A row of the unit grid while editing. The base unit is not a row here: it is fixed at the top of the grid. */
 interface DraftUnit {
@@ -88,7 +89,7 @@ const PRICE_LISTS = [
  */
 @Component({
   selector: 'app-product-form-page',
-  imports: [AnimateIcon, NgScrollbar, HlmScrollAreaImports, 
+  imports: [AnimateIcon, ProductVariants, NgScrollbar, HlmScrollAreaImports, 
     ReactiveFormsModule, NgIcon, HlmButtonImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSkeletonImports,
     HlmSpinnerImports, HlmTableImports, HlmTextareaImports, FormErrorAlert, FormSection, PageHeader,
   ],
@@ -439,6 +440,11 @@ export class ProductFormPage {
     } finally {
       this.loaded.set(true);
     }
+  }
+
+  /** The variants section saved: only the product's variants changed, so the rest of the form keeps what is typed. */
+  protected variantsSaved(p: Product): void {
+    this.product.set(p);
   }
 
   private fill(p: Product): void {

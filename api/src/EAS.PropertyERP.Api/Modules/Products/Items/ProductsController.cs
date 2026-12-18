@@ -3,6 +3,7 @@ using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Products;
 using EAS.PropertyERP.Core.Security;
 using EAS.PropertyERP.Modules.Products.Items;
+using EAS.PropertyERP.Modules.Products.Variants;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 
@@ -24,6 +25,56 @@ public sealed record SaveProductRequest(
     public SaveProductCommand ToCommand() => new(
         Sku, Name, NameUr, Type, CategoryId, FamilyId, BaseUnitId, WeightPerPieceG, IsBatchTracked, ReorderLevel, CostRate, Notes, IsActive,
         Attributes ?? [], BranchIds ?? [], (Units ?? []).Select(u => u.ToCommand()).ToList());
+}
+
+public sealed record SaveVariantRequest(
+    Guid? Id, IReadOnlyList<Guid> ValueIds, string? Sku = null, bool IsActive = true, decimal? WeightPerPieceG = null, decimal? CostRate = null,
+    decimal? RetailPrice = null, decimal? WholesalePrice = null, decimal? DealerPrice = null);
+
+public sealed record SaveVariantsRequest(IReadOnlyList<Guid>? AttributeIds = null, IReadOnlyList<SaveVariantRequest>? Variants = null)
+{
+    public SaveVariantsCommand ToCommand() => new(AttributeIds ?? [], (Variants ?? []).Select(v => new SaveVariant(
+        v.Id, v.ValueIds ?? [], v.Sku, v.IsActive, v.WeightPerPieceG, v.CostRate, v.RetailPrice, v.WholesalePrice, v.DealerPrice)).ToList());
+}
+
+public sealed record CombineItemRequest(Guid ProductId, IReadOnlyList<Guid>? ValueIds = null);
+
+public sealed record CombineProductsRequest(
+    IReadOnlyList<Guid>? AttributeIds = null, IReadOnlyList<Guid>? TargetValueIds = null, IReadOnlyList<CombineItemRequest>? Items = null)
+{
+    public CombineProductsCommand ToCommand() =>
+        new(AttributeIds ?? [], TargetValueIds ?? [], (Items ?? []).Select(i => new CombineItem(i.ProductId, i.ValueIds ?? [])).ToList());
+}
+
+public sealed class CombineProductsRequestValidator : AbstractValidator<CombineProductsRequest>
+{
+    public CombineProductsRequestValidator()
+    {
+        RuleFor(x => x.AttributeIds).Must(a => a is null || a.Count <= ProductVariantService.MaxAttributes)
+            .WithMessage($"A product can use at most {ProductVariantService.MaxAttributes} attributes.");
+        RuleFor(x => x.Items).Must(i => i is not null && i.Count is > 0 and <= ProductCombineService.MaxItems)
+            .WithMessage($"Choose 1 to {ProductCombineService.MaxItems} products to combine.");
+    }
+}
+
+public sealed class SaveVariantsRequestValidator : AbstractValidator<SaveVariantsRequest>
+{
+    public SaveVariantsRequestValidator()
+    {
+        RuleFor(x => x.AttributeIds).Must(a => a is null || a.Count <= ProductVariantService.MaxAttributes)
+            .WithMessage($"A product can use at most {ProductVariantService.MaxAttributes} attributes.");
+        RuleFor(x => x.Variants).Must(v => v is null || v.Count <= ProductVariantService.MaxVariants)
+            .WithMessage($"A product can have at most {ProductVariantService.MaxVariants} variants.");
+        RuleForEach(x => x.Variants).ChildRules(v =>
+        {
+            v.RuleFor(x => x.Sku).MaximumLength(40);
+            v.RuleFor(x => x.WeightPerPieceG).GreaterThan(0).LessThan(100_000_000m).When(x => x.WeightPerPieceG is not null);
+            v.RuleFor(x => x.CostRate).GreaterThanOrEqualTo(0).LessThan(100_000_000_000m).When(x => x.CostRate is not null);
+            v.RuleFor(x => x.RetailPrice).GreaterThanOrEqualTo(0).LessThan(100_000_000_000m).When(x => x.RetailPrice is not null);
+            v.RuleFor(x => x.WholesalePrice).GreaterThanOrEqualTo(0).LessThan(100_000_000_000m).When(x => x.WholesalePrice is not null);
+            v.RuleFor(x => x.DealerPrice).GreaterThanOrEqualTo(0).LessThan(100_000_000_000m).When(x => x.DealerPrice is not null);
+        });
+    }
 }
 
 public sealed class SaveProductRequestValidator : AbstractValidator<SaveProductRequest>
@@ -76,11 +127,11 @@ public sealed class ProductsController(ProductService products) : ControllerBase
     [HasPermission(Permissions.Products.View)]
     public Task<ProductDetail> Get(Guid id, CancellationToken ct) => products.GetAsync(id, ct);
 
-    /// <summary>A quantity in one of the product's units, in its base unit: "2 Gross (288 Pcs)".</summary>
+    /// <summary>A quantity in one of the product's units, in its base unit: "2 Gross (288 Pcs)". With a variant: its weight and prices.</summary>
     [HttpGet("{id:guid}/convert")]
     [HasPermission(Permissions.Products.View)]
-    public Task<Conversion> Convert(Guid id, [FromQuery] Guid unitId, [FromQuery] decimal qty, CancellationToken ct) =>
-        products.ConvertToBaseAsync(id, unitId, qty, ct);
+    public Task<Conversion> Convert(Guid id, [FromQuery] Guid unitId, [FromQuery] decimal qty, [FromQuery] Guid? variantId, CancellationToken ct) =>
+        products.ConvertToBaseAsync(id, unitId, qty, variantId, ct);
 
     [HttpPost]
     [HasPermission(Permissions.Products.Manage)]
@@ -94,6 +145,32 @@ public sealed class ProductsController(ProductService products) : ControllerBase
         await products.UpdateAsync(id, body.ToCommand(), ct);
         return await products.GetAsync(id, ct);
     }
+
+    /// <summary>Saves the product's colours and sizes (the whole list); returns the product.</summary>
+    [HttpPut("{id:guid}/variants")]
+    [HasPermission(Permissions.Products.Manage)]
+    public async Task<ProductDetail> SaveVariants(Guid id, SaveVariantsRequest body, [FromServices] ProductVariantService variants, CancellationToken ct)
+    {
+        await variants.SaveAsync(id, body.ToCommand(), ct);
+        return await products.GetAsync(id, ct);
+    }
+
+    /// <summary>
+    /// Combines other products (usually its family's) into this one as colours or sizes, moving their stock and documents;
+    /// returns the product.
+    /// </summary>
+    [HttpPost("{id:guid}/combine")]
+    [HasPermission(Permissions.Products.Manage)]
+    public async Task<ProductDetail> Combine(Guid id, CombineProductsRequest body, [FromServices] ProductCombineService combine, CancellationToken ct)
+    {
+        await combine.CombineAsync(id, body.ToCommand(), ct);
+        return await products.GetAsync(id, ct);
+    }
+
+    /// <summary>The product and variant a scanned or typed SKU points at (exact match), or 404.</summary>
+    [HttpGet("lookup")]
+    [HasPermission(Permissions.Products.View)]
+    public Task<ProductLookup> Lookup([FromQuery] string code, CancellationToken ct) => products.LookupAsync(code, ct);
 
     [HttpDelete("{id:guid}")]
     [HasPermission(Permissions.Products.Manage)]

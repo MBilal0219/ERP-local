@@ -18,6 +18,8 @@ export const purchaseStatus = (s: PurchaseStatus) => PURCHASE_STATUSES.find((x) 
 /** api: Modules/Purchasing/PurchaseModels.cs. */
 export interface PurchaseLineInput {
   productId: string;
+  /** The colour / size; null = none (a product without them). */
+  variantId?: string | null;
   productUnitId: string;
   qty: number;
   rate: number;
@@ -69,6 +71,11 @@ export interface PurchaseLine {
   id: string;
   lineNo: number;
   productId: string;
+  /** The colour / size (the default variant for a product without them). */
+  variantId: string;
+  variantSku: string;
+  /** "Red · 1/2""; null for the default variant. */
+  variantName: string | null;
   sku: string;
   productName: string;
   productType: ProductType;

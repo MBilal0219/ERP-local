@@ -25,6 +25,8 @@ export const PRICE_LISTS: { value: PriceList; label: string }[] = [
 /** api: Modules/Sales/SaleModels.cs. */
 export interface SaleLineInput {
   productId: string;
+  /** The colour / size; null = none (a product without them). */
+  variantId?: string | null;
   productUnitId: string;
   qty: number;
   rate: number;
@@ -87,6 +89,11 @@ export interface SaleLine {
   id: string;
   lineNo: number;
   productId: string;
+  /** The colour / size (the default variant for a product without them). */
+  variantId: string;
+  variantSku: string;
+  /** "Red · 1/2""; null for the default variant. */
+  variantName: string | null;
   sku: string;
   productName: string;
   productNameUr: string | null;

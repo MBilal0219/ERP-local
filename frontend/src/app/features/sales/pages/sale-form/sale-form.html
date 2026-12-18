@@ -130,17 +130,27 @@
     </app-form-section>
 
     <app-form-section [cols]="1" title="Products" description="The rate comes from the price list; type over it for this invoice. Batch: oldest first unless you pick one.">
+      <app-code-scan sectionAction testId="sale-scan" (found)="scanned($event)" />
       @for (line of lines(); track line.key; let i = $index) {
         @let u = unit(line);
         @let row = sums().rows[i];
         @let pv = previewOf(i);
         @let problem = submitted() ? lineProblem(line) : null;
         <div class="grid items-end gap-3 rounded-lg border p-3 md:grid-cols-12" [attr.data-testid]="'sale-line-' + i">
-          <div hlmField class="md:col-span-4" [attr.data-invalid]="(submitted() && !line.productId) || null">
+          @let hv = hasVariants(line);
+          <div hlmField [class]="hv ? 'md:col-span-2' : 'md:col-span-4'" [attr.data-invalid]="(submitted() && !line.productId) || null">
             <label hlmFieldLabel [for]="'line-product-' + line.key">Product</label>
             <app-entity-select [inputId]="'line-product-' + line.key" noun="product" placeholder="Choose a product…" searchPlaceholder="Search products…"
               [options]="productOptions()" [value]="line.productId || null" [invalid]="submitted() && !line.productId" (valueChange)="pickProduct(line.key, $event)" />
           </div>
+          @if (hv) {
+            <div hlmField class="md:col-span-2" [attr.data-invalid]="(submitted() && !line.variantId) || null">
+              <label hlmFieldLabel [for]="'line-variant-' + line.key">Colour / size</label>
+              <app-entity-select [inputId]="'line-variant-' + line.key" noun="variant" placeholder="Choose…" searchPlaceholder="Search colours and sizes…"
+                [options]="variantOptionsOf(line)" [value]="line.variantId || null" [invalid]="submitted() && !line.variantId"
+                (valueChange)="pickVariant(line, $event)" [attr.data-testid]="'sale-line-variant-' + i" />
+            </div>
+          }
           <div hlmField class="md:col-span-1">
             <label hlmFieldLabel [for]="'line-unit-' + line.key">Unit</label>
             <app-select [selectId]="'line-unit-' + line.key" [value]="line.productUnitId" [disabled]="!line.productId" (valueChange)="pickUnit(line, $event)">
@@ -186,7 +196,7 @@
             <app-select [selectId]="'line-batch-' + line.key" [value]="line.batchId" [disabled]="!line.productId" (valueChange)="patch(line.key, { batchId: $event ?? '' })">
               <app-option value="">Oldest first (FIFO)</app-option>
               @for (b of batchesOf(line); track b.batchId) {
-                <app-option [value]="b.batchId">{{ b.batchNo }} · {{ fmt(b.qty) }} {{ baseCode(line) }} @ {{ b.unitCost | money: '' : false }}</app-option>
+                <app-option [value]="b.batchId">{{ b.batchNo }}{{ b.variantName && !line.variantId ? ' · ' + b.variantName : '' }} · {{ fmt(b.qty) }} {{ baseCode(line) }} @ {{ b.unitCost | money: '' : false }}</app-option>
               }
             </app-select>
           </div>

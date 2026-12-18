@@ -57,6 +57,7 @@ internal sealed class PurchaseLineConfiguration : IEntityTypeConfiguration<Purch
         b.Property(x => x.Notes).HasMaxLength(300);
         b.HasIndex(x => new { x.TenantId, x.PurchaseId, x.LineNo }).IsUnique();
         b.HasOne<Product>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ProductId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ProductVariant>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.VariantId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<ProductUnit>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ProductUnitId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<StockBatch>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BatchId }).OnDelete(DeleteBehavior.Restrict);
     }

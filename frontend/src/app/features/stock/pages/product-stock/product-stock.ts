@@ -69,6 +69,32 @@ const STOCK_DOC_TYPES = new Set(['OPENING', 'TRANSFER_OUT', 'TRANSFER_IN', 'ADJU
         </div>
       </div>
 
+      @if (byVariant().length) {
+        <section hlmCard>
+          <div hlmCardHeader>
+            <h2 hlmCardTitle>Colours & sizes</h2>
+            <p hlmCardDescription>Stock of each variant{{ storeId() ? ' in this store' : '' }}.</p>
+          </div>
+          <div hlmCardContent>
+            <table hlmTable data-testid="product-stock-variants">
+              <thead hlmTHead>
+                <tr hlmTr><th hlmTh>Variant</th><th hlmTh>SKU</th><th hlmTh class="text-end">In stock</th><th hlmTh class="text-end">Value</th></tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (v of byVariant(); track v.id) {
+                  <tr hlmTr [class.text-muted-foreground]="v.qty === 0">
+                    <td hlmTd class="font-medium">{{ v.name }}</td>
+                    <td hlmTd class="bidi-ltr">{{ v.sku }}</td>
+                    <td hlmTd class="bidi-ltr text-end tabular-nums font-medium">{{ fmt(v.qty) }} {{ unit() }}</td>
+                    <td hlmTd class="bidi-ltr text-end tabular-nums">{{ v.value | money: '' : false }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+
       <section hlmCard>
         <div hlmCardHeader>
           <h2 hlmCardTitle>Batches</h2>
@@ -90,7 +116,11 @@ const STOCK_DOC_TYPES = new Set(['OPENING', 'TRANSFER_OUT', 'TRANSFER_IN', 'ADJU
               <table hlmTable>
                 <thead hlmTHead>
                   <tr hlmTr>
-                    <th hlmTh>Batch</th><th hlmTh>Received</th><th hlmTh>From</th><th hlmTh>Store</th>
+                    <th hlmTh>Batch</th>
+                    @if (byVariant().length) {
+                      <th hlmTh>Colour / size</th>
+                    }
+                    <th hlmTh>Received</th><th hlmTh>From</th><th hlmTh>Store</th>
                     <th hlmTh class="text-end">Cost / {{ unit() }}</th><th hlmTh class="text-end">Received</th>
                     <th hlmTh class="text-end">In stock</th><th hlmTh class="text-end">Value</th>
                   </tr>
@@ -99,6 +129,9 @@ const STOCK_DOC_TYPES = new Set(['OPENING', 'TRANSFER_OUT', 'TRANSFER_IN', 'ADJU
                   @for (b of batches.data(); track b.batchId + b.storeId) {
                     <tr hlmTr [class.text-muted-foreground]="b.qty === 0">
                       <td hlmTd class="bidi-ltr font-medium">{{ b.batchNo }}</td>
+                      @if (byVariant().length) {
+                        <td hlmTd>{{ b.variantName ?? '—' }}</td>
+                      }
                       <td hlmTd>{{ b.receivedDate | appDate }}</td>
                       <td hlmTd>{{ docType(b.sourceType) }}{{ b.sourceDocNo ? ' · ' + b.sourceDocNo : '' }}</td>
                       <td hlmTd>{{ b.storeName }}{{ multiBranch() ? ' · ' + b.branchName : '' }}</td>
@@ -199,6 +232,19 @@ export class ProductStockPage {
   protected readonly multiBranch = computed(() => new Set((this.stores.data() ?? []).map((s) => s.branchId)).size > 1);
   protected readonly inStock = computed(() =>
     (this.batches.data() ?? []).reduce((t, b) => ({ qty: t.qty + b.qty, value: t.value + b.value }), { qty: 0, value: 0 }));
+  /** A product with colours or sizes: its stock per variant, every active variant listed (zero too). */
+  protected readonly byVariant = computed(() => {
+    const product = this.product();
+    const batches = this.batches.data() ?? [];
+    if (!product || !product.variants.some((v) => !v.isDefault)) return [];
+    const rows = new Map(product.variants.filter((v) => !v.isDefault && v.isActive).map((v) => [v.id, { id: v.id, name: v.name ?? v.sku, sku: v.sku, qty: 0, value: 0 }]));
+    for (const b of batches) {
+      const v = product.variants.find((x) => x.id === b.variantId);
+      const row = rows.get(b.variantId) ?? { id: b.variantId, name: v?.name ?? 'No colour / size', sku: v?.sku ?? '', qty: 0, value: 0 };
+      rows.set(b.variantId, { ...row, qty: row.qty + b.qty, value: Math.round((row.value + b.value) * 100) / 100 });
+    }
+    return [...rows.values()];
+  });
   protected readonly updatedAt = liveRefresh([LiveTopics.stock, LiveTopics.products], () => this.refresh());
 
   protected readonly fmt = (v: number) => formatQty(Math.round(v * 1000) / 1000);

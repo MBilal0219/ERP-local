@@ -82,6 +82,11 @@ public static class AuditActions
     public const string ProductUpdated = "product.updated";
     public const string ProductDeleted = "product.deleted";
     public const string ProductsImported = "product.imported";
+    public const string VariantAttributeCreated = "product.variant_attribute.created";
+    public const string VariantAttributeUpdated = "product.variant_attribute.updated";
+    public const string VariantAttributeDeleted = "product.variant_attribute.deleted";
+    public const string ProductVariantsSaved = "product.variants.saved";
+    public const string ProductsCombined = "product.combined";
     public const string ProductBomCreated = "product.bom.created";
     public const string ProductBomUpdated = "product.bom.updated";
     public const string ProductBomActivated = "product.bom.activated";

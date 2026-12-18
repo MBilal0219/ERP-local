@@ -213,3 +213,67 @@ Stock ledger, batches, stock document lines, purchase lines and sale lines get a
 3. Variant on every line: stock, purchase, sale, return; the variant picker; the quantity grid.
 4. Reports by product with variant drill-down; "Combine into one product with variants".
 5. Barcodes per variant come with module 06b step 1.
+
+## Built (2026-12-18): variants step 1, attribute masters and the default variant
+- **Colours & sizes** (`/app/products/variants`, in the default sidebar under Inventory › Product setup): attributes with their
+  values, form on the left, list on the right. Values can be typed several at once ("Red, Blue, Black"). Each value has a code
+  for SKUs and barcodes; left empty it is made from the value ("1/2\"" → `12`, "Light blue" → `LIGHTBLUE`), at most 10 letters
+  or digits, unique within the attribute.
+  - A value some variant uses cannot be removed (switch it off); an attribute any variant uses cannot be deleted.
+  - Renaming a value or swapping codes keeps the value's id, so variants keep it.
+- **Default variant:** every product has one, carrying the product's SKU (it follows a SKU change). The product page's data
+  lists the variants (`variants`); the form shows them from step 2.
+- **Variant on every stock row:** `StockBatches`, `StockLedger`, `StockDocumentLines`, `PurchaseLines` and `SaleLines` have a
+  required `VariantId`. Lines take the product's default variant for now (step 3 lets a line choose). FIFO, the stock pick
+  and a count's book quantity work per variant; `GET api/stock/pick` takes an optional `variantId`.
+- The product form's descriptive attributes are now called **Specifications** (rod type, thread), so they are not confused
+  with variants.
+- **Where it lives:**
+  - API: `api/products/variant-attributes` (list, create, update, delete; Products.View / Products.Manage).
+  - Tables: `VariantAttributes`, `VariantAttributeValues`, `ProductVariants`, `ProductVariantValues` (RLS 018); migration
+    `ProductVariants` gives every existing product its default variant and fills `VariantId` on old rows.
+  - Code: `Modules/Products/Variants` (`VariantAttributeService`, `VariantLookup.VariantForLineAsync`).
+  - Tests: `VariantTests`; the frontend spec `variant-attributes.spec.ts`.
+
+## Built (2026-12-18): variants steps 2–4, colours and sizes on every line
+- **Product form → Colours & sizes** (a saved product; saved on its own with **Save variants**):
+  - Pick up to 3 attributes ("Varies by") and their values; every combination is a row. A new row switched off is not created.
+  - Each row: SKU (empty = `{product SKU}-{value codes}`, e.g. `MM-H-050-RED-12`), Active, and overrides: weight per piece,
+    cost, retail, wholesale and dealer price per base unit. Empty = the product's value (shown as the placeholder).
+  - A variant with stock or documents shows **in use**: it keeps its colour and size (those values cannot be unticked) and
+    can only be switched off. Up to 500 variants per product.
+- **Rules on a line** (same in the browser and the server):
+  - A product with active colours or sizes needs one on every line (`product_variant_required`); a product without them
+    uses its hidden default variant.
+  - A unit sold by weight uses the variant's own weight (1 KG of 80 g pieces = 12.5 Pcs). The variant's own price × the
+    unit's factor replaces the product's price on that list; the variant's cost fills a purchase or opening rate.
+- **Sale, purchase and stock documents** (opening, transfer, count):
+  - A **Colour / size** select appears next to the product when it has variants. On a sale it shows each variant's stock in
+    the store; batches are filtered to the chosen variant; FIFO and the stock check work per variant.
+  - **Scan or type a code** box (any USB or Bluetooth scanner): the SKU of a product or a variant adds the line with the
+    right colour and size, or adds one more to the same line.
+  - **Grid** (purchase, opening, transfer): quantities for many colours and sizes at once, as a colour × size matrix when
+    the product varies by two attributes; each quantity becomes its own line.
+  - A count's "Add everything in this store" makes one line per variant.
+- **Seeing it:** the products list has a **Variants** count; Stock on hand has a **Colours & sizes** column (and search
+  finds variant SKUs); a product's stock page lists stock per variant and each batch's colour / size; sale, purchase and
+  stock document pages show the variant under the product.
+- **Combine into one product with variants** (step 4), on the product form of a product without colours or sizes:
+  - Pick what they differ by, then tick the other products (same type and base unit; its family first) and give each its
+    colour / size (guessed from the name). This product gets a variant too, for its own stock.
+  - Each ticked product becomes a variant: it keeps its SKU (so its printed codes still scan), its stock, batches and every
+    document line move to the variant (units matched by code and size), and its own weight, cost and base prices are kept
+    as overrides where they differ. The ticked products are then deleted; the audit log (`product.combined`) keeps them.
+  - Refused when a product has a BOM or is a material of one, when a product already has colours or sizes, or when its
+    documents use a unit this product does not have with the same size. Rename the product afterwards if its name still
+    names one colour or size.
+- **Not yet:** BOM per variant (production, module 09, keeps one BOM per product); returns (the scan will pick the same
+  variant and check it was on the invoice) come with the returns module; barcodes per variant with module 06b step 1.
+- **Where it lives:**
+  - API: `PUT api/products/{id}/variants`, `POST api/products/{id}/combine`, `GET api/products/lookup?code=`,
+    `GET api/products/{id}/convert?variantId=`, `GET api/stock/products/{id}/variants`, `GET api/stock/pick?variantId=`;
+    every line request takes `variantId`, every line item returns `variantId`, `variantSku`, `variantName`.
+  - Code: `Modules/Products/Variants` (`ProductVariantService`, `ProductCombineService`), `ProductService.FactorFor`;
+    frontend `products/data-access/variants.ts`, `products/components/code-scan`, `products/components/variant-grid`,
+    `products/pages/product-form/product-variants` and `combine-products`.
+  - Tests: `VariantTests` (VariantsEndToEnd, CombineFamily); frontend `variants.spec.ts`.

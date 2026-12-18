@@ -1,0 +1,101 @@
+<app-page-header title="Colours & sizes" description="Attributes that make a product's variants: colour, size, finish. Make them once; every product uses them.">
+  <app-live-pulse [at]="updatedAt()" />
+  @if (canManage()) {
+    <button hlmBtn variant="outline" type="button" (click)="startNew()">New</button>
+    <button hlmBtn type="submit" form="variant-attribute-form" [disabled]="pending()">
+      @if (pending()) {
+        <hlm-spinner />
+      }
+      Save attribute
+    </button>
+  }
+</app-page-header>
+
+<div class="grid items-start gap-4 lg:grid-cols-[460px_minmax(0,1fr)]">
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>{{ title() }}</h2>
+      @if (canManage() && editing(); as a) {
+        @if (a.productCount === 0) {
+          <div hlmCardAction>
+            <button hlmBtn variant="ghost" size="sm" type="button" class="text-destructive" (click)="remove(a)">Delete</button>
+          </div>
+        }
+      }
+    </div>
+    <div hlmCardContent class="flex flex-col gap-4">
+      <app-form-error-alert [message]="error()" title="Could not save the attribute" />
+
+      <form id="variant-attribute-form" class="flex flex-col gap-3" [formGroup]="form" (ngSubmit)="save()" novalidate>
+        <div hlmField>
+          <label hlmFieldLabel for="attribute-name">Attribute name</label>
+          <input hlmInput id="attribute-name" formControlName="name" autocomplete="off" placeholder="Colour" />
+          <hlm-field-error validator="required">Enter the attribute name, e.g. Colour or Size.</hlm-field-error>
+        </div>
+        <div hlmField orientation="horizontal">
+          <hlm-checkbox inputId="attribute-active" formControlName="isActive" />
+          <label hlmFieldLabel for="attribute-active">Active</label>
+        </div>
+      </form>
+
+      <div class="flex flex-col gap-2">
+        <div class="flex items-baseline justify-between gap-2">
+          <h3 class="text-sm font-medium">Values</h3>
+          <span class="text-muted-foreground text-xs tabular-nums">{{ values().length }}</span>
+        </div>
+        <p class="text-muted-foreground text-xs">The code goes into variant SKUs and barcodes. Leave it empty to make it from the value.</p>
+
+        @if (values().length) {
+          <div class="grid grid-cols-[minmax(0,1fr)_96px_auto_auto] items-center gap-x-2 gap-y-2" role="table" aria-label="Values">
+            <span class="text-muted-foreground text-xs" role="columnheader">Value</span>
+            <span class="text-muted-foreground text-xs" role="columnheader">Code</span>
+            <span class="text-muted-foreground text-xs" role="columnheader">Active</span>
+            <span role="columnheader"><span class="sr-only">Remove</span></span>
+            @for (v of values(); track v.key) {
+              <input hlmInput class="h-8" aria-label="Value" autocomplete="off" [value]="v.value" [disabled]="!canManage()"
+                (input)="patchValue(v.key, { value: text($event) })" />
+              <input hlmInput class="h-8 uppercase tabular-nums" aria-label="Code" autocomplete="off" maxlength="10" [value]="v.code"
+                [placeholder]="codeOf(v.value)" [disabled]="!canManage()" (input)="patchValue(v.key, { code: text($event).toUpperCase() })" />
+              <div class="flex justify-center">
+                <hlm-checkbox [checked]="v.isActive" [disabled]="!canManage()" [attr.aria-label]="'Active: ' + v.value"
+                  (checkedChange)="patchValue(v.key, { isActive: !!$event })" />
+              </div>
+              @if (canManage()) {
+                <button hlmBtn variant="ghost" size="icon-sm" type="button" [disabled]="v.used"
+                  [attr.aria-label]="v.used ? v.value + ' is used by variants; switch it off instead' : 'Remove ' + v.value"
+                  [title]="v.used ? 'Used by variants: switch it off instead' : 'Remove'" (click)="removeValue(v.key)">
+                  <ng-icon animate name="lucideTrash2" />
+                </button>
+              } @else {
+                <span></span>
+              }
+            }
+          </div>
+        } @else {
+          <p class="text-muted-foreground text-sm">No values yet.</p>
+        }
+
+        @if (canManage()) {
+          <div class="flex items-center gap-2">
+            <input hlmInput class="h-8" aria-label="New value" autocomplete="off" placeholder="Add values, separated by commas" [value]="newValue()"
+              (input)="newValue.set(text($event))" (keydown.enter)="$event.preventDefault(); addValue()" />
+            <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!newValue().trim()" (click)="addValue()">
+              <ng-icon animate name="lucidePlus" /> Add
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Attributes</h2>
+    </div>
+    <div hlmCardContent>
+      <app-data-grid [rows]="attributes.data()" [columns]="columns" [loading]="attributes.loading()" [error]="attributes.error()"
+        [context]="context" [rowId]="rowId" emptyTitle="No attributes" emptyDescription="Add Colour, Size or Finish to make product variants."
+        (retry)="reload()" (rowClicked)="edit($event)" />
+    </div>
+  </section>
+</div>

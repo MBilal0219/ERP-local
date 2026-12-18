@@ -72,6 +72,19 @@ export interface StockBalanceRow {
   batches: number;
   reorderLevel: number | null;
   low: boolean;
+  /** Products with colours or sizes: the row split by variant. */
+  variants: StockVariantRow[];
+}
+
+/** One variant's stock. Name null = the default variant (stock from before the product had variants). */
+export interface StockVariantRow {
+  variantId: string;
+  sku: string;
+  name: string | null;
+  isDefault: boolean;
+  isActive: boolean;
+  qty: number;
+  value: number;
 }
 
 export interface StockBalanceReport {
@@ -94,6 +107,9 @@ export interface StockBatchRow {
   qty: number;
   value: number;
   expiry: string | null;
+  variantId: string;
+  /** "Red · 1/2""; null for a product without colours or sizes. */
+  variantName: string | null;
 }
 
 export interface StockMovementRow {
@@ -155,6 +171,8 @@ export interface StockPickPreview {
 /** api: Modules/Stock/Documents/StockDocumentModels.cs. */
 export interface StockLineInput {
   productId: string;
+  /** The colour / size; null = none (a product without them). */
+  variantId?: string | null;
   productUnitId: string;
   qty: number;
   rate?: number | null;
@@ -192,6 +210,11 @@ export interface StockDocumentLine {
   id: string;
   lineNo: number;
   productId: string;
+  /** The colour / size (the default variant for a product without them). */
+  variantId: string;
+  variantSku: string;
+  /** "Red · 1/2""; null for the default variant. */
+  variantName: string | null;
   sku: string;
   productName: string;
   productType: ProductType;
@@ -288,6 +311,12 @@ export class StockApi {
     return this.http.get<StockBalanceReport>('/api/stock/balances', { params });
   }
 
+  /** Stock of each variant of a product (the colour × size picker); a store narrows it. */
+  variants(productId: string, storeId: string | null): Observable<StockVariantRow[]> {
+    const params = storeId ? new HttpParams().set('storeId', storeId) : new HttpParams();
+    return this.http.get<StockVariantRow[]>(`/api/stock/products/${productId}/variants`, { params });
+  }
+
   batches(productId: string, storeId: string | null, includeEmpty: boolean): Observable<StockBatchRow[]> {
     let params = new HttpParams().set('includeEmpty', includeEmpty);
     if (storeId) params = params.set('storeId', storeId);
@@ -303,8 +332,9 @@ export class StockApi {
   }
 
   /** qty in base units. */
-  pick(storeId: string, productId: string, qty: number | null, batchId: string | null): Observable<StockPickPreview> {
+  pick(storeId: string, productId: string, variantId: string | null, qty: number | null, batchId: string | null): Observable<StockPickPreview> {
     let params = new HttpParams().set('storeId', storeId).set('productId', productId);
+    if (variantId) params = params.set('variantId', variantId);
     if (qty) params = params.set('qty', qty);
     if (batchId) params = params.set('batchId', batchId);
     return this.http.get<StockPickPreview>('/api/stock/pick', { params });

@@ -12,9 +12,9 @@ namespace EAS.PropertyERP.Api.Modules.Purchasing;
 
 public sealed record PurchaseLineRequest(
     Guid ProductId, Guid ProductUnitId, decimal Qty, decimal Rate, decimal? DiscountPercent = null, decimal? DiscountAmount = null,
-    string? BatchNo = null, string? WeightSlipNo = null, string? Notes = null)
+    string? BatchNo = null, string? WeightSlipNo = null, string? Notes = null, Guid? VariantId = null)
 {
-    public PurchaseLineInput ToInput() => new(ProductId, ProductUnitId, Qty, Rate, DiscountPercent, DiscountAmount, BatchNo, WeightSlipNo, Notes);
+    public PurchaseLineInput ToInput() => new(ProductId, ProductUnitId, Qty, Rate, DiscountPercent, DiscountAmount, BatchNo, WeightSlipNo, Notes, VariantId);
 }
 
 public sealed record SavePurchaseRequest(

@@ -3,6 +3,8 @@ using EAS.PropertyERP.Core.Stock;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
 using EAS.PropertyERP.Modules.Accounts;
+using EAS.PropertyERP.Modules.Products;
+using EAS.PropertyERP.Modules.Products.Variants;
 using Microsoft.EntityFrameworkCore;
 
 namespace EAS.PropertyERP.Modules.Stock.Ledger;
@@ -17,10 +19,11 @@ public sealed class StockLedgerWriter(AppDbContext db, ITenantContext tenant, IC
 {
     private Guid TenantId => tenant.TenantId ?? throw new TenantContextMissingException();
 
-    /// <summary>Batches with stock left in a store, oldest first (the FIFO order).</summary>
-    public async Task<IReadOnlyList<BatchBalance>> BalancesAsync(Guid storeId, Guid productId, CancellationToken ct = default)
+    /// <summary>Batches of one variant with stock left in a store, oldest first (the FIFO order). Null = the default variant.</summary>
+    public async Task<IReadOnlyList<BatchBalance>> BalancesAsync(Guid storeId, Guid productId, Guid? variantId, CancellationToken ct = default)
     {
-        var sums = await db.StockLedger.AsNoTracking().Where(l => l.StoreId == storeId && l.ProductId == productId)
+        var variant = await db.VariantForLineAsync(productId, variantId, ct);
+        var sums = await db.StockLedger.AsNoTracking().Where(l => l.StoreId == storeId && l.ProductId == productId && l.VariantId == variant)
             .GroupBy(l => l.BatchId)
             .Select(g => new { BatchId = g.Key, Qty = g.Sum(l => l.QtyIn - l.QtyOut), Value = g.Sum(l => l.ValueIn - l.ValueOut) })
             .Where(x => x.Qty > 0)
@@ -34,10 +37,11 @@ public sealed class StockLedgerWriter(AppDbContext db, ITenantContext tenant, IC
     }
 
     /// <summary>What an issue would take, without writing: one part per batch. Throws when the store has too little.</summary>
-    public async Task<IReadOnlyList<StockPart>> PickAsync(Guid storeId, Guid productId, decimal baseQty, Guid? batchId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<StockPart>> PickAsync(
+        Guid storeId, Guid productId, Guid? variantId, decimal baseQty, Guid? batchId, CancellationToken ct = default)
     {
         if (baseQty <= 0) throw ProblemException.BadRequest(StockErrors.DocumentInvalid, "The quantity must be above 0.");
-        var balances = await BalancesAsync(storeId, productId, ct);
+        var balances = await BalancesAsync(storeId, productId, variantId, ct);
         if (batchId is { } chosen)
         {
             if (!await db.StockBatches.AnyAsync(b => b.Id == chosen && b.ProductId == productId, ct))
@@ -70,6 +74,7 @@ public sealed class StockLedgerWriter(AppDbContext db, ITenantContext tenant, IC
         if (r.UnitCost < 0) throw ProblemException.BadRequest(StockErrors.DocumentInvalid, "The cost cannot be below 0.");
         var store = await StoreAsync(r.StoreId, ct);
         await LockAsync(r.ProductId, ct);
+        var variantId = await db.VariantForLineAsync(r.ProductId, r.VariantId, ct);
 
         var batchNo = r.BatchNo?.Trim() is { Length: > 0 } typed ? typed
             : $"{r.DocNo ?? r.DocType}/{await db.StockBatches.CountAsync(b => b.SourceId == r.DocId, ct) + 1}";
@@ -80,11 +85,11 @@ public sealed class StockLedgerWriter(AppDbContext db, ITenantContext tenant, IC
         var value = r.Value is { } v ? Money(v) : Money(r.BaseQty * unitCost);
         var batch = new StockBatch
         {
-            Id = Uuid.New(), ProductId = r.ProductId, BatchNo = batchNo, SourceType = r.DocType, SourceId = r.DocId, ReceivedDate = r.Date,
+            Id = Uuid.New(), ProductId = r.ProductId, VariantId = variantId, BatchNo = batchNo, SourceType = r.DocType, SourceId = r.DocId, ReceivedDate = r.Date,
             UnitCost = unitCost, QtyIn = r.BaseQty, Expiry = r.Expiry, LastPurchasePrice = r.LastPurchasePrice, Notes = Clean(r.Notes), CreatedAt = clock.UtcNow,
         };
         db.StockBatches.Add(batch);
-        db.StockLedger.Add(Row(store, r.ProductId, batch.Id, r.DocType, r.DocId, r.DocLineId, r.DocNo, r.Date, r.BaseQty, 0, unitCost, value, 0));
+        db.StockLedger.Add(Row(store, r.ProductId, variantId, batch.Id, r.DocType, r.DocId, r.DocLineId, r.DocNo, r.Date, r.BaseQty, 0, unitCost, value, 0));
         await db.SaveChangesAsync(ct);
         return new StockPart(batch.Id, batch.BatchNo, batch.ReceivedDate, r.BaseQty, unitCost, value);
     }, ct);
@@ -94,29 +99,32 @@ public sealed class StockLedgerWriter(AppDbContext db, ITenantContext tenant, IC
     {
         var store = await StoreAsync(i.StoreId, ct);
         await LockAsync(i.ProductId, ct);
-        var parts = await PickAsync(i.StoreId, i.ProductId, i.BaseQty, i.BatchId, ct);
+        var variantId = await db.VariantForLineAsync(i.ProductId, i.VariantId, ct);
+        var parts = await PickAsync(i.StoreId, i.ProductId, variantId, i.BaseQty, i.BatchId, ct);
         foreach (var p in parts)
-            db.StockLedger.Add(Row(store, i.ProductId, p.BatchId, i.DocType, i.DocId, i.DocLineId, i.DocNo, i.Date, 0, p.Qty, p.UnitCost, 0, p.Value));
+            db.StockLedger.Add(Row(store, i.ProductId, variantId, p.BatchId, i.DocType, i.DocId, i.DocLineId, i.DocNo, i.Date, 0, p.Qty, p.UnitCost, 0, p.Value));
         await db.SaveChangesAsync(ct);
         return parts;
     }, ct);
 
-    /// <summary>The other half of a transfer: the same batches, at the same cost, arrive in another store.</summary>
+    /// <summary>The other half of a transfer: the same batches, at the same cost, arrive in another store. Each batch keeps its variant.</summary>
     public Task MoveInAsync(
         Guid storeId, Guid productId, IReadOnlyList<StockPart> parts, DateOnly date, string docType, Guid docId, Guid? docLineId, string? docNo,
         CancellationToken ct = default) => db.InTransactionAsync(async () =>
     {
         var store = await StoreAsync(storeId, ct);
+        var ids = parts.Select(p => p.BatchId).Distinct().ToList();
+        var variantOf = await db.StockBatches.AsNoTracking().Where(b => ids.Contains(b.Id)).ToDictionaryAsync(b => b.Id, b => b.VariantId, ct);
         foreach (var p in parts)
-            db.StockLedger.Add(Row(store, productId, p.BatchId, docType, docId, docLineId, docNo, date, p.Qty, 0, p.UnitCost, p.Value, 0));
+            db.StockLedger.Add(Row(store, productId, variantOf[p.BatchId], p.BatchId, docType, docId, docLineId, docNo, date, p.Qty, 0, p.UnitCost, p.Value, 0));
         await db.SaveChangesAsync(ct);
     }, ct);
 
     private StockLedgerEntry Row(
-        Store store, Guid productId, Guid batchId, string docType, Guid docId, Guid? docLineId, string? docNo, DateOnly date,
+        Store store, Guid productId, Guid variantId, Guid batchId, string docType, Guid docId, Guid? docLineId, string? docNo, DateOnly date,
         decimal qtyIn, decimal qtyOut, decimal unitCost, decimal valueIn, decimal valueOut) => new()
     {
-        Id = Uuid.New(), BranchId = store.BranchId, StoreId = store.Id, ProductId = productId, BatchId = batchId, DocType = docType, DocId = docId,
+        Id = Uuid.New(), BranchId = store.BranchId, StoreId = store.Id, ProductId = productId, VariantId = variantId, BatchId = batchId, DocType = docType, DocId = docId,
         DocLineId = docLineId, DocNo = docNo, Date = date, QtyIn = qtyIn, QtyOut = qtyOut, UnitCost = unitCost, ValueIn = valueIn, ValueOut = valueOut,
         CreatedAt = clock.UtcNow,
     };

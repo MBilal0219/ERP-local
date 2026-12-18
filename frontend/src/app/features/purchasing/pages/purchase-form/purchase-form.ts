@@ -31,6 +31,10 @@ import { Product, ProductListItem, ProductsApi, ProductUnit, productTypeLabel } 
 import { formatQty } from '../../../products/data-access/units.api';
 import { StockApi, Store } from '../../../stock/data-access/stock.api';
 import { LandedCostBasis, Purchase, PurchasingApi, SavePurchase } from '../../data-access/purchasing.api';
+import { CodeScan } from '../../../products/components/code-scan/code-scan';
+import { VariantGrid, VariantQty } from '../../../products/components/variant-grid/variant-grid';
+import { ProductLookup } from '../../../products/data-access/products.api';
+import { hasVariants, variantCost, variantFactor, variantOf, variantOptions } from '../../../products/data-access/variants';
 import { DraftPurchaseLine, lineAmounts, newPurchaseLine, round, spread } from './purchase-lines';
 
 /**
@@ -41,6 +45,7 @@ import { DraftPurchaseLine, lineAmounts, newPurchaseLine, round, spread } from '
 @Component({
   selector: 'app-purchase-form-page',
   imports: [
+    CodeScan, VariantGrid,
     RouterLink, NgIcon, AnimateIcon, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, SelectImports,
     AppDatePicker, EmptyState, EntitySelect, FormErrorAlert, FormSection, MoneyPipe, PageHeader,
   ],
@@ -177,13 +182,73 @@ export class PurchaseFormPage {
   }
 
   protected async pickProduct(key: number, productId: string | null): Promise<void> {
-    this.patch(key, { productId: productId ?? '', productUnitId: '' });
+    this.patch(key, { productId: productId ?? '', variantId: '', productUnitId: '' });
     if (!productId) return;
     const product = await this.ensureProduct(productId);
     const line = this.lines().find((l) => l.key === key);
     if (!product || line?.productId !== productId) return;
     const unit = product.units.find((u) => u.isActive && u.isPurchaseDefault) ?? product.units.find((u) => u.isBase);
     this.patch(key, { productUnitId: unit?.id ?? '', rate: line.rate ?? product.costRate ?? null });
+  }
+
+  protected hasVariants(line: DraftPurchaseLine): boolean {
+    return hasVariants(this.details().get(line.productId));
+  }
+
+  protected variantOptionsOf(line: DraftPurchaseLine): EntityOption[] {
+    return variantOptions(this.details().get(line.productId));
+  }
+
+  /** A colour / size: its own cost fills the rate when the rate is still the product's. */
+  protected pickVariant(line: DraftPurchaseLine, variantId: string | null): void {
+    const product = this.details().get(line.productId);
+    const unit = this.unit(line);
+    const before = product && unit ? variantCost(product, unit, variantOf(product, line.variantId)) : null;
+    const next = { ...line, variantId: variantId ?? '' };
+    const after = product && unit ? variantCost(product, unit, variantOf(product, next.variantId)) : null;
+    this.patch(line.key, { variantId: next.variantId, rate: line.rate === null || line.rate === before || line.rate === product?.costRate ? (after ?? line.rate) : line.rate });
+  }
+
+  /** A scanned or typed code: one more of it on its line, else a new line. */
+  protected async scanned(hit: ProductLookup): Promise<void> {
+    const product = await this.ensureProduct(hit.productId);
+    if (!product) return;
+    const variantId = hit.isDefault ? '' : hit.variantId;
+    const unit = product.units.find((u) => u.isActive && u.isPurchaseDefault) ?? product.units.find((u) => u.isBase);
+    const same = this.lines().find((l) => l.productId === hit.productId && l.variantId === variantId && l.productUnitId === unit?.id);
+    if (same) return this.patch(same.key, { qty: (same.qty ?? 0) + 1 });
+    const rate = unit ? (variantCost(product, unit, variantOf(product, variantId)) ?? product.costRate) : product.costRate;
+    this.place([newPurchaseLine({ productId: hit.productId, variantId, productUnitId: unit?.id ?? '', qty: 1, rate: rate ?? null })]);
+    toast.success(hit.variantName ? `${hit.productName} · ${hit.variantName}` : hit.productName);
+  }
+
+  /** The line whose colour × size grid is open. */
+  protected readonly gridKey = signal<number | null>(null);
+  protected readonly gridLine = computed(() => this.lines().find((l) => l.key === this.gridKey()) ?? null);
+
+  /** One line per colour / size typed in the grid, in place of the line it was opened from. */
+  protected gridAdded(rows: VariantQty[]): void {
+    const line = this.gridLine();
+    this.gridKey.set(null);
+    const product = line ? this.details().get(line.productId) : undefined;
+    if (!line || !product) return;
+    const unit = this.unit(line);
+    const { key, ...rest } = line;
+    const lines = rows.map((r, i) => {
+      const next = newPurchaseLine({
+        ...rest, variantId: r.variantId, qty: r.qty, rate: unit ? (variantCost(product, unit, variantOf(product, r.variantId)) ?? line.rate) : line.rate,
+      });
+      return i === 0 ? { ...next, key } : next;
+    });
+    this.lines.update((list) => list.flatMap((l) => (l.key === line.key ? lines : [l])));
+  }
+
+  /** New lines: the empty last line takes the first. */
+  private place(lines: DraftPurchaseLine[]): void {
+    this.lines.update((list) => {
+      const last = list[list.length - 1];
+      return last && !last.productId ? [...list.slice(0, -1), { ...lines[0], key: last.key }, ...lines.slice(1)] : [...list, ...lines];
+    });
   }
 
   protected unitsOf(line: DraftPurchaseLine): ProductUnit[] {
@@ -200,7 +265,9 @@ export class PurchaseFormPage {
 
   protected baseQty(line: DraftPurchaseLine): number | null {
     const unit = this.unit(line);
-    return unit && line.qty !== null ? round(line.qty * unit.factorToBase, 3) : null;
+    const product = this.details().get(line.productId);
+    if (!unit || !product || line.qty === null) return null;
+    return round(line.qty * variantFactor(product, unit, variantOf(product, line.variantId)), 3);
   }
 
   /** Cost per base unit the batch will get: (amount + share) / base qty. */
@@ -212,6 +279,7 @@ export class PurchaseFormPage {
 
   protected lineProblem(line: DraftPurchaseLine): string | null {
     if (!line.productId) return 'Choose a product.';
+    if (!line.variantId && this.hasVariants(line)) return 'Choose the colour or size.';
     if (!line.productUnitId) return 'Choose a unit.';
     if (line.qty === null || line.qty <= 0) return 'Enter the quantity.';
     if (line.rate === null) return 'Enter the rate.';
@@ -242,7 +310,7 @@ export class PurchaseFormPage {
       notes: this.notes().trim() || null, discount: this.discount() ?? 0, freight: this.freight() ?? 0, otherCharges: this.otherCharges() ?? 0,
       landedBasis: this.landedBasis(), paidAmount: s.paid, paidFromAccountId: s.paid > 0 ? this.paidFromId() : null,
       lines: lines.map((l) => ({
-        productId: l.productId, productUnitId: l.productUnitId, qty: l.qty!, rate: l.rate!,
+        productId: l.productId, variantId: l.variantId || null, productUnitId: l.productUnitId, qty: l.qty!, rate: l.rate!,
         discountPercent: l.discountIsAmount ? null : l.discount, discountAmount: l.discountIsAmount ? (l.discount ?? 0) : null,
         batchNo: l.batchNo.trim() || null, weightSlipNo: l.weightSlipNo.trim() || null, notes: l.notes.trim() || null,
       })),
@@ -304,7 +372,8 @@ export class PurchaseFormPage {
       this.paidAmount.set(p.paidAmount || null);
       this.paidFromId.set(p.paidFromAccountId ?? '');
       this.lines.set(p.lines.map((l) => newPurchaseLine({
-        productId: l.productId, productUnitId: l.productUnitId, qty: l.qty, rate: l.rate,
+        productId: l.productId, variantId: this.details().get(l.productId)?.variants.find((v) => v.id === l.variantId)?.isDefault === false ? l.variantId : '',
+        productUnitId: l.productUnitId, qty: l.qty, rate: l.rate,
         discount: l.discountPercent ? l.discountPercent : l.discountAmount || null, discountIsAmount: !l.discountPercent && l.discountAmount > 0,
         batchNo: l.batchNo ?? '', weightSlipNo: l.weightSlipNo ?? '', notes: l.notes ?? '',
       })));
