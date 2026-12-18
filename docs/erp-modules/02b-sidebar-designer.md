@@ -328,7 +328,7 @@ This is not a second designer. It is a short list for one person:
 1. **Catalog and server menu.**
    - `MenuCatalog.cs` holds today's pages.
    - `GET api/me/menu` uses the code default.
-   - The frontend sidebar and search palette read the API instead of `TENANT_MENU`, with the localStorage cache.
+   - The frontend sidebar and search palette read `me.menu` instead of `TENANT_MENU`.
    - The sidebar must look exactly as it does today.
    - Tests: the catalog matches the routes; the resolve drops pages by module and by permission.
 2. **Per-user permission overrides.**
@@ -356,3 +356,9 @@ Each step is its own branch and can be released on its own. After step 1 nothing
 - Applying a template to a company that already has a sidebar asks first.
 - Two admins publishing the same layout: the second gets a clear "changed by someone else" message, not a silent
   overwrite.
+
+## Built
+- **Step 1 (2026-12-18, `feature/menu-catalog`).**
+  - `Core/Navigation/MenuCatalog.cs` (pages with operations, `DefaultLayout`) and `MenuLayout.cs` (layout model, `MenuResolver`).
+  - `me.menu` in `GET api/auth/me`. The client draws it, and `TENANT_MENU` and `filterMenu` are gone.
+  - Tests: `MenuCatalogTests`, `MeMenuTests`.

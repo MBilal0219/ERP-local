@@ -1,3 +1,4 @@
+import type { MenuGroup } from '../../layout/menu.config';
 /** Contracts of /api/auth (docs/modules/02-authentication.md §6). */
 
 export interface TokenResponse {
@@ -33,6 +34,8 @@ export interface MeResponse {
   modules: string[];
   /** Active branches this user may work in. */
   branches: MeBranch[];
+  /** The user's sidebar, filtered by the server (ERP module 02b); empty for a platform session. */
+  menu: MenuGroup[];
 }
 
 export interface MeBranch {

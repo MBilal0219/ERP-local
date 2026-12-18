@@ -1,3 +1,4 @@
+using EAS.PropertyERP.Core.Navigation;
 using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Common;
 using EAS.PropertyERP.Core.Modules;
@@ -126,7 +127,7 @@ public sealed class AuthService(
 
         var me = new MeUser(user.Id, user.FullName, user.Email!);
         if (session.TenantId is not { } tenantId)
-            return new MeResult(me, new MeSession("platform", null), [], [], false, [], []);
+            return new MeResult(me, new MeSession("platform", null), [], [], false, [], [], []);
 
         var memberships = await ActiveTenantsAsync(userId, ct);
         var current = memberships.FirstOrDefault(m => m.Id == tenantId);
@@ -150,7 +151,8 @@ public sealed class AuthService(
             granted.Order().ToList(),
             isOwner,
             (await modules.EnabledAsync(tenantId, ct)).Order().ToList(),
-            branches);
+            branches,
+            MenuResolver.Resolve(MenuCatalog.DefaultLayout, p => p is null || granted.Contains(p)));
     }
 
     /// <summary>Bump → all access tokens (tv claim) and sessions of the user are invalid.</summary>
