@@ -48,12 +48,15 @@ barcodes   id, tenant_id, target_type, target_id, unit_id?, qty, code, symbology
            unique (tenant_id, code)
 ```
 
-`target_type` is one of: `Product` (with `unit_id` for a pack, e.g. a dozen or a carton, and `qty` = how many base
+`target_type` is one of: `Variant` (a product's variant, module 06 "variants under one product"; a product without
+colours or sizes has its default variant; with `unit_id` for a pack, e.g. a dozen or a carton, and `qty` = how many base
 units it holds), `Batch`, `Store` (a rack or bin), `Party`, `Employee`, `Asset`, `Custom`. Documents (invoice,
 challan, voucher) do not get rows: their QR is built from the document number when printed.
 
 - **Several codes per item.** The company's own code, the supplier's code, and one per pack. Scanning a carton code
   adds 12 pieces when the carton holds 12.
+- **One code per variant.** The red and the blue variant each have their own code. Scanning the red one puts the product
+  and its red variant on a sale or return line at once; the product still counts as one product.
 - **Lookup.** `GET api/barcodes/lookup?code=` returns what the code points at (type, id, name, unit, qty) in one call.
   Every scan in the ERP uses it.
 - Codes that were printed are deactivated, not deleted, so an old label still says what it was.
@@ -160,8 +163,9 @@ hand-built where a helm component exists.
 ## Build steps
 Each step is its own branch, tested, and merged only on the owner's word.
 
+0. **First:** variants under one product (module 06, planned 2026-12-18), because codes belong to variants.
 1. **Codes on items.** `barcodes` table with RLS, lookup API, number rules, codes on the product form (several per
-   item, per pack), generate for existing items. Company logo upload in company setup. Shared `app-barcode` component
+   variant, per pack), generate for existing items. Company logo upload in company setup. Shared `app-barcode` component
    (bwip-js, SVG) with the scan test.
 2. **Templates.** Label template table, built-in starters, the designer with live preview, QR content and logo rules.
 3. **Printing.** Printer profiles, `LabelPrintService`, the Print labels screen with quick code, print buttons on

@@ -148,3 +148,68 @@ eas-accounts has no Excel import to follow, so this one runs every row through t
   - At most 2,000 products and 5 MB a file.
 - **Where it lives:** Products → Import from Excel (`/app/products/items/import`, Products.Manage); `ProductImportService`
   (ClosedXML); tests `ProductImportTests`.
+
+## Planned (2026-12-18): variants under one product
+**Owner's decision:** a colour, size or finish is a **variant of one product**, not a product of its own. eas-accounts
+(M231) saves every colour × size as its own item (3 colours + the original = n+1 items); that is used only as information,
+not copied. Today here, too, each variant is its own `Products` row in a family; this section replaces that for variants.
+
+**Shape**
+```
+Product  "Mora mechanism heavy"        one row in the product list, with the total stock and "6 variants"
+├─ Variant  Red  · 1/2"    SKU MM-H-RD-12   own barcode(s)
+├─ Variant  Blue · 1/2"    SKU MM-H-BL-12
+└─ Variant  Red  · 3/4"    SKU MM-H-RD-34   own price, weight, BOM (only where it differs)
+```
+- **Product** keeps everything shared: name, Urdu name, type, category, base unit and unit grid, default prices, default
+  BOM, batch tracking, branches.
+- **Variant** has its attribute values, its own SKU and barcodes, and optional overrides: price per unit and price list,
+  weight per piece, cost rate, BOM. An override left empty uses the product's value.
+- **Stock lives on the variant** (store × product × variant × batch), because the company must know how many red and how
+  many blue it holds. Screens show it under the product: the product's stock is the sum of its variants.
+- **Every product has at least one variant.** A product without colours or sizes has one hidden *default variant*, so stock,
+  purchase, sale, return, production and BOM lines always point at a variant and there is one code path, not two.
+
+**Attributes (company masters)**
+- `variant_attributes` (Colour, Size, Finish…) and `variant_attribute_values` (Red, Blue; 1/2", 3/4"), made once and used
+  by every product. A value can carry a short code for SKUs and barcodes (RD, BL, 12, 34).
+- On the product form the user picks the attributes and values; the ERP makes every combination, and combinations that do
+  not exist can be switched off. Adding a value later adds only the new variants.
+- The existing `ProductAttributes` rows stay: they are descriptive specifications (rod type, thread), not variants.
+
+**Entering stock**
+- Opening stock, purchase and stock receive show a **grid** for a product with variants (colour across, size down); the user
+  types the quantity per cell and one save puts it all under the one product.
+
+**Scanning, sale and return**
+- A variant's barcode points at the variant (module 06b). Scanning the red barcode puts the product **and** its red variant
+  on the sale line with no question.
+- On a return the scan picks the same variant, and the ERP checks the variant was on that invoice.
+- Choosing the product by hand opens a small colour × size picker with each variant's stock.
+- Reports total by product and open down to the variant.
+
+**Tables (planned)**
+```
+variant_attributes         id, tenant_id, name, sort_order, is_active
+variant_attribute_values   id, tenant_id, attribute_id, value, code, sort_order, is_active
+product_variant_attributes product_id, attribute_id, sort_order          -- which attributes a product uses
+product_variants           id, tenant_id, product_id, sku, is_default, weight_per_piece_g?, cost_rate?, bom_id?,
+                           is_active, sort_order                         unique (tenant_id, sku)
+product_variant_values     variant_id, attribute_id, value_id            unique combination per product
+product_variant_prices     variant_id, product_unit_id, price_list, price -- overrides only
+```
+Stock ledger, batches, stock document lines, purchase lines and sale lines get a required `variant_id` next to
+`product_id`.
+
+**Families and existing data**
+- Families stay as a grouping of related but different products. A **"Combine into one product with variants"** action
+  turns a family whose products differ only by attributes into one product with variants, moving their stock and history.
+- Migration: every existing product gets its default variant, and every stock, purchase, sale and BOM row gets that
+  variant's id. Local data is demo data only; DevSeed then seeds a product with colour and size variants.
+
+**Build steps**
+1. Attribute masters, `product_variants` with the default variant, migration of existing rows.
+2. Product form: pick attributes, generate and edit variants, overrides.
+3. Variant on every line: stock, purchase, sale, return; the variant picker; the quantity grid.
+4. Reports by product with variant drill-down; "Combine into one product with variants".
+5. Barcodes per variant come with module 06b step 1.
