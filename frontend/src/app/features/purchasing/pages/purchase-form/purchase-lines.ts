@@ -4,6 +4,8 @@ import { LandedCostBasis } from '../../data-access/purchasing.api';
 export interface DraftPurchaseLine {
   key: number;
   productId: string;
+  /** The colour / size; '' = none chosen (the default variant, for a product without them). */
+  variantId: string;
   productUnitId: string;
   qty: number | null;
   rate: number | null;
@@ -18,7 +20,7 @@ let nextKey = 1;
 
 export function newPurchaseLine(init: Partial<DraftPurchaseLine> = {}): DraftPurchaseLine {
   return {
-    key: nextKey++, productId: '', productUnitId: '', qty: null, rate: null, discount: null, discountIsAmount: false, batchNo: '', weightSlipNo: '',
+    key: nextKey++, productId: '', variantId: '', productUnitId: '', qty: null, rate: null, discount: null, discountIsAmount: false, batchNo: '', weightSlipNo: '',
     notes: '', ...init,
   };
 }

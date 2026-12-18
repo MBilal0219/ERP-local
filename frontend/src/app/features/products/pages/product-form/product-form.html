@@ -152,6 +152,10 @@
     </app-form-section>
   }
 
+  @if (product(); as p) {
+    <app-product-variants [product]="p" [canManage]="canManage()" (saved)="variantsSaved($event)" />
+  }
+
   <app-form-section title="Units and prices" [cols]="1"
     description="Standard units come from Units of measure; a packing is this product's own (Packet of 500 = 500 Pcs). A price left empty is the base price × factor.">
     <ng-scrollbar hlm orientation="horizontal">

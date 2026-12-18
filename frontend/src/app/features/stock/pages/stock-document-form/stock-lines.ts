@@ -4,6 +4,8 @@ import { BatchBalance, StockPart } from '../../data-access/stock.api';
 export interface DraftLine {
   key: number;
   productId: string;
+  /** The colour / size; '' = none chosen (the default variant, for a product without them). */
+  variantId: string;
   productUnitId: string;
   qty: number | null;
   rate: number | null;
@@ -17,7 +19,7 @@ export interface DraftLine {
 let nextKey = 1;
 
 export const newLine = (patch: Partial<DraftLine> = {}): DraftLine => ({
-  key: nextKey++, productId: '', productUnitId: '', qty: null, rate: null, batchId: '', batchNo: '', notes: '', ...patch,
+  key: nextKey++, productId: '', variantId: '', productUnitId: '', qty: null, rate: null, batchId: '', batchNo: '', notes: '', ...patch,
 });
 
 export const round = (v: number, digits: number) => Math.round(v * 10 ** digits) / 10 ** digits;

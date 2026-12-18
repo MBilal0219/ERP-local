@@ -76,7 +76,7 @@ export class StockOnHandPage {
     const term = this.search().trim().toLowerCase();
     const type = this.type();
     return this.report.data()?.rows.filter((r) =>
-      (!type || r.type === type) && (!term || `${r.sku} ${r.name} ${r.categoryPath ?? ''}`.toLowerCase().includes(term))) ?? null;
+      (!type || r.type === type) && (!term || `${r.sku} ${r.name} ${r.categoryPath ?? ''} ${r.variants.map((v) => `${v.sku} ${v.name ?? ''}`).join(' ')}`.toLowerCase().includes(term))) ?? null;
   });
   protected readonly total = computed(() => (this.rows() ?? []).reduce((sum, r) => sum + r.value, 0));
 
@@ -103,6 +103,11 @@ export class StockOnHandPage {
       headerName: 'Quantity', colId: 'qty', type: 'rightAligned', minWidth: 130, cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums',
       valueGetter: ({ data }) => data?.qty ?? null,
       valueFormatter: ({ value, data }) => (value === null || value === undefined ? '' : `${formatQty(value)} ${data?.baseUnitCode ?? ''}`),
+    },
+    {
+      headerName: 'Colours & sizes', colId: 'variants', minWidth: 200, flex: 1.4, sortable: false,
+      valueGetter: ({ data }) => (data?.variants ?? []).map((v) => `${v.name ?? 'No colour / size'} ${formatQty(v.qty)}`).join(' · '),
+      tooltipValueGetter: ({ value }) => value,
     },
     {
       headerName: 'Avg cost', colId: 'avgCost', type: 'rightAligned', minWidth: 120, cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums',

@@ -20,6 +20,7 @@ public static class ProductsModule
         services.AddScoped<ProductImportService>();
         services.AddScoped<VariantAttributeService>();
         services.AddScoped<ProductVariantService>();
+        services.AddScoped<ProductCombineService>();
         return services;
     }
 }

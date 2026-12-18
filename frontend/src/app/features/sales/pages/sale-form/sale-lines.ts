@@ -5,6 +5,8 @@ import { PriceList } from '../../data-access/sales.api';
 export interface DraftSaleLine {
   key: number;
   productId: string;
+  /** The colour / size; '' = none chosen (the default variant, for a product without them). */
+  variantId: string;
   productUnitId: string;
   qty: number | null;
   rate: number | null;
@@ -20,7 +22,7 @@ let nextKey = 1;
 
 export function newSaleLine(init: Partial<DraftSaleLine> = {}): DraftSaleLine {
   return {
-    key: nextKey++, productId: '', productUnitId: '', qty: null, rate: null, rateTyped: false, discount: null, discountIsAmount: false, batchId: '',
+    key: nextKey++, productId: '', variantId: '', productUnitId: '', qty: null, rate: null, rateTyped: false, discount: null, discountIsAmount: false, batchId: '',
     notes: '', ...init,
   };
 }

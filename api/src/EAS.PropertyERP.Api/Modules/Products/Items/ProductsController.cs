@@ -37,6 +37,26 @@ public sealed record SaveVariantsRequest(IReadOnlyList<Guid>? AttributeIds = nul
         v.Id, v.ValueIds ?? [], v.Sku, v.IsActive, v.WeightPerPieceG, v.CostRate, v.RetailPrice, v.WholesalePrice, v.DealerPrice)).ToList());
 }
 
+public sealed record CombineItemRequest(Guid ProductId, IReadOnlyList<Guid>? ValueIds = null);
+
+public sealed record CombineProductsRequest(
+    IReadOnlyList<Guid>? AttributeIds = null, IReadOnlyList<Guid>? TargetValueIds = null, IReadOnlyList<CombineItemRequest>? Items = null)
+{
+    public CombineProductsCommand ToCommand() =>
+        new(AttributeIds ?? [], TargetValueIds ?? [], (Items ?? []).Select(i => new CombineItem(i.ProductId, i.ValueIds ?? [])).ToList());
+}
+
+public sealed class CombineProductsRequestValidator : AbstractValidator<CombineProductsRequest>
+{
+    public CombineProductsRequestValidator()
+    {
+        RuleFor(x => x.AttributeIds).Must(a => a is null || a.Count <= ProductVariantService.MaxAttributes)
+            .WithMessage($"A product can use at most {ProductVariantService.MaxAttributes} attributes.");
+        RuleFor(x => x.Items).Must(i => i is not null && i.Count is > 0 and <= ProductCombineService.MaxItems)
+            .WithMessage($"Choose 1 to {ProductCombineService.MaxItems} products to combine.");
+    }
+}
+
 public sealed class SaveVariantsRequestValidator : AbstractValidator<SaveVariantsRequest>
 {
     public SaveVariantsRequestValidator()
@@ -132,6 +152,18 @@ public sealed class ProductsController(ProductService products) : ControllerBase
     public async Task<ProductDetail> SaveVariants(Guid id, SaveVariantsRequest body, [FromServices] ProductVariantService variants, CancellationToken ct)
     {
         await variants.SaveAsync(id, body.ToCommand(), ct);
+        return await products.GetAsync(id, ct);
+    }
+
+    /// <summary>
+    /// Combines other products (usually its family's) into this one as colours or sizes, moving their stock and documents;
+    /// returns the product.
+    /// </summary>
+    [HttpPost("{id:guid}/combine")]
+    [HasPermission(Permissions.Products.Manage)]
+    public async Task<ProductDetail> Combine(Guid id, CombineProductsRequest body, [FromServices] ProductCombineService combine, CancellationToken ct)
+    {
+        await combine.CombineAsync(id, body.ToCommand(), ct);
         return await products.GetAsync(id, ct);
     }
 

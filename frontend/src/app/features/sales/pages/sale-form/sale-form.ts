@@ -33,7 +33,10 @@ import { Product, ProductListItem, ProductsApi, ProductUnit, productTypeLabel } 
 import { formatQty } from '../../../products/data-access/units.api';
 import { StockApi, StockBatchRow, Store } from '../../../stock/data-access/stock.api';
 import { PRICE_LISTS, PriceList, Sale, SalePreview, SalesApi, SaveSale } from '../../data-access/sales.api';
-import { DraftSaleLine, lineAmounts, newSaleLine, priceFor, round } from './sale-lines';
+import { CodeScan } from '../../../products/components/code-scan/code-scan';
+import { ProductLookup } from '../../../products/data-access/products.api';
+import { hasVariants, variantFactor, variantOf, variantOptions, variantPrice } from '../../../products/data-access/variants';
+import { DraftSaleLine, lineAmounts, newSaleLine, round } from './sale-lines';
 
 type SaleKind = 'credit' | 'walkin';
 
@@ -47,7 +50,7 @@ type SaleKind = 'credit' | 'walkin';
   selector: 'app-sale-form-page',
   imports: [
     RouterLink, NgIcon, AnimateIcon, HlmAlertImports, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports,
-    HlmToggleGroupImports, SelectImports, AppDatePicker, EmptyState, EntitySelect, FormErrorAlert, FormSection, MoneyPipe, PageHeader,
+    HlmToggleGroupImports, SelectImports, AppDatePicker, CodeScan, EmptyState, EntitySelect, FormErrorAlert, FormSection, MoneyPipe, PageHeader,
   ],
   providers: [provideIcons({ lucidePlus, lucideTrash2, lucideTriangleAlert })],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -157,7 +160,7 @@ export class SaleFormPage {
       notes: this.notes().trim() || null, discount: s.discount, freight: s.freight,
       receivedAmount: s.received, receivedAccountId: walkIn || s.received > 0 ? this.receivedId() || null : null,
       lines: lines.map((l) => ({
-        productId: l.productId, productUnitId: l.productUnitId, qty: l.qty!, rate: l.rate!,
+        productId: l.productId, variantId: l.variantId || null, productUnitId: l.productUnitId, qty: l.qty!, rate: l.rate!,
         discountPercent: l.discountIsAmount ? null : l.discount, discountAmount: l.discountIsAmount ? (l.discount ?? 0) : null,
         batchId: l.batchId || null, notes: l.notes.trim() || null,
       })),
@@ -261,13 +264,60 @@ export class SaleFormPage {
   }
 
   protected async pickProduct(key: number, productId: string | null): Promise<void> {
-    this.patch(key, { productId: productId ?? '', productUnitId: '', batchId: '', rateTyped: false, rate: null });
+    this.patch(key, { productId: productId ?? '', variantId: '', productUnitId: '', batchId: '', rateTyped: false, rate: null });
     if (!productId) return;
     const product = await this.ensureProduct(productId);
     const line = this.lines().find((l) => l.key === key);
     if (!product || line?.productId !== productId) return;
     const unit = product.units.find((u) => u.isActive && u.isSaleDefault) ?? product.units.find((u) => u.isBase);
     this.patch(key, { productUnitId: unit?.id ?? '', rate: unit ? this.listRate(line, unit.id) : null });
+  }
+
+  /** A colour / size: its own price fills the rate (unless typed); a batch of another variant no longer fits. */
+  protected pickVariant(line: DraftSaleLine, variantId: string | null): void {
+    const next = { ...line, variantId: variantId ?? '' };
+    const batch = this.batchesOf(line).find((b) => b.batchId === line.batchId);
+    this.patch(line.key, {
+      variantId: next.variantId,
+      batchId: batch && next.variantId && batch.variantId !== next.variantId ? '' : line.batchId,
+      rate: line.rateTyped || !line.productUnitId ? line.rate : this.listRate(next, line.productUnitId),
+    });
+  }
+
+  /** A scanned or typed code: one more of that product (and colour / size) on its line, else a new line. */
+  protected async scanned(hit: ProductLookup): Promise<void> {
+    const product = await this.ensureProduct(hit.productId);
+    if (!product) return;
+    const variantId = hit.isDefault ? '' : hit.variantId;
+    const unit = product.units.find((u) => u.isActive && u.isSaleDefault) ?? product.units.find((u) => u.isBase);
+    const same = this.lines().find((l) => l.productId === hit.productId && l.variantId === variantId && l.productUnitId === unit?.id && !l.batchId);
+    if (same) {
+      this.patch(same.key, { qty: (same.qty ?? 0) + 1 });
+      return;
+    }
+    const draft = newSaleLine({ productId: hit.productId, variantId, productUnitId: unit?.id ?? '', qty: 1 });
+    draft.rate = unit ? this.listRate(draft, unit.id) : null;
+    this.lines.update((list) => {
+      const last = list[list.length - 1];
+      return last && !last.productId ? [...list.slice(0, -1), { ...draft, key: last.key }] : [...list, draft];
+    });
+    toast.success(hit.variantName ? `${hit.productName} · ${hit.variantName}` : hit.productName);
+  }
+
+  protected hasVariants(line: DraftSaleLine): boolean {
+    return hasVariants(this.details().get(line.productId));
+  }
+
+  /** Colours / sizes of the line's product, with their stock in the store (from its batches). */
+  protected variantOptionsOf(line: DraftSaleLine): EntityOption[] {
+    const product = this.details().get(line.productId);
+    const stock = new Map<string, number>();
+    for (const b of this.batches().get(`${line.productId}|${this.storeId()}`) ?? []) stock.set(b.variantId, round((stock.get(b.variantId) ?? 0) + b.qty, 3));
+    const options = variantOptions(product, this.storeId() ? stock : null, product?.baseUnitCode);
+    for (const o of options) if (this.storeId() && !stock.has(o.id)) o.hint = `${o.hint} · none in store`;
+    const chosen = variantOf(product, line.variantId);
+    if (chosen && line.variantId && !options.some((o) => o.id === chosen.id)) options.push({ id: chosen.id, label: chosen.name ?? chosen.sku, hint: chosen.sku });
+    return options;
   }
 
   protected pickUnit(line: DraftSaleLine, unitId: string | null): void {
@@ -285,10 +335,10 @@ export class SaleFormPage {
     this.patch(line.key, { rate: this.listRate(line, line.productUnitId), rateTyped: false });
   }
 
-  protected listRate(line: Pick<DraftSaleLine, 'productId'>, unitId: string): number | null {
-    const units = this.details().get(line.productId)?.units ?? [];
-    const unit = units.find((u) => u.id === unitId);
-    return unit ? priceFor(unit, units, this.priceList()) : null;
+  protected listRate(line: Pick<DraftSaleLine, 'productId' | 'variantId'>, unitId: string): number | null {
+    const product = this.details().get(line.productId);
+    const unit = product?.units.find((u) => u.id === unitId);
+    return product && unit ? variantPrice(product, unit, variantOf(product, line.variantId), this.priceList()) : null;
   }
 
   protected unitsOf(line: DraftSaleLine): ProductUnit[] {
@@ -305,11 +355,14 @@ export class SaleFormPage {
 
   protected baseQty(line: DraftSaleLine): number | null {
     const unit = this.unit(line);
-    return unit && line.qty !== null ? round(line.qty * unit.factorToBase, 3) : null;
+    const product = this.details().get(line.productId);
+    if (!unit || !product || line.qty === null) return null;
+    return round(line.qty * variantFactor(product, unit, variantOf(product, line.variantId)), 3);
   }
 
   protected batchesOf(line: DraftSaleLine): StockBatchRow[] {
-    return this.batches().get(`${line.productId}|${this.storeId()}`) ?? [];
+    const rows = this.batches().get(`${line.productId}|${this.storeId()}`) ?? [];
+    return line.variantId ? rows.filter((b) => b.variantId === line.variantId) : rows;
   }
 
   /** The server's preview of line `index`: its FIFO cost and profit, and whether the store is short. */
@@ -319,6 +372,7 @@ export class SaleFormPage {
 
   protected lineProblem(line: DraftSaleLine): string | null {
     if (!line.productId) return 'Choose a product.';
+    if (!line.variantId && this.hasVariants(line)) return 'Choose the colour or size.';
     if (!line.productUnitId) return 'Choose a unit.';
     if (line.qty === null || line.qty <= 0) return 'Enter the quantity.';
     if (line.rate === null) return 'Enter the rate (this price list has none for the product).';
@@ -430,7 +484,8 @@ export class SaleFormPage {
       this.receivedId.set(s.receivedAccountId ?? '');
       this.lines.set(s.lines.map((l) => {
         const draft = newSaleLine({
-          productId: l.productId, productUnitId: l.productUnitId, qty: l.qty, rate: l.rate,
+          productId: l.productId, variantId: hasVariants(this.details().get(l.productId)) || !this.isDefault(l.productId, l.variantId) ? l.variantId : '',
+          productUnitId: l.productUnitId, qty: l.qty, rate: l.rate,
           discount: l.discountPercent ? l.discountPercent : l.discountAmount || null, discountIsAmount: !l.discountPercent && l.discountAmount > 0,
           batchId: l.batchId ?? '', notes: l.notes ?? '',
         });
@@ -441,6 +496,10 @@ export class SaleFormPage {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  private isDefault(productId: string, variantId: string): boolean {
+    return this.details().get(productId)?.variants.find((v) => v.id === variantId)?.isDefault ?? true;
   }
 
   private async loadCustomers(): Promise<void> {

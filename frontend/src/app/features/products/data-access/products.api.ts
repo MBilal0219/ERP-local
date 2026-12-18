@@ -142,6 +142,49 @@ export interface ProductVariant {
   isDefault: boolean;
   isActive: boolean;
   values: VariantValueRef[];
+  /** "Red · 1/2""; null for the default variant. */
+  name: string | null;
+  /** Overrides; null = the product's. Prices are per base unit. */
+  weightPerPieceG: number | null;
+  costRate: number | null;
+  retailPrice: number | null;
+  wholesalePrice: number | null;
+  dealerPrice: number | null;
+  /** Stock or a document points at it: it keeps its values and can only be switched off. */
+  used: boolean;
+}
+
+export interface SaveVariant {
+  id: string | null;
+  valueIds: string[];
+  sku: string | null;
+  isActive: boolean;
+  weightPerPieceG: number | null;
+  costRate: number | null;
+  retailPrice: number | null;
+  wholesalePrice: number | null;
+  dealerPrice: number | null;
+}
+
+export interface SaveVariants {
+  attributeIds: string[];
+  variants: SaveVariant[];
+}
+
+export interface CombineProducts {
+  attributeIds: string[];
+  targetValueIds: string[];
+  items: { productId: string; valueIds: string[] }[];
+}
+
+/** What a scanned or typed code points at. */
+export interface ProductLookup {
+  productId: string;
+  productName: string;
+  variantId: string;
+  sku: string;
+  variantName: string | null;
+  isDefault: boolean;
 }
 
 export interface ProductListItem {
@@ -163,6 +206,8 @@ export interface ProductListItem {
   retailPrice: number | null;
   isActive: boolean;
   branchIds: string[];
+  /** Active colours / sizes; 0 = a plain product. */
+  variantCount: number;
 }
 
 /**
@@ -441,6 +486,20 @@ export class ProductsApi {
 
   get(id: string): Observable<Product> {
     return this.http.get<Product>(`/api/products/${id}`);
+  }
+
+  saveVariants(id: string, body: SaveVariants): Observable<Product> {
+    return this.http.put<Product>(`/api/products/${id}/variants`, body);
+  }
+
+  /** Other products become this one's colours / sizes, with their stock and documents (they are then deleted). */
+  combine(id: string, body: CombineProducts): Observable<Product> {
+    return this.http.post<Product>(`/api/products/${id}/combine`, body);
+  }
+
+  /** The product and variant an exact code (SKU) points at; 404 when none. */
+  lookup(code: string): Observable<ProductLookup> {
+    return this.http.get<ProductLookup>('/api/products/lookup', { params: { code } });
   }
 
   create(body: SaveProduct): Observable<Product> {

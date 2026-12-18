@@ -224,4 +224,83 @@ public sealed class VariantTests(ApiFactory factory)
         Assert.Equal(3, kept.Body.GetProperty("variants").GetArrayLength());   // default + Red 1/2" (off) + Blue 1/2"
         Assert.Equal(409, (await owner.DeleteAsync($"{Attributes}/{Id(colour)}")).Status);   // products use Colour
     }
+
+    [Fact(DisplayName = "Combine: one product per colour becomes one product with variants; stock, documents and SKUs move")]
+    public async Task CombineFamily()
+    {
+        var t = await data.TwoTenantsAsync();
+        await data.EnableModuleAsync(t.A.Id, ErpModules.Sales);
+        var owner = await LoginAsync(t.OwnerA.Email!);
+        var units = (await owner.GetAsync("/api/products/units")).Body.EnumerateArray().ToDictionary(x => x.GetProperty("code").GetString()!, Id);
+        var fg = Id((await owner.GetAsync("/api/stock/stores")).Body.EnumerateArray().Single(s => s.GetProperty("name").GetString() == "Finished store"));
+        var colour = (await owner.PostAsync(Attributes, new { name = "Colour", values = new[] { new { value = "Red" }, new { value = "Blue" }, new { value = "Gold" } } })).Body;
+        Guid V(string value) => Id(colour.GetProperty("values").EnumerateArray().Single(v => v.GetProperty("value").GetString() == value));
+
+        // The old way: one product per colour, each with stock.
+        async Task<JsonElement> Product(string sku, string name, decimal retail, object[]? extra = null)
+        {
+            var r = await owner.PostAsync("/api/products", new
+            {
+                sku, name, type = "Finished", baseUnitId = units["Pcs"],
+                units = new object[] { new { kind = "Standard", unitId = units["Pcs"], retail } }.Concat(extra ?? []).ToArray(),
+            });
+            Assert.True(r.Status == 201, r.Body.ToString());
+            return r.Body;
+        }
+        Guid UnitOf(JsonElement p, string code) => Id(p.GetProperty("units").EnumerateArray().Single(u => u.GetProperty("code").GetString() == code));
+        var red = await Product("TAP-RED", "Tap red", 100m);
+        var blue = await Product("TAP-BLUE", "Tap blue", 110m);
+        var gold = await Product("TAP-GOLD", "Tap gold", 100m, [new { kind = "Pack", packName = "BOX", defQty = 12m, defRef = $"U:{units["Pcs"]}" }]);
+        async Task Opening(JsonElement p, string unit, decimal qty) =>
+            Assert.Equal(201, (await owner.PostAsync("/api/stock/documents/opening", new
+            {
+                storeId = fg, date = Today, lines = new[] { new { productId = Id(p), productUnitId = UnitOf(p, unit), qty, rate = 50m } },
+            })).Status);
+        await Opening(red, "Pcs", 10m);
+        await Opening(blue, "Pcs", 4m);
+        await Opening(gold, "BOX", 1m);
+
+        // Gold has documents in BOX, which the red tap does not have: refused, nothing changes.
+        var refused = await owner.PostAsync($"/api/products/{Id(red)}/combine", new
+        {
+            attributeIds = new[] { Id(colour) }, targetValueIds = new[] { V("Red") },
+            items = new object[] { new { productId = Id(blue), valueIds = new[] { V("Blue") } }, new { productId = Id(gold), valueIds = new[] { V("Gold") } } },
+        });
+        Assert.Equal(400, refused.Status);
+        Assert.Equal(200, (await owner.GetAsync($"/api/products/{Id(blue)}")).Status);
+        // The same colour twice is refused.
+        Assert.Equal(400, (await owner.PostAsync($"/api/products/{Id(red)}/combine", new
+        {
+            attributeIds = new[] { Id(colour) }, targetValueIds = new[] { V("Red") }, items = new object[] { new { productId = Id(blue), valueIds = new[] { V("Red") } } },
+        })).Status);
+
+        var combined = await owner.PostAsync($"/api/products/{Id(red)}/combine", new
+        {
+            attributeIds = new[] { Id(colour) }, targetValueIds = new[] { V("Red") }, items = new object[] { new { productId = Id(blue), valueIds = new[] { V("Blue") } } },
+        });
+        Assert.True(combined.Status == 200, combined.Body.ToString());
+        var variants = combined.Body.GetProperty("variants").EnumerateArray().Where(v => !v.GetProperty("isDefault").GetBoolean())
+            .ToDictionary(v => v.GetProperty("name").GetString()!, v => v);
+        Assert.Equal(("TAP-RED-RED", "TAP-BLUE"), (variants["Red"].GetProperty("sku").GetString(), variants["Blue"].GetProperty("sku").GetString()));
+        Assert.Equal(110m, variants["Blue"].GetProperty("retailPrice").GetDecimal());   // its own price, kept as an override
+        Assert.Equal(JsonValueKind.Null, variants["Red"].GetProperty("retailPrice").ValueKind);
+        Assert.Equal(404, (await owner.GetAsync($"/api/products/{Id(blue)}")).Status);   // merged away
+
+        // Stock and history moved: 10 red, 4 blue, all under the one product; the old SKU scans to the variant.
+        var picker = (await owner.GetAsync($"/api/stock/products/{Id(red)}/variants?storeId={fg}")).Body.EnumerateArray()
+            .ToDictionary(v => v.GetProperty("sku").GetString()!, v => v.GetProperty("qty").GetDecimal());
+        Assert.Equal(new Dictionary<string, decimal> { ["TAP-RED-RED"] = 10m, ["TAP-BLUE"] = 4m }, picker);
+        Assert.Equal(Id(variants["Blue"]), (await owner.GetAsync("/api/products/lookup?code=TAP-BLUE")).Body.GetProperty("variantId").GetGuid());
+        var lines = new List<JsonElement>();
+        foreach (var d in (await owner.GetAsync("/api/stock/documents")).Body.EnumerateArray())
+            lines.AddRange((await owner.GetAsync($"/api/stock/documents/{Id(d)}")).Body.GetProperty("lines").EnumerateArray());
+        var blueLine = lines.Single(l => l.GetProperty("variantSku").GetString() == "TAP-BLUE");
+        Assert.Equal(Id(red), blueLine.GetProperty("productId").GetGuid());
+
+        // A product that has colours already is not a target.
+        Assert.Equal(409, (await owner.PostAsync($"/api/products/{Id(red)}/combine", new
+        {
+            attributeIds = new[] { Id(colour) }, targetValueIds = new[] { V("Red") }, items = new object[] { new { productId = Id(gold), valueIds = new[] { V("Gold") } } },
+        })).Status);
+    }
 }
