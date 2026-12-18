@@ -89,3 +89,28 @@ public class BarcodeSettings : ITenantOwned
     public DateTimeOffset? UpdatedAt { get; set; }
     public Guid? UpdatedByUserId { get; set; }
 }
+
+/// <summary>
+/// One label's design (module 06b step 2): its size, roll or A4 sheet, and the elements on it. The elements live in
+/// <see cref="Design"/> as JSON (the module's LabelDesign); width and height are columns too, for lists and checks.
+/// </summary>
+public class LabelTemplate : ITenantOwned
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public string Name { get; set; } = default!;
+    /// <summary>What it prints: an item (variant), batch, store rack, party, employee, asset, or free text.</summary>
+    public BarcodeTargetType TargetType { get; set; } = BarcodeTargetType.Variant;
+    public decimal WidthMm { get; set; }
+    public decimal HeightMm { get; set; }
+    public string Design { get; set; } = "{}";
+    /// <summary>The built-in starter it was copied from, if any.</summary>
+    public string? StarterKey { get; set; }
+    /// <summary>The one a print of its target type starts with.</summary>
+    public bool IsDefault { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid CreatedByUserId { get; set; }
+    public DateTimeOffset? UpdatedAt { get; set; }
+    public Guid? UpdatedByUserId { get; set; }
+}

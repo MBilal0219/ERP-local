@@ -1,0 +1,359 @@
+@if (draft(); as d) {
+  <app-page-header [title]="d.name || 'Label template'" description="Drag things on the label, or move the chosen one with the arrow keys. Sizes are in millimetres.">
+    <a hlmBtn variant="ghost" routerLink="/app/products/barcodes" [queryParams]="{ tab: 'templates' }">Back to templates</a>
+    @if (canManage()) {
+      @if (dirty() && id()) {
+        <button hlmBtn variant="outline" type="button" (click)="undo()">Undo changes</button>
+      }
+      <button hlmBtn type="button" [disabled]="pending() || !dirty()" (click)="save()" data-testid="template-save">
+        @if (pending()) {
+          <hlm-spinner />
+        }
+        {{ id() ? 'Save template' : 'Create template' }}
+      </button>
+    }
+  </app-page-header>
+
+  <app-form-error-alert [message]="error()" title="The template was not saved" />
+
+  <div class="grid items-start gap-4 xl:grid-cols-[220px_minmax(0,1fr)_320px]">
+    <!-- Left: add and layers -->
+    <section hlmCard>
+      <div hlmCardHeader>
+        <h2 hlmCardTitle>Add</h2>
+      </div>
+      <div hlmCardContent class="flex flex-col gap-4">
+        <div class="grid grid-cols-2 gap-2" data-testid="palette">
+          <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!canManage()" (click)="add('Code')"><ng-icon name="lucideBarcode" />Barcode</button>
+          <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!canManage()" (click)="add('Code', true)"><ng-icon name="lucideQrCode" />QR code</button>
+          <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!canManage()" (click)="add('Field')"><ng-icon name="lucideTextCursorInput" />Field</button>
+          <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!canManage()" (click)="add('Text')"><ng-icon name="lucideType" />Text</button>
+          <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!canManage()" (click)="add('Logo')"><ng-icon name="lucideImage" />Logo</button>
+          <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!canManage()" (click)="add('Line')"><ng-icon name="lucideMinus" />Line</button>
+          <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!canManage()" (click)="add('Box')"><ng-icon name="lucideSquare" />Box</button>
+        </div>
+        <div class="flex flex-col gap-1">
+          <span class="text-muted-foreground text-xs font-medium">On the label</span>
+          @for (e of elements(); track e.id) {
+            <button type="button" class="hover:bg-muted flex items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm"
+              [class.bg-accent]="e.id === selectedId()" [class.font-medium]="e.id === selectedId()" (click)="selectedId.set(e.id)" [attr.data-layer]="e.id">
+              <ng-icon [name]="icon(e)" size="14" class="text-muted-foreground shrink-0" />
+              <span class="truncate">{{ describe(e) }}</span>
+            </button>
+          } @empty {
+            <p class="text-muted-foreground text-sm">Nothing yet: add a barcode, a field or a text.</p>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- Middle: canvas -->
+    <section hlmCard class="min-w-0">
+      <div hlmCardHeader>
+        <h2 hlmCardTitle>{{ d.widthMm }} × {{ d.heightMm }} mm</h2>
+        <p hlmCardDescription>Preview: {{ data()?.title ?? 'sample values (no products yet)' }}</p>
+        <div hlmCardAction class="flex items-center gap-1">
+          <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Zoom out" (click)="zoomBy(-0.5)"><ng-icon name="lucideMinus" /></button>
+          <span class="w-12 text-center text-xs tabular-nums">{{ zoom() * 100 | number: '1.0-0' }}%</span>
+          <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Zoom in" (click)="zoomBy(0.5)"><ng-icon name="lucidePlus" /></button>
+          <button hlmBtn variant="ghost" size="sm" type="button" (click)="fit()">Fit</button>
+        </div>
+      </div>
+      <div hlmCardContent class="flex flex-col gap-3">
+        <app-code-scan label="Preview with an item: scan or type its code" testId="designer-scan" widthClass="w-full" (found)="previewWith($event)" />
+
+        <div class="bg-muted/50 flex min-h-[440px] items-center justify-center overflow-auto rounded-md p-6">
+          <div class="relative shrink-0 shadow-md" [style.width.px]="d.widthMm * PX * zoom()" [style.height.px]="d.heightMm * PX * zoom()">
+            <app-label-view class="pointer-events-none absolute top-0 left-0 origin-top-left" [style.transform]="'scale(' + zoom() + ')'"
+              [widthMm]="d.widthMm" [heightMm]="d.heightMm" [design]="d.design" [data]="data()" [logo]="logo()" [logoPercent]="logoPercent()" [placeholders]="true" />
+            <div #canvas class="focus-visible:ring-ring absolute inset-0 outline-none focus-visible:ring-2" tabindex="0" role="application"
+              aria-label="Label canvas. Arrow keys move the chosen element, Alt and arrows resize it, Delete removes it."
+              [style.background-image]="'linear-gradient(to right, rgb(0 0 0 / 0.06) 1px, transparent 1px), linear-gradient(to bottom, rgb(0 0 0 / 0.06) 1px, transparent 1px)'"
+              [style.background-size]="(zoom() * PX * (zoom() >= 2 ? 1 : 5)) + 'px ' + (zoom() * PX * (zoom() >= 2 ? 1 : 5)) + 'px'"
+              (pointerdown)="selectedId.set(null)" (pointermove)="pointerMove($event)" (pointerup)="pointerUp()" (pointercancel)="pointerUp()"
+              (keydown)="keydown($event)" data-testid="designer-canvas">
+              @for (e of elements(); track e.id) {
+                <div class="absolute touch-none" [class.cursor-move]="canManage()"
+                  [class]="e.id === selectedId() ? 'outline-primary outline-2' : 'hover:outline-primary/50 outline-1 hover:outline-dashed'"
+                  [style.left.px]="e.x * PX * zoom()" [style.top.px]="e.y * PX * zoom() - (e.kind === 'Line' && e.h * PX * zoom() < 8 ? 4 : 0)"
+                  [style.width.px]="e.w * PX * zoom()" [style.height.px]="e.kind === 'Line' ? (e.h * PX * zoom() < 8 ? 8 : e.h * PX * zoom()) : e.h * PX * zoom()"
+                  (pointerdown)="canvas.focus(); pointerDown($event, e, 'move')" [attr.data-el]="e.id">
+                  @if (e.id === selectedId() && canManage()) {
+                    <div class="bg-primary border-background absolute -right-1.5 -bottom-1.5 size-3 cursor-nwse-resize rounded-sm border"
+                      (pointerdown)="canvas.focus(); pointerDown($event, e, 'resize')" data-testid="resize-handle"></div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+        @if (problems().length) {
+          <ul class="text-destructive flex list-disc flex-col gap-0.5 ps-5 text-sm" role="alert" data-testid="designer-problems">
+            @for (p of problems(); track p) {
+              <li>{{ p }}</li>
+            }
+          </ul>
+        }
+        <p class="text-muted-foreground text-xs">
+          Snaps to 0.5 mm. Arrow keys: move 0.5 mm (Shift: 5 mm) · Alt + arrows: resize · Delete: remove · Esc: deselect.
+        </p>
+      </div>
+    </section>
+
+    <!-- Right: properties -->
+    <section hlmCard data-testid="properties">
+      @if (selected(); as e) {
+        <div hlmCardHeader>
+          <h2 hlmCardTitle>{{ describe(e) }}</h2>
+          @if (canManage()) {
+            <div hlmCardAction class="flex items-center gap-0.5">
+              <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Bring forward" (click)="moveLayer(e.id, 1)"><ng-icon name="lucideArrowUp" /></button>
+              <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Send back" (click)="moveLayer(e.id, -1)"><ng-icon name="lucideArrowDown" /></button>
+              <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Duplicate" (click)="duplicateEl(e.id)"><ng-icon name="lucideCopy" /></button>
+              <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Remove" class="text-destructive" (click)="removeEl(e.id)"><ng-icon name="lucideTrash2" /></button>
+            </div>
+          }
+        </div>
+        <fieldset hlmCardContent class="grid grid-cols-2 gap-x-3 gap-y-3" [disabled]="!canManage()">
+          <div hlmField>
+            <label hlmFieldLabel for="el-x">X (mm)</label>
+            <input hlmInput id="el-x" type="number" step="0.5" min="0" class="h-8" [value]="e.x" (change)="num($event) !== null && patchEl(e.id, { x: num($event)! })" />
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="el-y">Y (mm)</label>
+            <input hlmInput id="el-y" type="number" step="0.5" min="0" class="h-8" [value]="e.y" (change)="num($event) !== null && patchEl(e.id, { y: num($event)! })" />
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="el-w">Width (mm)</label>
+            <input hlmInput id="el-w" type="number" step="0.5" min="0" class="h-8" [value]="e.w" (change)="num($event) !== null && patchEl(e.id, { w: num($event)! })" />
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="el-h">Height (mm)</label>
+            <input hlmInput id="el-h" type="number" step="0.5" min="0" class="h-8" [value]="e.h" (change)="num($event) !== null && patchEl(e.id, { h: num($event)! })" />
+          </div>
+
+          @switch (e.kind) {
+            @case ('Code') {
+              <div hlmField class="col-span-2">
+                <label hlmFieldLabel for="el-type">Type</label>
+                <app-select selectId="el-type" size="sm" [value]="e.symbology" [disabled]="!canManage()" (valueChange)="setSymbology(e.id, $event)">
+                  @for (s of symbologies; track s.value) {
+                    <app-option [value]="s.value">{{ s.label }}</app-option>
+                  }
+                </app-select>
+              </div>
+              @if (isSquareCode(e)) {
+                <div hlmField class="col-span-2">
+                  <label hlmFieldLabel for="el-content">Holds</label>
+                  <app-select selectId="el-content" size="sm" [value]="e.content ?? 'Code'" [disabled]="!canManage()" (valueChange)="patchEl(e.id, { content: $event })">
+                    @for (c of qrContents; track c.value) {
+                      <app-option [value]="c.value">{{ c.label }}</app-option>
+                    }
+                  </app-select>
+                </div>
+                @if (e.content === 'Link' || e.content === 'Fields') {
+                  <div hlmField class="col-span-2">
+                    <label hlmFieldLabel for="el-template">{{ e.content === 'Link' ? 'Link' : 'Text' }}</label>
+                    <input hlmInput id="el-template" class="bidi-ltr h-8 font-mono" maxlength="300" autocomplete="off"
+                      [placeholder]="e.content === 'Link' ? 'https://yourshop.pk/i/{SKU}' : '{SKU} | {BATCH} | {DATE}'"
+                      [value]="e.template ?? ''" (input)="patchEl(e.id, { template: text($event) })" data-testid="el-template" />
+                    <div class="flex flex-wrap gap-1 pt-1">
+                      @for (t of tokens; track t.token) {
+                        <button hlmBtn variant="outline" size="xs" type="button" class="font-mono" (click)="addToken(e.id, t.token)">{{ t.token }}</button>
+                      }
+                    </div>
+                  </div>
+                }
+                @if (e.symbology === 'QrCode') {
+                  <div hlmField orientation="horizontal" class="col-span-2 items-center">
+                    <hlm-switch id="el-logo" [checked]="!!e.logo" [disabled]="!canManage()" (checkedChange)="patchEl(e.id, { logo: $event })" />
+                    <label hlmFieldLabel for="el-logo">Company logo in the centre</label>
+                  </div>
+                  @if (e.logo && !logo()) {
+                    <p class="text-muted-foreground col-span-2 text-xs">No logo yet: upload it in Barcode settings → General.</p>
+                  }
+                }
+              } @else {
+                <div hlmField orientation="horizontal" class="col-span-2 items-center">
+                  <hlm-switch id="el-digits" [checked]="e.showText !== false" [disabled]="!canManage()" (checkedChange)="patchEl(e.id, { showText: $event })" />
+                  <label hlmFieldLabel for="el-digits">Digits under the bars</label>
+                </div>
+                @if (e.showText !== false) {
+                  <div hlmField>
+                    <label hlmFieldLabel for="el-digits-pt">Digits size (pt)</label>
+                    <input hlmInput id="el-digits-pt" type="number" step="0.5" min="4" max="20" class="h-8" [value]="e.fontPt ?? 7"
+                      (change)="num($event) !== null && patchEl(e.id, { fontPt: num($event)! })" />
+                  </div>
+                }
+              }
+            }
+            @case ('Logo') {
+              <p class="text-muted-foreground col-span-2 text-sm">
+                The company logo from Barcode settings → General. {{ d.design.thermal ? 'Printed black and white (thermal).' : '' }}
+              </p>
+            }
+            @case ('Line') {
+              <div hlmField>
+                <label hlmFieldLabel for="el-stroke">Thickness (mm)</label>
+                <input hlmInput id="el-stroke" type="number" step="0.1" min="0.1" max="3" class="h-8" [value]="e.strokeMm ?? 0.3"
+                  (change)="num($event) !== null && patchEl(e.id, { strokeMm: num($event)! })" />
+              </div>
+            }
+            @case ('Box') {
+              <div hlmField>
+                <label hlmFieldLabel for="el-stroke">Border (mm)</label>
+                <input hlmInput id="el-stroke" type="number" step="0.1" min="0.1" max="3" class="h-8" [value]="e.strokeMm ?? 0.3"
+                  (change)="num($event) !== null && patchEl(e.id, { strokeMm: num($event)! })" />
+              </div>
+            }
+            @default {
+              @if (e.kind === 'Field') {
+                <div hlmField class="col-span-2">
+                  <label hlmFieldLabel for="el-field">Shows</label>
+                  <app-select selectId="el-field" size="sm" [value]="e.field" [disabled]="!canManage()" (valueChange)="patchEl(e.id, { field: $event })">
+                    @for (f of fieldOptions(); track f.value) {
+                      <app-option [value]="f.value">{{ f.label }}</app-option>
+                    }
+                  </app-select>
+                </div>
+              } @else {
+                <div hlmField class="col-span-2">
+                  <label hlmFieldLabel for="el-text">Text</label>
+                  <input hlmInput id="el-text" class="h-8" maxlength="200" autocomplete="off" [value]="e.text ?? ''" (input)="patchEl(e.id, { text: text($event) })" />
+                </div>
+              }
+              <div hlmField>
+                <label hlmFieldLabel for="el-pt">Size (pt)</label>
+                <input hlmInput id="el-pt" type="number" step="0.5" min="4" max="72" class="h-8" [value]="e.fontPt ?? 8"
+                  (change)="num($event) !== null && patchEl(e.id, { fontPt: num($event)! })" />
+              </div>
+              <div hlmField>
+                <label hlmFieldLabel for="el-lines">Lines</label>
+                <input hlmInput id="el-lines" type="number" step="1" min="1" max="6" class="h-8" [value]="e.maxLines ?? 1"
+                  (change)="num($event) !== null && patchEl(e.id, { maxLines: num($event)! })" />
+              </div>
+              <div hlmField class="col-span-2">
+                <span hlmFieldLabel id="el-align-label">Align</span>
+                <hlm-toggle-group type="single" variant="outline" size="sm" aria-labelledby="el-align-label" [value]="e.align ?? 'Start'"
+                  [disabled]="!canManage()" (valueChange)="setAlign(e.id, $event)">
+                  @for (a of aligns; track a.value) {
+                    <button hlmToggleGroupItem type="button" [value]="a.value">{{ a.label }}</button>
+                  }
+                </hlm-toggle-group>
+              </div>
+              <div hlmField orientation="horizontal" class="items-center">
+                <hlm-switch id="el-bold" [checked]="!!e.bold" [disabled]="!canManage()" (checkedChange)="patchEl(e.id, { bold: $event })" />
+                <label hlmFieldLabel for="el-bold">Bold</label>
+              </div>
+              <div hlmField orientation="horizontal" class="items-center">
+                <hlm-switch id="el-shrink" [checked]="e.shrink !== false" [disabled]="!canManage()" (checkedChange)="patchEl(e.id, { shrink: $event })" />
+                <label hlmFieldLabel for="el-shrink">Shrink to fit</label>
+              </div>
+            }
+          }
+        </fieldset>
+      } @else {
+        <div hlmCardHeader>
+          <h2 hlmCardTitle>Label</h2>
+          <p hlmCardDescription>Click something on the label to change it.</p>
+        </div>
+        <fieldset hlmCardContent class="grid grid-cols-2 gap-x-3 gap-y-3" [disabled]="!canManage()">
+          <div hlmField class="col-span-2">
+            <label hlmFieldLabel for="t-name">Name</label>
+            <input hlmInput id="t-name" class="h-8" maxlength="80" autocomplete="off" [value]="d.name" (input)="patch({ name: text($event) })" data-testid="template-name" />
+          </div>
+          <div hlmField class="col-span-2">
+            <label hlmFieldLabel for="t-target">Prints</label>
+            <app-select selectId="t-target" size="sm" [value]="d.targetType" [disabled]="!canManage()" (valueChange)="patch({ targetType: $event })">
+              @for (t of targets; track t.value) {
+                <app-option [value]="t.value">{{ t.label }}</app-option>
+              }
+            </app-select>
+          </div>
+          <div hlmField class="col-span-2">
+            <span hlmFieldLabel id="t-layout-label">Paper</span>
+            <hlm-toggle-group type="single" variant="outline" size="sm" aria-labelledby="t-layout-label" [value]="d.design.sheet.layout"
+              [disabled]="!canManage()" (valueChange)="setLayout($event)" data-testid="template-layout">
+              <button hlmToggleGroupItem type="button" value="Roll">Label roll</button>
+              <button hlmToggleGroupItem type="button" value="Sheet">A4 sticker sheet</button>
+            </hlm-toggle-group>
+          </div>
+          @if (d.design.sheet.layout === 'Roll') {
+            <div hlmField class="col-span-2">
+              <label hlmFieldLabel for="t-size">Label size</label>
+              <app-select selectId="t-size" size="sm" [value]="sizeKey()" [disabled]="!canManage()" (valueChange)="pickSize($event)">
+                @for (s of sizes; track s.w + 'x' + s.h) {
+                  <app-option [value]="s.w + 'x' + s.h">{{ s.w }} × {{ s.h }} mm</app-option>
+                }
+                <app-option value="custom">Other size</app-option>
+              </app-select>
+            </div>
+          } @else {
+            <div hlmField class="col-span-2">
+              <label hlmFieldLabel for="t-sheet">Sheet</label>
+              <app-select selectId="t-sheet" size="sm" [value]="sheetKey()" [disabled]="!canManage()" (valueChange)="pickSheet($event)">
+                @for (s of sheetPresets; track s.key) {
+                  <app-option [value]="s.key">{{ s.label }}</app-option>
+                }
+                <app-option value="custom">Other sheet</app-option>
+              </app-select>
+            </div>
+          }
+          <div hlmField>
+            <label hlmFieldLabel for="t-w">Width (mm)</label>
+            <input hlmInput id="t-w" type="number" step="0.5" min="10" max="300" class="h-8" [value]="d.widthMm"
+              (change)="num($event) !== null && resizeLabel(num($event)!, d.heightMm)" data-testid="template-width" />
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="t-h">Height (mm)</label>
+            <input hlmInput id="t-h" type="number" step="0.5" min="10" max="300" class="h-8" [value]="d.heightMm"
+              (change)="num($event) !== null && resizeLabel(d.widthMm, num($event)!)" />
+          </div>
+          @if (d.design.sheet.layout === 'Sheet') {
+            <div hlmField>
+              <label hlmFieldLabel for="t-cols">Across</label>
+              <input hlmInput id="t-cols" type="number" min="1" max="20" class="h-8" [value]="d.design.sheet.columns" (change)="num($event) !== null && patchSheet({ columns: num($event)! })" />
+            </div>
+            <div hlmField>
+              <label hlmFieldLabel for="t-rows">Down</label>
+              <input hlmInput id="t-rows" type="number" min="1" max="40" class="h-8" [value]="d.design.sheet.rows" (change)="num($event) !== null && patchSheet({ rows: num($event)! })" />
+            </div>
+            <div hlmField>
+              <label hlmFieldLabel for="t-gx">Gap across (mm)</label>
+              <input hlmInput id="t-gx" type="number" step="0.1" min="0" class="h-8" [value]="d.design.sheet.gapXMm" (change)="num($event) !== null && patchSheet({ gapXMm: num($event)! })" />
+            </div>
+            <div hlmField>
+              <label hlmFieldLabel for="t-gy">Gap down (mm)</label>
+              <input hlmInput id="t-gy" type="number" step="0.1" min="0" class="h-8" [value]="d.design.sheet.gapYMm" (change)="num($event) !== null && patchSheet({ gapYMm: num($event)! })" />
+            </div>
+            <div hlmField>
+              <label hlmFieldLabel for="t-mt">Top margin (mm)</label>
+              <input hlmInput id="t-mt" type="number" step="0.1" min="0" class="h-8" [value]="d.design.sheet.marginTopMm" (change)="num($event) !== null && patchSheet({ marginTopMm: num($event)! })" />
+            </div>
+            <div hlmField>
+              <label hlmFieldLabel for="t-ml">Left margin (mm)</label>
+              <input hlmInput id="t-ml" type="number" step="0.1" min="0" class="h-8" [value]="d.design.sheet.marginLeftMm" (change)="num($event) !== null && patchSheet({ marginLeftMm: num($event)! })" />
+            </div>
+          }
+          <div hlmField orientation="horizontal" class="col-span-2 items-center">
+            <hlm-switch id="t-thermal" [checked]="d.design.thermal" [disabled]="!canManage()" (checkedChange)="patchDesign({ thermal: $event })" />
+            <label hlmFieldLabel for="t-thermal">Thermal printer (black only)</label>
+          </div>
+          <div hlmField orientation="horizontal" class="col-span-2 items-center">
+            <hlm-switch id="t-default" [checked]="d.isDefault" [disabled]="!canManage() || !d.isActive" (checkedChange)="patch({ isDefault: $event })" />
+            <label hlmFieldLabel for="t-default">Default for {{ d.targetType === 'Variant' ? 'items' : 'this kind' }}</label>
+          </div>
+          <div hlmField orientation="horizontal" class="col-span-2 items-center">
+            <hlm-switch id="t-active" [checked]="d.isActive" [disabled]="!canManage()" (checkedChange)="patch({ isActive: $event, isDefault: $event && d.isDefault })" />
+            <label hlmFieldLabel for="t-active">In use</label>
+          </div>
+        </fieldset>
+      }
+    </section>
+  </div>
+} @else if (loading()) {
+  <div class="flex justify-center py-16"><hlm-spinner /></div>
+} @else {
+  <app-form-error-alert [message]="error()" title="Could not open the template" />
+}

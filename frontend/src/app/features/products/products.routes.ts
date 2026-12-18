@@ -52,9 +52,27 @@ export const PRODUCTS_ROUTES: Routes = [
   {
     path: 'barcodes',
     data: { breadcrumb: 'Barcode settings' },
-    title: 'Barcode settings · EAS ERP',
     canActivate: [permissionGuard(Permissions.Barcodes.View)],
-    loadComponent: () => import('./pages/barcode-settings/barcode-settings').then((m) => m.BarcodeSettingsPage),
+    children: [
+      {
+        path: '',
+        title: 'Barcode settings · EAS ERP',
+        loadComponent: () => import('./pages/barcode-settings/barcode-settings').then((m) => m.BarcodeSettingsPage),
+      },
+      {
+        path: 'templates/new',
+        data: { breadcrumb: 'New label template' },
+        title: 'New label template · EAS ERP',
+        canActivate: [permissionGuard(Permissions.Barcodes.Manage)],
+        loadComponent: () => import('./pages/label-designer/label-designer').then((m) => m.LabelDesignerPage),
+      },
+      {
+        path: 'templates/:id',
+        data: { breadcrumb: 'Label template' },
+        title: 'Label template · EAS ERP',
+        loadComponent: () => import('./pages/label-designer/label-designer').then((m) => m.LabelDesignerPage),
+      },
+    ],
   },
   {
     path: 'units',

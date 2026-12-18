@@ -91,6 +91,8 @@ public static class AuditActions
     public const string BarcodeChanged = "barcode.changed";
     public const string BarcodesGenerated = "barcode.generated";
     public const string BarcodeSettingsChanged = "barcode.settings.changed";
+    public const string LabelTemplateSaved = "label.template.saved";
+    public const string LabelTemplateDeleted = "label.template.deleted";
     public const string CompanyLogoChanged = "company.logo.changed";
     public const string ProductBomCreated = "product.bom.created";
     public const string ProductBomUpdated = "product.bom.updated";

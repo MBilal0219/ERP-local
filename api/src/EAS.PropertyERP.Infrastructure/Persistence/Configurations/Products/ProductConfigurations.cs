@@ -289,3 +289,23 @@ internal sealed class BarcodeSettingsConfiguration : IEntityTypeConfiguration<Ba
         b.Property(x => x.Gs1Prefix).HasMaxLength(12);
     }
 }
+
+internal sealed class LabelTemplateConfiguration : IEntityTypeConfiguration<LabelTemplate>
+{
+    public void Configure(EntityTypeBuilder<LabelTemplate> b)
+    {
+        b.ToTable("LabelTemplates", t =>
+        {
+            t.HasCheckConstraint("CK_LabelTemplates_Width", "[WidthMm] > 0");
+            t.HasCheckConstraint("CK_LabelTemplates_Height", "[HeightMm] > 0");
+        });
+        b.Property(x => x.Name).HasMaxLength(80).IsRequired();
+        b.Property(x => x.TargetType).HasConversion<int>();
+        b.Property(x => x.WidthMm).HasPrecision(7, 2);
+        b.Property(x => x.HeightMm).HasPrecision(7, 2);
+        b.Property(x => x.Design).IsRequired();
+        b.Property(x => x.StarterKey).HasMaxLength(40);
+        b.HasIndex(x => new { x.TenantId, x.Name }, "UX_LabelTemplates_Name").IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.TargetType });
+    }
+}

@@ -1579,6 +1579,76 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.ToTable("BarcodeSettings", (string)null);
                 });
 
+            modelBuilder.Entity("EAS.PropertyERP.Core.Products.LabelTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Design")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("HeightMm")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("decimal(7,2)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("StarterKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("TargetType")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("WidthMm")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("decimal(7,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "TargetType");
+
+                    b.HasIndex(new[] { "TenantId", "Name" }, "UX_LabelTemplates_Name")
+                        .IsUnique();
+
+                    b.ToTable("LabelTemplates", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LabelTemplates_Height", "[HeightMm] > 0");
+
+                            t.HasCheckConstraint("CK_LabelTemplates_Width", "[WidthMm] > 0");
+                        });
+                });
+
             modelBuilder.Entity("EAS.PropertyERP.Core.Products.MeasureUnit", b =>
                 {
                     b.Property<Guid>("Id")

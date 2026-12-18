@@ -41,8 +41,15 @@ export interface DrawnCode {
 type Bwip = typeof import('bwip-js/browser');
 let bwip: Promise<Bwip> | null = null;
 
+export interface DrawOptions {
+  /** The human-readable line under a barcode (default on). A label draws its own, so it turns this off. */
+  text?: boolean;
+  /** Fill the box: bars stretch to its width and height (every bar by the same factor, so it still scans). */
+  stretch?: boolean;
+}
+
 /** Draws a code as SVG. Throws with the encoder's message when the value does not fit the type. */
-export async function drawCode(value: string, symbology: string, withLogo = false): Promise<DrawnCode> {
+export async function drawCode(value: string, symbology: string, withLogo = false, draw: DrawOptions = {}): Promise<DrawnCode> {
   bwip ??= import('bwip-js/browser');
   const lib = await bwip;
   const bcid = BCID[symbology] ?? 'code128';
@@ -53,14 +60,14 @@ export async function drawCode(value: string, symbology: string, withLogo = fals
     scale: 3,
     paddingwidth: square ? 2 : 6,
     paddingheight: 2,
-    ...(square ? {} : { height: 12, includetext: true, textxalign: 'center', textsize: 10, textyoffset: 2 }),
+    ...(square ? {} : { height: 12, ...(draw.text === false ? {} : { includetext: true, textxalign: 'center', textsize: 10, textyoffset: 2 }) }),
     ...(symbology === 'QrCode' ? { eclevel: withLogo ? 'H' : 'M' } : {}),
   };
   const raw = lib.toSVG(options as Parameters<Bwip['toSVG']>[0]);
   const box = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(raw);
   const width = box ? Number(box[1]) : 100;
   const height = box ? Number(box[2]) : 100;
-  const svg = raw.replace(/<svg([^>]*?)\swidth="[\d.]+"\s+height="[\d.]+"/, '<svg$1').replace('<svg', '<svg preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block"');
+  const svg = raw.replace(/<svg([^>]*?)\swidth="[\d.]+"\s+height="[\d.]+"/, '<svg$1').replace('<svg', `<svg preserveAspectRatio="${draw.stretch && !square ? 'none' : 'xMidYMid meet'}" style="width:100%;height:100%;display:block"`);
   return { svg, width, height };
 }
 

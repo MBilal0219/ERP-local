@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
@@ -22,6 +23,7 @@ import { FormSection } from '../../../../shared/components/form-section/form-sec
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { SelectImports } from '../../../../shared/components/select/select';
+import { LabelTemplates } from './label-templates';
 import { BarcodesApi, BarcodeSettings, BarcodeSymbology, SYMBOLOGIES } from '../../data-access/barcodes.api';
 
 /** The number rule's tokens, as buttons that add them to the pattern. */
@@ -53,7 +55,7 @@ const QR_SAMPLE = 'https://eas.local/i/TAP-1';
   selector: 'app-barcode-settings-page',
   imports: [
     HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports, HlmSwitchImports, HlmTabsImports,
-    Barcode, FormErrorAlert, FormSection, LivePulse, PageHeader, SelectImports,
+    Barcode, FormErrorAlert, FormSection, LabelTemplates, LivePulse, PageHeader, SelectImports,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './barcode-settings.html',
@@ -70,7 +72,9 @@ export class BarcodeSettingsPage {
   protected readonly maxLogo = MAX_LOGO_PERCENT;
   protected readonly qrSample = QR_SAMPLE;
 
-  protected readonly tab = signal<'general' | 'rules'>('general');
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  protected readonly tab = signal<SettingsTab>(tabOf(this.route.snapshot.queryParamMap.get('tab')));
   protected readonly saved = signal<BarcodeSettings | null>(null);
   protected readonly draft = signal<BarcodeSettings | null>(null);
   protected readonly sample = signal<{ code: string | null; error: string | null }>({ code: null, error: null });
@@ -112,6 +116,11 @@ export class BarcodeSettingsPage {
       this.draft()?.qrLogoPercent;
       untracked(() => this.scan.set(null));
     });
+  }
+
+  protected go(tab: SettingsTab): void {
+    this.tab.set(tab);
+    void this.router.navigate([], { queryParams: { tab: tab === 'general' ? null : tab }, replaceUrl: true });
   }
 
   protected set<K extends keyof BarcodeSettings>(key: K, value: BarcodeSettings[K]): void {
@@ -248,6 +257,12 @@ export class BarcodeSettingsPage {
   protected symbologyChanged(value: BarcodeSymbology): void {
     this.set('itemSymbology', value);
   }
+}
+
+type SettingsTab = 'general' | 'rules' | 'templates';
+
+function tabOf(value: string | null): SettingsTab {
+  return value === 'rules' || value === 'templates' ? value : 'general';
 }
 
 /** The fields a user edits (the sample is the server's). */

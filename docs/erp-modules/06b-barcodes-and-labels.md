@@ -205,3 +205,50 @@ Each step is its own branch, tested, and merged only on the owner's word.
   CSP allows `'wasm-unsafe-eval'` for that reader.
 - **Scanning:** the scan box on sale, purchase and stock lines now asks the barcode lookup. A pack's code adds a line
   in that pack.
+
+## Built (2026-12-18): step 2 — label templates and designer
+
+- **Data:** a `LabelTemplates` table with RLS script `020_label_templates`. Each template has a name (unique in the
+  company), what it prints, its width and height in mm, the design as JSON, the starter it came from, a default flag
+  and an in-use flag. The design holds the paper (a roll, or an A4 sheet with columns, rows, gaps and margins), the
+  thermal flag and the elements. Saves and deletes are audited and publish `barcodes.changed`.
+- **Elements** are placed in mm:
+  - **Code:** any barcode type. A QR or Data Matrix holds the item's code, a link, text built from fields
+    ({SKU} {BATCH} {DATE}…), or a contact card. A QR can carry the logo.
+  - **Field:** name, Urdu name (right to left), SKU, code, colour/size, unit, pack, qty, the three prices, batch, date,
+    store, company, branch phone, or any attribute.
+  - **Text**, **logo**, **line** and **box**.
+- **Rules** (`LabelRules`; the designer shows the same ones as you edit):
+  - A label is 10–300 mm wide and high, with at most 60 elements, all inside the label.
+  - A QR or Data Matrix is at least 8 × 8 mm; barcode bars are at least 4 mm high.
+  - Only a QR code can carry the logo.
+  - Text is 4–72 pt on 1–6 lines.
+  - On a sheet, the labels must fit the page.
+- **Defaults:** the first template of a kind becomes its default. The only active template of its kind stays the
+  default. A default cannot be deleted while other templates of its kind exist. (In step 3, templates that have been
+  printed with will be kept as well.)
+- **Starters:** item label (50×25), pack label (50×25), carton (100×50), batch (60×40), rack/bin (100×50), asset tag
+  (50×25) and QR sticker (40×30). The company makes its own copy and edits that.
+- **API:**
+  - `GET/POST api/labels/templates`
+  - `GET/PUT/DELETE api/labels/templates/{id}`
+  - `POST …/{id}/duplicate`
+  - `GET api/labels/starters`
+  - `GET api/labels/data?variantId=&productUnitId=` returns what a label prints for an item and pack: name, SKU, the
+    pack's code and price, the latest batch, company and so on. Without a variant it uses an item that has a code.
+- **Screens:**
+  - **Barcode settings → Templates** shows each design previewed with a real item. It has New template (pick a starter
+    or Blank), Edit, Duplicate and Delete.
+  - **Designer** (`/app/products/barcodes/templates/:id`):
+    - Left: an Add palette and the list of elements.
+    - Middle: the label on a mm grid with zoom. Drag to move; the corner handle resizes; everything snaps to 0.5 mm.
+      Arrow keys move 0.5 mm (Shift: 5 mm), Alt + arrows resize, and Delete removes.
+    - Right: properties of the chosen element, or of the label itself: size presets, roll or A4 sheet presets with
+      grid, gaps and margins, thermal, default and in use.
+    - A scan box swaps the preview item.
+    - Saving checks the rules, then reads every code back (with the logo) and refuses to save one that does not scan.
+- **Rendering:** the shared `app-label-view` draws a label at its real size in mm, black on white. Step 3 printing will
+  use it too.
+  - Codes fill their box: bars stretch evenly and the digits are printed as text.
+  - Text shrinks to fit.
+  - With thermal on, the logo is turned black and white, so the preview matches the print.
