@@ -2053,6 +2053,10 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<decimal?>("DealerPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -2061,6 +2065,10 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("RetailPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<string>("Sku")
                         .IsRequired()
@@ -2074,6 +2082,10 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal?>("WeightPerPieceG")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("WholesalePrice")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
@@ -2091,6 +2103,8 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.ToTable("ProductVariants", null, t =>
                         {
                             t.HasCheckConstraint("CK_ProductVariants_CostRate", "[CostRate] IS NULL OR [CostRate] >= 0");
+
+                            t.HasCheckConstraint("CK_ProductVariants_Prices", "([RetailPrice] IS NULL OR [RetailPrice] >= 0) AND ([WholesalePrice] IS NULL OR [WholesalePrice] >= 0) AND ([DealerPrice] IS NULL OR [DealerPrice] >= 0)");
 
                             t.HasCheckConstraint("CK_ProductVariants_Weight", "[WeightPerPieceG] IS NULL OR [WeightPerPieceG] > 0");
                         });

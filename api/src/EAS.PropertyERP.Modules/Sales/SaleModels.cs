@@ -6,9 +6,10 @@ namespace EAS.PropertyERP.Modules.Sales;
 /// <param name="Rate">Price per unit of the line.</param>
 /// <param name="DiscountPercent">Line discount as a percent of qty × rate; ignored when <paramref name="DiscountAmount"/> is given.</param>
 /// <param name="BatchId">Take only this batch; null = FIFO.</param>
+/// <param name="VariantId">The colour or size sold; needed when the product has variants.</param>
 public sealed record SaleLineInput(
     Guid ProductId, Guid ProductUnitId, decimal Qty, decimal Rate, decimal? DiscountPercent = null, decimal? DiscountAmount = null,
-    Guid? BatchId = null, string? Notes = null);
+    Guid? BatchId = null, string? Notes = null, Guid? VariantId = null);
 
 /// <param name="CustomerPartyId">Null = walk-in cash customer: <paramref name="ReceivedAmount"/> must be the whole total.</param>
 public sealed record SaveSaleCommand(
@@ -27,7 +28,8 @@ public sealed record SaleLineBatchItem(Guid BatchId, string BatchNo, decimal Bas
 public sealed record SaleLineItem(
     Guid Id, int LineNo, Guid ProductId, string Sku, string ProductName, string? ProductNameUr, ProductType ProductType, Guid ProductUnitId,
     string UnitCode, decimal Qty, decimal Factor, decimal BaseQty, string BaseUnitCode, decimal Rate, decimal DiscountPercent, decimal DiscountAmount,
-    decimal Amount, Guid? BatchId, string? BatchNo, decimal? CostAmount, decimal? Profit, string? Notes, IReadOnlyList<SaleLineBatchItem> Batches);
+    decimal Amount, Guid? BatchId, string? BatchNo, decimal? CostAmount, decimal? Profit, string? Notes, IReadOnlyList<SaleLineBatchItem> Batches,
+    Guid VariantId, string VariantSku, string? VariantName);
 
 /// <param name="PreviousBalance">Customer's balance before this invoice (posted: as it was just before; draft: now).</param>
 public sealed record SaleDetail(

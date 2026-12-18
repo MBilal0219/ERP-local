@@ -99,12 +99,14 @@ public sealed class PurchaseService(
             canCancel = await UntouchedAsync(p, ct);
         }
 
+        var variants = await db.VariantLabelsAsync(p.Lines.Select(l => l.VariantId), ct);
         var lines = p.Lines.OrderBy(l => l.LineNo).Select(l =>
         {
             var pr = productRows[l.ProductId];
+            var v = variants[l.VariantId];
             return new PurchaseLineItem(l.Id, l.LineNo, l.ProductId, pr.Sku, pr.Name, pr.Type, l.ProductUnitId, unitCodes.GetValueOrDefault(l.ProductUnitId, "?"),
                 l.Qty, l.Factor, l.BaseQty, pr.BaseCode, l.Rate, l.DiscountPercent, l.DiscountAmount, l.Amount, l.LandedShare, l.UnitCost, l.BatchNo, l.BatchId,
-                l.WeightSlipNo, l.Notes);
+                l.WeightSlipNo, l.Notes, v.Id, v.Sku, v.Name);
         }).ToList();
 
         return new PurchaseDetail(p.Id, p.Status, p.PurchaseNo, p.Date, p.VendorPartyId, vendor.Name, vendor.LedgerAccountId, p.VendorBillNo, p.DueDate,
@@ -245,7 +247,7 @@ public sealed class PurchaseService(
 
     // ------------------------------------------------------------------ helpers
 
-    private sealed record ResolvedLine(PurchaseLineInput Input, ProductDetail Product, ProductUnitItem Unit, decimal BaseQty);
+    private sealed record ResolvedLine(PurchaseLineInput Input, ProductDetail Product, ProductUnitItem Unit, decimal BaseQty, ProductVariantItem Variant, decimal Factor);
 
     private async Task FillAsync(Purchase p, SavePurchaseCommand c, CancellationToken ct)
     {
@@ -269,9 +271,9 @@ public sealed class PurchaseService(
             if (percent is < 0 or > 100 || discount < 0 || discount > gross) throw Invalid($"{l.Product.Name}: the discount must be between 0 and the line amount.");
             p.Lines.Add(new PurchaseLine
             {
-                Id = Uuid.New(), PurchaseId = p.Id, LineNo = ++no, ProductId = l.Product.Id, VariantId = await db.VariantForLineAsync(l.Product.Id, null, ct),
+                Id = Uuid.New(), PurchaseId = p.Id, LineNo = ++no, ProductId = l.Product.Id, VariantId = l.Variant.Id,
                 ProductUnitId = l.Unit.Id, Qty = l.Input.Qty,
-                Factor = l.Unit.FactorToBase, BaseQty = l.BaseQty, Rate = l.Input.Rate, DiscountPercent = percent, DiscountAmount = discount,
+                Factor = l.Factor, BaseQty = l.BaseQty, Rate = l.Input.Rate, DiscountPercent = percent, DiscountAmount = discount,
                 Amount = gross - discount, BatchNo = Clean(l.Input.BatchNo), WeightSlipNo = Clean(l.Input.WeightSlipNo), Notes = Clean(l.Input.Notes),
             });
         }
@@ -328,9 +330,11 @@ public sealed class PurchaseService(
             var unit = p.Units.FirstOrDefault(u => u.Id == i.ProductUnitId && u.IsActive) ?? throw Invalid($"{p.Name}: choose one of its units.");
             if (i.Qty <= 0) throw Invalid($"{p.Name}: the quantity must be above 0.");
             if (i.Rate < 0) throw Invalid($"{p.Name}: the rate cannot be below 0.");
-            var baseQty = Math.Round(i.Qty * unit.FactorToBase, ProductService.BaseQtyDecimals, MidpointRounding.AwayFromZero);
+            var variant = ProductService.VariantOf(p, i.VariantId);
+            var factor = ProductService.FactorFor(p, unit, variant);
+            var baseQty = Math.Round(i.Qty * factor, ProductService.BaseQtyDecimals, MidpointRounding.AwayFromZero);
             if (baseQty == 0) throw Invalid($"{p.Name}: the quantity is too small for its base unit.");
-            result.Add(new ResolvedLine(i, p, unit, baseQty));
+            result.Add(new ResolvedLine(i, p, unit, baseQty, variant, factor));
         }
         return result;
     }

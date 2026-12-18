@@ -4,6 +4,7 @@ using EAS.PropertyERP.Core.Products;
 using EAS.PropertyERP.Infrastructure.Persistence;
 using EAS.PropertyERP.Modules.Products.Catalog;
 using EAS.PropertyERP.Modules.Products.Items;
+using EAS.PropertyERP.Modules.Products.Variants;
 using EAS.PropertyERP.Modules.Stock.Ledger;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,11 +25,14 @@ public sealed class StockReportService(AppDbContext db, IBranchScope branches, C
         if (storeId is { } sid) rows = rows.Where(l => l.StoreId == sid);
 
         // SQL Server cannot group by a constant: per product, the store column is read as Guid.Empty.
-        var keyed = byStore ? rows.Select(l => new { l.ProductId, l.StoreId, l.BatchId, l.QtyIn, l.QtyOut, l.ValueIn, l.ValueOut })
-            : rows.Select(l => new { l.ProductId, StoreId = l.ProductId, l.BatchId, l.QtyIn, l.QtyOut, l.ValueIn, l.ValueOut });
-        var perBatch = await keyed.GroupBy(l => new { l.ProductId, l.StoreId, l.BatchId })
-            .Select(g => new { g.Key.ProductId, g.Key.StoreId, Qty = g.Sum(l => l.QtyIn - l.QtyOut), Value = g.Sum(l => l.ValueIn - l.ValueOut) })
+        var keyed = byStore ? rows.Select(l => new { l.ProductId, l.StoreId, l.BatchId, l.VariantId, l.QtyIn, l.QtyOut, l.ValueIn, l.ValueOut })
+            : rows.Select(l => new { l.ProductId, StoreId = l.ProductId, l.BatchId, l.VariantId, l.QtyIn, l.QtyOut, l.ValueIn, l.ValueOut });
+        var perBatch = await keyed.GroupBy(l => new { l.ProductId, l.StoreId, l.BatchId, l.VariantId })
+            .Select(g => new { g.Key.ProductId, g.Key.StoreId, g.Key.VariantId, Qty = g.Sum(l => l.QtyIn - l.QtyOut), Value = g.Sum(l => l.ValueIn - l.ValueOut) })
             .ToListAsync(ct);
+        var perVariant = perBatch.GroupBy(x => (x.ProductId, StoreId: byStore ? x.StoreId : Guid.Empty, x.VariantId))
+            .Select(g => new { g.Key.ProductId, g.Key.StoreId, g.Key.VariantId, Qty = g.Sum(x => x.Qty), Value = g.Sum(x => x.Value) })
+            .ToLookup(x => (x.ProductId, x.StoreId));
         var sums = perBatch.GroupBy(x => (x.ProductId, StoreId: byStore ? x.StoreId : Guid.Empty))
             .Select(g => new { g.Key.ProductId, g.Key.StoreId, Qty = g.Sum(x => x.Qty), Value = g.Sum(x => x.Value) })
             .ToList();
@@ -40,7 +44,8 @@ public sealed class StockReportService(AppDbContext db, IBranchScope branches, C
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.Trim();
-            productQuery = productQuery.Where(p => p.Sku.Contains(s) || p.Name.Contains(s) || (p.NameUr != null && p.NameUr.Contains(s)));
+            productQuery = productQuery.Where(p => p.Sku.Contains(s) || p.Name.Contains(s) || (p.NameUr != null && p.NameUr.Contains(s))
+                                                   || db.ProductVariants.Any(v => v.ProductId == p.Id && v.Sku.Contains(s)));
         }
         var productRows = await (from p in productQuery
                                  join u in db.MeasureUnits on p.BaseUnitId equals u.Id
@@ -50,6 +55,8 @@ public sealed class StockReportService(AppDbContext db, IBranchScope branches, C
                                join b in db.Branches on st.BranchId equals b.Id
                                select new { st.Id, st.Name, Branch = b.Name }).ToDictionaryAsync(x => x.Id, ct);
 
+        var variantInfo = await VariantInfoAsync(productRows.Keys.ToList(), ct);
+
         var result = sums.Where(s => productRows.ContainsKey(s.ProductId) && (includeZero || s.Qty != 0 || s.Value != 0))
             .Select(s =>
             {
@@ -57,11 +64,61 @@ public sealed class StockReportService(AppDbContext db, IBranchScope branches, C
                 var store = byStore ? storeRows.GetValueOrDefault(s.StoreId) : null;
                 return new StockBalanceRow(p.Id, p.Sku, p.Name, p.Type, p.CategoryId is { } c ? paths.GetValueOrDefault(c) : null, p.BaseCode,
                     byStore ? s.StoreId : null, store?.Name, store?.Branch, s.Qty, s.Value, s.Qty > 0 ? Math.Round(s.Value / s.Qty, 4) : null,
-                    openCount.GetValueOrDefault((s.ProductId, s.StoreId)), p.ReorderLevel, !byStore && p.ReorderLevel is { } r && s.Qty <= r);
+                    openCount.GetValueOrDefault((s.ProductId, s.StoreId)), p.ReorderLevel, !byStore && p.ReorderLevel is { } r && s.Qty <= r,
+                    SplitByVariant(variantInfo, s.ProductId, perVariant[(s.ProductId, s.StoreId)].Select(v => (v.VariantId, v.Qty, v.Value)), includeZero));
             })
             .OrderBy(r => r.Name).ThenBy(r => r.StoreName)
             .ToList();
         return new StockBalanceReport(result, result.Sum(r => r.Value));
+    }
+
+    /// <summary>
+    /// Stock of each variant of a product (in one store, or every store the caller works in), for the colour × size picker:
+    /// every active variant, even at zero, and the default variant when it still holds stock.
+    /// </summary>
+    public async Task<IReadOnlyList<StockVariantRow>> VariantStockAsync(Guid productId, Guid? storeId, CancellationToken ct = default)
+    {
+        await products.GetAsync(productId, ct);
+        var visible = (await branches.GetAsync(ct)).VisibleIds;
+        var rows = db.StockLedger.AsNoTracking().Where(l => l.ProductId == productId && visible.Contains(l.BranchId));
+        if (storeId is { } sid) rows = rows.Where(l => l.StoreId == sid);
+        var sums = await rows.GroupBy(l => l.VariantId)
+            .Select(g => new { g.Key, Qty = g.Sum(l => l.QtyIn - l.QtyOut), Value = g.Sum(l => l.ValueIn - l.ValueOut) }).ToListAsync(ct);
+        var info = await VariantInfoAsync([productId], ct);
+        return SplitByVariant(info, productId, sums.Select(x => (x.Key, x.Qty, x.Value)), includeZero: true, always: true);
+    }
+
+    private sealed record VariantInfo(Guid Id, Guid ProductId, string Sku, string? Name, bool IsDefault, bool IsActive, int SortOrder);
+
+    private async Task<ILookup<Guid, VariantInfo>> VariantInfoAsync(IReadOnlyCollection<Guid> productIds, CancellationToken ct)
+    {
+        var variants = await db.ProductVariants.AsNoTracking().Where(v => productIds.Contains(v.ProductId))
+            .Select(v => new { v.Id, v.ProductId, v.Sku, v.IsDefault, v.IsActive, v.SortOrder }).ToListAsync(ct);
+        var labels = await db.VariantLabelsAsync(variants.Select(v => v.Id), ct);
+        return variants.Select(v => new VariantInfo(v.Id, v.ProductId, v.Sku, labels[v.Id].Name, v.IsDefault, v.IsActive, v.SortOrder))
+            .ToLookup(v => v.ProductId);
+    }
+
+    /// <summary>
+    /// A product's stock split by variant: empty for a product without colours or sizes (unless <paramref name="always"/>).
+    /// Active variants show at zero; the default variant and switched-off ones only while they hold stock.
+    /// </summary>
+    private static IReadOnlyList<StockVariantRow> SplitByVariant(
+        ILookup<Guid, VariantInfo> info, Guid productId, IEnumerable<(Guid VariantId, decimal Qty, decimal Value)> sums, bool includeZero, bool always = false)
+    {
+        var variants = info[productId].ToList();
+        if (!always && !variants.Any(v => !v.IsDefault)) return [];
+        var byId = sums.GroupBy(x => x.VariantId).ToDictionary(g => g.Key, g => (Qty: g.Sum(x => x.Qty), Value: g.Sum(x => x.Value)));
+        return variants
+            .Where(v => byId.TryGetValue(v.Id, out var q) && (q.Qty != 0 || q.Value != 0) || (v.IsActive && !v.IsDefault && includeZero)
+                        || (v.IsDefault && variants.Count == 1))
+            .OrderBy(v => v.IsDefault ? 1 : 0).ThenBy(v => v.SortOrder)
+            .Select(v =>
+            {
+                var q = byId.GetValueOrDefault(v.Id);
+                return new StockVariantRow(v.Id, v.Sku, v.Name, v.IsDefault, v.IsActive, q.Qty, q.Value);
+            })
+            .ToList();
     }
 
     /// <summary>A product's batches per store. includeEmpty: also batches used up.</summary>
@@ -82,6 +139,7 @@ public sealed class StockReportService(AppDbContext db, IBranchScope branches, C
         var storeRows = await (from st in db.Stores.AsNoTracking()
                                join b in db.Branches on st.BranchId equals b.Id
                                select new { st.Id, st.Name, Branch = b.Name }).ToDictionaryAsync(x => x.Id, ct);
+        var labels = await db.VariantLabelsAsync(batches.Values.Select(b => b.VariantId), ct);
 
         return sums.Where(s => includeEmpty || s.Qty != 0)
             .Select(s =>
@@ -89,7 +147,7 @@ public sealed class StockReportService(AppDbContext db, IBranchScope branches, C
                 var b = batches[s.BatchId];
                 var st = storeRows[s.StoreId];
                 return new StockBatchRow(b.Id, b.BatchNo, b.ReceivedDate, b.SourceType, sourceNos.GetValueOrDefault(b.Id), b.UnitCost, b.LastPurchasePrice, b.QtyIn,
-                    s.StoreId, st.Name, st.Branch, s.Qty, s.Value, b.Expiry);
+                    s.StoreId, st.Name, st.Branch, s.Qty, s.Value, b.Expiry, b.VariantId, labels.GetValueOrDefault(b.VariantId)?.Name);
             })
             .OrderBy(r => r.ReceivedDate).ThenBy(r => r.BatchNo).ThenBy(r => r.StoreName)
             .ToList();

@@ -7,6 +7,7 @@ using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
 using EAS.PropertyERP.Modules.Accounts;
 using EAS.PropertyERP.Modules.Products.Catalog;
+using EAS.PropertyERP.Modules.Products.Variants;
 using Microsoft.EntityFrameworkCore;
 
 namespace EAS.PropertyERP.Modules.Products.Items;
@@ -52,7 +53,8 @@ public sealed class ProductService(
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.Trim();
-            query = query.Where(p => p.Name.Contains(s) || p.Sku.Contains(s) || (p.NameUr != null && p.NameUr.Contains(s)));
+            query = query.Where(p => p.Name.Contains(s) || p.Sku.Contains(s) || (p.NameUr != null && p.NameUr.Contains(s))
+                                     || db.ProductVariants.Any(v => v.ProductId == p.Id && v.Sku.Contains(s)));
         }
         var products = await query.OrderBy(p => p.Name).ToListAsync(ct);
         var ids2 = products.Select(p => p.Id).ToList();
@@ -63,6 +65,8 @@ public sealed class ProductService(
         var master = await db.MeasureUnits.AsNoTracking().ToDictionaryAsync(u => u.Id, ct);
         var paths = categories.ToDictionary(c => c.Id, c => c.Path);
         var families = await db.ProductFamilies.AsNoTracking().ToDictionaryAsync(f => f.Id, f => f.Name, ct);
+        var variantCounts = await db.ProductVariants.Where(v => ids2.Contains(v.ProductId) && !v.IsDefault && v.IsActive).GroupBy(v => v.ProductId)
+            .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
 
         return products.Select(p =>
         {
@@ -71,7 +75,7 @@ public sealed class ProductService(
             return new ProductListItem(p.Id, p.Sku, p.Name, p.NameUr, p.Type, p.CategoryId, p.CategoryId is { } c ? paths.GetValueOrDefault(c) : null,
                 p.FamilyId, p.FamilyId is { } f ? families.GetValueOrDefault(f) : null, p.BaseUnitId, master.TryGetValue(p.BaseUnitId, out var b) ? b.Code : "",
                 p.WeightPerPieceG, string.Join(" · ", rows.Where(r => r.IsActive).Select(r => r.Code)), baseRow?.Retail, p.IsActive,
-                productBranches[p.Id].Select(x => x.BranchId).ToList());
+                productBranches[p.Id].Select(x => x.BranchId).ToList(), variantCounts.GetValueOrDefault(p.Id));
         }).ToList();
     }
 
@@ -105,7 +109,13 @@ public sealed class ProductService(
                              orderby a.SortOrder, a.Name
                              select new { vv.VariantId, Ref = new VariantValueRef(a.Id, a.Name, x.Id, x.Value) }).ToListAsync(ct))
             .ToLookup(x => x.VariantId, x => x.Ref);
-        var variantItems = variants.Select(v => new ProductVariantItem(v.Id, v.Sku, v.IsDefault, v.IsActive, values[v.Id].ToList())).ToList();
+        var used = (await UsedVariantsAsync(variantIds, ct)).ToHashSet();
+        var variantItems = variants.Select(v =>
+        {
+            var refs = values[v.Id].ToList();
+            return new ProductVariantItem(v.Id, v.Sku, v.IsDefault, v.IsActive, refs, refs.Count > 0 ? string.Join(" · ", refs.Select(r => r.Value)) : null,
+                v.WeightPerPieceG, v.CostRate, v.RetailPrice, v.WholesalePrice, v.DealerPrice, used.Contains(v.Id));
+        }).ToList();
         return new ProductDetail(p.Id, p.Sku, p.Name, p.NameUr, p.Type, p.CategoryId, categoryPath, p.FamilyId, familyName, p.BaseUnitId, baseUnit.Code,
             baseUnit.Group, p.WeightPerPieceG, p.IsBatchTracked, p.ReorderLevel, p.CostRate, p.Notes, p.IsActive, attributes, branchIds, Project(p, rows, master, prices),
             variantItems);
@@ -115,16 +125,73 @@ public sealed class ProductService(
     /// The shared conversion (module 05 step 3) for purchase, sale, return and production lines: a quantity in one of the
     /// product's units, in its base unit, with the factor the line must copy and the rate per typed unit on each price list.
     /// </summary>
-    public async Task<Conversion> ConvertToBaseAsync(Guid productId, Guid productUnitId, decimal qty, CancellationToken ct = default)
+    /// <remarks>
+    /// With a variant: a unit converted by weight uses the variant's own weight per piece, and the variant's own base-unit
+    /// price (when set) × the factor replaces the product's price on that list.
+    /// </remarks>
+    public async Task<Conversion> ConvertToBaseAsync(Guid productId, Guid productUnitId, decimal qty, Guid? variantId = null, CancellationToken ct = default)
     {
         var product = await GetAsync(productId, ct);
         var row = product.Units.FirstOrDefault(u => u.Id == productUnitId && u.IsActive)
                   ?? throw ProblemException.NotFound(ProductErrors.ProductUnitNotFound, "This unit is not one of the product's units.");
+        var variant = variantId is null ? null : VariantOf(product, variantId);
         var baseRow = product.Units.First(u => u.IsBase);
-        var baseQty = Math.Round(qty * row.FactorToBase, BaseQtyDecimals, MidpointRounding.AwayFromZero);
+        var factor = FactorFor(product, row, variant);
+        var baseQty = Math.Round(qty * factor, BaseQtyDecimals, MidpointRounding.AwayFromZero);
         var text = row.IsBase ? $"{Qty(qty)} {row.Code}" : $"{Qty(qty)} {row.Code} ({Qty(baseQty)} {product.BaseUnitCode})";
-        return new Conversion(productId, row.Id, row.Code, qty, row.FactorToBase, baseQty, product.BaseUnitCode, text, row.AllowLineOverride,
-            Rate(row.Retail, baseRow.Retail, row.FactorToBase), Rate(row.Wholesale, baseRow.Wholesale, row.FactorToBase), Rate(row.Dealer, baseRow.Dealer, row.FactorToBase));
+        decimal? RateOn(decimal? own, decimal? basePrice, decimal? variantPrice) =>
+            variantPrice is { } vp ? Math.Round(vp * factor, 4, MidpointRounding.AwayFromZero)
+            : factor == row.FactorToBase ? Rate(own, basePrice, factor) : Rate(null, basePrice, factor);
+        return new Conversion(productId, row.Id, row.Code, qty, factor, baseQty, product.BaseUnitCode, text, row.AllowLineOverride,
+            RateOn(row.Retail, baseRow.Retail, variant?.RetailPrice), RateOn(row.Wholesale, baseRow.Wholesale, variant?.WholesalePrice),
+            RateOn(row.Dealer, baseRow.Dealer, variant?.DealerPrice));
+    }
+
+    /// <summary>
+    /// The variant a line takes: the one chosen (an active variant of the product, or its default variant to move old stock),
+    /// else the default variant. A product with active colours or sizes needs a choice.
+    /// </summary>
+    public static ProductVariantItem VariantOf(ProductDetail product, Guid? variantId)
+    {
+        if (variantId is { } chosen)
+            return product.Variants.FirstOrDefault(v => v.Id == chosen && (v.IsActive || v.IsDefault))
+                   ?? throw ProblemException.BadRequest(ProductErrors.VariantNotFound, $"{product.Name}: choose one of its variants.");
+        if (product.Variants.Any(v => !v.IsDefault && v.IsActive))
+            throw ProblemException.BadRequest(ProductErrors.VariantRequired, $"{product.Name} has colours or sizes: choose which one.");
+        return product.Variants.First(v => v.IsDefault);
+    }
+
+    /// <summary>A unit's factor to the base unit for a variant: a unit converted by weight uses the variant's own weight per piece.</summary>
+    public static decimal FactorFor(ProductDetail product, ProductUnitItem unit, ProductVariantItem? variant)
+    {
+        if (!unit.ByWeight || variant?.WeightPerPieceG is not { } vw || product.WeightPerPieceG is not { } pw || vw == pw) return unit.FactorToBase;
+        return Math.Round(product.BaseGroup == UnitGroup.Weight ? unit.FactorToBase * vw / pw : unit.FactorToBase * pw / vw, 10);
+    }
+
+    /// <summary>The product and variant an exact SKU points at, among the products the caller may see; switched-off ones are not found.</summary>
+    public async Task<ProductLookup> LookupAsync(string code, CancellationToken ct = default)
+    {
+        var sku = code?.Trim() ?? "";
+        if (sku.Length is 0 or > 40) throw LookupMiss(sku);
+        var hit = await (from v in db.ProductVariants.AsNoTracking()
+                         join p in await VisibleAsync(ct) on v.ProductId equals p.Id
+                         where v.Sku == sku && p.IsActive && (v.IsActive || v.IsDefault)
+                         select new { v.Id, v.ProductId, p.Name, v.Sku, v.IsDefault }).FirstOrDefaultAsync(ct) ?? throw LookupMiss(sku);
+        var label = (await db.VariantLabelsAsync([hit.Id], ct))[hit.Id];
+        return new ProductLookup(hit.ProductId, hit.Name, hit.Id, hit.Sku, label.Name, hit.IsDefault);
+    }
+
+    private static ProblemException LookupMiss(string code) =>
+        ProblemException.NotFound(ProductErrors.ProductNotFound, $"No product or variant has the code {code}.");
+
+    /// <summary>Variants that stock or a document points at (they keep their values; switch them off instead of removing them).</summary>
+    internal async Task<IReadOnlyList<Guid>> UsedVariantsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        var used = await db.StockLedger.Where(l => ids.Contains(l.VariantId)).Select(l => l.VariantId).Distinct().ToListAsync(ct);
+        used.AddRange(await db.StockDocumentLines.Where(l => ids.Contains(l.VariantId)).Select(l => l.VariantId).Distinct().ToListAsync(ct));
+        used.AddRange(await db.PurchaseLines.Where(l => ids.Contains(l.VariantId)).Select(l => l.VariantId).Distinct().ToListAsync(ct));
+        used.AddRange(await db.SaleLines.Where(l => ids.Contains(l.VariantId)).Select(l => l.VariantId).Distinct().ToListAsync(ct));
+        return used.Distinct().ToList();
     }
 
     /// <summary>A unit's own price, else the base unit's price × factor (module 05).</summary>
@@ -196,8 +263,9 @@ public sealed class ProductService(
         if (name.Length > 200 || c.NameUr?.Trim().Length > 200) throw Invalid("A product name is at most 200 characters.");
         if (c.Notes?.Trim().Length > 1000) throw Invalid("Notes are at most 1000 characters.");
         if (!Enum.IsDefined(c.Type)) throw Invalid("Choose the product type.");
-        if (await db.Products.AnyAsync(p => p.Id != product.Id && p.Sku == sku, ct))
-            throw new ProblemException(409, ProductErrors.ProductSkuTaken, "A product with this SKU already exists.");
+        if (await db.Products.AnyAsync(p => p.Id != product.Id && p.Sku == sku, ct)
+            || await db.ProductVariants.AnyAsync(v => v.Sku == sku && !(v.ProductId == product.Id && v.IsDefault), ct))
+            throw new ProblemException(409, ProductErrors.ProductSkuTaken, "A product or variant with this SKU already exists.");
         if (await db.Products.AnyAsync(p => p.Id != product.Id && p.Name == name, ct))
             throw new ProblemException(409, ProductErrors.ProductNameTaken, "A product with this name already exists.");
 

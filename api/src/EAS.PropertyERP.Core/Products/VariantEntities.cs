@@ -44,6 +44,10 @@ public class ProductVariant : ITenantOwned
     public bool IsDefault { get; set; }
     public decimal? WeightPerPieceG { get; set; }
     public decimal? CostRate { get; set; }
+    /// <summary>Price of one base unit on each list; null = the product's. Other units are this × their factor.</summary>
+    public decimal? RetailPrice { get; set; }
+    public decimal? WholesalePrice { get; set; }
+    public decimal? DealerPrice { get; set; }
     public int SortOrder { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; }

@@ -12,9 +12,11 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace EAS.PropertyERP.Api.Modules.Stock;
 
-public sealed record StockLineRequest(Guid ProductId, Guid ProductUnitId, decimal Qty, decimal? Rate = null, Guid? BatchId = null, string? BatchNo = null, string? Notes = null)
+public sealed record StockLineRequest(
+    Guid ProductId, Guid ProductUnitId, decimal Qty, decimal? Rate = null, Guid? BatchId = null, string? BatchNo = null, string? Notes = null,
+    Guid? VariantId = null)
 {
-    public StockLineInput ToInput() => new(ProductId, ProductUnitId, Qty, Rate, BatchId, BatchNo, Notes);
+    public StockLineInput ToInput() => new(ProductId, ProductUnitId, Qty, Rate, BatchId, BatchNo, Notes, VariantId);
 }
 
 public sealed record PostOpeningRequest(Guid StoreId, DateOnly Date, string? Notes, IReadOnlyList<StockLineRequest> Lines)
@@ -114,6 +116,12 @@ public sealed class StockController(StockReportService reports, StockDocumentSer
     [HasPermission(Permissions.Stock.View)]
     public Task<IReadOnlyList<StockBatchRow>> Batches(Guid productId, [FromQuery] Guid? storeId, [FromQuery] bool includeEmpty = false, CancellationToken ct = default) =>
         reports.BatchesAsync(productId, storeId, includeEmpty, ct);
+
+    /// <summary>Stock of each variant of a product (colour × size picker); a store narrows it.</summary>
+    [HttpGet("products/{productId:guid}/variants")]
+    [HasPermission(Permissions.Stock.View)]
+    public Task<IReadOnlyList<StockVariantRow>> Variants(Guid productId, [FromQuery] Guid? storeId, CancellationToken ct) =>
+        reports.VariantStockAsync(productId, storeId, ct);
 
     [HttpGet("products/{productId:guid}/movements")]
     [HasPermission(Permissions.Stock.View)]

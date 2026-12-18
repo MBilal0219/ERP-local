@@ -7,7 +7,9 @@ namespace EAS.PropertyERP.Modules.Stock.Documents;
 /// <param name="Rate">Opening and count gains: cost of one of the line's unit. Count gains without it take the latest batch cost.</param>
 /// <param name="BatchId">Transfers and count losses: take only this batch instead of FIFO.</param>
 /// <param name="BatchNo">Opening: the lot number on the bag or bundle; empty = the document number and line.</param>
-public sealed record StockLineInput(Guid ProductId, Guid ProductUnitId, decimal Qty, decimal? Rate, Guid? BatchId, string? BatchNo, string? Notes);
+/// <param name="VariantId">The colour or size; needed when the product has variants.</param>
+public sealed record StockLineInput(
+    Guid ProductId, Guid ProductUnitId, decimal Qty, decimal? Rate, Guid? BatchId, string? BatchNo, string? Notes, Guid? VariantId = null);
 
 public sealed record PostOpeningCommand(Guid StoreId, DateOnly Date, string? Notes, IReadOnlyList<StockLineInput> Lines);
 
@@ -27,7 +29,7 @@ public sealed record StockLinePart(string Direction, Guid BatchId, string BatchN
 public sealed record StockDocumentLineItem(
     Guid Id, int LineNo, Guid ProductId, string Sku, string ProductName, ProductType ProductType, Guid ProductUnitId, string UnitCode, decimal Qty,
     decimal Factor, decimal BaseQty, string BaseUnitCode, decimal? BookQty, decimal? Difference, decimal? UnitCost, string? BatchNo, decimal Value,
-    string? Notes, IReadOnlyList<StockLinePart> Parts);
+    string? Notes, IReadOnlyList<StockLinePart> Parts, Guid VariantId, string VariantSku, string? VariantName);
 
 public sealed record StockDocumentDetail(
     Guid Id, StockDocumentKind Kind, string DocNo, DateOnly Date, Guid BranchId, string BranchName, Guid StoreId, string StoreName,

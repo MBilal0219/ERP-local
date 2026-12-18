@@ -120,13 +120,16 @@ public sealed class SaleService(
             outstanding = 0;
         }
 
+        var variants = await db.VariantLabelsAsync(s.Lines.Select(l => l.VariantId), ct);
         var lines = s.Lines.OrderBy(l => l.LineNo).Select(l =>
         {
             var pr = productRows[l.ProductId];
+            var v = variants[l.VariantId];
             return new SaleLineItem(l.Id, l.LineNo, l.ProductId, pr.Sku, pr.Name, pr.NameUr, pr.Type, l.ProductUnitId, unitCodes.GetValueOrDefault(l.ProductUnitId, "?"),
                 l.Qty, l.Factor, l.BaseQty, pr.BaseCode, l.Rate, l.DiscountPercent, l.DiscountAmount, l.Amount, l.BatchId,
                 l.BatchId is { } bid ? batchNos.GetValueOrDefault(bid) : null, l.CostAmount, l.CostAmount is { } c ? l.Amount - c : null, l.Notes,
-                l.Batches.Select(b => new SaleLineBatchItem(b.BatchId, batchNos.GetValueOrDefault(b.BatchId, "?"), b.BaseQty, b.UnitCost, b.Value)).ToList());
+                l.Batches.Select(b => new SaleLineBatchItem(b.BatchId, batchNos.GetValueOrDefault(b.BatchId, "?"), b.BaseQty, b.UnitCost, b.Value)).ToList(),
+                v.Id, v.Sku, v.Name);
         }).ToList();
 
         return new SaleDetail(s.Id, s.Status, s.InvoiceNo, s.Date, s.CustomerPartyId, customer?.Name ?? s.WalkInName ?? WalkInLabel, customer?.NameUr,
@@ -402,9 +405,9 @@ public sealed class SaleService(
             if (percent is < 0 or > 100 || discount < 0 || discount > gross) throw Invalid($"{l.Product.Name}: the discount must be between 0 and the line amount.");
             s.Lines.Add(new SaleLine
             {
-                Id = Uuid.New(), SaleInvoiceId = s.Id, LineNo = ++no, ProductId = l.Product.Id, VariantId = await db.VariantForLineAsync(l.Product.Id, null, ct),
+                Id = Uuid.New(), SaleInvoiceId = s.Id, LineNo = ++no, ProductId = l.Product.Id, VariantId = l.Variant.Id,
                 ProductUnitId = l.Unit.Id, Qty = l.Input.Qty,
-                Factor = l.Unit.FactorToBase, BaseQty = l.BaseQty, Rate = l.Input.Rate, DiscountPercent = percent, DiscountAmount = discount,
+                Factor = l.Factor, BaseQty = l.BaseQty, Rate = l.Input.Rate, DiscountPercent = percent, DiscountAmount = discount,
                 Amount = gross - discount, BatchId = l.Input.BatchId, Notes = Clean(l.Input.Notes),
             });
         }
@@ -424,7 +427,7 @@ public sealed class SaleService(
         s.ReceivedAccountId = s.ReceivedAmount > 0 || customer is null ? (await ReceivedIntoAsync(c.ReceivedAccountId, ct)).Id : null;
     }
 
-    private sealed record ResolvedLine(SaleLineInput Input, ProductDetail Product, ProductUnitItem Unit, decimal BaseQty);
+    private sealed record ResolvedLine(SaleLineInput Input, ProductDetail Product, ProductUnitItem Unit, decimal BaseQty, ProductVariantItem Variant, decimal Factor);
 
     private async Task<IReadOnlyList<ResolvedLine>> ResolveLinesAsync(IReadOnlyList<SaleLineInput> inputs, Guid branchId, CancellationToken ct)
     {
@@ -441,11 +444,13 @@ public sealed class SaleService(
             var unit = p.Units.FirstOrDefault(u => u.Id == i.ProductUnitId && u.IsActive) ?? throw Invalid($"{p.Name}: choose one of its units.");
             if (i.Qty <= 0) throw Invalid($"{p.Name}: the quantity must be above 0.");
             if (i.Rate < 0) throw Invalid($"{p.Name}: the rate cannot be below 0.");
-            if (i.BatchId is { } b && !await db.StockBatches.AnyAsync(x => x.Id == b && x.ProductId == p.Id, ct))
-                throw Invalid($"{p.Name}: choose one of its batches.");
-            var baseQty = Math.Round(i.Qty * unit.FactorToBase, ProductService.BaseQtyDecimals, MidpointRounding.AwayFromZero);
+            var variant = ProductService.VariantOf(p, i.VariantId);
+            if (i.BatchId is { } b && !await db.StockBatches.AnyAsync(x => x.Id == b && x.ProductId == p.Id && x.VariantId == variant.Id, ct))
+                throw Invalid($"{p.Name}: choose one of its batches{(variant.Name is { } vn ? $" ({vn})" : "")}.");
+            var factor = ProductService.FactorFor(p, unit, variant);
+            var baseQty = Math.Round(i.Qty * factor, ProductService.BaseQtyDecimals, MidpointRounding.AwayFromZero);
             if (baseQty == 0) throw Invalid($"{p.Name}: the quantity is too small for its base unit.");
-            result.Add(new ResolvedLine(i, p, unit, baseQty));
+            result.Add(new ResolvedLine(i, p, unit, baseQty, variant, factor));
         }
         return result;
     }
@@ -453,7 +458,7 @@ public sealed class SaleService(
     private static SaveSaleCommand ToCommand(SaleInvoice s) => new(
         s.CustomerPartyId, s.WalkInName, s.WalkInPhone, s.StoreId, s.Date, s.PriceList, s.DueDate, s.CustomerRef, s.BiltyNo, s.VehicleNo, s.Notes,
         s.Discount, s.Freight, s.ReceivedAmount, s.ReceivedAccountId,
-        s.Lines.OrderBy(l => l.LineNo).Select(l => new SaleLineInput(l.ProductId, l.ProductUnitId, l.Qty, l.Rate, l.DiscountPercent, l.DiscountAmount, l.BatchId, l.Notes))
+        s.Lines.OrderBy(l => l.LineNo).Select(l => new SaleLineInput(l.ProductId, l.ProductUnitId, l.Qty, l.Rate, l.DiscountPercent, l.DiscountAmount, l.BatchId, l.Notes, l.VariantId))
             .ToList());
 
     private async Task<Party> CustomerAsync(Guid partyId, Guid branchId, CancellationToken ct)

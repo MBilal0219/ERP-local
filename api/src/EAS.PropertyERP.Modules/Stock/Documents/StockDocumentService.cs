@@ -92,13 +92,15 @@ public sealed class StockDocumentService(
                             select new { l.DocLineId, l.QtyIn, l.QtyOut, l.UnitCost, l.ValueIn, l.ValueOut, l.BatchId, b.BatchNo, StoreName = s.Name }).ToListAsync(ct))
             .ToLookup(x => x.DocLineId);
 
+        var variants = await db.VariantLabelsAsync(d.Lines.Select(l => l.VariantId), ct);
         var lines = d.Lines.OrderBy(l => l.LineNo).Select(l =>
         {
             var p = productRows[l.ProductId];
+            var v = variants[l.VariantId];
             return new StockDocumentLineItem(l.Id, l.LineNo, l.ProductId, p.Sku, p.Name, p.Type, l.ProductUnitId, unitCodes.GetValueOrDefault(l.ProductUnitId, "?"),
                 l.Qty, l.Factor, l.BaseQty, p.BaseCode, l.BookQty, l.BookQty is { } book ? l.BaseQty - book : null, l.UnitCost, l.BatchNo, l.Value, l.Notes,
                 parts[l.Id].Select(x => new StockLinePart(x.QtyIn > 0 ? "In" : "Out", x.BatchId, x.BatchNo, x.StoreName, x.QtyIn > 0 ? x.QtyIn : x.QtyOut,
-                    x.UnitCost, x.QtyIn > 0 ? x.ValueIn : x.ValueOut)).ToList());
+                    x.UnitCost, x.QtyIn > 0 ? x.ValueIn : x.ValueOut)).ToList(), v.Id, v.Sku, v.Name);
         }).ToList();
 
         return new StockDocumentDetail(d.Id, d.Kind, d.DocNo, d.Date, d.BranchId, branchNames.GetValueOrDefault(d.BranchId, "?"), d.StoreId,
@@ -183,7 +185,7 @@ public sealed class StockDocumentService(
         var store = await stores.ForWriteAsync(c.StoreId, ct);
         await fiscal.EnsureOpenAsync(c.Date, ct);
         var lines = await ResolveLinesAsync(c.Lines, store.BranchId, allowZero: true, ct);
-        if (lines.Select(l => l.Product.Id).Distinct().Count() != lines.Count) throw Invalid("Count each product once.");
+        if (lines.Select(l => l.Variant.Id).Distinct().Count() != lines.Count) throw Invalid("Count each product (and each colour or size) once.");
         var doc = await NewDocumentAsync(StockDocumentKind.Adjustment, DocumentTypes.StockCount, store, null, c.Date, c.Notes, lines, ct);
 
         var gains = new List<(ProductType Type, decimal Value)>();
@@ -224,7 +226,7 @@ public sealed class StockDocumentService(
 
     // ------------------------------------------------------------------ helpers
 
-    private sealed record ResolvedLine(StockLineInput Input, ProductDetail Product, ProductUnitItem Unit, decimal BaseQty);
+    private sealed record ResolvedLine(StockLineInput Input, ProductDetail Product, ProductUnitItem Unit, decimal BaseQty, ProductVariantItem Variant, decimal Factor);
 
     private async Task<IReadOnlyList<ResolvedLine>> ResolveLinesAsync(IReadOnlyList<StockLineInput> inputs, Guid branchId, bool allowZero, CancellationToken ct)
     {
@@ -241,9 +243,11 @@ public sealed class StockDocumentService(
             var unit = p.Units.FirstOrDefault(u => u.Id == i.ProductUnitId && u.IsActive) ?? throw Invalid($"{p.Name}: choose one of its units.");
             if (i.Qty < 0 || (!allowZero && i.Qty == 0)) throw Invalid($"{p.Name}: the quantity must be above 0.");
             if (i.Rate is < 0) throw Invalid($"{p.Name}: the cost cannot be below 0.");
-            var baseQty = Math.Round(i.Qty * unit.FactorToBase, ProductService.BaseQtyDecimals, MidpointRounding.AwayFromZero);
+            var variant = ProductService.VariantOf(p, i.VariantId);
+            var factor = ProductService.FactorFor(p, unit, variant);
+            var baseQty = Math.Round(i.Qty * factor, ProductService.BaseQtyDecimals, MidpointRounding.AwayFromZero);
             if (baseQty == 0 && !allowZero) throw Invalid($"{p.Name}: the quantity is too small for its base unit.");
-            result.Add(new ResolvedLine(i, p, unit, baseQty));
+            result.Add(new ResolvedLine(i, p, unit, baseQty, variant, factor));
         }
         return result;
     }
@@ -261,7 +265,7 @@ public sealed class StockDocumentService(
         foreach (var l in lines)
             doc.Lines.Add(new StockDocumentLine
             {
-                Id = Uuid.New(), LineNo = ++no, ProductId = l.Product.Id, VariantId = await db.VariantForLineAsync(l.Product.Id, null, ct), ProductUnitId = l.Unit.Id, Qty = l.Input.Qty, Factor = l.Unit.FactorToBase,
+                Id = Uuid.New(), LineNo = ++no, ProductId = l.Product.Id, VariantId = l.Variant.Id, ProductUnitId = l.Unit.Id, Qty = l.Input.Qty, Factor = l.Factor,
                 BaseQty = l.BaseQty, Notes = Clean(l.Input.Notes),
             });
         db.StockDocuments.Add(doc);

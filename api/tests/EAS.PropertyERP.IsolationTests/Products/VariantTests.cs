@@ -109,4 +109,119 @@ public sealed class VariantTests(ApiFactory factory)
         var otherVariant = Id(other.GetProperty("variants")[0]);
         Assert.Equal(400, (await owner.GetAsync($"/api/stock/pick?storeId={Id(store)}&productId={Id(rod)}&variantId={otherVariant}&qty=10")).Status);
     }
+
+    [Fact(DisplayName = "Variants: colour × size under one product; lines must choose one; scan by SKU; stock, sale and picker per variant; used ones are kept")]
+    public async Task VariantsEndToEnd()
+    {
+        var t = await data.TwoTenantsAsync();
+        await data.EnableModuleAsync(t.A.Id, ErpModules.Sales);   // brings Stock, Products, Accounts
+        var owner = await LoginAsync(t.OwnerA.Email!);
+        var units = (await owner.GetAsync("/api/products/units")).Body.EnumerateArray().ToDictionary(x => x.GetProperty("code").GetString()!, Id);
+        var fg = Id((await owner.GetAsync("/api/stock/stores")).Body.EnumerateArray().Single(s => s.GetProperty("name").GetString() == "Finished store"));
+
+        var colour = (await owner.PostAsync(Attributes, new { name = "Colour", values = new[] { new { value = "Red" }, new { value = "Blue" } } })).Body;
+        var size = (await owner.PostAsync(Attributes, new { name = "Size", values = new[] { new { value = "1/2\"" }, new { value = "3/4\"" } } })).Body;
+        Guid V(JsonElement a, string value) => Id(a.GetProperty("values").EnumerateArray().Single(v => v.GetProperty("value").GetString() == value));
+        var (red, blue, half, threeQ) = (V(colour, "Red"), V(colour, "Blue"), V(size, "1/2\""), V(size, "3/4\""));
+
+        var mora = await owner.PostAsync("/api/products", new
+        {
+            sku = "MORA", name = "Mora mechanism", type = "Finished", baseUnitId = units["Pcs"], weightPerPieceG = 40m,
+            units = new object[] { new { kind = "Standard", unitId = units["Pcs"], retail = 10m }, new { kind = "Standard", unitId = units["KG"] } },
+        });
+        Assert.True(mora.Status == 201, mora.Body.ToString());
+        var moraId = Id(mora.Body);
+        Guid Unit(string code) => Id(mora.Body.GetProperty("units").EnumerateArray().Single(u => u.GetProperty("code").GetString() == code));
+        var (pcs, kg) = (Unit("Pcs"), Unit("KG"));
+        var attrs = new[] { Id(colour), Id(size) };
+
+        // Blue 3/4" does not exist; Red 3/4" weighs 80 g and sells at 25 retail.
+        var saved = await owner.PutAsync($"/api/products/{moraId}/variants", new
+        {
+            attributeIds = attrs,
+            variants = new object[]
+            {
+                new { valueIds = new[] { red, half } },
+                new { valueIds = new[] { blue, half } },
+                new { valueIds = new[] { threeQ, red }, weightPerPieceG = 80m, retailPrice = 25m },
+            },
+        });
+        Assert.True(saved.Status == 200, saved.Body.ToString());
+        var variants = saved.Body.GetProperty("variants").EnumerateArray().Where(v => !v.GetProperty("isDefault").GetBoolean())
+            .ToDictionary(v => v.GetProperty("name").GetString()!, v => v);
+        Assert.Equal(["Blue · 1/2\"", "Red · 1/2\"", "Red · 3/4\""], variants.Keys.Order().ToArray());
+        Assert.Equal("MORA-RED-12", variants["Red · 1/2\""].GetProperty("sku").GetString());
+        var (redHalf, blueHalf, redThreeQ) = (Id(variants["Red · 1/2\""]), Id(variants["Blue · 1/2\""]), Id(variants["Red · 3/4\""]));
+        Assert.Equal(3, (await owner.GetAsync("/api/products?search=MORA-RED")).Body.EnumerateArray().Single().GetProperty("variantCount").GetInt32());
+
+        // Twice the same colour and size, or a value missing, is refused.
+        Assert.Equal(400, (await owner.PutAsync($"/api/products/{moraId}/variants", new
+        {
+            attributeIds = attrs, variants = new object[] { new { valueIds = new[] { red, half } }, new { valueIds = new[] { half, red } } },
+        })).Status);
+        Assert.Equal(400, (await owner.PutAsync($"/api/products/{moraId}/variants", new { attributeIds = attrs, variants = new object[] { new { valueIds = new[] { red } } } })).Status);
+
+        // A scanned or typed SKU finds the product and its variant.
+        var hit = (await owner.GetAsync("/api/products/lookup?code=mora-blue-12")).Body;
+        Assert.Equal((moraId, blueHalf, "Blue · 1/2\""), (hit.GetProperty("productId").GetGuid(), hit.GetProperty("variantId").GetGuid(), hit.GetProperty("variantName").GetString()));
+        Assert.Equal(404, (await owner.GetAsync("/api/products/lookup?code=NOPE")).Status);
+
+        // The variant's own weight and price: 1 KG of Red 3/4" is 12.5 pcs at 25 = 312.5.
+        var convert = (await owner.GetAsync($"/api/products/{moraId}/convert?unitId={kg}&qty=1&variantId={redThreeQ}")).Body;
+        Assert.Equal((12.5m, 312.5m), (convert.GetProperty("baseQty").GetDecimal(), convert.GetProperty("retailRate").GetDecimal()));
+
+        // A line must say which colour and size.
+        async Task<ApiResult> Opening(Guid? variantId, decimal qty) => await owner.PostAsync("/api/stock/documents/opening", new
+        {
+            storeId = fg, date = Today, lines = new[] { new { productId = moraId, productUnitId = pcs, qty, rate = 8m, variantId } },
+        });
+        Assert.Equal("product_variant_required", (await Opening(null, 5m)).Code);
+        Assert.Equal(201, (await Opening(redHalf, 10m)).Status);
+        Assert.Equal(201, (await Opening(blueHalf, 5m)).Status);
+
+        var mappings = (await owner.GetAsync("/api/accounts/mappings")).Body.EnumerateArray().ToDictionary(m => m.GetProperty("key").GetString()!, m => m.GetProperty("accountId").GetGuid());
+        var sale = await owner.PostAsync("/api/sales/invoices?post=true", new
+        {
+            customerPartyId = (Guid?)null, walkInName = "Counter", storeId = fg, date = Today, priceList = "Retail", discount = 0m, freight = 0m,
+            receivedAmount = 30m, receivedAccountId = mappings["CASH_DEFAULT"],
+            lines = new[] { new { productId = moraId, productUnitId = pcs, qty = 3m, rate = 10m, variantId = (Guid?)redHalf } },
+        });
+        Assert.True(sale.Status == 201, sale.Body.ToString());
+        Assert.Equal(("MORA-RED-12", "Red · 1/2\""), (sale.Body.GetProperty("lines")[0].GetProperty("variantSku").GetString(),
+            sale.Body.GetProperty("lines")[0].GetProperty("variantName").GetString()));
+
+        // Selling more Blue than there is: the Red stock does not count.
+        var tooMuchBlue = await owner.PostAsync("/api/sales/invoices?post=true", new
+        {
+            customerPartyId = (Guid?)null, walkInName = "Counter", storeId = fg, date = Today, priceList = "Retail", discount = 0m, freight = 0m,
+            receivedAmount = 60m, receivedAccountId = mappings["CASH_DEFAULT"],
+            lines = new[] { new { productId = moraId, productUnitId = pcs, qty = 6m, rate = 10m, variantId = (Guid?)blueHalf } },
+        });
+        Assert.Equal(409, tooMuchBlue.Status);
+
+        var picker = (await owner.GetAsync($"/api/stock/products/{moraId}/variants?storeId={fg}")).Body.EnumerateArray()
+            .ToDictionary(v => v.GetProperty("sku").GetString()!, v => v.GetProperty("qty").GetDecimal());
+        Assert.Equal(new Dictionary<string, decimal> { ["MORA-RED-12"] = 7m, ["MORA-BLUE-12"] = 5m, ["MORA-RED-34"] = 0m }, picker);
+        var onHand = (await owner.GetAsync("/api/stock/balances")).Body.GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("productId").GetGuid() == moraId);
+        Assert.Equal((12m, 2), (onHand.GetProperty("qty").GetDecimal(), onHand.GetProperty("variants").GetArrayLength()));   // zero rows hidden here
+
+        // Red 1/2" has stock: it cannot be removed or change colour, only be switched off. The unused Red 3/4" can go.
+        Assert.Equal(409, (await owner.PutAsync($"/api/products/{moraId}/variants", new
+        {
+            attributeIds = attrs, variants = new object[] { new { id = blueHalf, valueIds = new[] { blue, half } } },
+        })).Status);
+        Assert.Equal(409, (await owner.PutAsync($"/api/products/{moraId}/variants", new
+        {
+            attributeIds = attrs,
+            variants = new object[] { new { id = redHalf, valueIds = new[] { blue, threeQ } }, new { id = blueHalf, valueIds = new[] { blue, half } } },
+        })).Status);
+        var kept = await owner.PutAsync($"/api/products/{moraId}/variants", new
+        {
+            attributeIds = attrs,
+            variants = new object[] { new { id = redHalf, valueIds = new[] { red, half }, isActive = false }, new { id = blueHalf, valueIds = new[] { blue, half } } },
+        });
+        Assert.True(kept.Status == 200, kept.Body.ToString());
+        Assert.Equal(3, kept.Body.GetProperty("variants").GetArrayLength());   // default + Red 1/2" (off) + Blue 1/2"
+        Assert.Equal(409, (await owner.DeleteAsync($"{Attributes}/{Id(colour)}")).Status);   // products use Colour
+    }
 }

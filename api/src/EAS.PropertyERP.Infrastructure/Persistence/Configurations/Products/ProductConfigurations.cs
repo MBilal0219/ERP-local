@@ -230,7 +230,12 @@ internal sealed class ProductVariantConfiguration : IEntityTypeConfiguration<Pro
         {
             t.HasCheckConstraint("CK_ProductVariants_Weight", "[WeightPerPieceG] IS NULL OR [WeightPerPieceG] > 0");
             t.HasCheckConstraint("CK_ProductVariants_CostRate", "[CostRate] IS NULL OR [CostRate] >= 0");
+            t.HasCheckConstraint("CK_ProductVariants_Prices",
+                "([RetailPrice] IS NULL OR [RetailPrice] >= 0) AND ([WholesalePrice] IS NULL OR [WholesalePrice] >= 0) AND ([DealerPrice] IS NULL OR [DealerPrice] >= 0)");
         });
+        b.Property(x => x.RetailPrice).HasPrecision(18, 4);
+        b.Property(x => x.WholesalePrice).HasPrecision(18, 4);
+        b.Property(x => x.DealerPrice).HasPrecision(18, 4);
         b.Property(x => x.Sku).HasMaxLength(40).IsRequired();
         b.Property(x => x.WeightPerPieceG).HasPrecision(18, 4);
         b.Property(x => x.CostRate).HasPrecision(18, 4);
