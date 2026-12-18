@@ -174,3 +174,34 @@ Each step is its own branch, tested, and merged only on the owner's word.
    the verify link page.
 5. **Scanning.** `scanInput` directive on line entry, stock count and search; scan anywhere; phone camera scan.
 6. **Later, only if asked:** raw ZPL/TSPL print agent, serial number per piece, GS1 carton labels with SSCC.
+
+## Built (2026-12-18): step 1 — codes on items
+
+- **Data:** `Barcodes` table (target type and id, product, pack unit and qty, code unique per company, type, source,
+  primary, active), `BarcodeSettings` (one row per company) and `CompanyProfiles` (the company logo). Row-level
+  security script `019_barcodes`. Live topic `barcodes.changed`.
+- **Permissions:** `Barcodes.View`, `Barcodes.Print`, `Barcodes.Manage`. Changing the logo needs `Settings.Manage`.
+  Until the print screen exists (step 3), `Barcodes.Print` is listed on the Barcode settings page.
+- **API:** `GET api/barcodes/lookup?code=` checks codes first, then a product's or variant's SKU; a pack's code returns
+  its unit and qty. Also `GET/POST api/products/{id}/barcodes`, `PUT api/barcodes/{id}` (primary, active),
+  `POST api/barcodes/generate`, `GET/PUT api/barcodes/settings`, `POST api/barcodes/settings/preview` and
+  `GET/POST/DELETE api/company/logo`. The logo can be PNG, JPEG or WebP, up to 512 KB; the type is checked from the
+  file's bytes, and SVG is refused.
+- **Number rules:** tokens {PREFIX} {SKU} {CATEGORY} {FAMILY} {UNIT} {YEAR} {SEQ:n} {CHECK}; a pattern needs {SKU} or
+  {SEQ}. EAN-13 is made from the GS1 prefix, or "20" for the in-store range, plus the running number and a check digit.
+  Check digits are added for EAN, UPC and ITF codes. A code must be unique against other codes and against other
+  variants' SKUs. "Auto on create" makes a code when a product or variant is saved.
+- **Screens:**
+  - **Products → Barcode settings**, with two tabs:
+    - **General:** barcode type, GS1 prefix, logo in QR codes on or off, logo size (5–20%), and upload or remove the
+      company logo.
+    - **Number rules:** pattern with token buttons, prefix, next number, auto on create, and "Make codes for all items".
+    - A sample card shows the next code, and a QR code with the logo with a **Check it scans** button.
+  - **Product form → Barcodes section:** every code with a preview, its colour or size, pack and source. You can make
+    a code primary, switch it off, make a code by the rule, or add a typed or supplier's code in any type.
+- **Rendering:** the shared `app-barcode` component draws codes with bwip-js, which loads only when a page needs it.
+  For a QR code with the logo it uses error correction H, and the logo sits on a white pad covering at most 20% of the
+  area. "Check it scans" reads the code back with BarcodeDetector, or with zxing-wasm served from `/vendor`. The SPA's
+  CSP allows `'wasm-unsafe-eval'` for that reader.
+- **Scanning:** the scan box on sale, purchase and stock lines now asks the barcode lookup. A pack's code adds a line
+  in that pack.

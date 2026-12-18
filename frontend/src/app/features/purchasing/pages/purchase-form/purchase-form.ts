@@ -34,7 +34,7 @@ import { LandedCostBasis, Purchase, PurchasingApi, SavePurchase } from '../../da
 import { CodeScan } from '../../../products/components/code-scan/code-scan';
 import { VariantGrid, VariantQty } from '../../../products/components/variant-grid/variant-grid';
 import { ProductLookup } from '../../../products/data-access/products.api';
-import { hasVariants, variantCost, variantFactor, variantOf, variantOptions } from '../../../products/data-access/variants';
+import { hasVariants, scanTitle, variantCost, variantFactor, variantOf, variantOptions } from '../../../products/data-access/variants';
 import { DraftPurchaseLine, lineAmounts, newPurchaseLine, round, spread } from './purchase-lines';
 
 /**
@@ -214,12 +214,12 @@ export class PurchaseFormPage {
     const product = await this.ensureProduct(hit.productId);
     if (!product) return;
     const variantId = hit.isDefault ? '' : hit.variantId;
-    const unit = product.units.find((u) => u.isActive && u.isPurchaseDefault) ?? product.units.find((u) => u.isBase);
+    const unit = (hit.productUnitId ? product.units.find((u) => u.id === hit.productUnitId) : undefined) ?? product.units.find((u) => u.isActive && u.isPurchaseDefault) ?? product.units.find((u) => u.isBase);
     const same = this.lines().find((l) => l.productId === hit.productId && l.variantId === variantId && l.productUnitId === unit?.id);
     if (same) return this.patch(same.key, { qty: (same.qty ?? 0) + 1 });
     const rate = unit ? (variantCost(product, unit, variantOf(product, variantId)) ?? product.costRate) : product.costRate;
     this.place([newPurchaseLine({ productId: hit.productId, variantId, productUnitId: unit?.id ?? '', qty: 1, rate: rate ?? null })]);
-    toast.success(hit.variantName ? `${hit.productName} · ${hit.variantName}` : hit.productName);
+    toast.success(scanTitle(hit));
   }
 
   /** The line whose colour × size grid is open. */

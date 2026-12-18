@@ -33,6 +33,8 @@ public static class LiveTopics
     public const string SeriesChanged = "series.changed";
     public const string UnitsChanged = "units.changed";
     public const string ProductsChanged = "products.changed";
+    /// <summary>A code, the barcode rules or the company logo changed (module 06b).</summary>
+    public const string BarcodesChanged = "barcodes.changed";
     public const string StoresChanged = "stores.changed";
     /// <summary>Stock moved: a stock document, batch or ledger row was written.</summary>
     public const string StockChanged = "stock.changed";

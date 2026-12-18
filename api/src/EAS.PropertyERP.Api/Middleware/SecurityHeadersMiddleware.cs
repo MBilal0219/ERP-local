@@ -3,13 +3,14 @@ namespace EAS.PropertyERP.Api.Middleware;
 /// <summary>
 /// Security headers. Two CSPs: a locked-down one for /api (JSON only) and a same-origin one for the
 /// Angular SPA served from wwwroot (no inline scripts — the theme no-flash script is a static file).
+/// The SPA may compile WebAssembly ('wasm-unsafe-eval', not JS eval): the barcode reader (zxing-wasm, served from /vendor).
 /// </summary>
 public sealed class SecurityHeadersMiddleware(RequestDelegate next)
 {
     private const string ApiCsp = "default-src 'none'; frame-ancestors 'none'";
 
     private const string SpaCsp =
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
         "font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
     // Hangfire dashboard renders inline scripts/styles; it is behind the platform-admin dashboard cookie.

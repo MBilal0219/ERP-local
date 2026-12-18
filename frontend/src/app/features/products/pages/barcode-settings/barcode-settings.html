@@ -1,0 +1,178 @@
+<app-page-header title="Barcode settings" description="How item codes are made, and the logo inside QR codes.">
+  <app-live-pulse [at]="updatedAt()" />
+  @if (canManage()) {
+    @if (dirty()) {
+      <button hlmBtn variant="ghost" type="button" (click)="undo()">Undo changes</button>
+    }
+    <button hlmBtn type="button" [disabled]="pending() || !dirty()" (click)="save()" data-testid="barcode-settings-save">
+      @if (pending()) {
+        <hlm-spinner />
+      }
+      Save settings
+    </button>
+  }
+</app-page-header>
+
+<app-form-error-alert [message]="error()" title="Something went wrong" />
+
+@if (draft(); as d) {
+  <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div hlmTabs [tab]="tab()" (tabActivated)="tab.set($any($event))" class="flex flex-col gap-4">
+      <div hlmTabsList aria-label="Barcode settings">
+        <button hlmTabsTrigger="general" data-testid="tab-general">General</button>
+        <button hlmTabsTrigger="rules" data-testid="tab-rules">Number rules</button>
+      </div>
+
+      <div hlmTabsContent="general" class="flex flex-col gap-4">
+        <app-form-section title="Item codes" description="The type new codes are made in. A typed or supplier's code keeps its own type." [cols]="2">
+          <div hlmField>
+            <label hlmFieldLabel for="bs-type">Barcode type</label>
+            <app-select selectId="bs-type" [value]="d.itemSymbology" [disabled]="!canManage()" (valueChange)="symbologyChanged($event)">
+              @for (s of symbologies; track s.value) {
+                <app-option [value]="s.value">{{ s.label }}</app-option>
+              }
+            </app-select>
+            <p hlmFieldDescription>{{ d.itemSymbology === 'Ean13' ? 'Without a GS1 prefix, codes start with 2 (in-store range).' : 'Code 128 suits most shops and works with every scanner.' }}</p>
+          </div>
+          @if (isEan()) {
+            <div hlmField>
+              <label hlmFieldLabel for="bs-gs1">GS1 company prefix</label>
+              <input hlmInput id="bs-gs1" class="bidi-ltr" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="e.g. 896123"
+                [value]="d.gs1Prefix ?? ''" [disabled]="!canManage()" (input)="setText('gs1Prefix', $event)" />
+              <p hlmFieldDescription>6–11 digits, from GS1 Pakistan. Leave empty for in-store codes.</p>
+            </div>
+          }
+        </app-form-section>
+
+        <app-form-section title="QR codes" description="The company logo sits in the centre on a white square; the code is made stronger so it still scans." [cols]="2">
+          <div hlmField orientation="horizontal" class="items-center">
+            <hlm-switch id="bs-qr-logo" [checked]="d.qrLogo" [disabled]="!canManage()" (checkedChange)="set('qrLogo', $event)" data-testid="qr-logo" />
+            <label hlmFieldLabel for="bs-qr-logo">Logo in QR codes</label>
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="bs-qr-size">Logo size (% of the code)</label>
+            <input hlmInput id="bs-qr-size" type="number" min="5" [max]="maxLogo" step="1" class="w-28"
+              [value]="d.qrLogoPercent" [disabled]="!canManage() || !d.qrLogo" (input)="setNumber('qrLogoPercent', $event)" />
+            <p hlmFieldDescription>5 to {{ maxLogo }}. Use the scan check on the right after a change.</p>
+          </div>
+        </app-form-section>
+
+        <app-form-section title="Company logo" description="Used in QR codes, on labels and on printed documents." [cols]="1">
+          <div class="flex flex-wrap items-center gap-4">
+            <div class="bg-muted flex size-20 items-center justify-center overflow-hidden rounded-md border">
+              @if (logo(); as src) {
+                <img [src]="src" alt="Company logo" class="max-h-full max-w-full object-contain" data-testid="logo-img" />
+              } @else {
+                <span class="text-muted-foreground text-xs">No logo</span>
+              }
+            </div>
+            @if (canLogo()) {
+              <div class="flex flex-col gap-2">
+                <div class="flex flex-wrap gap-2">
+                  <input #logoFile type="file" class="hidden" accept="image/png,image/jpeg,image/webp" (change)="uploadLogo($event)" data-testid="logo-file" />
+                  <button hlmBtn variant="outline" size="sm" type="button" [disabled]="logoBusy()" (click)="logoFile.click()">
+                    @if (logoBusy()) {
+                      <hlm-spinner />
+                    }
+                    {{ logo() ? 'Change logo' : 'Upload logo' }}
+                  </button>
+                  @if (logo()) {
+                    <button hlmBtn variant="ghost" size="sm" type="button" [disabled]="logoBusy()" (click)="removeLogo()">Remove</button>
+                  }
+                </div>
+                <p class="text-muted-foreground text-xs">PNG, JPEG or WebP, up to 512 KB. A square logo on a plain background reads best.</p>
+              </div>
+            } @else {
+              <p class="text-muted-foreground text-sm">Only someone who manages organization settings can change the logo.</p>
+            }
+          </div>
+        </app-form-section>
+      </div>
+
+      <div hlmTabsContent="rules" class="flex flex-col gap-4">
+        <app-form-section title="Number rule" description="How a new code is made when none is typed." [cols]="2">
+          @if (isEan()) {
+            <p class="text-muted-foreground text-sm md:col-span-2">
+              EAN-13 codes are always digits: the GS1 prefix (or 20), the running number, and a check digit. The pattern is not used.
+            </p>
+          } @else {
+            <div hlmField class="md:col-span-2">
+              <label hlmFieldLabel for="bs-pattern">Pattern</label>
+              <input hlmInput id="bs-pattern" class="bidi-ltr font-mono" autocomplete="off" maxlength="80" [value]="d.itemPattern"
+                [disabled]="!canManage()" (input)="setText('itemPattern', $event)" data-testid="bs-pattern" />
+              @if (canManage()) {
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  @for (t of tokens; track t.token) {
+                    <button hlmBtn variant="outline" size="sm" type="button" class="font-mono" [title]="t.hint" (click)="addToken(t.token)">{{ t.token }}</button>
+                  }
+                </div>
+              }
+              <p hlmFieldDescription>Needs {{ '{' }}SKU{{ '}' }} or {{ '{' }}SEQ{{ '}' }}. A pack's code adds its unit when the pattern has no {{ '{' }}UNIT{{ '}' }}.</p>
+            </div>
+            <div hlmField>
+              <label hlmFieldLabel for="bs-prefix">Prefix</label>
+              <input hlmInput id="bs-prefix" class="bidi-ltr" autocomplete="off" maxlength="10" placeholder="e.g. EAS"
+                [value]="d.prefix ?? ''" [disabled]="!canManage()" (input)="setText('prefix', $event)" />
+            </div>
+          }
+          <div hlmField>
+            <label hlmFieldLabel for="bs-next">Next number</label>
+            <input hlmInput id="bs-next" type="number" min="1" step="1" class="w-40" [value]="d.nextSeq" [disabled]="!canManage()"
+              (input)="setNumber('nextSeq', $event)" data-testid="bs-next" />
+            <p hlmFieldDescription>Can only go forward once codes have been made.</p>
+          </div>
+          <div hlmField orientation="horizontal" class="items-center md:col-span-2">
+            <hlm-switch id="bs-auto" [checked]="d.autoOnCreate" [disabled]="!canManage()" (checkedChange)="set('autoOnCreate', $event)" />
+            <label hlmFieldLabel for="bs-auto">Make a code for every new product, colour and size</label>
+          </div>
+        </app-form-section>
+
+        @if (canManage()) {
+          <app-form-section title="Items without codes" description="Give every item that has no code one by this rule. Codes already made or typed stay." [cols]="1">
+            <div>
+              <button hlmBtn variant="outline" type="button" [disabled]="generating()" (click)="generateAll()" data-testid="generate-all">
+                @if (generating()) {
+                  <hlm-spinner />
+                }
+                Make codes for all items
+              </button>
+            </div>
+          </app-form-section>
+        }
+      </div>
+    </div>
+
+    <section hlmCard class="lg:sticky lg:top-4" data-testid="barcode-sample">
+      <div hlmCardHeader>
+        <h2 hlmCardTitle>Sample</h2>
+        <p hlmCardDescription>The next code these rules make.</p>
+      </div>
+      <div hlmCardContent class="flex flex-col items-center gap-4">
+        @if (sample().error; as text) {
+          <p class="text-destructive text-sm" role="alert">{{ text }}</p>
+        } @else if (sample().code; as code) {
+          <app-barcode [value]="code" [symbology]="d.itemSymbology" size="md" />
+          <span class="sr-only" data-testid="sample-code">{{ code }}</span>
+        } @else {
+          <hlm-spinner />
+        }
+        <div class="flex w-full flex-col items-center gap-2 border-t pt-4">
+          <app-barcode [value]="qrSample" symbology="QrCode" [logo]="qrLogo()" [logoPercent]="d.qrLogoPercent" size="lg" />
+          <div class="flex items-center gap-2">
+            <button hlmBtn variant="outline" size="sm" type="button" [disabled]="scan() === 'checking'" (click)="checkScan()" data-testid="scan-check">
+              @if (scan() === 'checking') {
+                <hlm-spinner />
+              }
+              Check it scans
+            </button>
+            @if (scanText(); as text) {
+              <span hlmBadge [variant]="scan() === 'ok' ? 'default' : 'destructive'" data-testid="scan-result">{{ text }}</span>
+            }
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+} @else if (!error()) {
+  <div class="flex justify-center py-12"><hlm-spinner /></div>
+}

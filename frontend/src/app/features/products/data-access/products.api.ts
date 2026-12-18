@@ -185,6 +185,11 @@ export interface ProductLookup {
   sku: string;
   variantName: string | null;
   isDefault: boolean;
+  /** A pack's code (module 06b): the line takes this unit. */
+  productUnitId?: string | null;
+  unitCode?: string | null;
+  /** Base units in one scan. */
+  qty?: number;
 }
 
 export interface ProductListItem {

@@ -1,5 +1,5 @@
 import { EntityOption } from '../../../shared/components/entity-select/entity-select';
-import { Product, ProductUnit, ProductVariant } from './products.api';
+import { Product, ProductLookup, ProductUnit, ProductVariant } from './products.api';
 
 /**
  * Colours and sizes on a line (module 06, variants). The same rules as the server: ProductService.VariantOf, FactorFor and
@@ -70,4 +70,9 @@ export function variantPrice(product: Product, unit: ProductUnit, variant: Produ
 export function variantCost(product: Product, unit: ProductUnit, variant: ProductVariant | null | undefined): number | null {
   const cost = variant?.costRate ?? product.costRate;
   return cost === null || cost === undefined ? null : round(cost * variantFactor(product, unit, variant), 4);
+}
+
+/** The toast after a scan: "Mixer tap · Red · 1/2\"", plus the pack for a pack's code ("· DOZEN"). */
+export function scanTitle(hit: ProductLookup): string {
+  return [hit.productName, hit.variantName, hit.productUnitId ? hit.unitCode : null].filter((x) => !!x).join(' · ');
 }

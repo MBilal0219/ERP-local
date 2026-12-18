@@ -21,6 +21,9 @@ public static class ProductsModule
         services.AddScoped<VariantAttributeService>();
         services.AddScoped<ProductVariantService>();
         services.AddScoped<ProductCombineService>();
+        services.AddScoped<Barcodes.BarcodeService>();
+        services.AddScoped<Barcodes.BarcodeSettingsService>();
+        services.AddScoped<Barcodes.CompanyLogoService>();
         return services;
     }
 }

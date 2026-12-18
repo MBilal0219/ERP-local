@@ -33,6 +33,7 @@ import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
 import { ProductVariants } from './product-variants';
+import { ProductBarcodes } from './product-barcodes';
 
 /** A row of the unit grid while editing. The base unit is not a row here: it is fixed at the top of the grid. */
 interface DraftUnit {
@@ -89,7 +90,7 @@ const PRICE_LISTS = [
  */
 @Component({
   selector: 'app-product-form-page',
-  imports: [AnimateIcon, ProductVariants, NgScrollbar, HlmScrollAreaImports, 
+  imports: [AnimateIcon, ProductVariants, ProductBarcodes, NgScrollbar, HlmScrollAreaImports, 
     ReactiveFormsModule, NgIcon, HlmButtonImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSkeletonImports,
     HlmSpinnerImports, HlmTableImports, HlmTextareaImports, FormErrorAlert, FormSection, PageHeader,
   ],
