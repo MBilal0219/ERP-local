@@ -19,6 +19,23 @@ public class MenuLayoutRecord : Tenancy.ITenantOwned
     public string? DraftJson { get; set; }
     public DateTimeOffset? DraftSavedAt { get; set; }
     public int Version { get; set; }
+    /// <summary>The platform template this sidebar was last copied from (step 5); a copy, so later template edits do not reach it.</summary>
+    public Guid? FromTemplateId { get; set; }
+}
+
+/// <summary>
+/// A platform sidebar template (ERP module 02b step 5): global, written only by EAS staff. Applying one copies it into a
+/// company's draft.
+/// </summary>
+public class MenuTemplate
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = "";
+    public string LayoutJson { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public Guid UpdatedBy { get; set; }
+    public int Version { get; set; }
 }
 
 public static partial class MenuLayoutRules

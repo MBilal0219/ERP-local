@@ -41,6 +41,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<UserPermissionOverride> UserPermissionOverrides => Set<UserPermissionOverride>();
     public DbSet<Core.Navigation.MenuLayoutRecord> MenuLayouts => Set<Core.Navigation.MenuLayoutRecord>();
     public DbSet<Core.Navigation.UserMenuSettings> UserMenuSettings => Set<Core.Navigation.UserMenuSettings>();
+    public DbSet<Core.Navigation.MenuTemplate> MenuTemplates => Set<Core.Navigation.MenuTemplate>();
     public DbSet<TenantModule> TenantModules => Set<TenantModule>();
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<UserBranch> UserBranches => Set<UserBranch>();

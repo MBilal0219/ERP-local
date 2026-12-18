@@ -89,3 +89,18 @@ export interface UserMenu {
   /** The sidebar the person sees now. */
   result: MenuGroup[];
 }
+
+/** ERP module 02b step 5: platform sidebar templates. */
+export interface MenuTemplateItem {
+  id: string;
+  name: string;
+  usedBy: number;
+  updatedAt: string;
+}
+
+export interface TenantMenuSummary {
+  company: MenuLayoutState;
+  fromTemplate: string | null;
+  /** The live company sidebar, as someone who may open every page. */
+  live: MenuGroup[];
+}

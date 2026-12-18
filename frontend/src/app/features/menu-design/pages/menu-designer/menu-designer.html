@@ -1,5 +1,5 @@
 <div class="flex flex-col gap-4">
-  <app-page-header title="Sidebar design" description="Drag pages into the sidebar. People only see the pages their roles allow.">
+  <app-page-header [title]="title()" [description]="mode === 'template' ? 'Drag pages into the sidebar. Applying the template copies it into a company\'s draft.' : 'Drag pages into the sidebar. People only see the pages their roles allow.'">
     @if (catalog()) {
       <div class="flex flex-wrap items-center gap-2">
         <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Undo" [hlmTooltip]="'Undo (Ctrl+Z)'" [disabled]="!canUndo() || !editable()" (click)="undo()">
@@ -8,13 +8,15 @@
         <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Redo" [hlmTooltip]="'Redo (Ctrl+Y)'" [disabled]="!canRedo() || !editable()" (click)="redo()">
           <ng-icon name="lucideRedo2" />
         </button>
-        @if (hasDraft()) {
-          <button hlmBtn variant="outline" size="sm" type="button" [disabled]="busy()" (click)="discard()">Discard draft</button>
+        @if (mode !== 'template') {
+          @if (hasDraft()) {
+            <button hlmBtn variant="outline" size="sm" type="button" [disabled]="busy()" (click)="discard()">Discard draft</button>
+          }
+          <button hlmBtn size="sm" type="button" data-testid="publish" [disabled]="busy() || !hasDraft() || status() === 'conflict'" (click)="publish()">
+            @if (busy()) { <hlm-spinner /> }
+            Publish
+          </button>
         }
-        <button hlmBtn size="sm" type="button" data-testid="publish" [disabled]="busy() || !hasDraft() || status() === 'conflict'" (click)="publish()">
-          @if (busy()) { <hlm-spinner /> }
-          Publish
-        </button>
       </div>
     }
   </app-page-header>
@@ -39,7 +41,7 @@
 
   @if (catalog(); as cat) {
     <div class="flex flex-wrap items-end gap-3 max-lg:hidden">
-      <div hlmField class="w-72">
+      <div hlmField class="w-72" [class.hidden]="mode !== 'tenant'">
         <label hlmFieldLabel for="menu-scope">Editing</label>
         <app-entity-select inputId="menu-scope" noun="sidebar" [options]="scopeOptions()" [value]="scope()" (valueChange)="changeScope($event)" />
       </div>

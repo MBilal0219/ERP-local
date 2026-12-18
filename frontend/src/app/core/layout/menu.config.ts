@@ -36,6 +36,7 @@ export const PLATFORM_MENU: MenuGroup[] = [
     items: [
       { label: 'Organizations', icon: 'lucideBriefcase', route: '/platform/organizations' },
       { label: 'Tenants', icon: 'lucideBuilding2', route: '/platform/tenants' },
+      { label: 'Sidebar templates', icon: 'lucidePanelLeft', route: '/platform/sidebar-templates' },
       { label: 'Platform audit', icon: 'lucideScrollText', route: '/platform/audit' },
       { label: 'Background jobs', icon: 'lucideServerCog', action: 'open-jobs' },
     ],

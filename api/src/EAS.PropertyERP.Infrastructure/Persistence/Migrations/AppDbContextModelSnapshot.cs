@@ -1338,6 +1338,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("DraftSavedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<Guid?>("FromTemplateId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -1371,6 +1374,41 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasFilter("[RoleId] IS NOT NULL");
 
                     b.ToTable("MenuLayouts", (string)null);
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Navigation.MenuTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("LayoutJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("MenuTemplates", (string)null);
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Navigation.UserMenuSettings", b =>

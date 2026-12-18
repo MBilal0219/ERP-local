@@ -1,6 +1,6 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDragMove, CdkDragPlaceholder, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, OnInit, signal, untracked } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowDown, lucideArrowUp, lucideCheck, lucideEllipsis, lucideEye, lucideEyeOff, lucideFolderPlus, lucideGripVertical,
@@ -35,7 +35,8 @@ import { FormErrorAlert } from '../../../../shared/components/form-error-alert/f
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { SettingsApi } from '../../../settings/data-access/settings.api';
 import { IconPicker } from '../../components/icon-picker/icon-picker';
-import { MenuDesignApi } from '../../data-access/menu-design.api';
+import { MenuDesignApi, MenuDesignEndpoints, MenuDesignMode } from '../../data-access/menu-design.api';
+import { ActivatedRoute } from '@angular/router';
 import { MenuCatalogPage, MenuDesignCatalog, MenuLayoutState } from '../../data-access/menu-design.models';
 import {
   addFolder, addPage, addSection, allowedDepths, blockRange, indent, insertBlock, MenuRow, moveBlock, moveDown, moveInto, moveUp, outdent,
@@ -75,8 +76,12 @@ type SaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict'
   templateUrl: './menu-designer.html',
   host: { '(document:keydown)': 'shortcut($event)' },
 })
-export class MenuDesignerPage {
-  private readonly api = inject(MenuDesignApi);
+export class MenuDesignerPage implements OnInit {
+  private readonly menuApi = inject(MenuDesignApi);
+  /** Where the designer is open (route data `menuMode`) and, on the platform, which tenant or template (`:id`). */
+  private readonly route = inject(ActivatedRoute);
+  protected readonly mode: MenuDesignMode = this.route.snapshot.data['menuMode'] ?? 'tenant';
+  private api!: MenuDesignEndpoints;
   private readonly settings = inject(SettingsApi);
   private readonly confirm = inject(ConfirmService);
   private readonly canSeeUsers = inject(PermissionService).can(Permissions.Users.View);
@@ -164,19 +169,29 @@ export class MenuDesignerPage {
     const st = this.state();
     switch (this.status()) {
       case 'pending': case 'saving': return 'Saving draft…';
-      case 'saved': return `Draft saved ${time(st?.draftSavedAt)}`;
+      case 'saved': return this.mode === 'template' ? `Saved ${time(st?.publishedAt)}` : `Draft saved ${time(st?.draftSavedAt)}`;
       case 'error': return 'Draft not saved';
       case 'conflict': return 'Changed by someone else';
     }
+    if (this.mode === 'template') return `Saved ${time(st?.publishedAt)}`;
     if (st?.hasDraft) return `Draft · saved ${time(st.draftSavedAt)}`;
     if (st?.isPublished) return `Live since ${time(st.publishedAt)}`;
     return this.isRole() && !st?.hasOwn ? 'Uses the company sidebar' : 'Default sidebar';
   });
 
+  protected readonly title = computed(() =>
+    this.mode === 'template' ? `Sidebar template: ${this.catalog()?.companyState.name ?? ''}` : this.mode === 'platform' ? 'Company sidebar' : 'Sidebar design');
+
   protected readonly hasDraft = computed(() => !!this.state()?.hasDraft || this.status() === 'pending' || this.status() === 'saving');
 
-  constructor() {
+  ngOnInit(): void {
+    // The tenant or template id sits on this route or its parent (/platform/tenants/:id/sidebar).
+    const id = [...this.route.snapshot.pathFromRoot].reverse().map((r) => r.paramMap.get('id')).find((x) => !!x) ?? null;
+    this.api = this.menuApi.endpoints(this.mode, id);
     void this.init();
+  }
+
+  constructor() {
     // "Preview as": re-ask the server whenever the person or the rows change.
     effect((onCleanup) => {
       const who = this.previewAs();
@@ -199,7 +214,7 @@ export class MenuDesignerPage {
     try {
       this.catalog.set(await firstValueFrom(this.api.catalog()));
       await this.loadScope('company');
-      if (this.canSeeUsers()) {
+      if (this.mode === 'tenant' && this.canSeeUsers()) {
         const users = await firstValueFrom(this.settings.users());
         this.users.set(users.items.filter((u) => !u.isOwner).map((u) => ({ id: u.id, label: `User: ${u.fullName}`, hint: u.email })));
       }

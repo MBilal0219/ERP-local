@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, Observable } from 'rxjs';
+import { TenantSidebarCard } from '../../../menu-design/components/tenant-sidebar-card/tenant-sidebar-card';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
@@ -21,7 +22,7 @@ import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 /** Tenant detail (counts only) + edit / delete / suspend / reactivate / owner invite / owner access reset (M01 §6). */
 @Component({
   selector: 'app-tenant-detail-page',
-  imports: [LivePulse, RouterLink, HlmButtonImports, HlmSkeletonImports, EmptyState, PageHeader, SuspendDialog, TenantFacts, TenantModules],
+  imports: [LivePulse, RouterLink, HlmButtonImports, HlmSkeletonImports, EmptyState, PageHeader, SuspendDialog, TenantFacts, TenantModules, TenantSidebarCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tenant-detail.html',
 })

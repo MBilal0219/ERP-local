@@ -109,6 +109,19 @@ internal sealed class UserMenuSettingsConfiguration : IEntityTypeConfiguration<E
     }
 }
 
+internal sealed class MenuTemplateConfiguration : IEntityTypeConfiguration<EAS.PropertyERP.Core.Navigation.MenuTemplate>
+{
+    public void Configure(EntityTypeBuilder<EAS.PropertyERP.Core.Navigation.MenuTemplate> b)
+    {
+        b.ToTable("MenuTemplates");   // global (platform only), like TenantModules: no TenantId, no RLS
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Name).HasMaxLength(80);
+        b.HasIndex(x => x.Name).IsUnique();
+        b.Property(x => x.Version).IsConcurrencyToken();
+    }
+}
+
 internal sealed class MenuLayoutRecordConfiguration : IEntityTypeConfiguration<EAS.PropertyERP.Core.Navigation.MenuLayoutRecord>
 {
     public void Configure(EntityTypeBuilder<EAS.PropertyERP.Core.Navigation.MenuLayoutRecord> b)

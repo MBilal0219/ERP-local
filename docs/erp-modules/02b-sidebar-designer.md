@@ -398,3 +398,17 @@ Each step is its own branch and can be released on its own. After step 1 nothing
     from (only with several roles), Save, Reset to role, and Undo changes. Checked: the cashier's sidebar lost a hidden page
     1 s after Save, with no reload; Ctrl+K still found it.
   - Tests: `UserMenuChangesTests`, `UserMenuTests`, and the frontend `user-menu.spec.ts`.
+- **Step 5 (2026-12-18, `feature/sidebar-templates`).**
+  - `MenuTemplates` table: global, platform only, no RLS. `MenuLayouts.FromTemplateId` records which template a company
+    sidebar was copied from, so "used by" can be counted and a template in use cannot be deleted.
+  - `MenuTemplateService` and `PlatformMenuController`:
+    - list, create (empty, or a copy), rename and delete templates;
+    - the designer's contract for a template, at `api/platform/menu-templates/{id}`: every catalog page, save with no
+      publish step, and preview;
+    - the same contract for one tenant's company sidebar, at `api/platform/tenants/{id}/menu`: summary, apply-template
+      (into the draft), draft, publish, discard and preview. These run in that tenant's context, so RLS, live updates and
+      the audit log behave as if the tenant's admin did it. SIDEBAR_DESIGN does not limit EAS staff.
+  - One designer screen with a mode (`tenant`, `platform` or `template`) chosen by route data. Platform → Sidebar templates
+    list (New, Open, Duplicate, Delete when unused). The tenant page has a Sidebar card: the live sidebar, Apply template
+    (asks first when the company already has one), and Edit sidebar.
+  - Tests: `MenuTemplateTests`. The platform screens were not checked in a browser: no platform login was available.

@@ -196,7 +196,7 @@ public sealed class MenuDesignService(
             throw new ProblemException(409, MenuErrors.Changed, "Someone else changed this sidebar. Reload to see their changes.");
     }
 
-    private static void ThrowIfInvalid(MenuLayout layout)
+    public static void ThrowIfInvalid(MenuLayout layout)
     {
         var problems = MenuLayoutRules.Problems(layout);
         if (problems.Count > 0) throw ProblemException.BadRequest(MenuErrors.Invalid, problems[0]);

@@ -1,0 +1,22 @@
+<app-page-header title="Sidebar templates" description="Ready-made sidebars. Applying one copies it into a company's draft; later edits here do not change that company.">
+  <form class="flex items-center gap-2" (submit)="$event.preventDefault(); create()">
+    <input hlmInput class="w-56" placeholder="New template name" aria-label="New template name" maxlength="80" [value]="name()" (input)="name.set($any($event.target).value)" />
+    <button hlmBtn type="submit" [disabled]="!name().trim() || creating()">
+      @if (creating()) { <hlm-spinner /> }
+      New template
+    </button>
+  </form>
+</app-page-header>
+
+<app-data-grid
+  [rows]="templates.data()"
+  [columns]="columns"
+  [loading]="templates.loading()"
+  [error]="templates.error()"
+  [context]="gridContext"
+  [rowId]="rowId"
+  emptyTitle="No templates yet"
+  emptyDescription="Name one above. It starts as the built-in sidebar."
+  (retry)="reload()"
+  (rowClicked)="open($event)"
+/>
