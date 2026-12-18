@@ -42,6 +42,7 @@ import {
   addFolder, addPage, addSection, allowedDepths, blockRange, indent, insertBlock, MenuRow, moveBlock, moveDown, moveInto, moveUp, outdent,
   pageUid, publishWarnings, removeBlock, targets, toLayout, toRows, TreeResult, update,
 } from '../../data-access/menu-tree';
+import { toastError } from '../../../../core/http/error-toast.interceptor';
 
 /** Pixels of indent per level, in the editor and for reading the pointer while dragging. */
 const INDENT = 24;
@@ -248,7 +249,7 @@ export class MenuDesignerPage implements OnInit {
     try {
       await this.loadScope(scope);
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
     }
   }
 
@@ -555,7 +556,7 @@ export class MenuDesignerPage implements OnInit {
       } catch (error) {
         const conflict = error instanceof HttpErrorResponse && error.status === 409;
         this.status.set(conflict ? 'conflict' : 'error');
-        if (!conflict) toast.error(problemMessage(error));
+        if (!conflict) toastError(error);
       } finally {
         this.saving = null;
       }
@@ -647,7 +648,7 @@ export class MenuDesignerPage implements OnInit {
     try {
       await work();
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
     } finally {
       this.busy.set(false);
     }
@@ -658,7 +659,7 @@ export class MenuDesignerPage implements OnInit {
     try {
       this.preview.set(await firstValueFrom(this.api.preview(toLayout(rows, hidden), kind === 'role' ? id : null, kind === 'user' ? id : null)));
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
       this.previewAs.set(null);
     }
   }

@@ -6,7 +6,6 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
-import { problemMessage } from '../../../../core/http/problem';
 import { liveRefresh, touches } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
 import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
@@ -15,6 +14,7 @@ import { StatusBadge } from '../../../../shared/components/status-badge/status-b
 import { ResourceState } from '../../../../shared/util/resource-state';
 import { PlatformApi } from '../../data-access/platform.api';
 import { ModuleSwitch } from '../../data-access/platform.models';
+import { toastError } from '../../../../core/http/error-toast.interceptor';
 
 /** Modules of one tenant with their switches (ERP module 02 §1). The tenant's open screens follow at once. */
 @Component({
@@ -132,7 +132,7 @@ export class TenantModules {
       this.receives.set(next);
       toast.success(next ? 'This tenant now receives every module' : 'New modules will no longer be switched on here');
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
     } finally {
       this.busy.set(null);
     }
@@ -153,7 +153,7 @@ export class TenantModules {
       this.modules.data.set(await firstValueFrom(this.api.setModule(this.tenantId(), m.code, !m.isEnabled)));
       toast.success(`${m.name} switched ${m.isEnabled ? 'off' : 'on'}`);
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
     } finally {
       this.busy.set(null);
     }

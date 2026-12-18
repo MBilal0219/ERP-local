@@ -2,8 +2,10 @@ using System.Text.Json;
 using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Common;
 using EAS.PropertyERP.Core.Tenancy;
+using EAS.PropertyERP.Infrastructure.Notifications;
 using EAS.PropertyERP.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EAS.PropertyERP.Infrastructure.Auditing;
@@ -11,6 +13,7 @@ namespace EAS.PropertyERP.Infrastructure.Auditing;
 /// <summary>
 /// Writes each entry in its own DI scope: tenant entries run with that tenant's context
 /// (so SaveChanges stamping + RLS block predicates apply); others go to PlatformAuditLog.
+/// A tenant entry also becomes notifications for the members who may see it (NotificationFanout).
 /// </summary>
 public sealed class AuditLogger(IServiceScopeFactory scopes, IHttpContextAccessor http, IClock clock) : IAuditLogger
 {
@@ -33,6 +36,14 @@ public sealed class AuditLogger(IServiceScopeFactory scopes, IHttpContextAccesso
                 Id = Uuid.New(), UserId = entry.UserId, Action = entry.Action, EntityType = entry.EntityType,
                 EntityId = entry.EntityId, ChangesJson = changes, Ip = ip, UserAgent = userAgent, At = clock.UtcNow,
             });
+            // The bell. Audits are often written inside the caller's open transaction (another connection), which holds
+            // locks on the very members, roles and users the fan-out reads: read without waiting for them, or both sides
+            // wait on each other until the command times out.
+            await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadUncommitted, ct);
+            await NotificationFanout.AddAsync(scope.ServiceProvider, db, tenantId, entry, changes, clock.UtcNow, ct);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return;
         }
         else
         {

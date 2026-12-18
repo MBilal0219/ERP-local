@@ -37,6 +37,8 @@ export const LiveTopics = {
   /** The tenant itself changed (name, status): re-read the session; a suspension signs members out. */
   tenant: 'tenant.changed',
   dashboard: 'dashboard.changed',
+  /** My bell: a notification arrived for me or was read (ids = notification ids). */
+  notifications: 'notifications.changed',
   // the signed-in user's own account (any session type)
   /** Account, membership or roles changed: re-read /me; a deactivation signs the user out. */
   me: 'me.changed',

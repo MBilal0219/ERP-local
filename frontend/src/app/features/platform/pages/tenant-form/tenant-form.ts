@@ -12,6 +12,7 @@ import { PlatformApi } from '../../data-access/platform.api';
 import { CreateTenant, TenantDetails } from '../../data-access/platform.models';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
+import { toastError } from '../../../../core/http/error-toast.interceptor';
 
 /**
  * /platform/tenants/new (optionally ?organizationId=…) and /platform/tenants/:id/edit.
@@ -67,7 +68,7 @@ export class TenantFormPage implements OnInit {
       this.organizationId.set(created.id);
       toast.success(`Organization "${created.name}" created — add its details later from Organizations`);
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
     } finally {
       this.creatingOrganization.set(false);
     }

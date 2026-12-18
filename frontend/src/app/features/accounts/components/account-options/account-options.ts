@@ -8,10 +8,10 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { problemMessage } from '../../../../core/http/problem';
 import { EntityOption, EntitySelect } from '../../../../shared/components/entity-select/entity-select';
 import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountControl, AccountDetails, AccountMaster, AccountMasterKind, ChartNode } from '../../data-access/accounts.models';
+import { toastError } from '../../../../core/http/error-toast.interceptor';
 
 export const EMPTY_DETAILS: AccountDetails = {
   classId: null, countryId: null, currencyId: null, contactPerson: null, phone: null, ntn: null, strn: null, address: null,
@@ -223,7 +223,7 @@ export class AccountOptions {
       this.patch(kind === 'Classes' ? { classId: created.id } : kind === 'Countries' ? { countryId: created.id } : { currencyId: created.id });
       toast.success(`${created.name} added`);
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
     } finally {
       this.creating.set(null);
     }

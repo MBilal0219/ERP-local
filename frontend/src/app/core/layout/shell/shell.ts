@@ -16,6 +16,7 @@ import { SidebarUser } from '../app-sidebar/sidebar-user/sidebar-user';
 import { BranchSwitcher } from '../branch-switcher/branch-switcher';
 import { Breadcrumbs } from '../breadcrumbs/breadcrumbs';
 import { LiveStatus } from '../live-status/live-status';
+import { NotificationBell } from '../../../features/notifications/components/notification-bell/notification-bell';
 import { MenuGroup, MenuItem, TenantChoice } from '../menu.config';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
@@ -31,7 +32,7 @@ import { AnimateIcon } from '../../../shared/components/animated-icon/animate-ic
  */
 @Component({
   selector: 'app-shell',
-  imports: [AnimateIcon, HlmButtonImports, NgScrollbar, HlmScrollAreaImports, NgIcon, HlmSeparatorImports, HlmSidebarImports, AppSearch, SidebarNav, SidebarOrg, SidebarUser, BranchSwitcher, Breadcrumbs, LiveStatus, ThemeToggle],
+  imports: [AnimateIcon, HlmButtonImports, NgScrollbar, HlmScrollAreaImports, NgIcon, HlmSeparatorImports, HlmSidebarImports, AppSearch, SidebarNav, SidebarOrg, SidebarUser, BranchSwitcher, Breadcrumbs, LiveStatus, NotificationBell, ThemeToggle],
   providers: [provideIcons({ lucidePanelLeft })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',

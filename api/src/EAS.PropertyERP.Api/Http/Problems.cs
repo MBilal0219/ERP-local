@@ -5,6 +5,9 @@ namespace EAS.PropertyERP.Api.Http;
 /// <summary>RFC 7807 responses with a stable machine "code" extension (M02 §6.9).</summary>
 public static class Problems
 {
+    /// <summary>HttpContext.Items key holding the last problem title written for this request.</summary>
+    public const string TitleKey = "problem.title";
+
     public static ProblemDetails Create(HttpContext context, int status, string code, string title)
     {
         var problem = new ProblemDetails
@@ -16,6 +19,7 @@ public static class Problems
         };
         problem.Extensions["code"] = code;
         problem.Extensions["traceId"] = context.TraceIdentifier;
+        context.Items[TitleKey] = title;   // read back by ExceptionHandlingMiddleware for the user's failed-save notification
         return problem;
     }
 

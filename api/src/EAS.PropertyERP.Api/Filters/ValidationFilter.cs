@@ -26,10 +26,15 @@ public sealed class ValidationFilter(IServiceProvider services) : IAsyncActionFi
             };
             problem.Extensions["code"] = "validation_failed";
             problem.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
+            context.HttpContext.Items[Http.Problems.TitleKey] = FirstError(result) ?? problem.Title;
             context.Result = new BadRequestObjectResult(problem) { ContentTypes = { "application/problem+json" } };
             return;
         }
 
         await next();
     }
+
+    /// <summary>The first field message ("Name is required.") says more in a notification than the generic title.</summary>
+    private static string? FirstError(FluentValidation.Results.ValidationResult result) =>
+        result.Errors.Select(e => e.ErrorMessage).FirstOrDefault(m => !string.IsNullOrWhiteSpace(m));
 }

@@ -2,11 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router, RouterOutlet } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
 import { AuthStore } from '../../auth/data-access/auth.store';
-import { problemMessage } from '../../http/problem';
 import { LiveService } from '../../live/live.service';
 import { DirectionService } from '../../theme/direction.service';
 import { MenuGroup } from '../menu.config';
 import { Shell } from '../shell/shell';
+import { toastError } from '../../http/error-toast.interceptor';
 
 /** Tenant shell (M00 AppLayout): permission-filtered sidebar, tenant switcher, sign out. */
 @Component({
@@ -40,7 +40,7 @@ export class AppLayout {
       toast.success(`Switched to ${this.store.session()?.tenant?.name}`);
       await this.router.navigate(['/app']);
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
     } finally {
       this.switching.set(false);
     }

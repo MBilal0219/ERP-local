@@ -173,6 +173,9 @@ public static partial class LiveChangeMap
             case AppUser u:
                 set.User(u.Id, LiveTopics.MeChanged);
                 break;
+            case Core.Notifications.Notification n:
+                set.User(n.UserId, LiveTopics.NotificationsChanged, n.Id);
+                break;
             case RefreshToken or Permission:
                 break;   // token rotation (sessions.changed covers it) and the startup permission catalog sync
             case ITenantOwned owned:

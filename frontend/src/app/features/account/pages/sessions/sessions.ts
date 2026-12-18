@@ -6,7 +6,6 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
-import { problemMessage } from '../../../../core/http/problem';
 import { liveRefresh } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
 import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
@@ -16,6 +15,7 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 import { ResourceState } from '../../../../shared/util/resource-state';
 import { SessionItem } from '../../components/session-item/session-item';
 import { AccountApi, AccountSession, deviceTitle } from '../../data-access/account.api';
+import { toastError } from '../../../../core/http/error-toast.interceptor';
 
 /**
  * My account → Sessions (M02 §6.5a; pattern from nexa-bee SES-4/5): every device signed in to my account, this one
@@ -63,7 +63,7 @@ export class SessionsPage implements OnInit {
       toast.success(`${title} signed out`);
       await this.reload(true);
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
     } finally {
       this.revoking.set(null);
     }
@@ -83,7 +83,7 @@ export class SessionsPage implements OnInit {
       toast.success(revoked === 1 ? '1 device signed out' : `${revoked} devices signed out`);
       await this.reload(true);
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
     } finally {
       this.revokingOthers.set(false);
     }

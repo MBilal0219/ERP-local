@@ -90,6 +90,7 @@ public static class DependencyInjection
         services.AddScoped<PasswordService>();
         services.AddScoped<InviteService>();
         services.AddScoped<IAuditLogger, AuditLogger>();
+        services.AddScoped<Core.Notifications.IFailureNotifier, Notifications.FailureNotifier>();
 
         // ---- Modules per tenant (ERP module 02) ----
         services.AddSingleton<ITenantModules, TenantModules>();

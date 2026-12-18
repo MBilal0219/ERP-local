@@ -53,6 +53,35 @@ Client
   "updated" pulse instead of jumping.
 - Connection state in the top bar (Live / Reconnecting / Offline).
 
+## 3b. Toasts and notifications (built 2026-12-18, `feature/notifications`)
+Owner's rule: every action shows its outcome, success or error, and everything that happens lands in a bell.
+
+**Toasts (on the screen that did it)**
+- Success: each page toasts its own save, post, cancel and delete (`ConfirmService.remove` for deletes).
+- Errors: one HTTP interceptor (`core/http/error-toast.interceptor.ts`) toasts the server's reason for every failed change
+  request (POST/PUT/PATCH/DELETE), and for a read that fails because the server is down, unreachable or refuses access.
+  401 is left to the auth interceptor; `/api/auth/*` screens show their own messages. The same message twice is one toast.
+  A page that explains a failure itself passes `quietErrors()`; a page's own catch uses `toastError(error)`, which
+  skips errors the interceptor already showed.
+
+**Bell + inbox (for everyone in the company)**
+- Every audited action becomes a notification (`AuditLogger` → `NotificationFanout`):
+  - members who may see that kind of record (its View permission, `NotificationCatalog`) get it unread, as Info, or
+    Warning for deletes, cancels and reversals;
+  - a user the action is about (their roles, access, branches) gets it whatever their permissions;
+  - the one who did it gets "You …", already read (a history without a badge).
+- Every failed change request (4xx/5xx, not 401) is recorded for the one who tried, as Error, already read (they saw the
+  toast): the server's reason as the title, "Could not save · Series" as the detail (`ExceptionHandlingMiddleware`).
+- Sign-in, platform and organization events are not notifications.
+- Top bar: bell with the unread count; the popover shows the latest 8 with Mark all read and See all. The page
+  `/app/notifications` lists everything with All / Unread and paging. Opening a line marks it read and goes to the record.
+- Live: `notifications.changed` goes to the user only. Something new from someone else pops up as a toast with Open.
+- Kept 90 days (older lines are dropped when the list is read). RLS like every tenant table (`021_notifications.sql`).
+- API: `GET api/notifications?unread&page&pageSize`, `GET api/notifications/unread-count`, `POST api/notifications/{id}/read`,
+  `POST api/notifications/read-all`. No permission needed: only the caller's own lines.
+- Audits are often written inside the caller's open transaction; the fan-out reads members, roles and users with
+  READ UNCOMMITTED so it never waits on those locks.
+
 ## Tables / config
 - No new tables for SignalR. Optional `LiveEvents` table later if you need replay.
 - IIS: enable the WebSocket protocol feature on the Plesk site.

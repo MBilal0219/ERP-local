@@ -32,6 +32,7 @@ import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
 import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
+import { toastError } from '../../../../core/http/error-toast.interceptor';
 
 /** /app/accounts/transactions/vouchers/:id — a posted voucher and, with the right, its reversal. */
 @Component({
@@ -188,7 +189,7 @@ export class VoucherDetailPage {
       writeVoucherPrint(win, await firstValueFrom(this.api.voucherPrint(v.id)));
     } catch (error) {
       win.close();
-      toast.error(problemMessage(error));
+      toastError(error);
     } finally {
       this.printing.set(false);
     }

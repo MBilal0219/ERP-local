@@ -6,7 +6,6 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { ColDef } from 'ag-grid-community';
 import { firstValueFrom } from 'rxjs';
-import { problemMessage } from '../../../../core/http/problem';
 import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
 import { ActionsCell, RowAction } from '../../../../shared/components/data-grid/cells/actions-cell';
 import { DataGrid } from '../../../../shared/components/data-grid/data-grid';
@@ -15,6 +14,7 @@ import { formatAppDate } from '../../../../shared/pipes/app-date.pipe';
 import { ResourceState } from '../../../../shared/util/resource-state';
 import { MenuDesignApi } from '../../data-access/menu-design.api';
 import { MenuTemplateItem } from '../../data-access/menu-design.models';
+import { toastError } from '../../../../core/http/error-toast.interceptor';
 
 /**
  * EAS Platform → Sidebar templates (ERP module 02b step 5): ready-made sidebars to copy into a company. Opening one shows
@@ -66,7 +66,7 @@ export class MenuTemplatesPage implements OnInit {
       if (copyOf) void this.reload();
       else this.open(created);
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
     } finally {
       this.creating.set(false);
     }

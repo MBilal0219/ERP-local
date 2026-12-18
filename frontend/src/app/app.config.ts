@@ -8,13 +8,14 @@ import { routes } from './app.routes';
 import { provideAuthInitializer } from './core/auth/app-init';
 import { branchInterceptor } from './core/company/branch.interceptor';
 import { authInterceptor } from './core/auth/interceptors/auth.interceptor';
+import { errorToastInterceptor } from './core/http/error-toast.interceptor';
 import { provideLive } from './core/live/provide-live';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
-    provideHttpClient(withFetch(), withInterceptors([authInterceptor, branchInterceptor])),
+    provideHttpClient(withFetch(), withInterceptors([errorToastInterceptor, authInterceptor, branchInterceptor])),
     provideAuthInitializer(),
     provideLive(),   // real-time updates follow the tenant session (ERP module 01 §3)
     // Sidebar always starts open; a collapse lasts only for the current page load (max-age 0 = not remembered).
