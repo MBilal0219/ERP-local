@@ -17,6 +17,41 @@ drag and drop with a live preview.
 The server stays the authority (module 02 §4). Removing a page from the sidebar does not block its URL; taking away the
 permission does.
 
+## Fast and live (owner's rule, 2026-12-18)
+- **Instant on login and refresh.** The resolved sidebar comes inside `GET api/auth/me`, the call the app already waits for
+  before it shows anything (after login, and on refresh via the silent token restore). The first paint therefore already
+  has the right sidebar, with no second request, no flicker and no "loading menu". It stays the same on every refresh
+  until something is assigned or changed.
+- **Live changes.** Granting or revoking a permission, changing a user's roles, switching a module, and publishing a
+  layout all send a live event. The app already re-reads `/me` on `me`, `permissions` and `tenant` events, so the sidebar,
+  buttons and route guards change at once, like the live dashboard. A user standing on a page that was just taken away
+  goes back to the dashboard (this already exists). Publishing a layout sends `menu.changed`, handled the same way.
+
+## Pages and operations
+A module has many pages (forms), and a page has many operations. Both levels are permissions:
+```
+Module SALES
+└─ Page  Sales invoices    (sales.invoices)   shown when: Sales.View
+   ├─ operation  Enter and edit drafts          Sales.Manage
+   └─ operation  Post and cancel                Sales.Post
+└─ Page  Receivables       (sales.receivables) shown when: Sales.View
+└─ Page  Sales rules       (sales.settings)    shown when: Sales.View
+   └─ operation  Change the rules               Settings.Manage
+```
+- **Page level.** Each catalog page names the one permission that shows it in the sidebar and opens its route.
+- **Operation level.** Each catalog page also lists its `operations`, the permissions of the buttons and actions on that
+  page. The page hides a button the user lacks (`*hasPermission`), and the API refuses the call (`[HasPermission]`).
+  Both are already the rule today.
+- **One page per permission is not required.** `Accounts.View` opens several pages. The access matrix (role editor and the
+  per-user Access tab) is therefore drawn **module → page → operations**, built from the catalog. Each permission shows once
+  under its main page, and a note lists the other pages it also opens. The admin sees what a tick does in page and
+  button terms, not as a bare code.
+- **Splitting an operation later** (e.g. `Sales.Manage` into `Sales.Create`, `Sales.Edit` and `Sales.Delete`) means
+  adding the new codes to the permission catalog and the page's `operations`. The existing startup sync adds new codes
+  to the Admin role of every company, so nobody loses access when that happens.
+- A user's Grant or Deny works on the same codes. Deny `Sales.Post` for one cashier: the Post button disappears for them
+  live, and `POST api/sales/invoices/{id}/post` returns 403.
+
 ## Who does what
 | Who | Where | Does |
 |---|---|---|
@@ -94,6 +129,7 @@ user_permission_overrides   tenant_id, user_id, permission_code, effect (Grant |
 | `Route` | `/app/sales/invoices` |
 | `Label`, `Icon` (defaults) | `Sales invoices`, `lucideReceipt` |
 | `Exact` / `Action` | as in today's `MenuItem` |
+| `Operations` | `Sales.Manage`, `Sales.Post` |
 
 - Adding a screen means adding a line here. The code default layout is built from the same file.
 - A frontend test checks that every catalog route exists in the Angular routes and every icon is registered in
@@ -154,9 +190,9 @@ If `under` no longer exists in the role's layout, the page goes to Other pages.
 - `GET api/me/menu` does the whole resolve on the server: pick the layout, apply the user's changes, drop pages whose module
   is off or permission is missing, drop empty folders and sections, then add Other pages. The client only maps keys to
   routes and icons.
-- The client caches the last menu in localStorage, so the sidebar paints instantly, then refreshes it.
-- Publish, a role or permission change, and a module switch all send `menu.changed` on the live hub. Open sessions
-  re-fetch, so the sidebar updates without a reload.
+- The resolved menu also comes inside `GET api/auth/me` (above). `api/me/menu` exists for the designer's preview.
+- Publish sends `menu.changed`. A role, permission or module change already sends `permissions`, `me` or `tenant`. Open
+  sessions re-read `/me`, so the sidebar updates without a reload.
 - PUT and publish send `row_version`. If another admin published first, the server returns 409 and the screen says so and
   offers to reload.
 
