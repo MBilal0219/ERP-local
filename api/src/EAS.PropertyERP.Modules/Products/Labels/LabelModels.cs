@@ -34,11 +34,11 @@ public sealed record LabelDesign(LabelSheet Sheet, IReadOnlyList<LabelElement> E
 
 public sealed record LabelTemplateItem(
     Guid Id, string Name, BarcodeTargetType TargetType, decimal WidthMm, decimal HeightMm, LabelDesign Design, string? StarterKey,
-    bool IsDefault, bool IsActive, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt);
+    bool IsDefault, bool IsActive, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt, Guid? PrinterProfileId = null, bool Printed = false);
 
 public sealed record SaveLabelTemplateCommand(
     string Name, BarcodeTargetType TargetType, decimal WidthMm, decimal HeightMm, LabelDesign Design, bool IsDefault, bool IsActive,
-    string? StarterKey = null);
+    string? StarterKey = null, Guid? PrinterProfileId = null);
 
 /// <summary>A built-in design a company copies and then edits.</summary>
 public sealed record LabelStarter(
@@ -77,3 +77,39 @@ public static class LabelFields
     public static bool IsKnown(string? key) =>
         key is not null && (All.Contains(key) || (key.StartsWith(AttributePrefix, StringComparison.Ordinal) && key.Length is > 5 and <= 65));
 }
+
+// ---- Step 3: printers and printing ----
+
+public sealed record PrinterProfileItem(
+    Guid Id, string Name, Guid? BranchId, string? BranchName, PrinterKind Kind, int Dpi, decimal OffsetXMm, decimal OffsetYMm,
+    bool IsDefault, bool IsActive, string? Remarks);
+
+public sealed record SavePrinterProfileCommand(
+    string Name, Guid? BranchId, PrinterKind Kind, int Dpi, decimal OffsetXMm, decimal OffsetYMm, bool IsDefault, bool IsActive, string? Remarks);
+
+/// <summary>Where a print starts from: the Print labels screen, or a print button on a product, purchase, stock document or batch.</summary>
+public static class PrintSources
+{
+    public const string Screen = "screen";
+    public const string Product = "product";
+    public const string Purchase = "purchase";
+    public const string Stock = "stock";
+    public const string Batch = "batch";
+    public const string Quick = "quick";
+    public static readonly IReadOnlyList<string> All = [Screen, Product, Purchase, Stock, Batch, Quick];
+}
+
+/// <summary>One line of a print: an item (variant and pack, optionally a batch) and how many labels.</summary>
+public sealed record PrintRow(Guid VariantId, Guid? ProductUnitId, Guid? BatchId, int Copies, string? Title = null);
+
+/// <summary>The lines a print button starts with (a purchase: one label per received pack), and where they came from.</summary>
+public sealed record PrintRows(string Source, Guid? SourceId, string? SourceLabel, IReadOnlyList<PrintRow> Rows);
+
+/// <summary>The label data of each requested line, in the same order.</summary>
+public sealed record LabelDataRequest(IReadOnlyList<PrintRow> Rows);
+
+public sealed record LogPrintCommand(Guid TemplateId, Guid? PrinterProfileId, string Source, Guid? SourceId, int Labels, int Items, string? Summary);
+
+public sealed record PrintLogItem(
+    Guid Id, Guid TemplateId, string TemplateName, Guid? PrinterProfileId, string? PrinterName, string Source, Guid? SourceId,
+    int Labels, int Items, string? Summary, DateTimeOffset CreatedAt, string? PrintedBy);

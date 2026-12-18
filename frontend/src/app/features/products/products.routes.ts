@@ -50,6 +50,13 @@ export const PRODUCTS_ROUTES: Routes = [
     loadComponent: () => import('./pages/variant-attributes/variant-attributes').then((m) => m.VariantAttributesPage),
   },
   {
+    path: 'print-labels',
+    title: 'Print labels · EAS ERP',
+    data: { breadcrumb: 'Print labels' },
+    canActivate: [permissionGuard(Permissions.Barcodes.Print)],
+    loadComponent: () => import('./pages/print-labels/print-labels').then((m) => m.PrintLabelsPage),
+  },
+  {
     path: 'barcodes',
     data: { breadcrumb: 'Barcode settings' },
     canActivate: [permissionGuard(Permissions.Barcodes.View)],

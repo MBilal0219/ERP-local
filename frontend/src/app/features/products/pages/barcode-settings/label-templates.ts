@@ -70,13 +70,20 @@ import { LabelData, LabelsApi, LabelStarter, LabelTemplate, targetLabel } from '
                     @if (!t.isActive) {
                       <span hlmBadge variant="secondary">Off</span>
                     }
+                    @if (t.printed) {
+                      <span hlmBadge variant="outline">Printed</span>
+                    }
                   </div>
                 </div>
                 <div class="flex flex-wrap gap-2">
                   <a hlmBtn variant="outline" size="sm" [routerLink]="['templates', t.id]">{{ canManage() ? 'Edit' : 'View' }}</a>
                   @if (canManage()) {
                     <button hlmBtn variant="ghost" size="sm" type="button" [disabled]="busy() === t.id" (click)="duplicate(t)">Duplicate</button>
-                    <button hlmBtn variant="ghost" size="sm" type="button" class="text-destructive" [disabled]="busy() === t.id" (click)="remove(t)">Delete</button>
+                    @if (!t.printed) {
+                      <button hlmBtn variant="ghost" size="sm" type="button" class="text-destructive" [disabled]="busy() === t.id" (click)="remove(t)">Delete</button>
+                    } @else if (t.isActive) {
+                      <button hlmBtn variant="ghost" size="sm" type="button" [disabled]="busy() === t.id" (click)="switchOff(t)">Switch off</button>
+                    }
                   }
                 </div>
               </div>
@@ -165,6 +172,29 @@ export class LabelTemplates {
       await this.load();
     } catch (error) {
       this.error.set(problemMessage(error));
+      toast.error(problemMessage(error));
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
+  /** A printed template stays for its print history; switching it off takes it out of the print screen. */
+  protected async switchOff(t: LabelTemplate): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: `Switch off "${t.name}"?`,
+      description: 'It has been printed, so it is kept for the print history. Switched off, it is no longer offered when printing.',
+      confirmLabel: 'Switch off',
+    });
+    if (!ok) return;
+    this.busy.set(t.id);
+    try {
+      await firstValueFrom(this.api.update(t.id, {
+        name: t.name, targetType: t.targetType, widthMm: t.widthMm, heightMm: t.heightMm, design: t.design, isDefault: false, isActive: false,
+        starterKey: t.starterKey, printerProfileId: t.printerProfileId,
+      }));
+      toast.success(`${t.name} switched off`);
+      await this.load();
+    } catch (error) {
       toast.error(problemMessage(error));
     } finally {
       this.busy.set(null);

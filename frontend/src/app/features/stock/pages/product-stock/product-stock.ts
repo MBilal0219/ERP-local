@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { PermissionService } from '../../../../core/permissions/permission.service';
+import { Permissions } from '../../../../core/permissions/permissions';
 import { firstValueFrom } from 'rxjs';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
@@ -123,6 +125,9 @@ const STOCK_DOC_TYPES = new Set(['OPENING', 'TRANSFER_OUT', 'TRANSFER_IN', 'ADJU
                     <th hlmTh>Received</th><th hlmTh>From</th><th hlmTh>Store</th>
                     <th hlmTh class="text-end">Cost / {{ unit() }}</th><th hlmTh class="text-end">Received</th>
                     <th hlmTh class="text-end">In stock</th><th hlmTh class="text-end">Value</th>
+                    @if (canPrint()) {
+                      <th hlmTh><span class="sr-only">Labels</span></th>
+                    }
                   </tr>
                 </thead>
                 <tbody hlmTBody>
@@ -139,6 +144,12 @@ const STOCK_DOC_TYPES = new Set(['OPENING', 'TRANSFER_OUT', 'TRANSFER_IN', 'ADJU
                       <td hlmTd class="bidi-ltr text-end tabular-nums">{{ fmt(b.qtyReceived) }}</td>
                       <td hlmTd class="bidi-ltr text-end tabular-nums font-medium">{{ fmt(b.qty) }}</td>
                       <td hlmTd class="bidi-ltr text-end tabular-nums">{{ b.value | money: '' : false }}</td>
+                      @if (canPrint()) {
+                        <td hlmTd class="text-end">
+                          <a hlmBtn variant="ghost" size="sm" routerLink="/app/products/print-labels" [queryParams]="{ source: 'batch', id: b.batchId }"
+                            [attr.aria-label]="'Print labels for batch ' + b.batchNo">Labels</a>
+                        </td>
+                      }
                     </tr>
                   }
                 </tbody>
@@ -214,6 +225,7 @@ const STOCK_DOC_TYPES = new Set(['OPENING', 'TRANSFER_OUT', 'TRANSFER_IN', 'ADJU
 export class ProductStockPage {
   private readonly api = inject(StockApi);
   private readonly products = inject(ProductsApi);
+  protected readonly canPrint = inject(PermissionService).can(Permissions.Barcodes.Print);
 
   readonly productId = input.required<string>();
   /** ?store= from Stock on hand's "By store" view. */

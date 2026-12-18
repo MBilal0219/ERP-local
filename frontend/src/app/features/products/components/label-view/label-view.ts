@@ -65,7 +65,8 @@ const TEXT_ALIGN = { Start: 'start', Center: 'center', End: 'end' } as const;
               <div class="flex size-full items-center justify-center">
                 <div [style.width.mm]="square(el) ? side(el) : el.w" [style.height.mm]="square(el) ? side(el) : el.h">
                   <app-barcode size="fill" [value]="value(el)" [symbology]="el.symbology ?? 'Code128'" [showText]="el.showText !== false"
-                    [textPt]="barTextPt(el)" [logo]="el.logo ? shownLogo() : null" [logoPercent]="logoPercent()" />
+                    [textPt]="barTextPt(el)" [logo]="el.logo ? shownLogo() : null" [logoPercent]="logoPercent()"
+                    [dpi]="dpi()" [widthMm]="square(el) ? null : el.w" />
                 </div>
               </div>
             }
@@ -106,6 +107,8 @@ export class LabelView {
   readonly data = input<LabelData | null>(null);
   readonly logo = input<string | null>(null);
   readonly logoPercent = input(16);
+  /** Printing: the printer's dots per inch, so barcode bars are whole dots (null on screen). */
+  readonly dpi = input<number | null>(null);
   /** Designer: empty fields show their name and the logo spot shows when there is no logo. */
   readonly placeholders = input(false);
 

@@ -26,7 +26,7 @@ const SQUARE: Record<BarcodeSize, string> = { xs: 'size-8', sm: 'size-16', md: '
       @if (error(); as text) {
         <span class="text-destructive flex size-full items-center justify-center text-center text-[11px] leading-tight" [title]="text">Cannot draw</span>
       } @else if (svg(); as markup) {
-        <div class="min-h-0 w-full flex-1" [innerHTML]="markup"></div>
+        <div class="mx-auto min-h-0 flex-1" [class.w-full]="!snappedMm()" [style.width.mm]="snappedMm()" [innerHTML]="markup"></div>
         @if (textLine()) {
           <div class="w-full shrink-0 overflow-hidden text-center leading-none whitespace-nowrap text-black" [style.font-size.pt]="textPt()"
             style="font-family: ui-monospace, monospace; padding-top: 0.3mm">{{ value() }}</div>
@@ -54,6 +54,16 @@ export class Barcode {
   readonly showText = input(true);
   /** Size of those digits with size="fill". */
   readonly textPt = input(6);
+  /**
+   * Printing (size="fill"): the printer's dots per inch and the box width in mm. A barcode is then narrowed to a whole
+   * number of printer dots per bar, so every bar prints the same width — what keeps cheap thermal printers readable.
+   */
+  readonly dpi = input<number | null>(null);
+  readonly widthMm = input<number | null>(null);
+
+  /** The drawn code's width in bwip units (3 per module at scale 3, padding included). */
+  private readonly units = signal(0);
+  protected readonly snappedMm = computed(() => snapToDots(this.units(), this.widthMm(), this.dpi(), this.fill() && !this.square()));
 
   protected readonly svg = signal<SafeHtml | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -82,9 +92,24 @@ export class Barcode {
       }
       drawCode(value, symbology, withLogo, { text, stretch: fill }).then(
         // bwip-js output: paths and rects only, made from the code, never from user markup
-        (drawn) => current && (this.error.set(null), this.svg.set(this.sanitizer.bypassSecurityTrustHtml(drawn.svg))),
+        (drawn) => current && (this.error.set(null), this.units.set(drawn.width), this.svg.set(this.sanitizer.bypassSecurityTrustHtml(drawn.svg))),
         (e) => current && (this.svg.set(null), this.error.set(drawError(e))),
       );
     });
   }
+}
+
+/** bwip-js draws 3 units per module at scale 3. */
+const UNITS_PER_MODULE = 3;
+
+/**
+ * The widest width ≤ `widthMm` at which every module is a whole number of printer dots; null when there is nothing to
+ * snap (no printer, a 2D code) or the box is narrower than one dot per module (then it stays as it is).
+ */
+export function snapToDots(units: number, widthMm: number | null, dpi: number | null, linear: boolean): number | null {
+  if (!linear || !dpi || !widthMm || units <= 0) return null;
+  const modules = units / UNITS_PER_MODULE;
+  const dotsPerModule = Math.floor((widthMm / 25.4) * dpi / modules);
+  if (dotsPerModule < 1) return null;
+  return Math.round((dotsPerModule * modules / dpi) * 25.4 * 1000) / 1000;
 }

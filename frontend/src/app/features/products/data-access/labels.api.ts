@@ -103,6 +103,10 @@ export interface LabelTemplate {
   isActive: boolean;
   createdAt: string;
   updatedAt: string | null;
+  /** The printer a print with this template starts with; null = the branch's default. */
+  printerProfileId: string | null;
+  /** Printed with at least once: kept for the print log (switch it off instead of deleting). */
+  printed: boolean;
 }
 
 export interface SaveLabelTemplate {
@@ -114,6 +118,7 @@ export interface SaveLabelTemplate {
   isDefault: boolean;
   isActive: boolean;
   starterKey?: string | null;
+  printerProfileId?: string | null;
 }
 
 export interface LabelStarter {
@@ -135,6 +140,93 @@ export interface LabelData {
 }
 
 /** Module 06b step 2: label templates, the built-in starters and the preview data. */
+// ---- Step 3: printers and printing ----
+
+/** A4 sticker sheet, thermal label roll, or a receipt roll 58 / 80 mm wide. */
+export type PrinterKind = 'Sheet' | 'LabelRoll' | 'Receipt58' | 'Receipt80';
+
+export const PRINTER_KINDS: { value: PrinterKind; label: string }[] = [
+  { value: 'LabelRoll', label: 'Label roll (thermal)' },
+  { value: 'Sheet', label: 'A4 sticker sheet' },
+  { value: 'Receipt80', label: 'Receipt roll 80 mm' },
+  { value: 'Receipt58', label: 'Receipt roll 58 mm' },
+];
+
+export const PRINTER_DPIS = [203, 300, 600] as const;
+
+export function printerKindLabel(kind: PrinterKind): string {
+  return PRINTER_KINDS.find((k) => k.value === kind)?.label ?? kind;
+}
+
+export interface PrinterProfile {
+  id: string;
+  name: string;
+  /** Null = every branch. */
+  branchId: string | null;
+  branchName: string | null;
+  kind: PrinterKind;
+  dpi: number;
+  offsetXMm: number;
+  offsetYMm: number;
+  isDefault: boolean;
+  isActive: boolean;
+  remarks: string | null;
+}
+
+export interface SavePrinterProfile {
+  name: string;
+  branchId: string | null;
+  kind: PrinterKind;
+  dpi: number;
+  offsetXMm: number;
+  offsetYMm: number;
+  isDefault: boolean;
+  isActive: boolean;
+  remarks: string | null;
+}
+
+export type PrintSource = 'screen' | 'product' | 'purchase' | 'stock' | 'batch' | 'quick';
+
+/** One line of a print: an item (and pack, batch) and how many labels. */
+export interface PrintRow {
+  variantId: string;
+  productUnitId: string | null;
+  batchId: string | null;
+  copies: number;
+}
+
+export interface PrintRows {
+  source: PrintSource;
+  sourceId: string | null;
+  sourceLabel: string | null;
+  rows: PrintRow[];
+}
+
+export interface PrintLogEntry {
+  id: string;
+  templateId: string;
+  templateName: string;
+  printerProfileId: string | null;
+  printerName: string | null;
+  source: PrintSource;
+  sourceId: string | null;
+  labels: number;
+  items: number;
+  summary: string | null;
+  createdAt: string;
+  printedBy: string | null;
+}
+
+export interface LogPrint {
+  templateId: string;
+  printerProfileId: string | null;
+  source: PrintSource;
+  sourceId: string | null;
+  labels: number;
+  items: number;
+  summary: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class LabelsApi {
   private readonly http = inject(HttpClient);
@@ -173,5 +265,41 @@ export class LabelsApi {
     if (variantId) params['variantId'] = variantId;
     if (productUnitId) params['productUnitId'] = productUnitId;
     return this.http.get<LabelData | null>('/api/labels/data', { params });
+  }
+
+  printers(): Observable<PrinterProfile[]> {
+    return this.http.get<PrinterProfile[]>('/api/labels/printers');
+  }
+
+  createPrinter(body: SavePrinterProfile): Observable<PrinterProfile> {
+    return this.http.post<PrinterProfile>('/api/labels/printers', body);
+  }
+
+  updatePrinter(id: string, body: SavePrinterProfile): Observable<PrinterProfile> {
+    return this.http.put<PrinterProfile>(`/api/labels/printers/${id}`, body);
+  }
+
+  removePrinter(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/labels/printers/${id}`);
+  }
+
+  /** What a print button prints: a product's items, a purchase's or stock document's packs, or one batch. */
+  printRows(source: Exclude<PrintSource, 'screen' | 'quick'>, id: string): Observable<PrintRows> {
+    return this.http.get<PrintRows>('/api/labels/print/rows', { params: { source, id } });
+  }
+
+  /** Label data of many lines at once, in order. */
+  printData(rows: PrintRow[]): Observable<LabelData[]> {
+    return this.http.post<LabelData[]>('/api/labels/print/data', { rows });
+  }
+
+  logPrint(body: LogPrint): Observable<{ id: string }> {
+    return this.http.post<{ id: string }>('/api/labels/print/log', body);
+  }
+
+  printLog(sourceId?: string | null, take = 20): Observable<PrintLogEntry[]> {
+    const params: Record<string, string> = { take: String(take) };
+    if (sourceId) params['sourceId'] = sourceId;
+    return this.http.get<PrintLogEntry[]>('/api/labels/print/log', { params });
   }
 }

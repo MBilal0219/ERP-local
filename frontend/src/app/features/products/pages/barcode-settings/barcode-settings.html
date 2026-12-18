@@ -16,12 +16,13 @@
 <app-form-error-alert [message]="error()" title="Something went wrong" />
 
 @if (draft(); as d) {
-  <div class="grid items-start gap-4" [class]="tab() !== 'templates' ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : ''">
+  <div class="grid items-start gap-4" [class]="!wide() ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : ''">
     <div hlmTabs [tab]="tab()" (tabActivated)="go($any($event))" class="flex flex-col gap-4">
       <div hlmTabsList aria-label="Barcode settings">
         <button hlmTabsTrigger="general" data-testid="tab-general">General</button>
         <button hlmTabsTrigger="rules" data-testid="tab-rules">Number rules</button>
         <button hlmTabsTrigger="templates" data-testid="tab-templates">Templates</button>
+        <button hlmTabsTrigger="printers" data-testid="tab-printers">Printers</button>
       </div>
 
       <div hlmTabsContent="general" class="flex flex-col gap-4">
@@ -147,9 +148,15 @@
           <app-label-templates [canManage]="canManage()" [logo]="logo()" [logoPercent]="d.qrLogoPercent" />
         }
       </div>
+
+      <div hlmTabsContent="printers">
+        @if (tab() === 'printers') {
+          <app-printer-profiles [canManage]="canManage()" />
+        }
+      </div>
     </div>
 
-    @if (tab() !== 'templates') {
+    @if (!wide()) {
     <section hlmCard class="lg:sticky lg:top-4" data-testid="barcode-sample">
       <div hlmCardHeader>
         <h2 hlmCardTitle>Sample</h2>

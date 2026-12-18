@@ -1,6 +1,9 @@
 <app-page-header [title]="isNew() ? 'New product' : (product()?.name ?? 'Product')"
   [description]="isNew() ? 'Give it a base (stock) unit, its packings and prices.' : (product() ? product()!.sku + ' · stock in ' + product()!.baseUnitCode : null)">
   <button hlmBtn variant="outline" type="button" (click)="back()">{{ canManage() ? 'Cancel' : 'Back' }}</button>
+  @if (product() && canPrint()) {
+    <a hlmBtn variant="outline" routerLink="/app/products/print-labels" [queryParams]="{ source: 'product', id: product()!.id }" data-testid="product-labels">Print labels</a>
+  }
   @if (canManage()) {
     @if (product()) {
       <button hlmBtn variant="outline" type="button" class="text-destructive" (click)="remove()">Delete</button>

@@ -30,8 +30,7 @@ import { LabelView, PX_PER_MM } from '../../components/label-view/label-view';
 import { BarcodesApi, BarcodeSymbology, SYMBOLOGIES } from '../../data-access/barcodes.api';
 import {
   fieldLabel, LABEL_FIELDS, LABEL_TARGETS, LabelAlign, LabelData, LabelDesign, LabelElement, LabelElementKind, LabelsApi, LabelSheet, LabelTarget,
-  QrContent, SaveLabelTemplate,
-} from '../../data-access/labels.api';
+  QrContent, PrinterProfile, SaveLabelTemplate } from '../../data-access/labels.api';
 import { ProductLookup } from '../../data-access/products.api';
 
 /** Common roll label sizes (mm). */
@@ -76,6 +75,7 @@ interface Draft {
   isDefault: boolean;
   isActive: boolean;
   starterKey: string | null;
+  printerProfileId: string | null;
 }
 
 /**
@@ -119,6 +119,8 @@ export class LabelDesignerPage {
   protected readonly selectedId = signal<string | null>(null);
   protected readonly zoom = signal(4);
   protected readonly data = signal<LabelData | null>(null);
+  /** Printers in use, for the template's own printer (else the branch's default prints it). */
+  protected readonly printers = signal<PrinterProfile[]>([]);
   protected readonly logo = signal<string | null>(null);
   protected readonly logoPercent = signal(16);
   protected readonly loading = signal(true);
@@ -183,6 +185,7 @@ export class LabelDesignerPage {
     const id = this.route.snapshot.paramMap.get('id');
     const starter = this.route.snapshot.queryParamMap.get('starter');
     void firstValueFrom(this.api.data()).then((d) => this.data.set(d), () => undefined);
+    void firstValueFrom(this.api.printers()).then((p) => this.printers.set(p.filter((x) => x.isActive)), () => undefined);
     void firstValueFrom(this.barcodes.logo()).then((l) => this.logo.set(l?.dataUrl ?? null), () => undefined);
     void firstValueFrom(this.barcodes.settings()).then((s) => this.logoPercent.set(s.qrLogoPercent), () => undefined);
     try {
@@ -190,14 +193,14 @@ export class LabelDesignerPage {
         const t = await firstValueFrom(this.api.template(id));
         this.id.set(t.id);
         this.load({ name: t.name, targetType: t.targetType, widthMm: t.widthMm, heightMm: t.heightMm, design: t.design, isDefault: t.isDefault,
-          isActive: t.isActive, starterKey: t.starterKey }, true);
+          isActive: t.isActive, starterKey: t.starterKey, printerProfileId: t.printerProfileId }, true);
       } else {
         const s = starter && starter !== 'blank' ? (await firstValueFrom(this.api.starters())).find((x) => x.key === starter) : undefined;
         this.load(
           s
-            ? { name: s.name, targetType: s.targetType, widthMm: s.widthMm, heightMm: s.heightMm, design: s.design, isDefault: false, isActive: true, starterKey: s.key }
+            ? { name: s.name, targetType: s.targetType, widthMm: s.widthMm, heightMm: s.heightMm, design: s.design, isDefault: false, isActive: true, starterKey: s.key, printerProfileId: null }
             : { name: 'New label', targetType: 'Variant', widthMm: 50, heightMm: 25, design: { sheet: { ...ROLL }, elements: [], thermal: true },
-              isDefault: false, isActive: true, starterKey: null },
+              isDefault: false, isActive: true, starterKey: null, printerProfileId: null },
           false,
         );
       }
@@ -511,7 +514,7 @@ export class LabelDesignerPage {
       const t = await firstValueFrom(id ? this.api.update(id, body) : this.api.create(body));
       this.id.set(t.id);
       this.load({ name: t.name, targetType: t.targetType, widthMm: t.widthMm, heightMm: t.heightMm, design: t.design, isDefault: t.isDefault,
-        isActive: t.isActive, starterKey: t.starterKey }, true);
+        isActive: t.isActive, starterKey: t.starterKey, printerProfileId: t.printerProfileId }, true);
       toast.success(id ? `${t.name} saved` : `${t.name} created`);
       if (!id) void this.router.navigate(['/app/products/barcodes/templates', t.id], { replaceUrl: true });
     } catch (error) {

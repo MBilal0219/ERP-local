@@ -1,0 +1,226 @@
+<app-page-header title="Print labels" description="Barcode and QR labels for items, packs and batches — or a quick code for anything.">
+  @if (lines().length) {
+    <button hlmBtn variant="outline" type="button" (click)="clear()">Clear</button>
+  }
+  <button hlmBtn type="button" [disabled]="busy() || loadingData() || !!problem()" (click)="print()" data-testid="print-labels">
+    @if (busy()) {
+      <hlm-spinner />
+    } @else {
+      <ng-icon name="lucidePrinter" />
+    }
+    Print {{ total() > 0 ? total() : '' }} {{ total() === 1 ? 'label' : 'labels' }}
+  </button>
+</app-page-header>
+
+<div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_460px]">
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>What to print</h2>
+      <p hlmCardDescription>
+        @if (source().label; as label) {
+          From {{ source().source }} <b class="text-foreground">{{ label }}</b>: one label per pack. Change the numbers as you need.
+        } @else {
+          Pick items, scan their codes, or type a quick code.
+        }
+      </p>
+    </div>
+    <div hlmCardContent class="flex flex-col gap-4">
+      <div class="grid gap-3 md:grid-cols-3">
+        <div hlmField>
+          <label hlmFieldLabel for="pl-product">Item</label>
+          <app-entity-select inputId="pl-product" noun="product" placeholder="Add a product…" searchPlaceholder="Search products…"
+            [options]="productOptions()" [value]="pickProduct()" (valueChange)="addProduct($event)" />
+        </div>
+        <div hlmField>
+          <span hlmFieldLabel>Scan</span>
+          <app-code-scan label="Scan or type an item code" widthClass="w-full" testId="pl-scan" (found)="addScanned($event)" />
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="pl-quick">Quick code</label>
+          <div class="flex gap-2">
+            <input hlmInput id="pl-quick" class="min-w-0 flex-1" autocomplete="off" placeholder="Any text, e.g. BAG-17" maxlength="80"
+              [value]="quickText()" (input)="quickText.set($any($event.target).value)" (keydown.enter)="$event.preventDefault(); addQuick()" data-testid="pl-quick" />
+            <button hlmBtn variant="outline" type="button" [disabled]="!quickText().trim()" (click)="addQuick()" aria-label="Add quick code">
+              <ng-icon name="lucideQrCode" /> Add
+            </button>
+          </div>
+        </div>
+      </div>
+
+      @if (loading()) {
+        <div class="flex flex-col gap-2" aria-busy="true">
+          @for (row of [1, 2, 3]; track row) {
+            <hlm-skeleton class="h-10 w-full" />
+          }
+        </div>
+      } @else if (lines().length === 0) {
+        <app-empty-state title="Nothing to print yet" description="Add a product, scan a code, or type a quick code above." />
+      } @else {
+        <div class="overflow-x-auto">
+          <table hlmTable data-testid="pl-lines">
+            <thead hlmTHead>
+              <tr hlmTr>
+                <th hlmTh>Item</th>
+                <th hlmTh class="w-48">Colour / size</th>
+                <th hlmTh class="w-32">Pack</th>
+                <th hlmTh class="w-28 text-end">Labels</th>
+                <th hlmTh class="w-12"><span class="sr-only">Remove</span></th>
+              </tr>
+            </thead>
+            <tbody hlmTBody>
+              @for (line of lines(); track line.key) {
+                <tr hlmTr [attr.data-line]="line.key">
+                  <td hlmTd class="min-w-0">
+                    @if (line.data; as d) {
+                      <div class="font-medium">{{ line.quick ? 'Quick code' : d.title }}</div>
+                      <div class="text-muted-foreground text-xs">
+                        <bdi dir="ltr" class="font-mono">{{ d.code }}</bdi>
+                        @if (d.fields['batch'] && line.batchId) {
+                          · batch {{ d.fields['batch'] }}
+                        }
+                      </div>
+                    } @else if (line.variantId || line.quick) {
+                      <hlm-skeleton class="h-4 w-48" />
+                    } @else {
+                      <div class="font-medium">{{ product(line)?.name ?? 'Item' }}</div>
+                      <div class="text-destructive text-xs">Choose the colour / size</div>
+                    }
+                  </td>
+                  <td hlmTd>
+                    @if (!line.quick && !line.locked && variantOptions(line).length) {
+                      <app-entity-select [inputId]="'pl-variant-' + line.key" noun="variant" placeholder="Choose…" searchPlaceholder="Search colours and sizes…"
+                        [options]="variantOptions(line)" [value]="line.variantId" (valueChange)="setVariant(line.key, $event)" />
+                    } @else {
+                      <span class="text-muted-foreground">{{ line.data?.fields?.['variant'] ?? '—' }}</span>
+                    }
+                  </td>
+                  <td hlmTd>
+                    @if (!line.quick && !line.locked && units(line).length > 1) {
+                      <app-select [selectId]="'pl-unit-' + line.key" [value]="line.productUnitId ?? ''" (valueChange)="setUnit(line.key, $event)">
+                        @for (u of units(line); track u.id) {
+                          <app-option [value]="u.isBase ? '' : u.id">{{ u.code }}</app-option>
+                        }
+                      </app-select>
+                    } @else {
+                      <span class="text-muted-foreground">{{ line.data?.fields?.['unit'] ?? '—' }}</span>
+                    }
+                  </td>
+                  <td hlmTd class="text-end">
+                    <input hlmInput type="number" min="0" max="1000" class="w-20 text-end tabular-nums" [value]="line.copies"
+                      [attr.aria-label]="'Labels of ' + (line.data?.title ?? 'this line')" (change)="setCopies(line.key, $any($event.target).value)"
+                      data-testid="pl-copies" />
+                  </td>
+                  <td hlmTd>
+                    <button hlmBtn variant="ghost" size="icon-sm" type="button" (click)="remove(line.key)" [attr.aria-label]="'Remove ' + (line.data?.title ?? 'line')">
+                      <ng-icon name="lucideTrash2" />
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section hlmCard class="lg:sticky lg:top-20">
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Template and printer</h2>
+      <p hlmCardDescription>
+        {{ total() }} {{ total() === 1 ? 'label' : 'labels' }}
+        @if (template(); as t) {
+          · {{ pages() }} {{ t.design.sheet.layout === 'Sheet' ? (pages() === 1 ? 'sheet' : 'sheets') : 'on the roll' }} · {{ t.widthMm }}×{{ t.heightMm }} mm
+        }
+      </p>
+    </div>
+    <div hlmCardContent class="flex flex-col gap-4">
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div hlmField>
+          <span hlmFieldLabel>Template</span>
+          <app-select selectId="pl-template" [value]="templateId() ?? ''" (valueChange)="chooseTemplate($any($event) || null)">
+            @for (t of activeTemplates(); track t.id) {
+              <app-option [value]="t.id">{{ t.name }}</app-option>
+            }
+          </app-select>
+        </div>
+        <div hlmField>
+          <span hlmFieldLabel>Printer</span>
+          <app-select selectId="pl-printer" [value]="printerId() ?? ''" (valueChange)="printerId.set($any($event) || null)">
+            <app-option value="">Browser default</app-option>
+            @for (p of activePrinters(); track p.id) {
+              <app-option [value]="p.id">{{ p.name }}</app-option>
+            }
+          </app-select>
+        </div>
+      </div>
+      @if (printer(); as p) {
+        <p class="text-muted-foreground -mt-2 text-xs">{{ printerKindLabel(p.kind) }} · {{ p.dpi }} dpi · offset {{ p.offsetXMm }}, {{ p.offsetYMm }} mm</p>
+      }
+      @if (activeTemplates().length === 0 && !loading()) {
+        <p class="text-muted-foreground text-sm">No label templates yet. <a routerLink="/app/products/barcodes" [queryParams]="{ tab: 'templates' }" class="text-primary underline">Make one</a> first.</p>
+      }
+
+      <div class="bg-muted/40 flex min-h-40 items-start justify-center overflow-auto rounded-lg p-3" data-testid="pl-preview">
+        @if (job(); as j) {
+          @if (j.labels.length) {
+            <div class="overflow-hidden" [style.width.px]="previewSize().w" [style.height.px]="previewSize().h">
+              <app-label-sheet class="origin-top-left" [style.transform]="'scale(' + previewScale() + ')'" [job]="j" [printer]="null" [logo]="logo()"
+                [logoPercent]="logoPercent()" [maxPages]="1" [framed]="true" />
+            </div>
+          } @else {
+            <p class="text-muted-foreground self-center text-sm">The first {{ j.design.sheet.layout === 'Sheet' ? 'sheet' : 'label' }} shows here.</p>
+          }
+        }
+      </div>
+      @if (problem(); as text) {
+        @if (lines().length) {
+          <p class="text-destructive text-sm" role="status">{{ text }}</p>
+        }
+      }
+    </div>
+  </section>
+</div>
+
+<section hlmCard>
+  <div hlmCardHeader>
+    <h2 hlmCardTitle>Recent prints</h2>
+    <p hlmCardDescription>Who printed which labels, on which printer.</p>
+  </div>
+  <div hlmCardContent>
+    @if (log(); as entries) {
+      @if (entries.length) {
+        <div class="overflow-x-auto">
+          <table hlmTable data-testid="pl-log">
+            <thead hlmTHead>
+              <tr hlmTr>
+                <th hlmTh>When</th>
+                <th hlmTh>Labels</th>
+                <th hlmTh>Template</th>
+                <th hlmTh>Printer</th>
+                <th hlmTh>What</th>
+                <th hlmTh>By</th>
+              </tr>
+            </thead>
+            <tbody hlmTBody>
+              @for (e of entries; track e.id) {
+                <tr hlmTr>
+                  <td hlmTd class="whitespace-nowrap">{{ timeAgo(e.createdAt, now()) }}</td>
+                  <td hlmTd class="tabular-nums">{{ e.labels }}</td>
+                  <td hlmTd>{{ e.templateName }}</td>
+                  <td hlmTd>{{ e.printerName ?? 'Browser default' }}</td>
+                  <td hlmTd class="text-muted-foreground max-w-96 truncate" [title]="e.summary ?? ''">{{ e.summary }}</td>
+                  <td hlmTd>{{ e.printedBy }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="text-muted-foreground text-sm">Nothing printed yet.</p>
+      }
+    } @else {
+      <hlm-skeleton class="h-16 w-full" />
+    }
+  </div>
+</section>

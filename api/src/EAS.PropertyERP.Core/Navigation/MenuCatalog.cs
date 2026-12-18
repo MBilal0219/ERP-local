@@ -42,8 +42,9 @@ public static class MenuCatalog
             Permissions.Products.Manage),
         P("products.variants", "Colours & sizes", "lucidePalette", "/app/products/variants", Permissions.Products.View,
             Permissions.Products.Manage),
+        P("products.print-labels", "Print labels", "lucidePrinter", "/app/products/print-labels", Permissions.Barcodes.Print),
         P("products.barcodes", "Barcode settings", "lucideBarcode", "/app/products/barcodes", Permissions.Barcodes.View,
-            Permissions.Barcodes.Manage, Permissions.Barcodes.Print, Permissions.Settings.Manage),   // Print: label printing (06b step 3) moves to its own page
+            Permissions.Barcodes.Manage, Permissions.Settings.Manage),
         P("products.units", "Units of measure", "lucideRuler", "/app/products/units", Permissions.Products.View, Permissions.Products.Manage),
         P("stock.stores", "Stores", "lucideWarehouse", "/app/stock/stores", Permissions.Stock.View, Permissions.Stock.Manage),
 
@@ -114,7 +115,7 @@ public static class MenuCatalog
         new("purchasing", "Purchasing", [Page("purchasing.purchases"), Page("purchasing.payables")]),
         new("inventory", "Inventory",
         [
-            Page("stock.on-hand"), Page("stock.documents"), Page("products.items"),
+            Page("stock.on-hand"), Page("stock.documents"), Page("products.items"), Page("products.print-labels"),
             // How products are described, in the order a new company sets them up.
             Folder("inventory-setup", "Product setup", "lucideTags",
                 "products.units", "products.catalog", "products.variants", "products.barcodes"),

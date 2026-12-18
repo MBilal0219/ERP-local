@@ -108,9 +108,63 @@ public class LabelTemplate : ITenantOwned
     public string? StarterKey { get; set; }
     /// <summary>The one a print of its target type starts with.</summary>
     public bool IsDefault { get; set; }
+    /// <summary>The printer a print with this template starts with (step 3); null = the branch's default.</summary>
+    public Guid? PrinterProfileId { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; }
     public Guid CreatedByUserId { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
     public Guid? UpdatedByUserId { get; set; }
+}
+
+/// <summary>A4 sticker sheet, label roll (thermal), or a receipt roll 58 / 80 mm wide.</summary>
+public enum PrinterKind { Sheet = 1, LabelRoll = 2, Receipt58 = 3, Receipt80 = 4 }
+
+/// <summary>
+/// One printer (module 06b step 3): what paper it takes, its resolution (bars are rounded to whole printer dots, which
+/// keeps cheap thermal printers readable) and an offset for a printer that prints a little off. Per branch, or for all.
+/// Printing goes through the browser (exact @page sizes in mm, codes as SVG).
+/// </summary>
+public class PrinterProfile : ITenantOwned
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public string Name { get; set; } = default!;
+    /// <summary>Null = every branch.</summary>
+    public Guid? BranchId { get; set; }
+    public PrinterKind Kind { get; set; } = PrinterKind.LabelRoll;
+    /// <summary>203, 300 or 600 dots per inch (an A4 printer is treated as 600).</summary>
+    public int Dpi { get; set; } = 203;
+    public decimal OffsetXMm { get; set; }
+    public decimal OffsetYMm { get; set; }
+    /// <summary>The one a print starts with in its branch (one per branch, and one for all branches).</summary>
+    public bool IsDefault { get; set; }
+    public bool IsActive { get; set; } = true;
+    public string? Remarks { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid CreatedByUserId { get; set; }
+    public DateTimeOffset? UpdatedAt { get; set; }
+    public Guid? UpdatedByUserId { get; set; }
+}
+
+/// <summary>
+/// One print of labels (the print log): which template, which printer, from where, how many labels of how many items.
+/// A template that has been printed with is kept (switched off instead of deleted), so the log keeps its name.
+/// </summary>
+public class LabelPrintLog : ITenantOwned
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid TemplateId { get; set; }
+    public Guid? PrinterProfileId { get; set; }
+    /// <summary>screen, product, purchase, stock, batch or quick.</summary>
+    public string Source { get; set; } = default!;
+    /// <summary>The purchase, stock document, batch or product printed from.</summary>
+    public Guid? SourceId { get; set; }
+    public int Labels { get; set; }
+    public int Items { get; set; }
+    /// <summary>"Brass tap 1/2 × 12, Mixer × 6, …" (cut to fit).</summary>
+    public string? Summary { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid CreatedByUserId { get; set; }
 }

@@ -1,0 +1,7 @@
+ALTER SECURITY POLICY security.TenantPolicy
+    DROP FILTER PREDICATE ON dbo.PrinterProfiles,
+    DROP BLOCK  PREDICATE ON dbo.PrinterProfiles AFTER INSERT,
+    DROP BLOCK  PREDICATE ON dbo.PrinterProfiles AFTER UPDATE,
+    DROP FILTER PREDICATE ON dbo.LabelPrintLogs,
+    DROP BLOCK  PREDICATE ON dbo.LabelPrintLogs AFTER INSERT,
+    DROP BLOCK  PREDICATE ON dbo.LabelPrintLogs AFTER UPDATE;

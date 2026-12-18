@@ -11,6 +11,11 @@ public static class LabelErrors
     public const string TemplateNameTaken = "label_template_name_taken";
     public const string TemplateIsDefault = "label_template_is_default";
     public const string StarterNotFound = "label_starter_not_found";
+    public const string TemplatePrinted = "label_template_printed";
+    public const string PrinterNotFound = "label_printer_not_found";
+    public const string PrinterInvalid = "label_printer_invalid";
+    public const string PrinterNameTaken = "label_printer_name_taken";
+    public const string PrintInvalid = "label_print_invalid";
 }
 
 /// <summary>The checks a label design must pass (module 06b §4–5), the same in the designer and on the server.</summary>
