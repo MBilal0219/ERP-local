@@ -39,6 +39,7 @@ import { formatSide, ROLE_LABELS } from '../../util/accounts.util';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
+import { toastError } from '../../../../core/http/error-toast.interceptor';
 
 type Tab = 'levels' | 'chart' | 'migration';
 const PAGE_SIZE = 50;
@@ -242,7 +243,7 @@ export class AccountControlPage {
       await firstValueFrom(this.api.reorderAccount(n.id, up));
       this.nodes.set(await firstValueFrom(this.api.chart()));
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
     } finally {
       this.moving.set(null);
     }

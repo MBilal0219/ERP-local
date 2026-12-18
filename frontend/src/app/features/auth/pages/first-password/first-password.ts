@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { toast } from '@spartan-ng/brain/sonner';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { AuthStore } from '../../../../core/auth/data-access/auth.store';
 import { landingUrl } from '../../../../core/auth/navigation';
@@ -37,10 +38,12 @@ export class FirstPasswordPage {
     this.error.set(null);
     try {
       const outcome = await this.store.firstPasswordChange(value.password);
+      toast.success('Password changed');
       if (outcome === 'select-tenant') await this.router.navigate(['/select-tenant'], { queryParams: { returnUrl: this.returnUrl() ?? null } });
       else await this.router.navigateByUrl(landingUrl(this.store.isPlatform(), this.returnUrl()));
     } catch (error) {
       this.error.set(problemMessage(error));
+      toast.error(problemMessage(error));
     } finally {
       this.pending.set(false);
     }

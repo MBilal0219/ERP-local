@@ -55,6 +55,8 @@ public static class LiveTopics
     // User group
     /// <summary>The user's account, memberships or roles changed: re-read /me (deactivation signs the user out).</summary>
     public const string MeChanged = "me.changed";
+    /// <summary>The user's bell: a notification arrived or was read (ids = notification ids).</summary>
+    public const string NotificationsChanged = "notifications.changed";
     /// <summary>One of the user's sign-in sessions started, refreshed or ended; ids = session ids.</summary>
     public const string SessionsChanged = "sessions.changed";
 

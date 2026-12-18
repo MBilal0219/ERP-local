@@ -15,6 +15,7 @@ import { EntityOption, EntitySelect } from '../../../../shared/components/entity
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
 import { MenuDesignApi } from '../../data-access/menu-design.api';
 import { MenuTemplateItem, TenantMenuSummary } from '../../data-access/menu-design.models';
+import { toastError } from '../../../../core/http/error-toast.interceptor';
 
 /**
  * Tenant page card for EAS staff (ERP module 02b step 5): the company's live sidebar, Apply template (into its draft) and
@@ -104,7 +105,7 @@ export class TenantSidebarCard {
       this.templateId.set(null);
       await this.load(this.tenantId());
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
     } finally {
       this.pending.set(false);
     }

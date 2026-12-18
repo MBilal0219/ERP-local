@@ -31,6 +31,9 @@
           <div class="ms-auto flex items-center gap-2">
             <app-search [groups]="searchGroups()" />
             <app-live-status [state]="liveState()" />
+            @if (!platform()) {
+              <app-notification-bell />
+            }
             <app-theme-toggle />
           </div>
         </header>

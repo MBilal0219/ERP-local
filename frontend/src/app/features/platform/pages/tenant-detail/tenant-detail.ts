@@ -5,7 +5,6 @@ import { TenantSidebarCard } from '../../../menu-design/components/tenant-sideba
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
-import { problemMessage } from '../../../../core/http/problem';
 import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
 import { EmptyState } from '../../../../shared/components/empty-state/empty-state';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
@@ -18,6 +17,7 @@ import { TenantDetails } from '../../data-access/platform.models';
 import { liveRefresh } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
+import { toastError } from '../../../../core/http/error-toast.interceptor';
 
 /** Tenant detail (counts only) + edit / delete / suspend / reactivate / owner invite / owner access reset (M01 §6). */
 @Component({
@@ -87,7 +87,7 @@ export class TenantDetailPage {
       await this.reload();
       return true;
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
       return false;
     } finally {
       this.busy.set(false);

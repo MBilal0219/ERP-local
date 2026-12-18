@@ -2,8 +2,8 @@ import { inject, Injectable } from '@angular/core';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { firstValueFrom, map, Observable } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
-import { problemMessage } from '../../../core/http/problem';
 import { ConfirmDialog, ConfirmOptions } from './confirm-dialog';
+import { toastError } from '../../../core/http/error-toast.interceptor';
 
 export interface DeleteOptions {
   /** What is deleted, e.g. `role "Clerk"` → title `Delete role "Clerk"?`. */
@@ -43,7 +43,7 @@ export class ConfirmService {
       toast.success(options.success);
       return true;
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
       return false;
     }
   }

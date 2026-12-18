@@ -4,10 +4,10 @@ import { Router, RouterOutlet } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { AuthStore } from '../../auth/data-access/auth.store';
-import { problemMessage } from '../../http/problem';
 import { DirectionService } from '../../theme/direction.service';
 import { MenuItem, PLATFORM_MENU } from '../menu.config';
 import { Shell } from '../shell/shell';
+import { toastError } from '../../http/error-toast.interceptor';
 
 /** EAS super-admin shell (M00 PlatformLayout): same shell, "EAS Platform" badge, platform menu. */
 @Component({
@@ -36,7 +36,7 @@ export class PlatformLayout {
       if (tab) tab.location.href = '/jobs';
     } catch (error) {
       tab?.close();
-      toast.error(problemMessage(error));
+      toastError(error);
     }
   }
 

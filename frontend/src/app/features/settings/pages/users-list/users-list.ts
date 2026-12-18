@@ -6,7 +6,6 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { AuthStore } from '../../../../core/auth/data-access/auth.store';
 import { liveRefresh } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
-import { problemMessage } from '../../../../core/http/problem';
 import { HasPermissionDirective } from '../../../../core/permissions/has-permission.directive';
 import { PermissionService } from '../../../../core/permissions/permission.service';
 import { Permissions } from '../../../../core/permissions/permissions';
@@ -19,6 +18,7 @@ import { ResourceState } from '../../../../shared/util/resource-state';
 import { SettingsApi } from '../../data-access/settings.api';
 import { UserRow } from '../../data-access/settings.models';
 import { userColumns } from './users-columns';
+import { toastError } from '../../../../core/http/error-toast.interceptor';
 
 /** Settings → Users (M03 §8): list; invite and edit roles on their own pages; deactivate/reactivate, resend invite, delete. */
 @Component({
@@ -90,7 +90,7 @@ export class UsersListPage implements OnInit {
       toast.success(success);
       void this.reload();
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
     }
   }
 }

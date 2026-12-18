@@ -82,3 +82,20 @@ internal sealed class PlatformAuditLogConfiguration : IEntityTypeConfiguration<P
         b.HasIndex(a => a.At);
     }
 }
+
+internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Core.Notifications.Notification>
+{
+    public void Configure(EntityTypeBuilder<Core.Notifications.Notification> b)
+    {
+        b.ToTable("Notifications");
+        b.Property(x => x.Kind).HasConversion<int>();
+        b.Property(x => x.Action).HasMaxLength(80).IsRequired();
+        b.Property(x => x.Title).HasMaxLength(Core.Notifications.Notification.TitleMax).IsRequired();
+        b.Property(x => x.Body).HasMaxLength(Core.Notifications.Notification.BodyMax);
+        b.Property(x => x.Link).HasMaxLength(200);
+        b.Property(x => x.EntityType).HasMaxLength(60);
+        // The bell: a user's newest first, and their unread count.
+        b.HasIndex(x => new { x.TenantId, x.UserId, x.CreatedAt });
+        b.HasIndex(x => new { x.TenantId, x.UserId, x.ReadAt });
+    }
+}

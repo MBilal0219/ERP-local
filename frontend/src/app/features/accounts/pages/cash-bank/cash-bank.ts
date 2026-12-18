@@ -11,7 +11,6 @@ import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { AuthStore } from '../../../../core/auth/data-access/auth.store';
-import { problemMessage } from '../../../../core/http/problem';
 import { liveRefresh } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
 import { HasPermissionDirective } from '../../../../core/permissions/has-permission.directive';
@@ -29,6 +28,7 @@ import { formatSide } from '../../util/accounts.util';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
+import { toastError } from '../../../../core/http/error-toast.interceptor';
 
 /**
  * /app/accounts/cash-bank — module 04. Cash boxes and bank accounts are ordinary sub accounts of type Cash / Bank
@@ -250,7 +250,7 @@ export class CashBankPage implements OnInit {
       toast.success(`${branch.name} now starts with ${this.nameOf(accountId)}`);
       void this.auth.loadMe().catch(() => undefined);   // cash vouchers read the default from the session
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
       void this.load();
     }
   }

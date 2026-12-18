@@ -15,6 +15,7 @@ import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { AccountsApi } from '../../data-access/accounts.api';
 import { AccountMapping, ChartNode } from '../../data-access/accounts.models';
+import { toastError } from '../../../../core/http/error-toast.interceptor';
 
 /** /app/accounts/setup/mappings — which account every automatic posting uses. Each choice saves at once. */
 @Component({
@@ -73,7 +74,7 @@ export class MappingsPage implements OnInit {
       this.mappings.set(await firstValueFrom(this.api.setMapping(mapping.key, accountId)));
       toast.success(`${mapping.label} saved`);
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
       this.mappings.update((list) => list.map((m) => ({ ...m })));   // put the old choice back
       void this.load();
     }

@@ -5,7 +5,6 @@ import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
-import { problemMessage } from '../../../../core/http/problem';
 import { liveRefresh } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
 import { PermissionService } from '../../../../core/permissions/permission.service';
@@ -19,6 +18,7 @@ import { AppDatePipe } from '../../../../shared/pipes/app-date.pipe';
 import { ResourceState } from '../../../../shared/util/resource-state';
 import { AccountsApi } from '../../data-access/accounts.api';
 import { FiscalPeriod, FiscalYear } from '../../data-access/accounts.models';
+import { toastError } from '../../../../core/http/error-toast.interceptor';
 
 /** /app/accounts/setup/financial-years — financial years, month locks, closing a year. */
 @Component({
@@ -122,7 +122,7 @@ export class FiscalYearsPage implements OnInit {
       this.years.data.set(await firstValueFrom(request));
       toast.success(success);
     } catch (error) {
-      toast.error(problemMessage(error));
+      toastError(error);
     } finally {
       this.busy.set(false);
     }

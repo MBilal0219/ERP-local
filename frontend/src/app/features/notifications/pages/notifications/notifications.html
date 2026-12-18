@@ -1,0 +1,51 @@
+<app-page-header title="Notifications" description="What happened on records you can see — by your team and by you — and saves that failed.">
+  <app-live-pulse [at]="updatedAt()" />
+  <button hlmBtn variant="outline" type="button" [disabled]="unread() === 0 || marking()" (click)="markAll()">
+    @if (marking()) {
+      <hlm-spinner />
+    } @else {
+      <ng-icon name="lucideCheckCheck" />
+    }
+    Mark all read
+  </button>
+</app-page-header>
+
+<section hlmCard>
+  <div hlmCardHeader class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 hlmCardTitle>Inbox</h2>
+      <p hlmCardDescription>{{ unread() === 1 ? '1 unread' : unread() + ' unread' }} · kept for 90 days</p>
+    </div>
+    <hlm-toggle-group type="single" variant="outline" size="sm" [value]="filter()" (valueChange)="setFilter($event)" aria-label="Show">
+      <button hlmToggleGroupItem value="all">All</button>
+      <button hlmToggleGroupItem value="unread">Unread</button>
+    </hlm-toggle-group>
+  </div>
+  <div hlmCardContent class="flex flex-col gap-3">
+    @if (list.error(); as message) {
+      <app-form-error-alert title="Could not load notifications" [message]="message" />
+      <button hlmBtn variant="outline" class="self-start" type="button" (click)="reload()">Try again</button>
+    } @else if (list.data(); as data) {
+      @if (data.items.length) {
+        <div class="flex flex-col gap-1">
+          @for (item of data.items; track item.id) {
+            <app-notification-row [item]="item" [now]="now()" (pick)="pick($event)" />
+          }
+        </div>
+        <app-pager [page]="data.page" [pageSize]="pageSize" [total]="data.total" (pageChange)="goTo($event)" />
+      } @else {
+        <app-empty-state [title]="filter() === 'unread' ? 'All caught up' : 'No notifications yet'"
+          description="Saves, posts and changes by you and your team show up here." />
+      }
+    } @else {
+      <div class="flex flex-col gap-4" aria-busy="true">
+        @for (row of [1, 2, 3, 4]; track row) {
+          <div class="flex items-center gap-3">
+            <hlm-skeleton class="size-8 rounded-md" />
+            <div class="flex flex-1 flex-col gap-2"><hlm-skeleton class="h-4 w-72" /><hlm-skeleton class="h-3 w-32" /></div>
+          </div>
+        }
+      </div>
+    }
+  </div>
+</section>
