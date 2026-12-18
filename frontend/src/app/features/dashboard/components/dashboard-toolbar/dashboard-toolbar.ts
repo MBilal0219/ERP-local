@@ -17,7 +17,7 @@ import { PERIOD_PRESETS, PeriodPreset, presetPeriod } from '../../util/dashboard
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-wrap items-end gap-2' },
   template: `
-    <div class="bg-card flex flex-wrap gap-1 rounded-lg border p-1" role="group" aria-label="Period">
+    <div class="bg-card flex flex-wrap gap-1 rounded-full border p-1" role="group" aria-label="Period">
       @for (p of presets; track p.value) {
         <button hlmBtn size="sm" type="button" [variant]="store.period().preset === p.value ? 'default' : 'ghost'"
           [attr.aria-pressed]="store.period().preset === p.value" (click)="pick(p.value)">{{ p.label }}</button>
