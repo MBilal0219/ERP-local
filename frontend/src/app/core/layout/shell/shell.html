@@ -5,7 +5,7 @@
       <app-sidebar-org [platform]="platform()" [current]="tenant()" [options]="tenants()" [side]="side()" (switchTo)="switchTenant.emit($event)" />
     </div>
     <div hlmSidebarContent>
-      <app-sidebar-nav [groups]="groups()" (action)="menuAction.emit($event)" />
+      <app-sidebar-nav [groups]="groups()" [loading]="menuLoading()" (action)="menuAction.emit($event)" />
     </div>
     <div hlmSidebarFooter>
       <app-sidebar-user [name]="userName()" [email]="userEmail()" [side]="side()" (signOut)="signOut.emit($event)" />
@@ -29,7 +29,7 @@
             <app-branch-switcher />
           }
           <div class="ms-auto flex items-center gap-2">
-            <app-search [groups]="groups()" />
+            <app-search [groups]="searchGroups()" />
             <app-live-status [state]="liveState()" />
             <app-theme-toggle />
           </div>

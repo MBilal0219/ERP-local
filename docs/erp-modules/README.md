@@ -11,6 +11,7 @@ Build order (each module depends on the ones above it):
 |---|---|---|
 | 01 | Foundation: finish tenancy and login, RealTec theme (light/dark), real-time updates | existing app |
 | 02 | Company setup and RBAC: modules per company, branches, roles, users tied to branches | 01 |
+| 02b | Sidebar designer: drag and drop sidebar per company, role and user; per-user permission grant/deny | 02 |
 | 03 | Chart of accounts, parties, ledgers (posting service) | 02 |
 | 04 | Cash, banks and cheques | 03 |
 | 05 | Units of measure and packing | 02 |

@@ -40,8 +40,11 @@
     </app-form-section>
 
     <section class="flex flex-col gap-3">
-      <h2 class="text-base font-semibold">Permissions</h2>
-      <app-permission-matrix [groups]="catalog()" [selected]="selected()" [readonly]="readonly()" (selectedChange)="selected.set($event)" />
+      <div>
+        <h2 class="text-base font-semibold">Pages and actions</h2>
+        <p class="text-muted-foreground text-sm">"Open" shows the page in the sidebar; the other ticks are the buttons on it.</p>
+      </div>
+      <app-access-tree mode="role" [modules]="catalog()" [selected]="selected()" [readonly]="readonly()" (selectedChange)="selected.set($event)" />
     </section>
 
   </form>

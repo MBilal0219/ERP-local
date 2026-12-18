@@ -68,12 +68,35 @@ export const PLATFORM_ROUTES: Routes = [
             loadComponent: () => import('./pages/tenant-detail/tenant-detail').then((m) => m.TenantDetailPage),
           },
           {
+            path: 'sidebar',
+            data: { breadcrumb: 'Company sidebar', menuMode: 'platform' },
+            title: 'Company sidebar · EAS Platform',
+            loadComponent: () => import('../menu-design/pages/menu-designer/menu-designer').then((m) => m.MenuDesignerPage),
+          },
+          {
             path: 'edit',
             data: { breadcrumb: 'Edit' },
             title: 'Edit tenant · EAS Platform',
             loadComponent: () => import('./pages/tenant-form/tenant-form').then((m) => m.TenantFormPage),
           },
         ],
+      },
+    ],
+  },
+  {
+    path: 'sidebar-templates',
+    data: { breadcrumb: 'Sidebar templates' },
+    children: [
+      {
+        path: '',
+        title: 'Sidebar templates · EAS Platform',
+        loadComponent: () => import('../menu-design/pages/menu-templates/menu-templates').then((m) => m.MenuTemplatesPage),
+      },
+      {
+        path: ':id',
+        data: { breadcrumb: 'Template', menuMode: 'template' },
+        title: 'Sidebar template · EAS Platform',
+        loadComponent: () => import('../menu-design/pages/menu-designer/menu-designer').then((m) => m.MenuDesignerPage),
       },
     ],
   },

@@ -1,8 +1,43 @@
 import { MENU_ICONS } from './menu-icons';
-import { activeMenuRoute, filterMenu, menuLeaves, PLATFORM_MENU, TENANT_MENU } from './menu.config';
+import { activeMenuRoute, MenuGroup, menuLeaves, PLATFORM_MENU } from './menu.config';
+
+/** A slice of the server's default sidebar (the catalog itself is tested in the API's MenuCatalogTests). */
+const MENU: MenuGroup[] = [
+  { label: 'Overview', items: [{ key: 'dashboard', label: 'Dashboard', icon: 'lucideLayoutDashboard', route: '/app', exact: true }] },
+  { label: 'Purchasing', items: [{ key: 'purchasing.purchases', label: 'Purchases', icon: 'lucideShoppingCart', route: '/app/purchasing/purchases' }] },
+  { label: 'Inventory', items: [{ key: 'stock.on-hand', label: 'Stock on hand', icon: 'lucideBoxes', route: '/app/stock/on-hand' }] },
+  {
+    label: 'Accounts',
+    items: [
+      {
+        label: 'Chart of accounts', icon: 'lucideListTree', children: [
+          { key: 'accounts.chart', label: 'Account tree', icon: 'lucideListTree', route: '/app/accounts/chart', children: null },
+          { key: 'accounts.heads', label: 'Account heads', icon: 'lucideFolderTree', route: '/app/accounts/chart/heads', children: null },
+        ],
+      },
+      {
+        label: 'Transactions', icon: 'lucideReceiptText', children: [
+          { key: 'accounts.vouchers', label: 'Vouchers', icon: 'lucideReceiptText', route: '/app/accounts/transactions/vouchers' },
+          { key: 'accounts.ledger', label: 'Ledger', icon: 'lucideBookText', route: '/app/accounts/transactions/ledger' },
+        ],
+      },
+      {
+        label: 'Cash & bank', icon: 'lucideLandmark', children: [
+          { key: 'accounts.cheques', label: 'Cheques', icon: 'lucideWallet', route: '/app/accounts/cash-bank/cheques' },
+        ],
+      },
+      {
+        label: 'Setup', icon: 'lucideSlidersHorizontal', children: [
+          { key: 'accounts.levels', label: 'Hierarchy levels', icon: 'lucideLayers', route: '/app/accounts/setup/levels' },
+        ],
+      },
+    ],
+  },
+  { label: 'Administration', items: [{ key: 'admin.users', label: 'Users', icon: 'lucideUsers', route: '/app/settings/users' }] },
+];
 
 describe('activeMenuRoute', () => {
-  const at = (url: string) => activeMenuRoute(TENANT_MENU, url);
+  const at = (url: string) => activeMenuRoute(MENU, url);
 
   it('lights exactly one item: the closest route wins over its parent', () => {
     expect(at('/app/accounts/chart/heads')).toBe('/app/accounts/chart/heads');
@@ -31,35 +66,10 @@ describe('activeMenuRoute', () => {
   });
 });
 
-describe('menu structure', () => {
-  const leaves = menuLeaves(TENANT_MENU);
-
-  it('has each page once', () => {
-    const routes = leaves.map((l) => l.route);
-    expect(new Set(routes).size).toBe(routes.length);
-  });
-
-  it('lists up to six pages per section or sub-menu', () => {
-    for (const group of TENANT_MENU) {
-      expect(group.items.length).toBeLessThanOrEqual(6);
-      for (const item of group.items) expect((item.children ?? []).length).toBeLessThanOrEqual(6);
-    }
-  });
-
-  it('gives every item the sidebar shows its own icon', () => {
-    const shown = TENANT_MENU.flatMap((g) => g.items.map((i) => i.icon));
-    expect(new Set(shown).size).toBe(shown.length);
-  });
-
+describe('platform menu', () => {
   it('only names icons the sidebar provides', () => {
-    const all = [...TENANT_MENU, ...PLATFORM_MENU].flatMap((g) => g.items.flatMap((i) => [i, ...(i.children ?? [])]));
+    const all = PLATFORM_MENU.flatMap((g) => g.items.flatMap((i) => [i, ...(i.children ?? [])]));
     for (const item of all) expect(Object.keys(MENU_ICONS)).toContain(item.icon);
-  });
-
-  it('drops a sub-menu or section the session cannot see', () => {
-    const visible = filterMenu(TENANT_MENU, (p) => !p || p === 'Vouchers.View');
-    expect(visible.map((g) => g.label)).toEqual(['Overview', 'Accounts']);
-    expect(visible[1].items.map((i) => i.label)).toEqual(['Transactions', 'Cash & bank']);
   });
 });
 

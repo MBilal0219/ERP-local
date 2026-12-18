@@ -4,13 +4,18 @@ import {
   lucideLayers, lucideLayoutDashboard, lucideListChecks, lucideListTree, lucideLock, lucideMapPinned, lucideNetwork, lucidePackage, lucideReceipt, lucideReceiptText,
   lucideRuler, lucideScale, lucideScrollText, lucideServerCog, lucideShapes, lucideSheet, lucideShieldCheck, lucideShoppingCart,
   lucideSlidersHorizontal, lucideTags, lucideTrendingUp, lucideUsers, lucideWallet, lucideWarehouse, lucideWaypoints,
+  lucideCalculator, lucideClipboardCheck, lucideCreditCard, lucideFactory, lucideFileSpreadsheet, lucideFolder, lucideHandshake, lucidePanelLeft, lucidePiggyBank, lucideStar, lucideTruck,
 } from '@ng-icons/lucide';
 
-/** Every icon a menu item (menu.config.ts) can name; provided by the sidebar and the search palette alike. */
+/**
+ * Every icon a menu item can name (the API's page catalog, folders, and the sidebar designer's icon picker); provided by
+ * the sidebar and the search palette alike. MenuCatalogTests checks the catalog's icons are all here.
+ */
 export const MENU_ICONS = {
   lucideBookOpen, lucideBookText, lucideBoxes, lucideBriefcase, lucideBuilding2, lucideCalendarRange, lucideChartLine, lucideChevronRight,
   lucideClipboardList, lucideCoins, lucideContact, lucideFileText, lucideFolderTree, lucideHandCoins, lucideHash, lucideHistory, lucideLandmark,
   lucideLayers, lucideLayoutDashboard, lucideListChecks, lucideListTree, lucideLock, lucideMapPinned, lucideNetwork, lucidePackage, lucideReceipt, lucideReceiptText,
   lucideRuler, lucideScale, lucideScrollText, lucideServerCog, lucideShapes, lucideSheet, lucideShieldCheck, lucideShoppingCart,
   lucideSlidersHorizontal, lucideTags, lucideTrendingUp, lucideUsers, lucideWallet, lucideWarehouse, lucideWaypoints,
+  lucideCalculator, lucideClipboardCheck, lucideCreditCard, lucideFactory, lucideFileSpreadsheet, lucideFolder, lucideHandshake, lucidePanelLeft, lucidePiggyBank, lucideStar, lucideTruck,
 };

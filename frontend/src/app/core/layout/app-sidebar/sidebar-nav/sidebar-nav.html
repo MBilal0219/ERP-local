@@ -1,3 +1,19 @@
+@if (loading()) {
+  <div role="status" aria-label="Loading menu" class="contents">
+    @for (rows of skeleton; track $index) {
+      <div hlmSidebarGroup aria-hidden="true" data-testid="menu-skeleton">
+        <div hlmSidebarGroupLabel><hlm-sidebar-menu-skeleton class="w-24 px-0" /></div>
+        <div hlmSidebarGroupContent>
+          <ul hlmSidebarMenu>
+            @for (row of rows; track $index) {
+              <li hlmSidebarMenuItem><hlm-sidebar-menu-skeleton [showIcon]="iconsOnly()" /></li>
+            }
+          </ul>
+        </div>
+      </div>
+    }
+  </div>
+} @else {
 @for (group of groups(); track group.label) {
   <div hlmSidebarGroup>
     <div hlmSidebarGroupLabel class="group-data-[collapsible=icon]:pointer-events-none">{{ group.label }}</div>
@@ -159,3 +175,4 @@
     }
   </hlm-dropdown-menu-sub>
 </ng-template>
+}

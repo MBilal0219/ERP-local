@@ -63,3 +63,8 @@ public sealed class ListQueryValidator : AbstractValidator<ListQuery>
         RuleFor(x => x.Search).MaximumLength(100);
     }
 }
+
+public sealed record SetUserAccessRequest(IReadOnlyList<string>? Grant, IReadOnlyList<string>? Deny);
+
+/// <param name="MenuRoleId">"Sidebar from": one of the person's roles, or null for the usual rule.</param>
+public sealed record SetUserMenuRequest(Guid? MenuRoleId, IReadOnlyList<string>? Hide, IReadOnlyList<EAS.PropertyERP.Core.Navigation.UserMenuAdd>? Add);

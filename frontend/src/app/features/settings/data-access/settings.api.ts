@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  AuditFilter, AuditRow, CreateUser, InviteUser, Paged, PermissionGroup, Role, SaveRole, UserRow,
+  AccessModule, AuditFilter, AuditRow, CreateUser, InviteUser, Paged, Role, SaveRole, UserAccess, UserRow,
 } from './settings.models';
 
 /** HTTP client for the tenant settings endpoints. The API enforces every permission; this is transport only. */
@@ -69,11 +69,19 @@ export class SettingsApi {
     return this.http.delete<void>(`/api/roles/${id}`);
   }
 
-  permissionCatalog(): Observable<PermissionGroup[]> {
-    return this.http.get<PermissionGroup[]>('/api/permissions');
+  accessCatalog(): Observable<AccessModule[]> {
+    return this.http.get<AccessModule[]>('/api/access/catalog');
   }
 
-  audit(filter: AuditFilter): Observable<Paged<AuditRow>> {
+  userAccess(userId: string): Observable<UserAccess> {
+    return this.http.get<UserAccess>(`/api/users/${userId}/access`);
+  }
+
+  setUserAccess(userId: string, grant: string[], deny: string[]): Observable<UserAccess> {
+    return this.http.put<UserAccess>(`/api/users/${userId}/access`, { grant, deny });
+  }
+
+    audit(filter: AuditFilter): Observable<Paged<AuditRow>> {
     let params = new HttpParams().set('page', filter.page).set('pageSize', filter.pageSize);
     for (const key of ['userId', 'action', 'from', 'to'] as const) {
       const value = filter[key];

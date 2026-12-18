@@ -1,0 +1,4 @@
+ALTER SECURITY POLICY security.TenantPolicy
+    DROP FILTER PREDICATE ON dbo.UserMenuSettings,
+    DROP BLOCK PREDICATE ON dbo.UserMenuSettings AFTER INSERT,
+    DROP BLOCK PREDICATE ON dbo.UserMenuSettings AFTER UPDATE;

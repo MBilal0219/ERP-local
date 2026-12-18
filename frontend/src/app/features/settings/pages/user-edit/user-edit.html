@@ -32,6 +32,14 @@
     <app-user-branches-card [userId]="u.id" />
   }
 
+  @if (canAccess() && !u.isOwner) {
+    <app-user-access-card [userId]="u.id" />
+  }
+
+  @if (!u.isOwner) {
+    <app-user-sidebar-card [userId]="u.id" />
+  }
+
   <div class="flex flex-wrap items-center gap-2">
     @if (!u.isOwner) {
       <button hlmBtn type="button" [disabled]="pending()" (click)="save()">

@@ -2,6 +2,8 @@ using EAS.PropertyERP.Api.Security;
 using EAS.PropertyERP.Core.Common;
 using EAS.PropertyERP.Core.Security;
 using EAS.PropertyERP.Modules.Access;
+using EAS.PropertyERP.Modules.Navigation;
+using EAS.PropertyERP.Core.Navigation;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EAS.PropertyERP.Api.Controllers.Tenant;
@@ -9,7 +11,7 @@ namespace EAS.PropertyERP.Api.Controllers.Tenant;
 /// <summary>M03 §7 — users of the current organization.</summary>
 [ApiController]
 [Route("api/users")]
-public sealed class UsersController(UserManagementService users) : ControllerBase
+public sealed class UsersController(UserManagementService users, UserAccessService access, UserMenuService menus) : ControllerBase
 {
     [HttpGet]
     [HasPermission(Permissions.Users.View)]
@@ -51,6 +53,26 @@ public sealed class UsersController(UserManagementService users) : ControllerBas
         await users.UpdateRolesAsync(id, body.RoleIds, ct);
         return NoContent();
     }
+
+    /// <summary>ERP module 02b: what the user's roles give, their own Grant / Deny, and the result.</summary>
+    [HttpGet("{id:guid}/access")]
+    [HasPermission(Permissions.Roles.View)]
+    public Task<UserAccess> GetAccess(Guid id, CancellationToken ct) => access.GetAsync(id, ct);
+
+    [HttpPut("{id:guid}/access")]
+    [HasPermission(Permissions.Roles.Manage)]
+    public Task<UserAccess> SetAccess(Guid id, SetUserAccessRequest body, CancellationToken ct) =>
+        access.SetAsync(id, body.Grant ?? [], body.Deny ?? [], ct);
+
+    /// <summary>This person's sidebar: which role's sidebar they get and pages hidden or added for them (ERP module 02b).</summary>
+    [HttpGet("{id:guid}/menu")]
+    [HasPermission(Permissions.Users.Manage)]
+    public Task<UserMenu> GetMenu(Guid id, CancellationToken ct) => menus.GetAsync(id, ct);
+
+    [HttpPut("{id:guid}/menu")]
+    [HasPermission(Permissions.Users.Manage)]
+    public Task<UserMenu> SetMenu(Guid id, SetUserMenuRequest body, CancellationToken ct) =>
+        menus.SetAsync(id, body.MenuRoleId, new UserMenuChanges(body.Hide ?? [], body.Add ?? []), ct);
 
     [HttpPost("{id:guid}/deactivate")]
     [HasPermission(Permissions.Users.Manage)]

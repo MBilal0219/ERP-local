@@ -1,3 +1,4 @@
+using EAS.PropertyERP.Core.Navigation;
 namespace EAS.PropertyERP.Infrastructure.Identity;
 
 /// <summary>Caller network info for session records and audit.</summary>
@@ -40,7 +41,11 @@ public sealed record MeResult(
     /// <summary>Codes of the modules switched on for the organization.</summary>
     IReadOnlyList<string> Modules,
     /// <summary>Active branches this user may work in.</summary>
-    IReadOnlyList<MeBranch> Branches);
+    IReadOnlyList<MeBranch> Branches,
+    /// <summary>The user's sidebar, already filtered (ERP module 02b); empty for a platform session.</summary>
+    IReadOnlyList<MenuSectionView> Menu,
+    /// <summary>Pages hidden from the sidebar that the user may still open: for the search palette only.</summary>
+    IReadOnlyList<MenuItemView> MenuHidden);
 
 public sealed record InviteInfo(string Email, string TenantName, bool ExistingUser);
 

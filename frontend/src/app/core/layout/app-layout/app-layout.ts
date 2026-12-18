@@ -1,12 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
 import { AuthStore } from '../../auth/data-access/auth.store';
 import { problemMessage } from '../../http/problem';
 import { LiveService } from '../../live/live.service';
-import { PermissionService } from '../../permissions/permission.service';
 import { DirectionService } from '../../theme/direction.service';
-import { filterMenu, MenuGroup, TENANT_MENU } from '../menu.config';
+import { MenuGroup } from '../menu.config';
 import { Shell } from '../shell/shell';
 
 /** Tenant shell (M00 AppLayout): permission-filtered sidebar, tenant switcher, sign out. */
@@ -18,7 +17,6 @@ import { Shell } from '../shell/shell';
 })
 export class AppLayout {
   private readonly store = inject(AuthStore);
-  private readonly permissions = inject(PermissionService);
   private readonly router = inject(Router);
   private readonly direction = inject(DirectionService);
 
@@ -30,18 +28,21 @@ export class AppLayout {
     return t ? { tenantId: t.id, name: t.name } : null;
   });
   protected readonly tenants = computed(() => this.me()?.memberships ?? []);
-  protected readonly groups = computed<MenuGroup[]>(() => {
-    this.store.permissions();   // re-filter when permissions change
-    return filterMenu(TENANT_MENU, (p) => this.permissions.has(p));
-  });
+  /** Filtered on the server and re-read with /me whenever access changes (live), so it is right on the first paint. */
+  protected readonly groups = computed<MenuGroup[]>(() => (this.switching() ? [] : this.me()?.menu ?? []));
+  /** Switching organization: the old menu would be wrong, so the sidebar shows placeholders until the new /me arrives. */
+  protected readonly switching = signal(false);
 
   protected async switchTenant(tenantId: string): Promise<void> {
+    this.switching.set(true);
     try {
       await this.store.switchTenant(tenantId);
       toast.success(`Switched to ${this.store.session()?.tenant?.name}`);
       await this.router.navigate(['/app']);
     } catch (error) {
       toast.error(problemMessage(error));
+    } finally {
+      this.switching.set(false);
     }
   }
 

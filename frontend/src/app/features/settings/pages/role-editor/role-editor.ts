@@ -18,9 +18,9 @@ import { ChangedElsewhere } from '../../../../shared/components/changed-elsewher
 import { liveRefresh, touches } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
-import { PermissionMatrix } from '../../components/permission-matrix/permission-matrix';
+import { AccessTree } from '../../components/access-tree/access-tree';
 import { SettingsApi } from '../../data-access/settings.api';
-import { PermissionGroup, Role } from '../../data-access/settings.models';
+import { AccessModule, Role } from '../../data-access/settings.models';
 import { FormSection } from '../../../../shared/components/form-section/form-section';
 
 /** Create / edit a role: name, description and the permission matrix (M03 §6, §8). */
@@ -28,7 +28,7 @@ import { FormSection } from '../../../../shared/components/form-section/form-sec
   selector: 'app-role-editor-page',
   imports: [FormSection, 
     ReactiveFormsModule, RouterLink, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports,
-    ChangedElsewhere, FormErrorAlert, LivePulse, PageHeader, PermissionMatrix,
+    ChangedElsewhere, FormErrorAlert, LivePulse, PageHeader, AccessTree,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './role-editor.html',
@@ -44,7 +44,7 @@ export class RoleEditorPage {
 
   protected readonly isNew = computed(() => this.id() === 'new');
   protected readonly role = signal<Role | null>(null);
-  protected readonly catalog = signal<PermissionGroup[]>([]);
+  protected readonly catalog = signal<AccessModule[]>([]);
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
   /** Permission codes as loaded; a different selection or a dirty form = unsaved edits. */
   private readonly saved = signal<ReadonlySet<string>>(new Set());
@@ -120,11 +120,11 @@ export class RoleEditorPage {
     this.loadError.set(null);
     this.stale.set(false);
     try {
-      this.catalog.set(await firstValueFrom(this.api.permissionCatalog()));
+      this.catalog.set(await firstValueFrom(this.api.accessCatalog()));
       const role = id === 'new' ? null : await firstValueFrom(this.api.role(id));
       this.role.set(role);
       this.form.reset({ name: role?.name ?? '', description: role?.description ?? '' });
-      this.selected.set(new Set(role?.isOwnerRole ? this.catalog().flatMap((g) => g.permissions.map((p) => p.code)) : role?.permissions ?? []));
+      this.selected.set(new Set(role?.isOwnerRole ? this.catalog().flatMap((m) => m.pages.flatMap((pg) => pg.permissions.map((p) => p.code))) : role?.permissions ?? []));
       this.saved.set(this.selected());
     } catch (error) {
       this.loadError.set(problemMessage(error));

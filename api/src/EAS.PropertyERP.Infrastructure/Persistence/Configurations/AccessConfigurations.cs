@@ -78,3 +78,64 @@ internal sealed class UserPlazaAccessConfiguration : IEntityTypeConfiguration<Us
         // PlazaId FK is added by M04 when the Plazas table exists.
     }
 }
+
+internal sealed class UserPermissionOverrideConfiguration : IEntityTypeConfiguration<UserPermissionOverride>
+{
+    public void Configure(EntityTypeBuilder<UserPermissionOverride> b)
+    {
+        b.ToTable("UserPermissionOverrides");
+        b.HasKey(x => new { x.TenantId, x.UserId, x.PermissionCode });
+        b.Property(x => x.PermissionCode).HasMaxLength(100);
+        b.Property(x => x.Effect).HasConversion<int>();
+        b.HasOne<TenantMembership>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.UserId })
+            .HasPrincipalKey(m => new { m.TenantId, m.UserId })
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class UserMenuSettingsConfiguration : IEntityTypeConfiguration<EAS.PropertyERP.Core.Navigation.UserMenuSettings>
+{
+    public void Configure(EntityTypeBuilder<EAS.PropertyERP.Core.Navigation.UserMenuSettings> b)
+    {
+        b.ToTable("UserMenuSettings");
+        b.HasKey(x => new { x.TenantId, x.UserId });
+        b.Property(x => x.ChangesJson).HasMaxLength(20000);
+        // MenuRoleId has no foreign key: a role the person no longer has is ignored when the sidebar is read.
+        b.HasOne<TenantMembership>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.UserId })
+            .HasPrincipalKey(m => new { m.TenantId, m.UserId })
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class MenuTemplateConfiguration : IEntityTypeConfiguration<EAS.PropertyERP.Core.Navigation.MenuTemplate>
+{
+    public void Configure(EntityTypeBuilder<EAS.PropertyERP.Core.Navigation.MenuTemplate> b)
+    {
+        b.ToTable("MenuTemplates");   // global (platform only), like TenantModules: no TenantId, no RLS
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Name).HasMaxLength(80);
+        b.HasIndex(x => x.Name).IsUnique();
+        b.Property(x => x.Version).IsConcurrencyToken();
+    }
+}
+
+internal sealed class MenuLayoutRecordConfiguration : IEntityTypeConfiguration<EAS.PropertyERP.Core.Navigation.MenuLayoutRecord>
+{
+    public void Configure(EntityTypeBuilder<EAS.PropertyERP.Core.Navigation.MenuLayoutRecord> b)
+    {
+        b.ToTable("MenuLayouts");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        // One company layout (RoleId null) and at most one per role.
+        b.HasIndex(x => new { x.TenantId, x.RoleId }).IsUnique().HasFilter("[RoleId] IS NOT NULL");
+        b.HasIndex(x => x.TenantId).IsUnique().HasFilter("[RoleId] IS NULL").HasDatabaseName("IX_MenuLayouts_Company");
+        b.Property(x => x.Version).IsConcurrencyToken();
+        b.HasOne<Role>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.RoleId })
+            .HasPrincipalKey(r => new { r.TenantId, r.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

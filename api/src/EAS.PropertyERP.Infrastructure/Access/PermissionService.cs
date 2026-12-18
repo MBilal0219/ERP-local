@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using EAS.PropertyERP.Core.Access;
 using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Security;
 using EAS.PropertyERP.Core.Tenancy;
@@ -72,7 +73,15 @@ public sealed class PermissionService(
                     select rp.PermissionCode)
                 .Distinct()
                 .ToListAsync(ct);
-            result = codes.Where(c => Permissions.IsAvailable(c, enabled)).ToHashSet();
+            // ERP module 02b: per-user Grant adds, Deny takes away (and wins over every role).
+            var overrides = await db.UserPermissionOverrides
+                .Where(o => o.UserId == userId)
+                .Select(o => new { o.PermissionCode, o.Effect })
+                .ToListAsync(ct);
+            var set = codes.ToHashSet();
+            set.UnionWith(overrides.Where(o => o.Effect == PermissionEffect.Grant).Select(o => o.PermissionCode));
+            set.ExceptWith(overrides.Where(o => o.Effect == PermissionEffect.Deny).Select(o => o.PermissionCode));
+            result = set.Where(c => Permissions.IsAvailable(c, enabled)).ToHashSet();
         }
 
         cache.Set(tenantId, userId, result);

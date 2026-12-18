@@ -1,0 +1,79 @@
+<section hlmCard data-testid="user-sidebar">
+  <div hlmCardHeader>
+    <h2 hlmCardTitle>Sidebar for this person</h2>
+    <p hlmCardDescription>
+      They get their role's sidebar. Hide pages they do not use, or add pages they may open. Their role decides what they may
+      open; this only arranges it.
+    </p>
+  </div>
+  <div hlmCardContent class="flex flex-col gap-4">
+    <app-form-error-alert [message]="error()" title="Could not save the sidebar" />
+    @if (state(); as s) {
+      <p class="text-sm" data-testid="user-sidebar-summary">{{ summary() }}</p>
+
+      @if (s.roles.length > 1) {
+        <div hlmField class="max-w-sm">
+          <label hlmFieldLabel for="sidebar-from">Sidebar from</label>
+          <app-entity-select inputId="sidebar-from" noun="role" [options]="roleOptions()" [value]="menuRoleId() ?? 'auto'" (valueChange)="pickRole($event)" />
+          <p hlmFieldDescription>Pages of their other roles that are not placed show under "Other pages".</p>
+        </div>
+      }
+
+      <ul class="bg-sidebar text-sidebar-foreground flex max-h-96 max-w-md flex-col overflow-y-auto rounded-md border p-2" aria-label="Their sidebar">
+        @for (row of rows(); track (row.key ?? row.id ?? row.label) + row.kind) {
+          <li class="flex h-8 items-center gap-2 rounded-md pe-1 text-sm" [class.mt-2]="row.kind === 'section' && !$first"
+            [style.padding-inline-start.px]="row.depth * 20 + 6" [attr.data-key]="row.key">
+            @if (row.kind === 'section') {
+              <span class="text-sidebar-foreground/70 text-xs font-medium">{{ row.label }}</span>
+            } @else {
+              <ng-icon [name]="row.icon ?? 'lucideFolder'" size="16" class="shrink-0" [class.opacity-40]="row.hidden" />
+              <span class="truncate" [class.text-muted-foreground]="row.hidden" [class.line-through]="row.hidden">{{ row.label }}</span>
+              @if (row.added) { <span hlmBadge variant="secondary">Added</span> }
+              @if (row.hidden) { <span hlmBadge variant="outline">Hidden</span> }
+              @if (row.kind === 'page') {
+                <button hlmBtn variant="ghost" size="icon-xs" type="button" class="ms-auto"
+                  [attr.aria-label]="(row.added ? 'Remove ' : row.hidden ? 'Show ' : 'Hide ') + row.label"
+                  [hlmTooltip]="row.added ? 'Remove' : row.hidden ? 'Show again' : 'Hide for this person'" (click)="toggle(row.key!)">
+                  <ng-icon [name]="row.added ? 'lucideX' : row.hidden ? 'lucideEye' : 'lucideEyeOff'" />
+                </button>
+              }
+            }
+          </li>
+        } @empty {
+          <li class="text-muted-foreground p-2 text-sm">Nothing in their sidebar yet.</li>
+        }
+      </ul>
+
+      @if (pageOptions().length) {
+        <div class="flex max-w-2xl flex-wrap items-end gap-2">
+          <div hlmField class="w-60">
+            <label hlmFieldLabel for="sidebar-add-page">Add a page</label>
+            <app-entity-select inputId="sidebar-add-page" noun="page" placeholder="Pick a page" [options]="pageOptions()" [value]="newKey()" (valueChange)="newKey.set($event)" />
+          </div>
+          <div hlmField class="w-60">
+            <label hlmFieldLabel for="sidebar-add-place">Where</label>
+            <app-entity-select inputId="sidebar-add-place" noun="place" placeholder="Other pages" [options]="placeOptions()" [value]="newPlace()" (valueChange)="newPlace.set($event)" />
+          </div>
+          <button hlmBtn variant="outline" type="button" [disabled]="!newKey()" (click)="addPage()">
+            <ng-icon name="lucidePlus" /> Add
+          </button>
+        </div>
+      }
+
+      <div class="flex flex-wrap gap-2">
+        <button hlmBtn type="button" [disabled]="pending() || !dirty()" (click)="save()">
+          @if (pending()) { <hlm-spinner /> }
+          Save sidebar
+        </button>
+        <button hlmBtn variant="outline" type="button" [disabled]="pending() || (!hide().length && !add().length && !menuRoleId())" (click)="reset()">
+          Reset to role
+        </button>
+        @if (dirty()) {
+          <button hlmBtn variant="ghost" type="button" (click)="apply(s)">Undo changes</button>
+        }
+      </div>
+    } @else {
+      <div hlmSkeleton class="h-40 w-full" aria-busy="true" aria-label="Loading sidebar"></div>
+    }
+  </div>
+</section>

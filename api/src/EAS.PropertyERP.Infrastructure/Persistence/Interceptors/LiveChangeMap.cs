@@ -12,6 +12,7 @@ using EAS.PropertyERP.Core.Sales;
 using EAS.PropertyERP.Core.Stock;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace EAS.PropertyERP.Infrastructure.Persistence.Interceptors;
@@ -47,6 +48,22 @@ public static partial class LiveChangeMap
             case RolePermission rp:
                 set.Tenant(rp.TenantId, LiveTopics.RolesChanged, rp.RoleId);
                 set.Tenant(rp.TenantId, LiveTopics.PermissionsChanged);
+                break;
+            case UserPermissionOverride o:
+                set.Tenant(o.TenantId, LiveTopics.UsersChanged, o.UserId);
+                set.User(o.UserId, LiveTopics.MeChanged);   // their menu, buttons and guards follow at once
+                break;
+            case Core.Navigation.UserMenuSettings ums:
+                set.Tenant(ums.TenantId, LiveTopics.UsersChanged, ums.UserId);
+                set.User(ums.UserId, LiveTopics.MeChanged);   // their sidebar follows at once
+                break;
+            case Core.Navigation.MenuLayoutRecord ml:
+                set.Tenant(ml.TenantId, LiveTopics.MenuChanged, ml.Id);
+                // Only a publish (or removing a role's sidebar) changes what users see; a draft autosave must not make every
+                // member re-read /me each second.
+                if (entry.State is EntityState.Deleted || entry.Property(nameof(ml.PublishedJson)).IsModified
+                    || (entry.State is EntityState.Added && ml.PublishedJson is not null))
+                    set.Tenant(ml.TenantId, LiveTopics.PermissionsChanged);
                 break;
             case UserInvite i:
                 set.Tenant(i.TenantId, LiveTopics.UsersChanged, i.UserId);
