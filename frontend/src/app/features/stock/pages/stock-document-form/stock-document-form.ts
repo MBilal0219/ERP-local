@@ -28,7 +28,7 @@ import { BatchBalance, STOCK_DOCUMENT_KINDS, StockApi, StockLineInput, Store } f
 import { CodeScan } from '../../../products/components/code-scan/code-scan';
 import { VariantGrid, VariantQty } from '../../../products/components/variant-grid/variant-grid';
 import { ProductLookup } from '../../../products/data-access/products.api';
-import { hasVariants, variantCost, variantFactor, variantOf, variantOptions } from '../../../products/data-access/variants';
+import { hasVariants, scanTitle, variantCost, variantFactor, variantOf, variantOptions } from '../../../products/data-access/variants';
 import { DraftLine, fifo, FifoResult, newLine, round } from './stock-lines';
 import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
 
@@ -200,13 +200,13 @@ export class StockDocumentFormPage {
     const product = await this.ensureProduct(hit.productId);
     if (!product) return;
     const variantId = hit.isDefault ? '' : hit.variantId;
-    const unit = product.units.find((u) => u.isBase);
+    const unit = (hit.productUnitId ? product.units.find((u) => u.id === hit.productUnitId) : undefined) ?? product.units.find((u) => u.isBase);
     const same = this.lines().find((l) => l.productId === hit.productId && l.variantId === variantId && l.productUnitId === unit?.id && !l.batchId);
     if (same) return this.patch(same.key, { qty: (same.qty ?? 0) + 1 });
     const rate = this.isOpening() && unit ? variantCost(product, unit, variantOf(product, variantId)) : null;
     this.place([newLine({ productId: hit.productId, variantId, productUnitId: unit?.id ?? '', qty: 1, rate })]);
     if (this.storeId()) void this.loadStock(this.storeId(), hit.productId, variantId);
-    toast.success(hit.variantName ? `${hit.productName} · ${hit.variantName}` : hit.productName);
+    toast.success(scanTitle(hit));
   }
 
   /** The line whose colour × size grid is open. */

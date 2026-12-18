@@ -73,6 +73,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<VariantAttributeValue> VariantAttributeValues => Set<VariantAttributeValue>();
     public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
     public DbSet<ProductVariantValue> ProductVariantValues => Set<ProductVariantValue>();
+    public DbSet<Barcode> Barcodes => Set<Barcode>();
+    public DbSet<BarcodeSettings> BarcodeSettings => Set<BarcodeSettings>();
+    public DbSet<LabelTemplate> LabelTemplates => Set<LabelTemplate>();
+    public DbSet<Core.Company.CompanyProfile> CompanyProfiles => Set<Core.Company.CompanyProfile>();
     public DbSet<ProductBom> ProductBoms => Set<ProductBom>();
     public DbSet<ProductBomLine> ProductBomLines => Set<ProductBomLine>();
     public DbSet<ProductBomLabour> ProductBomLabour => Set<ProductBomLabour>();

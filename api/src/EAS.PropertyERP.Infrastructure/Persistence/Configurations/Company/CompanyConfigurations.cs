@@ -86,3 +86,14 @@ internal sealed class DocumentSeriesCounterConfiguration : IEntityTypeConfigurat
         b.HasOne<DocumentSeries>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.SeriesId }).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+internal sealed class CompanyProfileConfiguration : IEntityTypeConfiguration<CompanyProfile>
+{
+    public void Configure(EntityTypeBuilder<CompanyProfile> b)
+    {
+        b.ToTable("CompanyProfiles");
+        b.HasKey(x => x.TenantId);
+        b.Property(x => x.LogoContentType).HasMaxLength(40);
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

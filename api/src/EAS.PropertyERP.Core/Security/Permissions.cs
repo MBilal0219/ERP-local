@@ -78,6 +78,14 @@ public static class Permissions
         public const string Manage = "Products.Manage";
     }
 
+    /// <summary>Module 06b: barcodes, QR codes and labels (part of Products).</summary>
+    public static class Barcodes
+    {
+        public const string View = "Barcodes.View";
+        public const string Print = "Barcodes.Print";
+        public const string Manage = "Barcodes.Manage";
+    }
+
     public static class Stock
     {
         public const string View = "Stock.View";
@@ -144,6 +152,9 @@ public static class Permissions
         new(Plazas.Manage, "Plazas", "Create, edit and delete plazas and their shops / units", ErpModules.Property),
         new(Products.View, "Products", "See products, units of measure and packings", ErpModules.Products),
         new(Products.Manage, "Products", "Create and edit products, units of measure and packings", ErpModules.Products),
+        new(Barcodes.View, "Barcodes", "See the codes of products and what a scanned code is", ErpModules.Products),
+        new(Barcodes.Print, "Barcodes", "Print labels and stickers with barcodes and QR codes", ErpModules.Products),
+        new(Barcodes.Manage, "Barcodes", "Change barcode rules, label templates and printers; add and switch off codes", ErpModules.Products),
         new(Stock.View, "Stock", "See stores, stock, batches and the stock ledger", ErpModules.Stock),
         new(Stock.Manage, "Stock", "Create, edit and close stores", ErpModules.Stock),
         new(Stock.Post, "Stock", "Post opening stock, stock transfers and stock counts", ErpModules.Stock),

@@ -1,0 +1,124 @@
+<app-form-section title="Barcodes" [cols]="1"
+  description="Codes a scanner reads: your own, the supplier's, and one per pack. The primary code of each item and pack is the one labels print.">
+  @if (canManage()) {
+    <div sectionAction>
+      <button hlmBtn variant="outline" size="sm" type="button" [disabled]="pending()" (click)="generate()" data-testid="barcodes-generate">
+        Make missing codes
+      </button>
+    </div>
+  }
+
+  <app-form-error-alert [message]="error()" title="Could not change the codes" />
+
+  @if (loading()) {
+    <div class="flex justify-center py-6"><hlm-spinner /></div>
+  } @else if (rows().length === 0) {
+    <p class="text-muted-foreground text-sm" data-testid="barcodes-empty">
+      No codes yet. A scan still finds this product by its SKU.
+      @if (canSeeRules()) {
+        The number rule lives in <a class="text-primary underline-offset-4 hover:underline" routerLink="/app/products/barcodes">Barcode settings</a>.
+      }
+    </p>
+  } @else {
+    <ng-scrollbar hlm orientation="horizontal">
+      <table hlmTable class="min-w-[760px]" data-testid="barcode-rows">
+        <thead hlmTHead>
+          <tr hlmTr>
+            <th hlmTh class="w-40">Preview</th>
+            <th hlmTh>Code</th>
+            @if (variants().length) {
+              <th hlmTh>Colour / size</th>
+            }
+            <th hlmTh>Pack</th>
+            <th hlmTh>From</th>
+            <th hlmTh class="w-36">Labels print</th>
+            <th hlmTh class="w-20 text-center">Scans</th>
+          </tr>
+        </thead>
+        <tbody hlmTBody>
+          @for (r of rows(); track r.id) {
+            <tr hlmTr [class.opacity-60]="!r.isActive" [attr.data-code]="r.code">
+              <td hlmTd class="py-1.5">
+                <app-barcode [value]="r.code" [symbology]="r.symbology" [logo]="qrLogo()" [logoPercent]="logoPercent()" size="xs" />
+              </td>
+              <td hlmTd>
+                <div class="flex flex-col">
+                  <span class="bidi-ltr font-mono text-sm">{{ r.code }}</span>
+                  <span class="text-muted-foreground text-xs">{{ symbologyLabel(r.symbology) }}</span>
+                </div>
+              </td>
+              @if (variants().length) {
+                <td hlmTd>{{ itemName(r) }}</td>
+              }
+              <td hlmTd>{{ packName(r) }}</td>
+              <td hlmTd><span hlmBadge variant="secondary">{{ sourceLabels[r.source] }}</span></td>
+              <td hlmTd>
+                @if (r.isPrimary) {
+                  <span hlmBadge>Primary</span>
+                } @else if (canManage() && r.isActive) {
+                  <button hlmBtn variant="ghost" size="sm" type="button" [disabled]="busyId() === r.id" (click)="change(r, true, true)">Make primary</button>
+                }
+              </td>
+              <td hlmTd class="text-center">
+                <hlm-switch [checked]="r.isActive" [disabled]="!canManage() || busyId() === r.id" [attr.aria-label]="'Scans: ' + r.code"
+                  (checkedChange)="change(r, r.isPrimary && $event, $event)" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </ng-scrollbar>
+  }
+
+  @if (canManage()) {
+    <div class="grid items-end gap-3 border-t pt-3 md:grid-cols-[repeat(4,minmax(0,1fr))_auto]" data-testid="barcode-add">
+      @if (variants().length) {
+        <div hlmField>
+          <label hlmFieldLabel for="barcode-variant">Colour / size</label>
+          <app-select selectId="barcode-variant" size="sm" [value]="variantId()" (valueChange)="variantId.set($event)">
+            @for (v of variants(); track v.id) {
+              <app-option [value]="v.id">{{ v.name ?? v.sku }}</app-option>
+            }
+          </app-select>
+        </div>
+      }
+      <div hlmField>
+        <label hlmFieldLabel for="barcode-unit">Pack</label>
+        <app-select selectId="barcode-unit" size="sm" [value]="unitId()" (valueChange)="unitId.set($event)">
+          <app-option value="">One {{ product().baseUnitCode }}</app-option>
+          @for (u of units(); track u.id) {
+            <app-option [value]="u.id">{{ u.code }} ({{ u.factorToBase }} {{ product().baseUnitCode }})</app-option>
+          }
+        </app-select>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="barcode-type">Type</label>
+        <app-select selectId="barcode-type" size="sm" [value]="symbology()" (valueChange)="symbology.set($event)">
+          <app-option value="">{{ code().trim() ? 'Code 128' : 'As the rule says' }}</app-option>
+          @for (s of symbologies; track s.value) {
+            <app-option [value]="s.value">{{ s.label }}</app-option>
+          }
+        </app-select>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="barcode-code">Code</label>
+        <input hlmInput id="barcode-code" class="bidi-ltr h-8" autocomplete="off" maxlength="64" placeholder="Empty = make one"
+          [value]="code()" (input)="code.set($any($event.target).value)" (keydown.enter)="$event.preventDefault(); add()" data-testid="barcode-code" />
+      </div>
+      <div class="flex items-center gap-3">
+        @if (code().trim()) {
+          <label class="flex items-center gap-2 text-sm whitespace-nowrap">
+            <hlm-checkbox [checked]="supplier()" (checkedChange)="supplier.set(!!$event)" />
+            Supplier's
+          </label>
+        }
+        <button hlmBtn size="sm" type="button" [disabled]="pending()" (click)="add()" data-testid="barcode-add-btn">
+          @if (pending()) {
+            <hlm-spinner />
+          }
+          {{ code().trim() ? 'Add code' : 'Make code' }}
+        </button>
+      </div>
+    </div>
+  }
+</app-form-section>

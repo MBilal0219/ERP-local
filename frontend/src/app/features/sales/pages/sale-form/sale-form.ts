@@ -35,7 +35,7 @@ import { StockApi, StockBatchRow, Store } from '../../../stock/data-access/stock
 import { PRICE_LISTS, PriceList, Sale, SalePreview, SalesApi, SaveSale } from '../../data-access/sales.api';
 import { CodeScan } from '../../../products/components/code-scan/code-scan';
 import { ProductLookup } from '../../../products/data-access/products.api';
-import { hasVariants, variantFactor, variantOf, variantOptions, variantPrice } from '../../../products/data-access/variants';
+import { hasVariants, scanTitle, variantFactor, variantOf, variantOptions, variantPrice } from '../../../products/data-access/variants';
 import { DraftSaleLine, lineAmounts, newSaleLine, round } from './sale-lines';
 
 type SaleKind = 'credit' | 'walkin';
@@ -289,7 +289,7 @@ export class SaleFormPage {
     const product = await this.ensureProduct(hit.productId);
     if (!product) return;
     const variantId = hit.isDefault ? '' : hit.variantId;
-    const unit = product.units.find((u) => u.isActive && u.isSaleDefault) ?? product.units.find((u) => u.isBase);
+    const unit = (hit.productUnitId ? product.units.find((u) => u.id === hit.productUnitId) : undefined) ?? product.units.find((u) => u.isActive && u.isSaleDefault) ?? product.units.find((u) => u.isBase);
     const same = this.lines().find((l) => l.productId === hit.productId && l.variantId === variantId && l.productUnitId === unit?.id && !l.batchId);
     if (same) {
       this.patch(same.key, { qty: (same.qty ?? 0) + 1 });
@@ -301,7 +301,7 @@ export class SaleFormPage {
       const last = list[list.length - 1];
       return last && !last.productId ? [...list.slice(0, -1), { ...draft, key: last.key }] : [...list, draft];
     });
-    toast.success(hit.variantName ? `${hit.productName} · ${hit.variantName}` : hit.productName);
+    toast.success(scanTitle(hit));
   }
 
   protected hasVariants(line: DraftSaleLine): boolean {
