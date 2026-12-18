@@ -60,7 +60,8 @@ export async function drawCode(value: string, symbology: string, withLogo = fals
     scale: 3,
     paddingwidth: square ? 2 : 6,
     paddingheight: 2,
-    ...(square ? {} : { height: 12, ...(draw.text === false ? {} : { includetext: true, textxalign: 'center', textsize: 10, textyoffset: 2 }) }),
+    // textyoffset is in points, up is positive: below 0 keeps the digits under the bars with a small gap.
+    ...(square ? {} : { height: 12, ...(draw.text === false ? {} : { includetext: true, textxalign: 'center', textsize: 10, textyoffset: -2 }) }),
     ...(symbology === 'QrCode' ? { eclevel: withLogo ? 'H' : 'M' } : {}),
   };
   const raw = lib.toSVG(options as Parameters<Bwip['toSVG']>[0]);
