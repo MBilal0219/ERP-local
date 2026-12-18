@@ -95,8 +95,20 @@ public sealed class ProductService(
         var categoryPath = p.CategoryId is { } cid ? (await catalog.ListCategoriesAsync(ct)).FirstOrDefault(c => c.Id == cid)?.Path : null;
         var familyName = p.FamilyId is { } fid ? await db.ProductFamilies.Where(f => f.Id == fid).Select(f => f.Name).FirstOrDefaultAsync(ct) : null;
         var baseUnit = master[p.BaseUnitId];
+        var variants = await db.ProductVariants.AsNoTracking().Where(v => v.ProductId == id)
+            .OrderByDescending(v => v.IsDefault).ThenBy(v => v.SortOrder).ThenBy(v => v.Sku).ToListAsync(ct);
+        var variantIds = variants.Select(v => v.Id).ToList();
+        var values = (await (from vv in db.ProductVariantValues.AsNoTracking()
+                             join a in db.VariantAttributes on vv.AttributeId equals a.Id
+                             join x in db.VariantAttributeValues on vv.ValueId equals x.Id
+                             where variantIds.Contains(vv.VariantId)
+                             orderby a.SortOrder, a.Name
+                             select new { vv.VariantId, Ref = new VariantValueRef(a.Id, a.Name, x.Id, x.Value) }).ToListAsync(ct))
+            .ToLookup(x => x.VariantId, x => x.Ref);
+        var variantItems = variants.Select(v => new ProductVariantItem(v.Id, v.Sku, v.IsDefault, v.IsActive, values[v.Id].ToList())).ToList();
         return new ProductDetail(p.Id, p.Sku, p.Name, p.NameUr, p.Type, p.CategoryId, categoryPath, p.FamilyId, familyName, p.BaseUnitId, baseUnit.Code,
-            baseUnit.Group, p.WeightPerPieceG, p.IsBatchTracked, p.ReorderLevel, p.CostRate, p.Notes, p.IsActive, attributes, branchIds, Project(p, rows, master, prices));
+            baseUnit.Group, p.WeightPerPieceG, p.IsBatchTracked, p.ReorderLevel, p.CostRate, p.Notes, p.IsActive, attributes, branchIds, Project(p, rows, master, prices),
+            variantItems);
     }
 
     /// <summary>
@@ -316,6 +328,13 @@ public sealed class ProductService(
 
     private async Task SaveChildrenAsync(Product product, Plan plan, CancellationToken ct)
     {
+        // Every product has its default variant, carrying the product's SKU (module 06, variants under one product).
+        var variant = await db.ProductVariants.FirstOrDefaultAsync(v => v.ProductId == product.Id && v.IsDefault, ct);
+        if (variant is null)
+            db.ProductVariants.Add(new ProductVariant { Id = Uuid.New(), ProductId = product.Id, Sku = product.Sku, IsDefault = true, CreatedAt = clock.UtcNow });
+        else
+            variant.Sku = product.Sku;
+
         // Attributes and branches: replaced.
         await db.ProductAttributes.Where(a => a.ProductId == product.Id).ExecuteDeleteAsync(ct);
         await db.ProductBranches.Where(b => b.ProductId == product.Id).ExecuteDeleteAsync(ct);

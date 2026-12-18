@@ -121,7 +121,8 @@ public static partial class LiveChangeMap
                 set.Tenant(p.TenantId, LiveTopics.ProductsChanged, p.Id);
                 break;
             case ProductCategory or ProductFamily or ProductAttribute or ProductBranch or ProductUnit or ProductUnitPrice
-                or ProductBom or ProductBomLine or ProductBomLabour or ProductBomOverhead:
+                or ProductBom or ProductBomLine or ProductBomLabour or ProductBomOverhead
+                or VariantAttribute or VariantAttributeValue or ProductVariant or ProductVariantValue:
                 set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.ProductsChanged);
                 break;
             case Store st:

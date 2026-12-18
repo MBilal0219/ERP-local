@@ -129,19 +129,19 @@ public sealed class StockReportService(AppDbContext db, IBranchScope branches, C
         return new StockMovementReport(product.Id, product.Sku, product.Name, product.BaseUnitCode, openQty, openValue, result, qty, value);
     }
 
-    /// <summary>Batches of a product in a store (oldest first) and, for a quantity, the FIFO parts it would take.</summary>
-    public async Task<StockPickPreview> PickAsync(Guid storeId, Guid productId, decimal? baseQty, Guid? batchId, CancellationToken ct = default)
+    /// <summary>Batches of a product's variant in a store (oldest first) and, for a quantity, the FIFO parts it would take. Null = the default variant.</summary>
+    public async Task<StockPickPreview> PickAsync(Guid storeId, Guid productId, Guid? variantId, decimal? baseQty, Guid? batchId, CancellationToken ct = default)
     {
         var store = await db.Stores.AsNoTracking().FirstOrDefaultAsync(s => s.Id == storeId, ct);
         if (store is null || !(await branches.GetAsync(ct)).Allows(store.BranchId))
             throw ProblemException.NotFound(StockErrors.StoreNotFound, "Store not found.");
         await products.GetAsync(productId, ct);
-        var batches = await ledger.BalancesAsync(storeId, productId, ct);
+        var batches = await ledger.BalancesAsync(storeId, productId, variantId, ct);
         var available = batches.Sum(b => b.Qty);
         if (baseQty is not { } q || q <= 0) return new StockPickPreview(batches, available, [], 0, null);
         try
         {
-            var parts = await ledger.PickAsync(storeId, productId, q, batchId, ct);
+            var parts = await ledger.PickAsync(storeId, productId, variantId, q, batchId, ct);
             return new StockPickPreview(batches, available, parts, parts.Sum(p => p.Value), null);
         }
         catch (ProblemException ex) when (ex.Code == StockErrors.Insufficient)

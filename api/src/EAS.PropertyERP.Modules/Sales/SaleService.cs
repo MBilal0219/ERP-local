@@ -7,15 +7,16 @@ using EAS.PropertyERP.Core.Sales;
 using EAS.PropertyERP.Core.Stock;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
-using EAS.PropertyERP.Modules.Accounts;
 using EAS.PropertyERP.Modules.Accounts.Fiscal;
 using EAS.PropertyERP.Modules.Accounts.Mappings;
 using EAS.PropertyERP.Modules.Accounts.Posting;
+using EAS.PropertyERP.Modules.Accounts;
 using EAS.PropertyERP.Modules.Company.Series;
 using EAS.PropertyERP.Modules.Products.Items;
-using EAS.PropertyERP.Modules.Stock;
+using EAS.PropertyERP.Modules.Products.Variants;
 using EAS.PropertyERP.Modules.Stock.Ledger;
 using EAS.PropertyERP.Modules.Stock.Stores;
+using EAS.PropertyERP.Modules.Stock;
 using Microsoft.EntityFrameworkCore;
 
 namespace EAS.PropertyERP.Modules.Sales;
@@ -155,8 +156,8 @@ public sealed class SaleService(
         var names = await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
         foreach (var l in draft.Lines.OrderBy(x => x.LineNo))
         {
-            if (!balances.TryGetValue(l.ProductId, out var stock))
-                balances[l.ProductId] = stock = await ledger.BalancesAsync(draft.StoreId, l.ProductId, ct);
+            if (!balances.TryGetValue(l.VariantId, out var stock))
+                balances[l.VariantId] = stock = await ledger.BalancesAsync(draft.StoreId, l.ProductId, l.VariantId, ct);
             var candidates = stock.Where(b => l.BatchId is null || b.BatchId == l.BatchId).ToList();
             var available = candidates.Sum(b => b.Qty - used.GetValueOrDefault(b.BatchId));
             if (available < l.BaseQty)
@@ -277,7 +278,7 @@ public sealed class SaleService(
         foreach (var line in s.Lines.OrderBy(l => l.LineNo))
         {
             var parts = await ledger.IssueAsync(new StockIssue(store.Id, line.ProductId, line.BaseQty, s.Date, StockDocTypes.Sale, s.Id, line.Id, s.InvoiceNo,
-                line.BatchId), ct);
+                line.BatchId, line.VariantId), ct);
             foreach (var part in parts)
                 db.SaleLineBatches.Add(new SaleLineBatch
                 {
@@ -401,7 +402,8 @@ public sealed class SaleService(
             if (percent is < 0 or > 100 || discount < 0 || discount > gross) throw Invalid($"{l.Product.Name}: the discount must be between 0 and the line amount.");
             s.Lines.Add(new SaleLine
             {
-                Id = Uuid.New(), SaleInvoiceId = s.Id, LineNo = ++no, ProductId = l.Product.Id, ProductUnitId = l.Unit.Id, Qty = l.Input.Qty,
+                Id = Uuid.New(), SaleInvoiceId = s.Id, LineNo = ++no, ProductId = l.Product.Id, VariantId = await db.VariantForLineAsync(l.Product.Id, null, ct),
+                ProductUnitId = l.Unit.Id, Qty = l.Input.Qty,
                 Factor = l.Unit.FactorToBase, BaseQty = l.BaseQty, Rate = l.Input.Rate, DiscountPercent = percent, DiscountAmount = discount,
                 Amount = gross - discount, BatchId = l.Input.BatchId, Notes = Clean(l.Input.Notes),
             });

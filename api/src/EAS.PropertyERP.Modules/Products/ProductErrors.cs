@@ -33,4 +33,8 @@ public static class ProductErrors
 
     public const string ImportFileInvalid = "product_import_file_invalid";
     public const string ImportRowsInvalid = "product_import_rows_invalid";
+    public const string VariantNotFound = "product_variant_not_found";
+    public const string VariantAttributeNotFound = "variant_attribute_not_found";
+    public const string VariantAttributeInvalid = "variant_attribute_invalid";
+    public const string VariantAttributeInUse = "variant_attribute_in_use";
 }

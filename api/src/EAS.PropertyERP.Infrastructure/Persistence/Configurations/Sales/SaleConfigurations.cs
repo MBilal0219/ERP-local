@@ -57,6 +57,7 @@ internal sealed class SaleLineConfiguration : IEntityTypeConfiguration<SaleLine>
         b.HasIndex(x => new { x.TenantId, x.SaleInvoiceId, x.LineNo }).IsUnique();
         b.HasMany(x => x.Batches).WithOne().HasTenantForeignKey(x => new { x.TenantId, x.SaleLineId }).OnDelete(DeleteBehavior.Cascade);
         b.HasOne<Product>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ProductId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ProductVariant>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.VariantId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<ProductUnit>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ProductUnitId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<StockBatch>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BatchId }).OnDelete(DeleteBehavior.Restrict);
     }

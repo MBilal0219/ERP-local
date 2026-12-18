@@ -4,7 +4,7 @@ import {
   lucideLayers, lucideLayoutDashboard, lucideListChecks, lucideListTree, lucideLock, lucideMapPinned, lucideNetwork, lucidePackage, lucideReceipt, lucideReceiptText,
   lucideRuler, lucideScale, lucideScrollText, lucideServerCog, lucideShapes, lucideSheet, lucideShieldCheck, lucideShoppingCart,
   lucideSlidersHorizontal, lucideTags, lucideTrendingUp, lucideUsers, lucideWallet, lucideWarehouse, lucideWaypoints,
-  lucideCalculator, lucideClipboardCheck, lucideCreditCard, lucideFactory, lucideFileSpreadsheet, lucideFolder, lucideHandshake, lucidePanelLeft, lucidePiggyBank, lucideStar, lucideTruck,
+  lucideCalculator, lucideClipboardCheck, lucideCreditCard, lucideFactory, lucideFileSpreadsheet, lucideFolder, lucideHandshake, lucidePalette, lucidePanelLeft, lucidePiggyBank, lucideStar, lucideTruck,
 } from '@ng-icons/lucide';
 
 /**
@@ -17,5 +17,5 @@ export const MENU_ICONS = {
   lucideLayers, lucideLayoutDashboard, lucideListChecks, lucideListTree, lucideLock, lucideMapPinned, lucideNetwork, lucidePackage, lucideReceipt, lucideReceiptText,
   lucideRuler, lucideScale, lucideScrollText, lucideServerCog, lucideShapes, lucideSheet, lucideShieldCheck, lucideShoppingCart,
   lucideSlidersHorizontal, lucideTags, lucideTrendingUp, lucideUsers, lucideWallet, lucideWarehouse, lucideWaypoints,
-  lucideCalculator, lucideClipboardCheck, lucideCreditCard, lucideFactory, lucideFileSpreadsheet, lucideFolder, lucideHandshake, lucidePanelLeft, lucidePiggyBank, lucideStar, lucideTruck,
+  lucideCalculator, lucideClipboardCheck, lucideCreditCard, lucideFactory, lucideFileSpreadsheet, lucideFolder, lucideHandshake, lucidePalette, lucidePanelLeft, lucidePiggyBank, lucideStar, lucideTruck,
 };

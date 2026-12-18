@@ -40,6 +40,8 @@ public static class MenuCatalog
         P("products.items", "Products", "lucidePackage", "/app/products/items", Permissions.Products.View, Permissions.Products.Manage),
         P("products.catalog", "Categories & families", "lucideShapes", "/app/products/catalog", Permissions.Products.View,
             Permissions.Products.Manage),
+        P("products.variants", "Colours & sizes", "lucidePalette", "/app/products/variants", Permissions.Products.View,
+            Permissions.Products.Manage),
         P("products.units", "Units of measure", "lucideRuler", "/app/products/units", Permissions.Products.View, Permissions.Products.Manage),
         P("stock.stores", "Stores", "lucideWarehouse", "/app/stock/stores", Permissions.Stock.View, Permissions.Stock.Manage),
 
@@ -110,8 +112,11 @@ public static class MenuCatalog
         new("purchasing", "Purchasing", [Page("purchasing.purchases"), Page("purchasing.payables")]),
         new("inventory", "Inventory",
         [
-            Page("stock.on-hand"), Page("stock.documents"), Page("products.items"), Page("products.catalog"),
-            Page("products.units"), Page("stock.stores"),
+            Page("stock.on-hand"), Page("stock.documents"), Page("products.items"),
+            // How products are described, in the order a new company sets them up.
+            Folder("inventory-setup", "Product setup", "lucideTags",
+                "products.units", "products.catalog", "products.variants"),
+            Page("stock.stores"),
         ]),
         new("sales", "Sales", [Page("sales.invoices"), Page("sales.receivables"), Page("sales.settings")]),
         new("accounts", "Accounts",

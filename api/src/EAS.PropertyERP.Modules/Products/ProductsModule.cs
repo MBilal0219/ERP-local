@@ -3,6 +3,7 @@ using EAS.PropertyERP.Modules.Products.Catalog;
 using EAS.PropertyERP.Modules.Products.Import;
 using EAS.PropertyERP.Modules.Products.Items;
 using EAS.PropertyERP.Modules.Products.Units;
+using EAS.PropertyERP.Modules.Products.Variants;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EAS.PropertyERP.Modules.Products;
@@ -17,6 +18,7 @@ public static class ProductsModule
         services.AddScoped<ProductService>();
         services.AddScoped<BomService>();
         services.AddScoped<ProductImportService>();
+        services.AddScoped<VariantAttributeService>();
         return services;
     }
 }

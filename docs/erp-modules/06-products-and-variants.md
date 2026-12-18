@@ -213,3 +213,24 @@ Stock ledger, batches, stock document lines, purchase lines and sale lines get a
 3. Variant on every line: stock, purchase, sale, return; the variant picker; the quantity grid.
 4. Reports by product with variant drill-down; "Combine into one product with variants".
 5. Barcodes per variant come with module 06b step 1.
+
+## Built (2026-12-18): variants step 1, attribute masters and the default variant
+- **Colours & sizes** (`/app/products/variants`, in the default sidebar under Inventory › Product setup): attributes with their
+  values, form on the left, list on the right. Values can be typed several at once ("Red, Blue, Black"). Each value has a code
+  for SKUs and barcodes; left empty it is made from the value ("1/2\"" → `12`, "Light blue" → `LIGHTBLUE`), at most 10 letters
+  or digits, unique within the attribute.
+  - A value some variant uses cannot be removed (switch it off); an attribute any variant uses cannot be deleted.
+  - Renaming a value or swapping codes keeps the value's id, so variants keep it.
+- **Default variant:** every product has one, carrying the product's SKU (it follows a SKU change). The product page's data
+  lists the variants (`variants`); the form shows them from step 2.
+- **Variant on every stock row:** `StockBatches`, `StockLedger`, `StockDocumentLines`, `PurchaseLines` and `SaleLines` have a
+  required `VariantId`. Lines take the product's default variant for now (step 3 lets a line choose). FIFO, the stock pick
+  and a count's book quantity work per variant; `GET api/stock/pick` takes an optional `variantId`.
+- The product form's descriptive attributes are now called **Specifications** (rod type, thread), so they are not confused
+  with variants.
+- **Where it lives:**
+  - API: `api/products/variant-attributes` (list, create, update, delete; Products.View / Products.Manage).
+  - Tables: `VariantAttributes`, `VariantAttributeValues`, `ProductVariants`, `ProductVariantValues` (RLS 018); migration
+    `ProductVariants` gives every existing product its default variant and fills `VariantId` on old rows.
+  - Code: `Modules/Products/Variants` (`VariantAttributeService`, `VariantLookup.VariantForLineAsync`).
+  - Tests: `VariantTests`; the frontend spec `variant-attributes.spec.ts`.

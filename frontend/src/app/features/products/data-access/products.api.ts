@@ -100,6 +100,50 @@ export interface ProductAttribute {
 }
 
 /** api: Modules/Products/Items/ProductModels.cs. */
+/** A value of a variant attribute. Used: some variant has it (switch it off instead of removing it). */
+export interface VariantValue {
+  id: string;
+  value: string;
+  code: string;
+  sortOrder: number;
+  isActive: boolean;
+  used: boolean;
+}
+
+/** Colour, Size, Finish… with its values (module 06, variants under one product). */
+export interface VariantAttribute {
+  id: string;
+  name: string;
+  sortOrder: number;
+  isActive: boolean;
+  productCount: number;
+  values: VariantValue[];
+}
+
+export interface SaveVariantAttribute {
+  name: string;
+  sortOrder?: number | null;
+  isActive: boolean;
+  values: { id: string | null; value: string; code: string | null; isActive: boolean }[];
+}
+
+/** One value of a product's variant: "Colour = Red". */
+export interface VariantValueRef {
+  attributeId: string;
+  attribute: string;
+  valueId: string;
+  value: string;
+}
+
+/** A variant of a product. The default variant carries the product's SKU and has no values. */
+export interface ProductVariant {
+  id: string;
+  sku: string;
+  isDefault: boolean;
+  isActive: boolean;
+  values: VariantValueRef[];
+}
+
 export interface ProductListItem {
   id: string;
   sku: string;
@@ -173,6 +217,8 @@ export interface Product {
   attributes: ProductAttribute[];
   branchIds: string[];
   units: ProductUnit[];
+  /** Every product has its default variant; more come with colours and sizes. */
+  variants: ProductVariant[];
 }
 
 export interface SaveProductUnit {
@@ -371,6 +417,22 @@ export class ProductsApi {
 
   deleteFamily(id: string): Observable<void> {
     return this.http.delete<void>(`/api/products/families/${id}`);
+  }
+
+  variantAttributes(): Observable<VariantAttribute[]> {
+    return this.http.get<VariantAttribute[]>('/api/products/variant-attributes');
+  }
+
+  createVariantAttribute(body: SaveVariantAttribute): Observable<VariantAttribute> {
+    return this.http.post<VariantAttribute>('/api/products/variant-attributes', body);
+  }
+
+  updateVariantAttribute(id: string, body: SaveVariantAttribute): Observable<VariantAttribute> {
+    return this.http.put<VariantAttribute>(`/api/products/variant-attributes/${id}`, body);
+  }
+
+  deleteVariantAttribute(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/products/variant-attributes/${id}`);
   }
 
   list(includeInactive = true): Observable<ProductListItem[]> {

@@ -2,13 +2,15 @@ namespace EAS.PropertyERP.Modules.Stock.Ledger;
 
 /// <summary>Stock coming in: a new batch at its own cost per base unit.</summary>
 /// <param name="BatchNo">Null = "{DocNo}/{n}".</param>
+/// <param name="VariantId">Null = the product's default variant.</param>
 public sealed record StockReceipt(
     Guid StoreId, Guid ProductId, decimal BaseQty, decimal UnitCost, DateOnly Date, string DocType, Guid DocId, Guid? DocLineId, string? DocNo,
-    string? BatchNo = null, DateOnly? Expiry = null, decimal? LastPurchasePrice = null, string? Notes = null, decimal? Value = null);
+    string? BatchNo = null, DateOnly? Expiry = null, decimal? LastPurchasePrice = null, string? Notes = null, decimal? Value = null, Guid? VariantId = null);
 
-/// <summary>Stock going out of a store: FIFO (oldest batch first), or only the chosen batch.</summary>
+/// <summary>Stock going out of a store: FIFO (oldest batch first) of the variant, or only the chosen batch. VariantId null = the default variant.</summary>
 public sealed record StockIssue(
-    Guid StoreId, Guid ProductId, decimal BaseQty, DateOnly Date, string DocType, Guid DocId, Guid? DocLineId, string? DocNo, Guid? BatchId = null);
+    Guid StoreId, Guid ProductId, decimal BaseQty, DateOnly Date, string DocType, Guid DocId, Guid? DocLineId, string? DocNo, Guid? BatchId = null,
+    Guid? VariantId = null);
 
 /// <summary>One batch's share of a movement: its quantity at that batch's cost.</summary>
 public sealed record StockPart(Guid BatchId, string BatchNo, DateOnly ReceivedDate, decimal Qty, decimal UnitCost, decimal Value);

@@ -22,7 +22,14 @@ public sealed record ProductUnitItem(
 public sealed record ProductDetail(
     Guid Id, string Sku, string Name, string? NameUr, ProductType Type, Guid? CategoryId, string? CategoryPath, Guid? FamilyId, string? FamilyName,
     Guid BaseUnitId, string BaseUnitCode, UnitGroup BaseGroup, decimal? WeightPerPieceG, bool IsBatchTracked, decimal? ReorderLevel, decimal? CostRate,
-    string? Notes, bool IsActive, IReadOnlyList<ProductAttributeItem> Attributes, IReadOnlyList<Guid> BranchIds, IReadOnlyList<ProductUnitItem> Units);
+    string? Notes, bool IsActive, IReadOnlyList<ProductAttributeItem> Attributes, IReadOnlyList<Guid> BranchIds, IReadOnlyList<ProductUnitItem> Units,
+    IReadOnlyList<ProductVariantItem> Variants);
+
+/// <summary>One value of a variant: "Colour = Red".</summary>
+public sealed record VariantValueRef(Guid AttributeId, string Attribute, Guid ValueId, string Value);
+
+/// <summary>A variant of the product. The default variant carries the product's SKU and has no values.</summary>
+public sealed record ProductVariantItem(Guid Id, string Sku, bool IsDefault, bool IsActive, IReadOnlyList<VariantValueRef> Values);
 
 /// <summary>
 /// A unit row to save. Standard: UnitId, optionally overridden by DefQty × DefRef ("U:{unit id}"). Pack: PackName defined by

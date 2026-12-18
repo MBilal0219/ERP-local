@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/permissions/permission.guard';
 import { Permissions } from '../../core/permissions/permissions';
 
-/** /app/products (Products.View, checked by the parent route). Modules 05–06: units of measure, categories & families, products and their BOMs. */
+/** /app/products (Products.View, checked by the parent route). Modules 05–06: units of measure, categories & families, colours & sizes, products and their BOMs. */
 export const PRODUCTS_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'items' },
   {
@@ -42,6 +42,12 @@ export const PRODUCTS_ROUTES: Routes = [
     data: { breadcrumb: 'Categories & families' },
     title: 'Categories & families · EAS ERP',
     loadComponent: () => import('./pages/catalog-setup/catalog-setup').then((m) => m.CatalogSetupPage),
+  },
+  {
+    path: 'variants',
+    data: { breadcrumb: 'Colours & sizes' },
+    title: 'Colours & sizes · EAS ERP',
+    loadComponent: () => import('./pages/variant-attributes/variant-attributes').then((m) => m.VariantAttributesPage),
   },
   {
     path: 'units',

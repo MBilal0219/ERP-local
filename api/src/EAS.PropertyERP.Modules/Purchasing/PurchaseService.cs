@@ -7,15 +7,16 @@ using EAS.PropertyERP.Core.Purchasing;
 using EAS.PropertyERP.Core.Stock;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
-using EAS.PropertyERP.Modules.Accounts;
 using EAS.PropertyERP.Modules.Accounts.Fiscal;
 using EAS.PropertyERP.Modules.Accounts.Mappings;
 using EAS.PropertyERP.Modules.Accounts.Posting;
+using EAS.PropertyERP.Modules.Accounts;
 using EAS.PropertyERP.Modules.Company.Series;
 using EAS.PropertyERP.Modules.Products.Items;
-using EAS.PropertyERP.Modules.Stock;
+using EAS.PropertyERP.Modules.Products.Variants;
 using EAS.PropertyERP.Modules.Stock.Ledger;
 using EAS.PropertyERP.Modules.Stock.Stores;
+using EAS.PropertyERP.Modules.Stock;
 using Microsoft.EntityFrameworkCore;
 
 namespace EAS.PropertyERP.Modules.Purchasing;
@@ -174,7 +175,7 @@ public sealed class PurchaseService(
             var value = line.Amount + line.LandedShare;
             var part = await ledger.ReceiveAsync(new StockReceipt(store.Id, line.ProductId, line.BaseQty, value / line.BaseQty, p.Date, StockDocTypes.Grn,
                 p.Id, line.Id, p.PurchaseNo, line.BatchNo ?? $"{p.PurchaseNo}/{line.LineNo}", LastPurchasePrice: line.Rate / line.Factor,
-                Notes: line.Notes, Value: value), ct);
+                Notes: line.Notes, Value: value, VariantId: line.VariantId), ct);
             (line.UnitCost, line.BatchId, line.BatchNo) = (part.UnitCost, part.BatchId, part.BatchNo);
             values.Add((r.Product.Type, part.Value));
         }
@@ -232,7 +233,7 @@ public sealed class PurchaseService(
 
         foreach (var line in p.Lines.OrderBy(l => l.LineNo))
             await ledger.IssueAsync(new StockIssue(p.StoreId, line.ProductId, line.BaseQty, date, StockDocTypes.GrnCancel, p.Id, line.Id, p.PurchaseNo,
-                line.BatchId), ct);
+                line.BatchId, line.VariantId), ct);
         if (p.PaymentEntryId is { } pay) await posting.ReverseAsync(pay, date, $"Purchase {p.PurchaseNo} cancelled: {reason.Trim()}", ct);
         if (p.JournalEntryId is { } je) await posting.ReverseAsync(je, date, $"Purchase {p.PurchaseNo} cancelled: {reason.Trim()}", ct);
 
@@ -268,7 +269,8 @@ public sealed class PurchaseService(
             if (percent is < 0 or > 100 || discount < 0 || discount > gross) throw Invalid($"{l.Product.Name}: the discount must be between 0 and the line amount.");
             p.Lines.Add(new PurchaseLine
             {
-                Id = Uuid.New(), PurchaseId = p.Id, LineNo = ++no, ProductId = l.Product.Id, ProductUnitId = l.Unit.Id, Qty = l.Input.Qty,
+                Id = Uuid.New(), PurchaseId = p.Id, LineNo = ++no, ProductId = l.Product.Id, VariantId = await db.VariantForLineAsync(l.Product.Id, null, ct),
+                ProductUnitId = l.Unit.Id, Qty = l.Input.Qty,
                 Factor = l.Unit.FactorToBase, BaseQty = l.BaseQty, Rate = l.Input.Rate, DiscountPercent = percent, DiscountAmount = discount,
                 Amount = gross - discount, BatchNo = Clean(l.Input.BatchNo), WeightSlipNo = Clean(l.Input.WeightSlipNo), Notes = Clean(l.Input.Notes),
             });

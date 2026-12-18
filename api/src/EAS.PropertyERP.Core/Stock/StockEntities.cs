@@ -36,6 +36,8 @@ public class StockBatch : ITenantOwned
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
     public Guid ProductId { get; set; }
+    /// <summary>The product's variant (its default variant when it has no colours or sizes).</summary>
+    public Guid VariantId { get; set; }
     /// <summary>Unique per product.</summary>
     public string BatchNo { get; set; } = default!;
     /// <summary>The document kind that brought it in (<see cref="StockDocTypes"/>).</summary>
@@ -66,6 +68,8 @@ public class StockLedgerEntry : ITenantOwned
     public Guid BranchId { get; set; }
     public Guid StoreId { get; set; }
     public Guid ProductId { get; set; }
+    /// <summary>The product's variant (its default variant when it has no colours or sizes).</summary>
+    public Guid VariantId { get; set; }
     public Guid BatchId { get; set; }
     public string DocType { get; set; } = default!;
     public Guid DocId { get; set; }
@@ -119,6 +123,8 @@ public class StockDocumentLine : ITenantOwned
     public Guid DocumentId { get; set; }
     public int LineNo { get; set; }
     public Guid ProductId { get; set; }
+    /// <summary>The product's variant (its default variant when it has no colours or sizes).</summary>
+    public Guid VariantId { get; set; }
     public Guid ProductUnitId { get; set; }
     /// <summary>As typed, in the line's unit. Counts: the counted quantity.</summary>
     public decimal Qty { get; set; }

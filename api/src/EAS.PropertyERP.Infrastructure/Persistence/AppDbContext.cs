@@ -68,6 +68,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<ProductBranch> ProductBranches => Set<ProductBranch>();
     public DbSet<ProductUnit> ProductUnits => Set<ProductUnit>();
     public DbSet<ProductUnitPrice> ProductUnitPrices => Set<ProductUnitPrice>();
+    public DbSet<VariantAttribute> VariantAttributes => Set<VariantAttribute>();
+    public DbSet<VariantAttributeValue> VariantAttributeValues => Set<VariantAttributeValue>();
+    public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
+    public DbSet<ProductVariantValue> ProductVariantValues => Set<ProductVariantValue>();
     public DbSet<ProductBom> ProductBoms => Set<ProductBom>();
     public DbSet<ProductBomLine> ProductBomLines => Set<ProductBomLine>();
     public DbSet<ProductBomLabour> ProductBomLabour => Set<ProductBomLabour>();
