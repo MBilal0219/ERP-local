@@ -21,6 +21,8 @@ export const LiveTopics = {
   series: 'series.changed',
   units: 'units.changed',
   products: 'products.changed',
+  /** A code, the barcode rules or the company logo changed (module 06b). */
+  barcodes: 'barcodes.changed',
   stores: 'stores.changed',
   /** Stock moved: a stock document, batch or ledger row was written. */
   stock: 'stock.changed',

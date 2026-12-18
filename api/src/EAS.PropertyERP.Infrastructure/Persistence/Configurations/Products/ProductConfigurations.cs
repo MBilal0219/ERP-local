@@ -258,3 +258,54 @@ internal sealed class ProductVariantValueConfiguration : IEntityTypeConfiguratio
         b.HasOne<VariantAttributeValue>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ValueId }).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class BarcodeConfiguration : IEntityTypeConfiguration<Barcode>
+{
+    public void Configure(EntityTypeBuilder<Barcode> b)
+    {
+        b.ToTable("Barcodes", t => t.HasCheckConstraint("CK_Barcodes_Qty", "[Qty] > 0"));
+        b.Property(x => x.Code).HasMaxLength(64).IsRequired();
+        b.Property(x => x.Qty).HasPrecision(18, 6);
+        b.Property(x => x.TargetType).HasConversion<int>();
+        b.Property(x => x.Symbology).HasConversion<int>();
+        b.Property(x => x.Source).HasConversion<int>();
+        b.HasIndex(x => new { x.TenantId, x.Code }, "UX_Barcodes_Code").IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.TargetType, x.TargetId });
+        b.HasIndex(x => new { x.TenantId, x.ProductId });
+        // Target ids are of several tables (variant, batch, store…), so no foreign key; a product's codes go with it.
+        b.HasOne<Product>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ProductId }).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class BarcodeSettingsConfiguration : IEntityTypeConfiguration<BarcodeSettings>
+{
+    public void Configure(EntityTypeBuilder<BarcodeSettings> b)
+    {
+        b.ToTable("BarcodeSettings");
+        b.HasKey(x => x.TenantId);
+        b.Property(x => x.ItemSymbology).HasConversion<int>();
+        b.Property(x => x.ItemPattern).HasMaxLength(100).IsRequired();
+        b.Property(x => x.Prefix).HasMaxLength(20);
+        b.Property(x => x.Gs1Prefix).HasMaxLength(12);
+    }
+}
+
+internal sealed class LabelTemplateConfiguration : IEntityTypeConfiguration<LabelTemplate>
+{
+    public void Configure(EntityTypeBuilder<LabelTemplate> b)
+    {
+        b.ToTable("LabelTemplates", t =>
+        {
+            t.HasCheckConstraint("CK_LabelTemplates_Width", "[WidthMm] > 0");
+            t.HasCheckConstraint("CK_LabelTemplates_Height", "[HeightMm] > 0");
+        });
+        b.Property(x => x.Name).HasMaxLength(80).IsRequired();
+        b.Property(x => x.TargetType).HasConversion<int>();
+        b.Property(x => x.WidthMm).HasPrecision(7, 2);
+        b.Property(x => x.HeightMm).HasPrecision(7, 2);
+        b.Property(x => x.Design).IsRequired();
+        b.Property(x => x.StarterKey).HasMaxLength(40);
+        b.HasIndex(x => new { x.TenantId, x.Name }, "UX_LabelTemplates_Name").IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.TargetType });
+    }
+}

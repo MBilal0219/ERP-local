@@ -88,13 +88,14 @@ public sealed class ProductCombineService(AppDbContext db, ITenantContext tenant
         {
             var used = await db.PurchaseLines.Where(l => l.ProductId == p.Id).Select(l => l.ProductUnitId)
                 .Union(db.SaleLines.Where(l => l.ProductId == p.Id).Select(l => l.ProductUnitId))
-                .Union(db.StockDocumentLines.Where(l => l.ProductId == p.Id).Select(l => l.ProductUnitId)).ToListAsync(ct);
+                .Union(db.StockDocumentLines.Where(l => l.ProductId == p.Id).Select(l => l.ProductUnitId))
+                .Union(db.Barcodes.Where(b => b.ProductId == p.Id && b.ProductUnitId != null).Select(b => b.ProductUnitId!.Value)).ToListAsync(ct);
             var map = new Dictionary<Guid, Guid>();
             foreach (var unitId in used)
             {
                 var own = p.Units.First(u => u.Id == unitId);
                 var match = target.Units.FirstOrDefault(u => string.Equals(u.Code, own.Code, StringComparison.OrdinalIgnoreCase) && u.FactorToBase == own.FactorToBase)
-                            ?? throw Invalid($"{p.Name} has documents in {own.Code} ({own.Definition}); give {target.Name} that unit first.");
+                            ?? throw Invalid($"{p.Name} has documents or pack codes in {own.Code} ({own.Definition}); give {target.Name} that unit first.");
                 map[unitId] = match.Id;
             }
             unitMaps[p.Id] = map;
@@ -141,6 +142,7 @@ public sealed class ProductCombineService(AppDbContext db, ITenantContext tenant
                 await db.PurchaseLines.Where(l => l.ProductId == p.Id && l.ProductUnitId == from).ExecuteUpdateAsync(s => s.SetProperty(l => l.ProductUnitId, to), ct);
                 await db.SaleLines.Where(l => l.ProductId == p.Id && l.ProductUnitId == from).ExecuteUpdateAsync(s => s.SetProperty(l => l.ProductUnitId, to), ct);
                 await db.StockDocumentLines.Where(l => l.ProductId == p.Id && l.ProductUnitId == from).ExecuteUpdateAsync(s => s.SetProperty(l => l.ProductUnitId, to), ct);
+                await db.Barcodes.Where(b => b.ProductId == p.Id && b.ProductUnitId == from).ExecuteUpdateAsync(s => s.SetProperty(b => b.ProductUnitId, to), ct);
             }
             var vid = variant.Id;
             await db.StockBatches.Where(x => x.ProductId == p.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ProductId, targetId).SetProperty(x => x.VariantId, vid), ct);
@@ -148,6 +150,7 @@ public sealed class ProductCombineService(AppDbContext db, ITenantContext tenant
             await db.StockDocumentLines.Where(x => x.ProductId == p.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ProductId, targetId).SetProperty(x => x.VariantId, vid), ct);
             await db.PurchaseLines.Where(x => x.ProductId == p.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ProductId, targetId).SetProperty(x => x.VariantId, vid), ct);
             await db.SaleLines.Where(x => x.ProductId == p.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ProductId, targetId).SetProperty(x => x.VariantId, vid), ct);
+            await db.Barcodes.Where(x => x.ProductId == p.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ProductId, targetId).SetProperty(x => x.TargetId, vid), ct);   // printed labels still scan
             await db.Products.Where(x => x.Id == p.Id).ExecuteDeleteAsync(ct);   // its units, prices, specifications and default variant go with it
         }
 
@@ -181,6 +184,7 @@ public sealed class ProductCombineService(AppDbContext db, ITenantContext tenant
         await db.StockDocumentLines.Where(x => x.VariantId == from).ExecuteUpdateAsync(s => s.SetProperty(x => x.VariantId, to), ct);
         await db.PurchaseLines.Where(x => x.VariantId == from).ExecuteUpdateAsync(s => s.SetProperty(x => x.VariantId, to), ct);
         await db.SaleLines.Where(x => x.VariantId == from).ExecuteUpdateAsync(s => s.SetProperty(x => x.VariantId, to), ct);
+        await db.Barcodes.Where(x => x.TargetType == BarcodeTargetType.Variant && x.TargetId == from).ExecuteUpdateAsync(s => s.SetProperty(x => x.TargetId, to), ct);
     }
 
     private static ProblemException Invalid(string message) => ProblemException.BadRequest(ProductErrors.VariantInvalid, message);

@@ -2,6 +2,8 @@ using EAS.PropertyERP.Api.Security;
 using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Products;
 using EAS.PropertyERP.Core.Security;
+using EAS.PropertyERP.Api.Modules.Products.Barcodes;
+using EAS.PropertyERP.Modules.Products.Barcodes;
 using EAS.PropertyERP.Modules.Products.Items;
 using EAS.PropertyERP.Modules.Products.Variants;
 using FluentValidation;
@@ -135,8 +137,13 @@ public sealed class ProductsController(ProductService products) : ControllerBase
 
     [HttpPost]
     [HasPermission(Permissions.Products.Manage)]
-    public async Task<IActionResult> Create(SaveProductRequest body, CancellationToken ct) =>
-        StatusCode(201, await products.GetAsync(await products.CreateAsync(body.ToCommand(), ct), ct));
+    public async Task<IActionResult> Create(SaveProductRequest body, [FromServices] BarcodeSettingsService barcodeRules,
+        [FromServices] BarcodeService barcodes, CancellationToken ct)
+    {
+        var id = await products.CreateAsync(body.ToCommand(), ct);
+        if ((await barcodeRules.GetAsync(ct)).AutoOnCreate) await barcodes.GenerateAsync(id, ct);   // module 06b: a code for every new item
+        return StatusCode(201, await products.GetAsync(id, ct));
+    }
 
     [HttpPut("{id:guid}")]
     [HasPermission(Permissions.Products.Manage)]
@@ -149,9 +156,11 @@ public sealed class ProductsController(ProductService products) : ControllerBase
     /// <summary>Saves the product's colours and sizes (the whole list); returns the product.</summary>
     [HttpPut("{id:guid}/variants")]
     [HasPermission(Permissions.Products.Manage)]
-    public async Task<ProductDetail> SaveVariants(Guid id, SaveVariantsRequest body, [FromServices] ProductVariantService variants, CancellationToken ct)
+    public async Task<ProductDetail> SaveVariants(Guid id, SaveVariantsRequest body, [FromServices] ProductVariantService variants,
+        [FromServices] BarcodeSettingsService barcodeRules, [FromServices] BarcodeService barcodes, CancellationToken ct)
     {
         await variants.SaveAsync(id, body.ToCommand(), ct);
+        if ((await barcodeRules.GetAsync(ct)).AutoOnCreate) await barcodes.GenerateAsync(id, ct);
         return await products.GetAsync(id, ct);
     }
 
@@ -166,6 +175,17 @@ public sealed class ProductsController(ProductService products) : ControllerBase
         await combine.CombineAsync(id, body.ToCommand(), ct);
         return await products.GetAsync(id, ct);
     }
+
+    /// <summary>The product's codes, every variant and pack (module 06b).</summary>
+    [HttpGet("{id:guid}/barcodes")]
+    [HasPermission(Permissions.Products.View)]
+    public Task<IReadOnlyList<BarcodeItem>> Barcodes(Guid id, [FromServices] BarcodeService barcodes, CancellationToken ct) => barcodes.ListAsync(id, ct);
+
+    /// <summary>Adds a code to a variant (or one of its packs): typed, or made by the number rule when the code is empty.</summary>
+    [HttpPost("{id:guid}/barcodes")]
+    [HasPermission(Permissions.Barcodes.Manage)]
+    public async Task<IActionResult> AddBarcode(Guid id, AddBarcodeRequest body, [FromServices] BarcodeService barcodes, CancellationToken ct) =>
+        StatusCode(201, await barcodes.AddAsync(id, body.ToCommand(), ct));
 
     /// <summary>The product and variant a scanned or typed SKU points at (exact match), or 404.</summary>
     [HttpGet("lookup")]

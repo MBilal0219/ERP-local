@@ -6,11 +6,12 @@ import { firstValueFrom } from 'rxjs';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { problemMessage } from '../../../../core/http/problem';
-import { ProductLookup, ProductsApi } from '../../data-access/products.api';
+import { BarcodesApi } from '../../data-access/barcodes.api';
+import { ProductLookup } from '../../data-access/products.api';
 
 /**
- * Scan or type a code (a product's or a variant's SKU) and press Enter: emits what it points at, so a form adds the line
- * with the right colour or size. A barcode scanner types the code and Enter, so it works with any USB or Bluetooth scanner.
+ * Scan or type a code (a barcode, or a product's or variant's SKU) and press Enter: emits what it points at, so a form adds
+ * the line with the right colour or size, and for a pack's code (module 06b) in that pack. A barcode scanner types the code and Enter, so it works with any USB or Bluetooth scanner.
  * The box clears and keeps focus for the next scan.
  */
 @Component({
@@ -34,7 +35,7 @@ import { ProductLookup, ProductsApi } from '../../data-access/products.api';
   `,
 })
 export class CodeScan {
-  private readonly api = inject(ProductsApi);
+  private readonly api = inject(BarcodesApi);
   private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
 
   readonly label = input('Scan or type a code');

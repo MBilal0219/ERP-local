@@ -154,6 +154,7 @@
 
   @if (product(); as p) {
     <app-product-variants [product]="p" [canManage]="canManage()" (saved)="variantsSaved($event)" />
+    <app-product-barcodes [product]="p" />
   }
 
   <app-form-section title="Units and prices" [cols]="1"

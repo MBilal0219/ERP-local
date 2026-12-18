@@ -98,6 +98,8 @@ public sealed class ProductVariantService(AppDbContext db, ITenantContext tenant
                 $"{gone.Sku} has stock or documents. Switch it off instead of removing it.");
 
         // Write: removed first, kept SKUs parked so swaps never clash with the unique index, then the rows.
+        var removedIds = existing.Where(e => !kept.Contains(e.Id)).Select(e => e.Id).ToList();
+        if (removedIds.Count > 0) await db.Barcodes.Where(b => removedIds.Contains(b.TargetId)).ExecuteDeleteAsync(ct);   // an unused variant's codes go with it
         db.ProductVariants.RemoveRange(existing.Where(e => !kept.Contains(e.Id)));
         foreach (var e in existing.Where(e => kept.Contains(e.Id))) e.Sku = "~" + e.Id.ToString("N")[^20..];
         await db.SaveChangesAsync(ct);

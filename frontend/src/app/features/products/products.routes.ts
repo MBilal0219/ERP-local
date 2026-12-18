@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/permissions/permission.guard';
 import { Permissions } from '../../core/permissions/permissions';
 
-/** /app/products (Products.View, checked by the parent route). Modules 05–06: units of measure, categories & families, colours & sizes, products and their BOMs. */
+/** /app/products (Products.View, checked by the parent route). Modules 05–06b: units of measure, categories & families, colours & sizes, products and their BOMs, barcode settings. */
 export const PRODUCTS_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'items' },
   {
@@ -48,6 +48,31 @@ export const PRODUCTS_ROUTES: Routes = [
     data: { breadcrumb: 'Colours & sizes' },
     title: 'Colours & sizes · EAS ERP',
     loadComponent: () => import('./pages/variant-attributes/variant-attributes').then((m) => m.VariantAttributesPage),
+  },
+  {
+    path: 'barcodes',
+    data: { breadcrumb: 'Barcode settings' },
+    canActivate: [permissionGuard(Permissions.Barcodes.View)],
+    children: [
+      {
+        path: '',
+        title: 'Barcode settings · EAS ERP',
+        loadComponent: () => import('./pages/barcode-settings/barcode-settings').then((m) => m.BarcodeSettingsPage),
+      },
+      {
+        path: 'templates/new',
+        data: { breadcrumb: 'New label template' },
+        title: 'New label template · EAS ERP',
+        canActivate: [permissionGuard(Permissions.Barcodes.Manage)],
+        loadComponent: () => import('./pages/label-designer/label-designer').then((m) => m.LabelDesignerPage),
+      },
+      {
+        path: 'templates/:id',
+        data: { breadcrumb: 'Label template' },
+        title: 'Label template · EAS ERP',
+        loadComponent: () => import('./pages/label-designer/label-designer').then((m) => m.LabelDesignerPage),
+      },
+    ],
   },
   {
     path: 'units',

@@ -33,6 +33,11 @@
                 "glob": "lottie_light.min.js",
                 "input": "node_modules/lottie-web/build/player",
                 "output": "vendor"
+              },
+              {
+                "glob": "zxing_reader.wasm",
+                "input": "node_modules/zxing-wasm/dist/reader",
+                "output": "vendor"
               }
             ],
             "styles": [
