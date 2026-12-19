@@ -31,6 +31,8 @@ public static class NotificationCatalog
         ["Barcode"] = new("barcode", Permissions.Products.View, null),
         ["BarcodeSettings"] = new("barcode settings", Permissions.Products.View, _ => "/app/products/barcodes"),
         ["LabelTemplate"] = new("label template", Permissions.Products.View, id => $"/app/products/barcodes/templates/{id}"),
+        ["CompanyProfile"] = new("letterhead", Permissions.Settings.Manage, _ => "/app/settings/print"),
+        ["PrintDocumentSetting"] = new("print settings", Permissions.Settings.Manage, _ => "/app/settings/print"),
         ["PrinterProfile"] = new("printer", Permissions.Barcodes.Manage, _ => "/app/products/barcodes?tab=printers"),
         ["LabelPrintLog"] = new("labels", Permissions.Barcodes.Print, _ => "/app/products/print-labels"),
         ["Party"] = new("party", Permissions.Parties.View, id => $"/app/accounts/chart/parties/{id}"),

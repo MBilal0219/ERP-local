@@ -45,6 +45,7 @@ public static class DependencyInjection
             .ValidateOnStart();
 
         services.AddSingleton<IClock, SystemClock>();
+        services.AddSingleton<Core.Printing.IPdfRenderer, Printing.ChromiumPdfRenderer>();   // module 01d: one headless browser for the app
         services.AddMemoryCache();
         services.AddHttpContextAccessor();
 
