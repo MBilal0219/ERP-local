@@ -98,7 +98,7 @@ const EMPTY: SavePrinterProfile = {
     <hlm-dialog [state]="form() ? 'open' : 'closed'" (stateChanged)="$event === 'closed' && form.set(null)">
       <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
         <hlm-dialog-header>
-          <h3 hlmDialogTitle>{{ editingId() ? 'Edit printer' : 'New printer' }}</h3>
+          <h3 hlmDialogTitle class="pe-8">{{ editingId() ? 'Edit printer' : 'New printer' }}</h3>
           <p hlmDialogDescription>What paper it takes and how sharp it prints.</p>
         </hlm-dialog-header>
         @if (form(); as f) {

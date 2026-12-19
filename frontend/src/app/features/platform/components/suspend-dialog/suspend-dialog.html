@@ -1,7 +1,7 @@
 <hlm-dialog [state]="open() ? 'open' : 'closed'" (stateChanged)="onState($event)">
   <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
     <hlm-dialog-header>
-      <h3 hlmDialogTitle>Suspend {{ tenantName() }}?</h3>
+      <h3 hlmDialogTitle class="pe-8 break-words">Suspend {{ tenantName() }}?</h3>
       <p hlmDialogDescription>All members are signed out on their next request and cannot sign in until you reactivate.</p>
     </hlm-dialog-header>
 

@@ -3,7 +3,7 @@
     <a hlmBtn variant="ghost" routerLink="/app/products/barcodes" [queryParams]="{ tab: 'templates' }">Back to templates</a>
     @if (canManage()) {
       @if (dirty() && id()) {
-        <button hlmBtn variant="outline" type="button" (click)="undo()">Undo changes</button>
+        <button hlmBtn variant="outline" type="button" (click)="undo()">Discard changes</button>
       }
       <button hlmBtn type="button" [disabled]="pending() || !dirty()" (click)="save()" data-testid="template-save">
         @if (pending()) {
@@ -36,7 +36,7 @@
           <span class="text-muted-foreground text-xs font-medium">On the label</span>
           @for (e of elements(); track e.id) {
             <button type="button" class="hover:bg-muted flex items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm"
-              [class.bg-accent]="e.id === selectedId()" [class.font-medium]="e.id === selectedId()" (click)="selectedId.set(e.id)" [attr.data-layer]="e.id">
+              [class.bg-accent]="isSelected(e.id)" [class.font-medium]="e.id === selectedId()" (click)="layerClick($event, e.id)" [attr.data-layer]="e.id">
               <ng-icon [name]="icon(e)" size="14" class="text-muted-foreground shrink-0" />
               <span class="truncate">{{ describe(e) }}</span>
             </button>
@@ -53,6 +53,13 @@
         <h2 hlmCardTitle>{{ d.widthMm }} × {{ d.heightMm }} mm</h2>
         <p hlmCardDescription>Preview: {{ data()?.title ?? 'sample values (no products yet)' }}</p>
         <div hlmCardAction class="flex items-center gap-1">
+          @if (canManage()) {
+            <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Undo" title="Undo (Ctrl+Z)" [disabled]="!canUndo()" (click)="undoStep()"
+              data-testid="designer-undo"><ng-icon name="lucideUndo2" /></button>
+            <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Redo" title="Redo (Ctrl+Y)" [disabled]="!canRedo()" (click)="redoStep()"
+              data-testid="designer-redo"><ng-icon name="lucideRedo2" /></button>
+            <span class="bg-border mx-1 h-5 w-px" aria-hidden="true"></span>
+          }
           <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Zoom out" (click)="zoomBy(-0.5)"><ng-icon name="lucideMinus" /></button>
           <span class="w-12 text-center text-xs tabular-nums">{{ zoom() * 100 | number: '1.0-0' }}%</span>
           <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Zoom in" (click)="zoomBy(0.5)"><ng-icon name="lucidePlus" /></button>
@@ -70,19 +77,23 @@
               aria-label="Label canvas. Arrow keys move the chosen element, Alt and arrows resize it, Delete removes it."
               [style.background-image]="'linear-gradient(to right, rgb(0 0 0 / 0.06) 1px, transparent 1px), linear-gradient(to bottom, rgb(0 0 0 / 0.06) 1px, transparent 1px)'"
               [style.background-size]="(zoom() * PX * (zoom() >= 2 ? 1 : 5)) + 'px ' + (zoom() * PX * (zoom() >= 2 ? 1 : 5)) + 'px'"
-              (pointerdown)="selectedId.set(null)" (pointermove)="pointerMove($event)" (pointerup)="pointerUp()" (pointercancel)="pointerUp()"
+              (pointerdown)="canvas.focus(); canvasDown($event, canvas)" (pointermove)="pointerMove($event, canvas)" (pointerup)="pointerUp()" (pointercancel)="pointerUp()"
               (keydown)="keydown($event)" data-testid="designer-canvas">
               @for (e of elements(); track e.id) {
                 <div class="absolute touch-none" [class.cursor-move]="canManage()"
-                  [class]="e.id === selectedId() ? 'outline-primary outline-2' : 'hover:outline-primary/50 outline-1 hover:outline-dashed'"
+                  [class]="isSelected(e.id) ? 'outline-primary outline-2' : 'hover:outline-primary/50 outline-1 hover:outline-dashed'"
                   [style.left.px]="e.x * PX * zoom()" [style.top.px]="e.y * PX * zoom() - (e.kind === 'Line' && e.h * PX * zoom() < 8 ? 4 : 0)"
                   [style.width.px]="e.w * PX * zoom()" [style.height.px]="e.kind === 'Line' ? (e.h * PX * zoom() < 8 ? 8 : e.h * PX * zoom()) : e.h * PX * zoom()"
                   (pointerdown)="canvas.focus(); pointerDown($event, e, 'move')" [attr.data-el]="e.id">
-                  @if (e.id === selectedId() && canManage()) {
+                  @if (e.id === selectedId() && selectedIds().length === 1 && canManage()) {
                     <div class="bg-primary border-background absolute -right-1.5 -bottom-1.5 size-3 cursor-nwse-resize rounded-sm border"
                       (pointerdown)="canvas.focus(); pointerDown($event, e, 'resize')" data-testid="resize-handle"></div>
                   }
                 </div>
+              }
+              @if (marqueeBox(); as m) {
+                <div class="border-primary bg-primary/10 pointer-events-none absolute border border-dashed" data-testid="marquee"
+                  [style.left.px]="m.x * PX * zoom()" [style.top.px]="m.y * PX * zoom()" [style.width.px]="m.w * PX * zoom()" [style.height.px]="m.h * PX * zoom()"></div>
               }
             </div>
           </div>
@@ -96,14 +107,27 @@
           </ul>
         }
         <p class="text-muted-foreground text-xs">
-          Snaps to 0.5 mm. Arrow keys: move 0.5 mm (Shift: 5 mm) · Alt + arrows: resize · Delete: remove · Esc: deselect.
+          Snaps to 0.5 mm. Ctrl + click or drag a box on empty space: select several · Arrow keys: move 0.5 mm (Shift: 5 mm) ·
+          Alt + arrows: resize · Ctrl + A: select all · Ctrl + D: duplicate · Delete: remove · Ctrl + Z / Ctrl + Y: undo / redo · Esc: deselect.
         </p>
       </div>
     </section>
 
     <!-- Right: properties -->
     <section hlmCard data-testid="properties">
-      @if (selected(); as e) {
+      @if (selectedIds().length > 1) {
+        <div hlmCardHeader>
+          <h2 hlmCardTitle data-testid="multi-count">{{ selectedIds().length }} selected</h2>
+          <p hlmCardDescription>Drag one to move them together, or use the arrow keys.</p>
+          @if (canManage()) {
+            <div hlmCardAction class="flex items-center gap-0.5">
+              <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Duplicate selected" (click)="duplicateSelected()"><ng-icon name="lucideCopy" /></button>
+              <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Remove selected" class="text-destructive" (click)="removeSelected()"
+                data-testid="remove-selected"><ng-icon name="lucideTrash2" /></button>
+            </div>
+          }
+        </div>
+      } @else if (selected(); as e) {
         <div hlmCardHeader>
           <h2 hlmCardTitle>{{ describe(e) }}</h2>
           @if (canManage()) {
