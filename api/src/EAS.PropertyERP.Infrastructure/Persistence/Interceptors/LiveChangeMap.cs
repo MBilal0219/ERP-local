@@ -125,7 +125,14 @@ public static partial class LiveChangeMap
                 or VariantAttribute or VariantAttributeValue or ProductVariant or ProductVariantValue:
                 set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.ProductsChanged);
                 break;
-            case Barcode or BarcodeSettings or CompanyProfile or LabelTemplate or PrinterProfile or LabelPrintLog:
+            case CompanyProfile cp:
+                set.Tenant(cp.TenantId, LiveTopics.BarcodesChanged);
+                set.Tenant(cp.TenantId, LiveTopics.PrintChanged);
+                break;
+            case Core.Printing.PrintDocumentSetting ps:
+                set.Tenant(ps.TenantId, LiveTopics.PrintChanged);
+                break;
+            case Barcode or BarcodeSettings or LabelTemplate or PrinterProfile or LabelPrintLog:
                 set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.BarcodesChanged);
                 break;
             case Store st:

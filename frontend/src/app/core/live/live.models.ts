@@ -23,6 +23,8 @@ export const LiveTopics = {
   products: 'products.changed',
   /** A code, the barcode rules or the company logo changed (module 06b). */
   barcodes: 'barcodes.changed',
+  /** The letterhead, the logo or a document's print settings changed (module 01d). */
+  print: 'print.changed',
   stores: 'stores.changed',
   /** Stock moved: a stock document, batch or ledger row was written. */
   stock: 'stock.changed',

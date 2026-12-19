@@ -1,3 +1,4 @@
+using EAS.PropertyERP.Modules.Printing;
 using EAS.PropertyERP.Modules.Access;
 using EAS.PropertyERP.Modules.Accounts;
 using EAS.PropertyERP.Modules.Company;
@@ -35,6 +36,7 @@ public static class ModulesServiceCollection
         services.AddStockModule();
         services.AddPurchasingModule();
         services.AddSalesModule();
+        services.AddPrintingModule();
         return services;
     }
 }

@@ -2,7 +2,10 @@ using EAS.PropertyERP.Core.Tenancy;
 
 namespace EAS.PropertyERP.Core.Company;
 
-/// <summary>The company's own details for prints and labels (module 06b step 1: the logo used in QR codes and on labels).</summary>
+/// <summary>
+/// The company's own details for prints and labels: the logo (module 06b step 1, also used in QR codes) and the
+/// letterhead every printed document starts with (module 01d). A branch's address and phone are printed when it has them.
+/// </summary>
 public class CompanyProfile : ITenantOwned
 {
     public const int MaxLogoBytes = 512 * 1024;
@@ -12,5 +15,17 @@ public class CompanyProfile : ITenantOwned
     /// <summary>image/png, image/jpeg, image/webp or image/svg+xml.</summary>
     public string? LogoContentType { get; set; }
     public DateTimeOffset? LogoUpdatedAt { get; set; }
+
+    // ---- Letterhead (module 01d). Null = not printed; the name falls back to the company's name. ----
+    public string? PrintName { get; set; }
+    public string? NameUr { get; set; }
+    public string? Tagline { get; set; }
+    public string? Address { get; set; }
+    public string? Phone { get; set; }
+    public string? Email { get; set; }
+    public string? Website { get; set; }
+    public string? Ntn { get; set; }
+    public string? Strn { get; set; }
+    public DateTimeOffset? LetterheadUpdatedAt { get; set; }
     public Guid? UpdatedByUserId { get; set; }
 }

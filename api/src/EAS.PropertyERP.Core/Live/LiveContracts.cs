@@ -35,6 +35,8 @@ public static class LiveTopics
     public const string ProductsChanged = "products.changed";
     /// <summary>A code, the barcode rules or the company logo changed (module 06b).</summary>
     public const string BarcodesChanged = "barcodes.changed";
+    /// <summary>Letterhead or a document's print settings (module 01d).</summary>
+    public const string PrintChanged = "print.changed";
     public const string StoresChanged = "stores.changed";
     /// <summary>Stock moved: a stock document, batch or ledger row was written.</summary>
     public const string StockChanged = "stock.changed";

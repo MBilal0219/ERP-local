@@ -94,6 +94,34 @@ internal sealed class CompanyProfileConfiguration : IEntityTypeConfiguration<Com
         b.ToTable("CompanyProfiles");
         b.HasKey(x => x.TenantId);
         b.Property(x => x.LogoContentType).HasMaxLength(40);
+        b.Property(x => x.PrintName).HasMaxLength(120);
+        b.Property(x => x.NameUr).HasMaxLength(120);
+        b.Property(x => x.Tagline).HasMaxLength(120);
+        b.Property(x => x.Address).HasMaxLength(250);
+        b.Property(x => x.Phone).HasMaxLength(80);
+        b.Property(x => x.Email).HasMaxLength(120);
+        b.Property(x => x.Website).HasMaxLength(120);
+        b.Property(x => x.Ntn).HasMaxLength(30);
+        b.Property(x => x.Strn).HasMaxLength(30);
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class PrintDocumentSettingConfiguration : IEntityTypeConfiguration<Core.Printing.PrintDocumentSetting>
+{
+    public void Configure(EntityTypeBuilder<Core.Printing.PrintDocumentSetting> b)
+    {
+        b.ToTable("PrintDocumentSettings", t =>
+        {
+            t.HasCheckConstraint("CK_PrintDocumentSettings_Copies", "[Copies] BETWEEN 1 AND 3");
+            t.HasCheckConstraint("CK_PrintDocumentSettings_Paper", "[Paper] BETWEEN 1 AND 4");
+        });
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Title).HasMaxLength(60);
+        b.Property(x => x.Terms).HasMaxLength(Core.Printing.PrintDocumentSetting.MaxTerms);
+        b.Property(x => x.Footer).HasMaxLength(Core.Printing.PrintDocumentSetting.MaxFooter);
+        b.Property(x => x.Signatures).HasMaxLength(200);
+        b.HasIndex(x => new { x.TenantId, x.Kind }).IsUnique();
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }

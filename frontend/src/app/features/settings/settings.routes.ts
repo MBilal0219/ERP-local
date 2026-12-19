@@ -62,6 +62,13 @@ export const SETTINGS_ROUTES: Routes = [
     loadChildren: () => import('../company/series/series.routes').then((m) => m.SERIES_ROUTES),
   },
   {
+    path: 'print',
+    canActivate: [permissionGuard(Permissions.Settings.Manage)],
+    data: { breadcrumb: 'Print settings' },
+    title: 'Print settings · EAS ERP',
+    loadComponent: () => import('../company/print-settings/print-settings').then((m) => m.PrintSettingsPage),
+  },
+  {
     path: 'audit',
     canActivate: [permissionGuard(Permissions.Audit.View)],
     data: { breadcrumb: 'Audit log' },
