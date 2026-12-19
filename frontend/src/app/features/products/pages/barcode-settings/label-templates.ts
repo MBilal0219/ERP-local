@@ -79,10 +79,13 @@ import { LabelData, LabelsApi, LabelStarter, LabelTemplate, targetLabel } from '
                   <a hlmBtn variant="outline" size="sm" [routerLink]="['templates', t.id]">{{ canManage() ? 'Edit' : 'View' }}</a>
                   @if (canManage()) {
                     <button hlmBtn variant="ghost" size="sm" type="button" [disabled]="busy() === t.id" (click)="duplicate(t)">Duplicate</button>
+                    @if (!t.isActive) {
+                      <button hlmBtn variant="ghost" size="sm" type="button" [disabled]="busy() === t.id" (click)="setActive(t, true)" data-testid="template-on">Switch on</button>
+                    } @else if (t.printed) {
+                      <button hlmBtn variant="ghost" size="sm" type="button" [disabled]="busy() === t.id" (click)="switchOff(t)">Switch off</button>
+                    }
                     @if (!t.printed) {
                       <button hlmBtn variant="ghost" size="sm" type="button" class="text-destructive" [disabled]="busy() === t.id" (click)="remove(t)">Delete</button>
-                    } @else if (t.isActive) {
-                      <button hlmBtn variant="ghost" size="sm" type="button" [disabled]="busy() === t.id" (click)="switchOff(t)">Switch off</button>
                     }
                   }
                 </div>
@@ -185,14 +188,18 @@ export class LabelTemplates {
       description: 'It has been printed, so it is kept for the print history. Switched off, it is no longer offered when printing.',
       confirmLabel: 'Switch off',
     });
-    if (!ok) return;
+    if (ok) await this.setActive(t, false);
+  }
+
+  /** Off → on again (back in the print screen), or on → off. A template switched on is not made the default. */
+  protected async setActive(t: LabelTemplate, isActive: boolean): Promise<void> {
     this.busy.set(t.id);
     try {
       await firstValueFrom(this.api.update(t.id, {
-        name: t.name, targetType: t.targetType, widthMm: t.widthMm, heightMm: t.heightMm, design: t.design, isDefault: false, isActive: false,
+        name: t.name, targetType: t.targetType, widthMm: t.widthMm, heightMm: t.heightMm, design: t.design, isDefault: isActive && t.isDefault, isActive,
         starterKey: t.starterKey, printerProfileId: t.printerProfileId,
       }));
-      toast.success(`${t.name} switched off`);
+      toast.success(`${t.name} switched ${isActive ? 'on' : 'off'}`);
       await this.load();
     } catch (error) {
       toast.error(problemMessage(error));

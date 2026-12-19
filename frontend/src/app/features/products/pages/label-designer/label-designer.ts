@@ -1,10 +1,10 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowDown, lucideArrowUp, lucideBarcode, lucideCopy, lucideImage, lucideMinus, lucidePlus, lucideQrCode, lucideSquare, lucideTrash2,
-  lucideType, lucideTextCursorInput,
+  lucideType, lucideTextCursorInput, lucideRedo2, lucideUndo2,
 } from '@ng-icons/lucide';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -32,6 +32,8 @@ import {
   fieldLabel, LABEL_FIELDS, LABEL_TARGETS, LabelAlign, LabelData, LabelDesign, LabelElement, LabelElementKind, LabelsApi, LabelSheet, LabelTarget,
   QrContent, PrinterProfile, SaveLabelTemplate } from '../../data-access/labels.api';
 import { ProductLookup } from '../../data-access/products.api';
+import { DesignerHistory } from './designer-history';
+import { Box, boxFrom, clampGroupMove, hitsInBox } from './designer-selection';
 
 /** Common roll label sizes (mm). */
 export const LABEL_SIZES: { w: number; h: number }[] = [
@@ -63,6 +65,24 @@ interface Drag {
   x: number;
   y: number;
   start: LabelElement;
+  /** Every selected element as it was when the drag began (moved together). */
+  group: LabelElement[];
+}
+
+/** A box being drawn on empty canvas to select what it touches (mm). */
+interface Marquee {
+  x0: number;
+  y0: number;
+  additive: boolean;
+  base: string[];
+  moved: boolean;
+}
+
+/** "New label", else "New label 2", "New label 3"… so a new template never clashes with one already saved. */
+export function uniqueName(base: string, taken: string[]): string {
+  const used = new Set(taken.map((n) => n.trim().toLowerCase()));
+  if (!used.has(base.toLowerCase())) return base;
+  for (let i = 2; ; i++) if (!used.has(`${base} ${i}`.toLowerCase())) return `${base} ${i}`;
 }
 
 /** What the designer edits; compared with the saved copy to know about unsaved changes. */
@@ -92,11 +112,12 @@ interface Draft {
   providers: [
     provideIcons({
       lucideArrowDown, lucideArrowUp, lucideBarcode, lucideCopy, lucideImage, lucideMinus, lucidePlus, lucideQrCode, lucideSquare, lucideTrash2, lucideType,
-      lucideTextCursorInput,
+      lucideTextCursorInput, lucideRedo2, lucideUndo2,
     }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './label-designer.html',
+  host: { '(document:keydown)': 'historyKey($event)' },
 })
 export class LabelDesignerPage {
   private readonly api = inject(LabelsApi);
@@ -116,7 +137,12 @@ export class LabelDesignerPage {
   protected readonly id = signal<string | null>(null);
   protected readonly draft = signal<Draft | null>(null);
   private readonly saved = signal<string>('');
+  /** The element whose properties show (the last one picked). */
   protected readonly selectedId = signal<string | null>(null);
+  /** Everything selected: Ctrl / Shift + click adds, a box drawn on empty canvas selects what it touches. */
+  protected readonly selectedIds = signal<string[]>([]);
+  protected readonly marqueeBox = signal<Box | null>(null);
+  private marquee: Marquee | null = null;
   protected readonly zoom = signal(4);
   protected readonly data = signal<LabelData | null>(null);
   /** Printers in use, for the template's own printer (else the branch's default prints it). */
@@ -127,6 +153,12 @@ export class LabelDesignerPage {
   protected readonly pending = signal(false);
   protected readonly error = signal<string | null>(null);
   private drag: Drag | null = null;
+  private readonly history = new DesignerHistory();
+  /** Changes this close together (typing, held arrow keys) are one undo step. */
+  private lastChangeAt = 0;
+  private dragRecorded = false;
+  protected readonly canUndo = signal(false);
+  protected readonly canRedo = signal(false);
 
   protected readonly dirty = computed(() => !!this.draft() && JSON.stringify(this.draft()) !== this.saved());
   protected readonly elements = computed(() => this.draft()?.design.elements ?? []);
@@ -179,6 +211,10 @@ export class LabelDesignerPage {
 
   constructor() {
     void this.init();
+    effect(() => {
+      const d = this.draft();
+      if (d) untracked(() => this.recordChange(JSON.stringify(d)));
+    });
   }
 
   private async init(): Promise<void> {
@@ -195,11 +231,14 @@ export class LabelDesignerPage {
         this.load({ name: t.name, targetType: t.targetType, widthMm: t.widthMm, heightMm: t.heightMm, design: t.design, isDefault: t.isDefault,
           isActive: t.isActive, starterKey: t.starterKey, printerProfileId: t.printerProfileId }, true);
       } else {
-        const s = starter && starter !== 'blank' ? (await firstValueFrom(this.api.starters())).find((x) => x.key === starter) : undefined;
+        const [s, taken] = await Promise.all([
+          starter && starter !== 'blank' ? firstValueFrom(this.api.starters()).then((all) => all.find((x) => x.key === starter)) : Promise.resolve(undefined),
+          firstValueFrom(this.api.templates()).then((all) => all.map((t) => t.name), () => [] as string[]),
+        ]);
         this.load(
           s
-            ? { name: s.name, targetType: s.targetType, widthMm: s.widthMm, heightMm: s.heightMm, design: s.design, isDefault: false, isActive: true, starterKey: s.key, printerProfileId: null }
-            : { name: 'New label', targetType: 'Variant', widthMm: 50, heightMm: 25, design: { sheet: { ...ROLL }, elements: [], thermal: true },
+            ? { name: uniqueName(s.name, taken), targetType: s.targetType, widthMm: s.widthMm, heightMm: s.heightMm, design: s.design, isDefault: false, isActive: true, starterKey: s.key, printerProfileId: null }
+            : { name: uniqueName('New label', taken), targetType: 'Variant', widthMm: 50, heightMm: 25, design: { sheet: { ...ROLL }, elements: [], thermal: true },
               isDefault: false, isActive: true, starterKey: null, printerProfileId: null },
           false,
         );
@@ -213,6 +252,9 @@ export class LabelDesignerPage {
   }
 
   private load(d: Draft, isSaved: boolean): void {
+    // Opening a template starts the history; the copy saving sends back is the same step, not a new one.
+    if (this.history.canUndo || this.history.canRedo) this.history.rebase(JSON.stringify(d));
+    else this.history.reset(JSON.stringify(d));
     this.draft.set(d);
     this.saved.set(isSaved ? JSON.stringify(d) : '');
     this.fit();
@@ -316,7 +358,7 @@ export class LabelDesignerPage {
         el = { ...base, x: 1, y: 1, w: W - 2, h: H - 2, strokeMm: 0.3 };
     }
     this.setElements([...d.design.elements, el]);
-    this.selectedId.set(el.id);
+    this.selectOnly(el.id);
   }
 
   protected patchEl(id: string, change: Partial<LabelElement>): void {
@@ -357,7 +399,60 @@ export class LabelDesignerPage {
 
   protected removeEl(id: string): void {
     this.setElements(this.elements().filter((e) => e.id !== id));
-    if (this.selectedId() === id) this.selectedId.set(null);
+    this.setSelection(this.selectedIds().filter((x) => x !== id));
+  }
+
+  /** Removes every selected element (Delete key, or the button when several are selected). */
+  protected removeSelected(): void {
+    const ids = new Set(this.selectedIds());
+    if (!ids.size) return;
+    this.setElements(this.elements().filter((e) => !ids.has(e.id)));
+    this.selectOnly(null);
+  }
+
+  /** Copies of every selected element, 2 mm down and right; the copies become the selection. */
+  protected duplicateSelected(): void {
+    const d = this.draft();
+    const ids = new Set(this.selectedIds());
+    if (!d || !ids.size) return;
+    const copies = d.design.elements.filter((e) => ids.has(e.id))
+      .map((e) => ({ ...e, id: newId(), x: clamp(e.x + 2, 0, d.widthMm - e.w), y: clamp(e.y + 2, 0, d.heightMm - e.h) }));
+    this.setElements([...d.design.elements, ...copies]);
+    this.setSelection(copies.map((c) => c.id));
+  }
+
+  // ---- selection ---------------------------------------------------------------------------------------------------
+  protected isSelected(id: string): boolean {
+    return this.selectedIds().includes(id);
+  }
+
+  protected selectOnly(id: string | null): void {
+    this.selectedIds.set(id ? [id] : []);
+    this.selectedId.set(id);
+  }
+
+  private setSelection(ids: string[]): void {
+    this.selectedIds.set(ids);
+    if (!ids.includes(this.selectedId() ?? '')) this.selectedId.set(ids.at(-1) ?? null);
+  }
+
+  /** Ctrl / Shift / ⌘ + click adds an element to the selection, or takes it out. */
+  protected toggleSelect(id: string): void {
+    const ids = this.selectedIds();
+    if (ids.includes(id)) this.setSelection(ids.filter((x) => x !== id));
+    else {
+      this.selectedIds.set([...ids, id]);
+      this.selectedId.set(id);
+    }
+  }
+
+  protected layerClick(event: MouseEvent, id: string): void {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) this.toggleSelect(id);
+    else this.selectOnly(id);
+  }
+
+  protected selectAll(): void {
+    this.setSelection(this.elements().map((e) => e.id));
   }
 
   protected duplicateEl(id: string): void {
@@ -366,7 +461,7 @@ export class LabelDesignerPage {
     if (!e || !d) return;
     const copy = { ...e, id: newId(), x: clamp(e.x + 2, 0, d.widthMm - e.w), y: clamp(e.y + 2, 0, d.heightMm - e.h) };
     this.setElements([...d.design.elements, copy]);
-    this.selectedId.set(copy.id);
+    this.selectOnly(copy.id);
   }
 
   /** Later elements draw on top. */
@@ -421,14 +516,49 @@ export class LabelDesignerPage {
   // ---- canvas: drag, resize, keys -----------------------------------------------------------------------------------
   protected pointerDown(event: PointerEvent, el: LabelElement, mode: 'move' | 'resize'): void {
     event.stopPropagation();
-    this.selectedId.set(el.id);
-    if (!this.canManage() || event.button !== 0) return;
+    if (event.button !== 0) return;
+    if (mode === 'move' && (event.ctrlKey || event.metaKey || event.shiftKey)) {
+      event.preventDefault();
+      this.toggleSelect(el.id);
+      return;
+    }
+    if (mode === 'resize' || !this.isSelected(el.id)) this.selectOnly(el.id);
+    else this.selectedId.set(el.id);
+    if (!this.canManage()) return;
     event.preventDefault();
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    this.drag = { id: el.id, mode, x: event.clientX, y: event.clientY, start: el };
+    const ids = new Set(this.selectedIds());
+    const group = mode === 'move' ? this.elements().filter((e) => ids.has(e.id)) : [el];
+    this.drag = { id: el.id, mode, x: event.clientX, y: event.clientY, start: el, group };
   }
 
-  protected pointerMove(event: PointerEvent): void {
+  /** Pressing on empty canvas starts a selection box (Ctrl / Shift keeps what is already selected). */
+  protected canvasDown(event: PointerEvent, canvas: HTMLElement): void {
+    if (event.button !== 0) return;
+    const [x, y] = this.toMm(event, canvas);
+    const additive = event.ctrlKey || event.metaKey || event.shiftKey;
+    this.marquee = { x0: x, y0: y, additive, base: additive ? this.selectedIds() : [], moved: false };
+    canvas.setPointerCapture(event.pointerId);
+  }
+
+  private toMm(event: PointerEvent, canvas: HTMLElement): [number, number] {
+    const r = canvas.getBoundingClientRect();
+    const k = PX_PER_MM * this.zoom();
+    return [(event.clientX - r.left) / k, (event.clientY - r.top) / k];
+  }
+
+  protected pointerMove(event: PointerEvent, canvas: HTMLElement): void {
+    const m = this.marquee;
+    if (m) {
+      const [x, y] = this.toMm(event, canvas);
+      const box = boxFrom(m.x0, m.y0, x, y);
+      if (!m.moved && box.w < 0.5 && box.h < 0.5) return;
+      m.moved = true;
+      this.marqueeBox.set(box);
+      const hits = hitsInBox(this.elements(), box);
+      this.setSelection([...m.base, ...hits.filter((id) => !m.base.includes(id))]);
+      return;
+    }
     const drag = this.drag;
     const d = this.draft();
     if (!drag || !d) return;
@@ -437,7 +567,7 @@ export class LabelDesignerPage {
     const dy = (event.clientY - drag.y) / k;
     const s = drag.start;
     if (drag.mode === 'move') {
-      this.patchEl(s.id, { x: snap(clamp(s.x + dx, 0, d.widthMm - s.w)), y: snap(clamp(s.y + dy, 0, d.heightMm - s.h)) });
+      this.moveGroup(drag.group, dx, dy);
       return;
     }
     if (this.isSquareCode(s)) {
@@ -449,12 +579,88 @@ export class LabelDesignerPage {
     }
   }
 
+  /** Moves elements together from where they started, snapped, and kept on the label. */
+  private moveGroup(group: LabelElement[], dx: number, dy: number): void {
+    const d = this.draft();
+    if (!d || !group.length) return;
+    const [mx, my] = clampGroupMove(group, snap(dx), snap(dy), d.widthMm, d.heightMm);
+    const starts = new Map(group.map((e) => [e.id, e]));
+    this.setElements(d.design.elements.map((e) => {
+      const s = starts.get(e.id);
+      return s ? { ...e, x: snap(clamp(s.x + mx, 0, d.widthMm - s.w)), y: snap(clamp(s.y + my, 0, d.heightMm - s.h)) } : e;
+    }));
+  }
+
   protected pointerUp(): void {
+    const m = this.marquee;
+    if (m) {
+      if (!m.moved && !m.additive) this.selectOnly(null);
+      this.marquee = null;
+      this.marqueeBox.set(null);
+    }
     this.drag = null;
+    this.dragRecorded = false;
+    this.lastChangeAt = 0;
+  }
+
+  // ---- undo / redo ---------------------------------------------------------------------------------------------------
+  private recordChange(state: string): void {
+    const now = Date.now();
+    const merge = this.drag ? this.dragRecorded : now - this.lastChangeAt < 600;
+    if (this.history.record(state, merge)) {
+      if (this.drag) this.dragRecorded = true;
+      this.lastChangeAt = now;
+    }
+    this.syncHistory();
+  }
+
+  protected undoStep(): void {
+    this.applyHistory(this.history.undo());
+  }
+
+  protected redoStep(): void {
+    this.applyHistory(this.history.redo());
+  }
+
+  private applyHistory(state: string | null): void {
+    if (state === null || !this.canManage()) return;
+    const d = JSON.parse(state) as Draft;
+    this.lastChangeAt = 0;
+    this.draft.set(d);
+    this.setSelection(this.selectedIds().filter((id) => d.design.elements.some((e) => e.id === id)));
+    this.syncHistory();
+  }
+
+  private syncHistory(): void {
+    this.canUndo.set(this.history.canUndo);
+    this.canRedo.set(this.history.canRedo);
+  }
+
+  /** Ctrl+Z undoes, Ctrl+Y or Ctrl+Shift+Z redoes (⌘ on a Mac). A text box keeps its own undo while you type in it. */
+  protected historyKey(event: KeyboardEvent): void {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key !== 'z' && key !== 'y') return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, textarea, [contenteditable=true]')) return;
+    if (target?.closest('[role=dialog]')) return;
+    event.preventDefault();
+    if (key === 'y' || event.shiftKey) this.redoStep();
+    else this.undoStep();
   }
 
   /** Arrows move the chosen element 0.5 mm (Shift: 5 mm); Alt + arrows resize it; Delete removes it. */
   protected keydown(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+      event.preventDefault();
+      this.selectAll();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd' && this.canManage()) {
+      event.preventDefault();
+      this.duplicateSelected();
+      return;
+    }
     const e = this.selected();
     const d = this.draft();
     if (!e || !d || !this.canManage()) return;
@@ -468,11 +674,14 @@ export class LabelDesignerPage {
         this.patchEl(e.id, this.isSquareCode(e)
           ? { w: snap(clamp(e.w + grow, MIN_SQUARE, Math.min(d.widthMm - e.x, d.heightMm - e.y))) }
           : { w: snap(clamp(e.w + move[0], 1, d.widthMm - e.x)), h: snap(clamp(e.h + move[1], e.kind === 'Line' ? 0 : 1, d.heightMm - e.y)) });
-      } else this.patchEl(e.id, { x: snap(clamp(e.x + move[0], 0, d.widthMm - e.w)), y: snap(clamp(e.y + move[1], 0, d.heightMm - e.h)) });
+      } else {
+        const ids = new Set(this.selectedIds());
+        this.moveGroup(this.elements().filter((x) => ids.has(x.id)), move[0], move[1]);
+      }
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
-      this.removeEl(e.id);
-    } else if (event.key === 'Escape') this.selectedId.set(null);
+      this.removeSelected();
+    } else if (event.key === 'Escape') this.selectOnly(null);
   }
 
   // ---- preview item ------------------------------------------------------------------------------------------------
