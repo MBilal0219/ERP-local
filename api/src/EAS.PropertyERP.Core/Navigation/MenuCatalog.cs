@@ -140,8 +140,10 @@ public static class MenuCatalog
         new("property", "Property", [Page("property.plazas")]),
         new("administration", "Administration",
             [
-                Page("admin.users"), Page("admin.roles"), Page("admin.branches"), Page("admin.numbering"), Page("admin.print"), Page("admin.audit"),
-                Page("admin.sidebar"),
+                Page("admin.users"), Page("admin.roles"),
+                // How the company itself is set up: its branches, document numbers and prints.
+                Folder("admin-setup", "Company setup", "lucideServerCog", "admin.branches", "admin.numbering", "admin.print"),
+                Page("admin.audit"), Page("admin.sidebar"),
             ]),
     ], []);
 }

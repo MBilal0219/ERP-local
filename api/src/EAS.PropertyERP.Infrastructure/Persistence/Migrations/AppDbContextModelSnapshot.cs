@@ -1194,6 +1194,10 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
+                    b.Property<string>("BankDetails")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<string>("Email")
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
@@ -1582,6 +1586,10 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<int>("Kind")
                         .HasColumnType("int");
 
+                    b.Property<string>("Layout")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
                     b.Property<int>("Paper")
                         .HasColumnType("int");
 
@@ -1594,6 +1602,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<string>("Signatures")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("TemplateId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
@@ -1616,6 +1627,8 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
 
                     b.HasAlternateKey("TenantId", "Id");
 
+                    b.HasIndex("TemplateId");
+
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "Kind")
@@ -1627,6 +1640,45 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_PrintDocumentSettings_Paper", "[Paper] BETWEEN 1 AND 4");
                         });
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Printing.PrintTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Design")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("PrintTemplates", (string)null);
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Products.Barcode", b =>
@@ -4574,6 +4626,20 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Printing.PrintDocumentSetting", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Printing.PrintTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EAS.PropertyERP.Core.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Printing.PrintTemplate", b =>
                 {
                     b.HasOne("EAS.PropertyERP.Core.Tenancy.Tenant", null)
                         .WithMany()

@@ -1,0 +1,4 @@
+ALTER SECURITY POLICY security.TenantPolicy
+    DROP FILTER PREDICATE ON dbo.PrintTemplates,
+    DROP BLOCK  PREDICATE ON dbo.PrintTemplates AFTER INSERT,
+    DROP BLOCK  PREDICATE ON dbo.PrintTemplates AFTER UPDATE;

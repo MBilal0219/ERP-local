@@ -20,15 +20,27 @@ public sealed class ChromiumPdfRenderer(IConfiguration config, IHostEnvironment 
     private IBrowser? _browser;
     private byte[]? _font;
 
-    public async Task<byte[]> RenderAsync(string html, PaperSize paper, CancellationToken ct)
+    public Task<byte[]> RenderAsync(string html, PaperSize paper, CancellationToken ct)
+    {
+        var thermal = paper is PaperSize.Thermal80 or PaperSize.Thermal58;
+        return RenderCoreAsync(html, thermal ? (paper == PaperSize.Thermal58 ? 58 : 80) : null,
+            "Math.max(1, ...Array.from(document.querySelectorAll('.copy'), e => e.getBoundingClientRect().height))", ct);
+    }
+
+    public Task<byte[]> RenderSheetAsync(string html, decimal widthMm, decimal? heightMm, CancellationToken ct) =>
+        RenderCoreAsync(html, heightMm is null ? (double)widthMm : null,
+            "Math.max(1, ...Array.from(document.querySelectorAll('.paper'), e => e.getBoundingClientRect().height))", ct);
+
+    /// <param name="rollWidthMm">A roll: laid out at this width and cut as long as <paramref name="measure"/> says; null = the CSS page size.</param>
+    private async Task<byte[]> RenderCoreAsync(string html, double? rollWidthMm, string measure, CancellationToken ct)
     {
         await _pages.WaitAsync(ct);
         try
         {
             var browser = await BrowserAsync(ct);
             await using var page = await browser.NewPageAsync();
-            var thermal = paper is PaperSize.Thermal80 or PaperSize.Thermal58;
-            var widthMm = paper == PaperSize.Thermal58 ? 58 : 80;
+            var thermal = rollWidthMm is not null;
+            var widthMm = rollWidthMm ?? 0;
             // A roll is laid out at its own width, so its length can be measured.
             if (thermal) await page.SetViewportAsync(new ViewPortOptions { Width = (int)Math.Round(widthMm * 96 / 25.4), Height = 1000 });
             await page.SetJavaScriptEnabledAsync(false);
@@ -57,9 +69,8 @@ public sealed class ChromiumPdfRenderer(IConfiguration config, IHostEnvironment 
             if (thermal)
             {
                 // Each copy is one page of the roll, as long as the longest copy.
-                var heightPx = await page.EvaluateExpressionAsync<double>(
-                    "Math.max(1, ...Array.from(document.querySelectorAll('.copy'), e => e.getBoundingClientRect().height))");
-                options.Width = $"{widthMm}mm";
+                var heightPx = await page.EvaluateExpressionAsync<double>(measure);
+                options.Width = $"{widthMm.ToString(System.Globalization.CultureInfo.InvariantCulture)}mm";
                 options.Height = $"{Math.Ceiling(heightPx * 25.4 / 96) + 4}mm";
                 options.MarginOptions = new MarginOptions { Top = "0", Bottom = "0", Left = "0", Right = "0" };
             }

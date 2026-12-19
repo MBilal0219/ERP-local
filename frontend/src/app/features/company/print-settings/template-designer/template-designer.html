@@ -1,0 +1,745 @@
+<app-page-header [title]="'Template · ' + (template()?.name ?? '…')" description="Design the page freely: drag, resize, turn and style every element.">
+  <a hlmBtn variant="ghost" routerLink="/app/settings/print" [queryParams]="{ tab: 'templates' }"><ng-icon name="lucideArrowLeft" /> Templates</a>
+  @if (dirty()) {
+    <button hlmBtn variant="ghost" type="button" (click)="discard()" data-testid="tpl-discard">Discard changes</button>
+  }
+  <button hlmBtn type="button" [disabled]="pending() || !dirty() || !name().trim()" (click)="save()" data-testid="tpl-save">
+    @if (pending()) {
+      <hlm-spinner />
+    }
+    Save template
+  </button>
+</app-page-header>
+
+<app-form-error-alert [message]="error() ?? loadError()" title="Something went wrong" />
+
+@if (design(); as d) {
+  @let p = d.page;
+  <!-- Toolbar -->
+  <div class="bg-card flex flex-wrap items-center gap-1 rounded-lg border p-1.5" role="toolbar" aria-label="Designer tools" data-testid="designer-toolbar">
+    <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Undo" [hlmTooltip]="'Undo (Ctrl+Z)'" [disabled]="!canUndo()" (click)="undo()" data-testid="cv-undo">
+      <ng-icon name="lucideUndo2" />
+    </button>
+    <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Redo" [hlmTooltip]="'Redo (Ctrl+Y)'" [disabled]="!canRedo()" (click)="redo()" data-testid="cv-redo">
+      <ng-icon name="lucideRedo2" />
+    </button>
+    <hlm-separator orientation="vertical" class="mx-1 h-6" />
+    <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Zoom out" [hlmTooltip]="'Zoom out (Ctrl+−)'" (click)="zoomStep(-1)"><ng-icon name="lucideZoomOut" /></button>
+    <button hlmBtn variant="ghost" size="sm" type="button" class="w-14 tabular-nums" [hlmTooltip]="'Fit the page (Ctrl+0)'" (click)="fit()" data-testid="cv-zoom">{{ zoomLabel() }}</button>
+    <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Zoom in" [hlmTooltip]="'Zoom in (Ctrl++)'" (click)="zoomStep(1)"><ng-icon name="lucideZoomIn" /></button>
+    <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Actual size" [hlmTooltip]="'100%'" (click)="setZoom(1)"><ng-icon name="lucideMaximize" /></button>
+    <button hlmToggle variant="outline" size="sm" type="button" class="ms-1" [state]="snapping() ? 'on' : 'off'" (stateChange)="snapping.set($event === 'on')"
+      aria-label="Snap to guides" [hlmTooltip]="'Snap to the page and other elements · hold Alt to place freely'" data-testid="cv-snap">
+      <ng-icon name="lucideMagnet" />
+    </button>
+    <hlm-separator orientation="vertical" class="mx-1 h-6" />
+    <div class="w-36">
+      <app-select size="sm" aria-label="Page format" [value]="p.format" (valueChange)="pick($event, setFormat.bind(this))" data-testid="cv-format">
+        @for (f of formats; track f.value) {
+          <app-option [value]="f.value">{{ f.label }}</app-option>
+        }
+      </app-select>
+    </div>
+    <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Mode" [value]="mode()" (valueChange)="setMode($event)" class="ms-1" data-testid="cv-mode">
+      <button hlmToggleGroupItem type="button" value="edit" data-testid="cv-edit">Edit</button>
+      <button hlmToggleGroupItem type="button" value="preview" data-testid="cv-preview">Preview</button>
+    </hlm-toggle-group>
+    <hlm-separator orientation="vertical" class="mx-1 h-6" />
+    <span class="text-muted-foreground ps-1 text-xs">Sample</span>
+    <div class="w-48">
+      <app-select size="sm" aria-label="Sample data" [value]="variant()" (valueChange)="pick($event, variant.set)" data-testid="cv-variant">
+        @for (v of variants; track v.value) {
+          <app-option [value]="v.value">{{ v.label }}</app-option>
+        }
+      </app-select>
+    </div>
+    <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="New sample data" [hlmTooltip]="'New sample data'" (click)="regenerate()" data-testid="cv-regenerate">
+      <ng-icon name="lucideDices" />
+    </button>
+    <div class="ms-auto flex items-center gap-1">
+      @if (rendering() || pdfBusy()) {
+        <hlm-spinner class="size-4" />
+      }
+      <button hlmBtn variant="ghost" size="sm" type="button" (click)="reset()" data-testid="cv-reset"><ng-icon name="lucideRotateCcw" /> Reset</button>
+      <button hlmBtn variant="outline" size="sm" type="button" [disabled]="downloading()" (click)="samplePdf()" data-testid="cv-pdf">
+        @if (downloading()) {
+          <hlm-spinner />
+        } @else {
+          <ng-icon name="lucideFileDown" />
+        }
+        Sample PDF
+      </button>
+    </div>
+  </div>
+
+  <div class="grid gap-3 lg:h-[calc(100vh-14rem)] lg:min-h-[36rem] lg:grid-cols-[15rem_minmax(0,1fr)_19rem]">
+    <!-- Left: elements and layers -->
+    <aside class="bg-card flex min-h-0 flex-col rounded-lg border" aria-label="Elements and layers">
+      <div hlmTabs [tab]="leftTab()" (tabActivated)="leftTab.set($any($event))" class="flex min-h-0 flex-1 flex-col gap-0">
+        <div hlmTabsList class="m-2 grid grid-cols-2" aria-label="Left panel">
+          <button hlmTabsTrigger="elements" data-testid="tab-elements">Elements</button>
+          <button hlmTabsTrigger="layers" data-testid="tab-layers">Layers · {{ elements().length }}</button>
+        </div>
+        <div hlmTabsContent="elements" class="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+          <p class="text-muted-foreground px-1 pb-1 text-xs">Click to add, or drag onto the page.</p>
+          @for (g of library(); track g.category) {
+            <h3 class="text-muted-foreground px-1 pt-3 pb-1.5 text-xs font-medium tracking-wide uppercase">{{ g.category }}</h3>
+            <div class="grid grid-cols-2 gap-1.5">
+              @for (item of g.items; track item.key) {
+                <button type="button" draggable="true" (dragstart)="libraryDrag($event, item)" (click)="add(item)"
+                  class="hover:bg-muted hover:border-primary/40 focus-visible:ring-ring flex h-16 flex-col items-center justify-center gap-1 rounded-md border px-1 text-center text-xs transition-colors outline-none focus-visible:ring-2"
+                  [attr.data-testid]="'lib-' + item.key">
+                  <ng-icon [name]="item.icon" size="1.125rem" />
+                  <span class="leading-tight">{{ item.label }}</span>
+                </button>
+              }
+            </div>
+          }
+        </div>
+        <div hlmTabsContent="layers" class="min-h-0 flex-1 overflow-y-auto px-2 pb-3" data-testid="layers">
+          @for (l of layers(); track l.e.id) {
+            <div class="group flex items-center gap-1 rounded-md px-1 py-0.5 text-sm" [class.bg-muted]="selection().includes(l.e.id)"
+              draggable="true" (dragstart)="layerDrag($event, l.index)" (dragover)="layerOver($event)" (drop)="layerDrop($event, l.index)"
+              [attr.data-testid]="'layer-' + l.e.id">
+              <ng-icon name="lucideGripVertical" size="0.875rem" class="text-muted-foreground shrink-0 cursor-grab" />
+              <ng-icon [name]="typeIcons[l.e.type]" size="0.875rem" class="text-muted-foreground shrink-0" />
+              @if (renamingLayer() === l.e.id) {
+                <input hlmInput class="h-7 min-w-0 flex-1 text-xs" maxlength="60" [value]="l.e.name ?? l.label" aria-label="Layer name"
+                  (keydown.enter)="renameLayer(l.e, text($event))" (keydown.escape)="renamingLayer.set(null)" (blur)="renameLayer(l.e, text($event))" />
+              } @else {
+                <button type="button" class="min-w-0 flex-1 truncate py-1 text-start" [class.text-muted-foreground]="l.e.hidden" (click)="layerClick($event, l.e)"
+                  (dblclick)="renamingLayer.set(l.e.id)" [title]="l.label + ' · double-click to rename'">{{ l.label }}</button>
+              }
+              <button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="(l.e.hidden ? 'Show ' : 'Hide ') + l.label" (click)="toggleHidden(l.e)"
+                [class.opacity-0]="!l.e.hidden" class="group-hover:opacity-100 focus-visible:opacity-100">
+                <ng-icon [name]="l.e.hidden ? 'lucideEyeOff' : 'lucideEye'" />
+              </button>
+              <button hlmBtn variant="ghost" size="icon-xs" type="button" [attr.aria-label]="(l.e.locked ? 'Unlock ' : 'Lock ') + l.label"
+                (click)="patch(l.e.id, { locked: !l.e.locked })" [class.opacity-0]="!l.e.locked" class="group-hover:opacity-100 focus-visible:opacity-100">
+                <ng-icon [name]="l.e.locked ? 'lucideLock' : 'lucideLockOpen'" />
+              </button>
+            </div>
+          } @empty {
+            <p class="text-muted-foreground px-1 py-4 text-sm">The page is empty. Add elements from the Elements tab.</p>
+          }
+          <p class="text-muted-foreground px-1 pt-3 text-xs">Top of the list is on top. Drag a row to change the order.</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Centre: the page -->
+    <div #scroller class="bg-muted/60 relative min-h-[28rem] overflow-auto rounded-lg border" (wheel)="wheel($event)" data-testid="canvas-scroller">
+      @if (renderError(); as message) {
+        <div class="bg-destructive/10 text-destructive sticky top-0 left-0 z-20 px-3 py-1.5 text-sm" role="alert">{{ message }}</div>
+      }
+      @if (mode() === 'edit') {
+        @let k = scale();
+        <div class="flex min-h-full min-w-max items-start justify-center p-6">
+          <div #stage class="relative shrink-0 touch-none bg-white shadow-md ring-1 ring-black/5 select-none" [style.width.px]="p.width * k" [style.height.px]="p.height * k"
+            (pointerdown)="backgroundDown($event)" (pointermove)="pointerMove($event)" (pointerup)="pointerUp()" (pointercancel)="pointerUp()"
+            (dragover)="stageDragOver($event)" (drop)="stageDrop($event)" data-testid="canvas-stage">
+            <iframe #frame title="The page" sandbox="allow-same-origin" tabindex="-1" class="pointer-events-none absolute top-0 left-0 origin-top-left border-0"
+              [style.width.px]="p.width * px" [style.height.px]="p.height * px" [style.transform]="'scale(' + zoom() + ')'"
+              [srcdoc]="frameHtml() ?? ''" (load)="frameLoaded()" data-testid="canvas-frame"></iframe>
+            @if (!frameHtml()) {
+              <hlm-skeleton class="absolute inset-4" />
+            }
+            <!-- the printable area -->
+            <div class="pointer-events-none absolute border border-dashed border-sky-500/40" [style.left.px]="p.marginLeft * k" [style.top.px]="p.marginTop * k"
+              [style.width.px]="cw() * k" [style.height.px]="ch() * k"></div>
+            <div class="absolute" [style.left.px]="p.marginLeft * k" [style.top.px]="p.marginTop * k" [style.width.px]="cw() * k" [style.height.px]="ch() * k">
+              @for (e of elements(); track e.id) {
+                @if (!e.hidden) {
+                  <div class="absolute outline-offset-1 hover:outline hover:outline-1 hover:outline-sky-500/70" [class.cursor-move]="!e.locked"
+                    [style.left.px]="e.x * k" [style.top.px]="e.y * k" [style.width.px]="Math.max(e.w * k, 4)" [style.height.px]="Math.max(e.h * k, 4)"
+                    [style.transform]="e.rotation ? 'rotate(' + e.rotation + 'deg)' : null"
+                    [class.outline]="selection().includes(e.id) && selected().length > 1" [class.outline-1]="selection().includes(e.id) && selected().length > 1"
+                    [class.outline-sky-500]="selection().includes(e.id) && selected().length > 1"
+                    (pointerdown)="elementDown($event, e)" (dblclick)="doubleClick(e)" [attr.data-el]="e.id" [attr.aria-label]="labelOf(e)"></div>
+                }
+              }
+              @if (selectionBox(); as b) {
+                <div class="border-primary pointer-events-none absolute border border-dashed" [style.left.px]="b.x * k - 2" [style.top.px]="b.y * k - 2"
+                  [style.width.px]="b.w * k + 4" [style.height.px]="b.h * k + 4"></div>
+              }
+              @if (single(); as s) {
+                <div class="outline-primary pointer-events-none absolute outline outline-2" [style.left.px]="s.x * k" [style.top.px]="s.y * k"
+                  [style.width.px]="Math.max(s.w * k, 4)" [style.height.px]="Math.max(s.h * k, 4)" [style.transform]="s.rotation ? 'rotate(' + s.rotation + 'deg)' : null"
+                  data-testid="cv-selection">
+                  @if (s.locked) {
+                    <span class="bg-primary text-primary-foreground absolute -top-6 left-0 flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px]">
+                      <ng-icon name="lucideLock" size="0.7rem" /> Locked
+                    </span>
+                  } @else {
+                    @for (h of handles; track h.key) {
+                      @if (!(s.type === 'Line' && h.sy !== 0)) {
+                        <span class="border-primary pointer-events-auto absolute size-2.5 rounded-[2px] border bg-white shadow-sm" [style.cursor]="h.cursor"
+                          [style.left]="'calc(' + (h.sx + 1) * 50 + '% - 5px)'" [style.top]="'calc(' + (h.sy + 1) * 50 + '% - 5px)'"
+                          (pointerdown)="handleDown($event, s, h)" [attr.data-testid]="'handle-' + h.key"></span>
+                      }
+                    }
+                    <span class="bg-primary pointer-events-none absolute -top-5 left-1/2 h-5 w-px"></span>
+                    <span class="border-primary pointer-events-auto absolute -top-7 left-1/2 size-3 -translate-x-1/2 cursor-grab rounded-full border bg-white shadow-sm"
+                      (pointerdown)="rotateDown($event, s)" title="Turn · Shift steps by 15°" data-testid="handle-rotate"></span>
+                    @for (stop of columnStops(); track $index) {
+                      <span class="pointer-events-auto absolute top-0 bottom-0 w-2 -translate-x-1/2 cursor-col-resize hover:bg-sky-500/30" [style.left.px]="stop * k"
+                        (pointerdown)="columnDown($event, s, $index)" title="Drag to resize the columns" [attr.data-testid]="'col-handle-' + $index"></span>
+                    }
+                  }
+                  <span class="bg-foreground/80 text-background absolute -bottom-6 left-0 rounded px-1.5 py-0.5 text-[10px] whitespace-nowrap tabular-nums">
+                    {{ s.w.toFixed(1) }} × {{ s.h.toFixed(1) }} mm{{ s.rotation ? ' · ' + s.rotation + '°' : '' }}
+                  </span>
+                </div>
+              }
+              @for (g of guides(); track $index) {
+                @if (g.axis === 'x') {
+                  <div class="pointer-events-none absolute w-px bg-pink-500" [style.left.px]="g.at * k" [style.top.px]="g.from * k" [style.height.px]="(g.to - g.from) * k"></div>
+                } @else {
+                  <div class="pointer-events-none absolute h-px bg-pink-500" [style.top.px]="g.at * k" [style.left.px]="g.from * k" [style.width.px]="(g.to - g.from) * k"></div>
+                }
+              }
+              @for (sp of spacings(); track $index) {
+                @if (sp.axis === 'x') {
+                  <div class="pointer-events-none absolute flex h-px items-center justify-center bg-pink-500" [style.top.px]="sp.at * k" [style.left.px]="sp.from * k"
+                    [style.width.px]="(sp.to - sp.from) * k">
+                    <span class="rounded bg-pink-500 px-1 text-[10px] text-white tabular-nums">{{ (sp.to - sp.from).toFixed(1) }}</span>
+                  </div>
+                } @else {
+                  <div class="pointer-events-none absolute flex w-px items-center justify-center bg-pink-500" [style.left.px]="sp.at * k" [style.top.px]="sp.from * k"
+                    [style.height.px]="(sp.to - sp.from) * k">
+                    <span class="rounded bg-pink-500 px-1 text-[10px] text-white tabular-nums">{{ (sp.to - sp.from).toFixed(1) }}</span>
+                  </div>
+                }
+              }
+              @if (marquee(); as m) {
+                <div class="border-primary bg-primary/10 pointer-events-none absolute border" [style.left.px]="m.x * k" [style.top.px]="m.y * k"
+                  [style.width.px]="m.w * k" [style.height.px]="m.h * k"></div>
+              }
+            </div>
+          </div>
+        </div>
+      } @else {
+        @if (pdfUrl(); as url) {
+          <iframe title="Print preview" class="absolute inset-0 h-full w-full border-0" [src]="url" data-testid="cv-pdf-frame"></iframe>
+        } @else {
+          <div class="flex h-full items-center justify-center gap-2 p-6 text-sm"><hlm-spinner class="size-4" /> Drawing the PDF…</div>
+        }
+      }
+    </div>
+
+    <!-- Right: properties -->
+    <aside class="bg-card min-h-0 overflow-y-auto rounded-lg border" aria-label="Properties" data-testid="properties">
+      @if (mode() === 'preview') {
+        <div class="flex flex-col gap-2 p-4 text-sm">
+          <h2 class="font-medium">Preview</h2>
+          <p class="text-muted-foreground">The page exactly as it prints, on the sample data chosen above: a table grows with its rows, what is under it moves down,
+            and a long table carries on to the next page with its heading.</p>
+          <p class="text-muted-foreground">Try "Many rows" and "Long names and text" to check the design holds.</p>
+          <button hlmBtn variant="outline" size="sm" type="button" class="self-start" (click)="setMode('edit')">Back to editing</button>
+        </div>
+      } @else if (single(); as e) {
+        <div class="flex flex-col gap-4 p-3" data-testid="el-panel">
+          <div class="flex items-center gap-2">
+            <span class="bg-muted flex size-8 shrink-0 items-center justify-center rounded-md"><ng-icon [name]="typeIcons[e.type]" /></span>
+            <div class="flex min-w-0 flex-1 flex-col">
+              <input hlmInput class="h-8 text-sm font-medium" maxlength="60" [value]="e.name ?? ''" [placeholder]="labelOf(e)" aria-label="Element name"
+                (change)="patch(e.id, { name: text($event).trim() || null })" />
+            </div>
+            <span hlmBadge variant="outline" class="shrink-0">{{ typeLabels[e.type] }}</span>
+          </div>
+
+          <section class="flex flex-col gap-2">
+            <h3 class="text-muted-foreground text-xs font-medium tracking-wide uppercase">Position and size · mm</h3>
+            <div class="grid grid-cols-4 gap-1.5">
+              @for (f of ['x', 'y', 'w', 'h']; track f) {
+                <div hlmField class="gap-1">
+                  <label hlmFieldLabel class="text-xs uppercase" [for]="'el-' + f">{{ f }}</label>
+                  <input hlmInput class="h-8 px-2 text-xs tabular-nums" type="number" step="0.5" [id]="'el-' + f" [value]="$any(e)[f]" [disabled]="e.locked"
+                    (change)="setBox(e, $any(f), num($event))" [attr.data-testid]="'el-' + f" />
+                </div>
+              }
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <div hlmField class="gap-1">
+                <label hlmFieldLabel class="text-xs" for="el-rot">Turn °</label>
+                <input hlmInput id="el-rot" class="h-8 text-xs tabular-nums" type="number" step="1" min="-180" max="180" [value]="e.rotation" [disabled]="e.locked"
+                  (change)="setBox(e, 'rotation', num($event))" data-testid="el-rotation" />
+              </div>
+              <div hlmField class="gap-1">
+                <label hlmFieldLabel class="text-xs" for="el-opacity">Opacity %</label>
+                <input hlmInput id="el-opacity" class="h-8 text-xs tabular-nums" type="number" step="5" min="0" max="100" [value]="e.style.opacity"
+                  (change)="setStyle(e.id, 'opacity', Math.max(0, Math.min(100, num($event))))" />
+              </div>
+            </div>
+          </section>
+
+          <!-- content -->
+          @if (e.type === 'Text' || e.type === 'Signature' || e.type === 'PageNumber' || e.type === 'Barcode' || e.type === 'Qr') {
+            <section class="flex flex-col gap-2">
+              <h3 class="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+                {{ e.type === 'Barcode' || e.type === 'Qr' ? 'Value' : e.type === 'Signature' ? 'Label under the line' : 'Content' }}
+              </h3>
+              <textarea #textBox hlmTextarea id="el-text" rows="3" maxlength="4000" class="text-sm" [value]="e.text ?? ''"
+                [attr.dir]="e.style.dir === 'Rtl' ? 'rtl' : e.style.dir === 'Ltr' ? 'ltr' : 'auto'"
+                (input)="patch(e.id, { text: text($event) }, 'text:' + e.id)" data-testid="el-text"></textarea>
+              @if (e.type === 'PageNumber') {
+                <p class="text-muted-foreground text-xs">{{ pageHint }} become the numbers. On a sheet it prints in the page margin nearest to where it sits.</p>
+              } @else {
+                <app-select size="sm" aria-label="Insert a field" placeholder="Insert a field…" [value]="''" (valueChange)="insertField(e, $event)" data-testid="el-insert-field">
+                  @for (f of fields(); track f.key) {
+                    <app-option [value]="f.key">{{ f.label }}</app-option>
+                  }
+                </app-select>
+                <p class="text-muted-foreground text-xs">Fields such as {{ fieldHint }} are filled from the document; add |money, |qty, |upper or |words to format.</p>
+              }
+            </section>
+          }
+
+          <!-- text look -->
+          @if (e.type === 'Text' || e.type === 'Signature' || e.type === 'PageNumber') {
+            <section class="flex flex-col gap-2">
+              <h3 class="text-muted-foreground text-xs font-medium tracking-wide uppercase">Text</h3>
+              <div class="grid grid-cols-[minmax(0,1fr)_5rem] gap-1.5">
+                <app-select size="sm" aria-label="Font" [value]="e.style.font" (valueChange)="pick($event, setFont.bind(this, e))" data-testid="el-font">
+                  @for (f of fonts; track f.value) {
+                    <app-option [value]="f.value">{{ f.label }}</app-option>
+                  }
+                </app-select>
+                <input hlmInput class="h-8 text-xs tabular-nums" type="number" step="0.5" min="4" max="200" aria-label="Font size (pt)" [value]="e.style.fontSize"
+                  (change)="setStyle(e.id, 'fontSize', Math.max(4, Math.min(200, num($event))))" data-testid="el-size" />
+              </div>
+              <div class="flex flex-wrap items-center gap-1">
+                <button hlmToggle variant="outline" size="sm" type="button" aria-label="Bold" [state]="e.style.bold ? 'on' : 'off'" (stateChange)="toggleStyle(e, 'bold')" data-testid="el-bold">
+                  <ng-icon name="lucideBold" />
+                </button>
+                <button hlmToggle variant="outline" size="sm" type="button" aria-label="Italic" [state]="e.style.italic ? 'on' : 'off'" (stateChange)="toggleStyle(e, 'italic')">
+                  <ng-icon name="lucideItalic" />
+                </button>
+                <button hlmToggle variant="outline" size="sm" type="button" aria-label="Underline" [state]="e.style.underline ? 'on' : 'off'" (stateChange)="toggleStyle(e, 'underline')">
+                  <ng-icon name="lucideUnderline" />
+                </button>
+                <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Align" [value]="e.style.align" (valueChange)="pick($event, setStyle.bind(this, e.id, 'align'))" class="ms-auto">
+                  <button hlmToggleGroupItem type="button" value="Left" aria-label="Align left"><ng-icon name="lucideAlignLeft" /></button>
+                  <button hlmToggleGroupItem type="button" value="Center" aria-label="Centre"><ng-icon name="lucideAlignCenter" /></button>
+                  <button hlmToggleGroupItem type="button" value="Right" aria-label="Align right"><ng-icon name="lucideAlignRight" /></button>
+                  <button hlmToggleGroupItem type="button" value="Justify" aria-label="Justify"><ng-icon name="lucideAlignJustify" /></button>
+                </hlm-toggle-group>
+              </div>
+              <div hlmField class="gap-1">
+                <span hlmFieldLabel class="text-xs">Colour</span>
+                <app-color-field label="Text colour" [value]="e.style.color" (changed)="setStyle(e.id, 'color', $event.value, $event.merge)" />
+              </div>
+              @if (e.type !== 'Signature') {
+                <div class="grid grid-cols-2 gap-1.5">
+                  <div hlmField class="gap-1">
+                    <span hlmFieldLabel class="text-xs">Direction</span>
+                    <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Direction" [value]="e.style.dir" (valueChange)="pick($event, setStyle.bind(this, e.id, 'dir'))">
+                      <button hlmToggleGroupItem type="button" value="Auto">Auto</button>
+                      <button hlmToggleGroupItem type="button" value="Ltr">LTR</button>
+                      <button hlmToggleGroupItem type="button" value="Rtl">RTL</button>
+                    </hlm-toggle-group>
+                  </div>
+                  <div hlmField class="gap-1">
+                    <span hlmFieldLabel class="text-xs">Vertical</span>
+                    <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Vertical position" [value]="e.style.vAlign" (valueChange)="pick($event, setStyle.bind(this, e.id, 'vAlign'))">
+                      <button hlmToggleGroupItem type="button" value="Top" aria-label="Top"><ng-icon name="lucideArrowUpToLine" /></button>
+                      <button hlmToggleGroupItem type="button" value="Middle" aria-label="Middle"><ng-icon name="lucideAlignCenterVertical" /></button>
+                      <button hlmToggleGroupItem type="button" value="Bottom" aria-label="Bottom"><ng-icon name="lucideArrowDownToLine" /></button>
+                    </hlm-toggle-group>
+                  </div>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <div hlmField class="gap-1">
+                    <label hlmFieldLabel class="text-xs" for="el-lh">Line height</label>
+                    <input hlmInput id="el-lh" class="h-8 text-xs tabular-nums" type="number" step="0.1" min="0.8" max="4" [value]="e.style.lineHeight"
+                      (change)="setStyle(e.id, 'lineHeight', Math.max(0.8, Math.min(4, num($event))))" />
+                  </div>
+                  <div hlmField class="gap-1">
+                    <label hlmFieldLabel class="text-xs" for="el-ls">Spacing pt</label>
+                    <input hlmInput id="el-ls" class="h-8 text-xs tabular-nums" type="number" step="0.1" min="-2" max="20" [value]="e.style.letterSpacing"
+                      (change)="setStyle(e.id, 'letterSpacing', num($event))" />
+                  </div>
+                  <div hlmField class="gap-1">
+                    <label hlmFieldLabel class="text-xs" for="el-pad">Padding mm</label>
+                    <input hlmInput id="el-pad" class="h-8 text-xs tabular-nums" type="number" step="0.5" min="0" max="20" [value]="e.style.padding"
+                      (change)="setStyle(e.id, 'padding', Math.max(0, num($event)))" />
+                  </div>
+                </div>
+                <div hlmField orientation="horizontal" class="items-center">
+                  <hlm-switch id="el-bg" [checked]="!!e.style.background" (checkedChange)="setFill(e, $event)" />
+                  <label hlmFieldLabel for="el-bg" class="text-sm">Background</label>
+                </div>
+                @if (e.style.background) {
+                  <app-color-field label="Background" [value]="e.style.background" (changed)="setStyle(e.id, 'background', $event.value, $event.merge)" />
+                }
+              }
+            </section>
+          }
+
+          <!-- shapes -->
+          @if (e.type === 'Rect' || e.type === 'Ellipse' || e.type === 'Image') {
+            <section class="flex flex-col gap-2">
+              <h3 class="text-muted-foreground text-xs font-medium tracking-wide uppercase">{{ e.type === 'Image' ? 'Frame' : 'Fill' }}</h3>
+              @if (e.type !== 'Image') {
+                <div hlmField orientation="horizontal" class="items-center">
+                  <hlm-switch id="el-fill" [checked]="!!e.style.fill" (checkedChange)="setFill(e, $event)" />
+                  <label hlmFieldLabel for="el-fill" class="text-sm">Filled</label>
+                </div>
+                @if (e.style.fill) {
+                  <app-color-field label="Fill colour" [value]="e.style.fill" (changed)="setStyle(e.id, 'fill', $event.value, $event.merge)" />
+                }
+              }
+              @if (e.type !== 'Ellipse') {
+                <div hlmField class="gap-1">
+                  <label hlmFieldLabel class="text-xs" for="el-radius">Corner radius mm</label>
+                  <input hlmInput id="el-radius" class="h-8 text-xs tabular-nums" type="number" step="0.5" min="0" max="100" [value]="e.style.radius"
+                    (change)="setStyle(e.id, 'radius', Math.max(0, num($event)))" />
+                </div>
+              }
+            </section>
+          }
+
+          <!-- border / line -->
+          @if (e.type === 'Text' || e.type === 'Rect' || e.type === 'Ellipse' || e.type === 'Image' || e.type === 'Line' || e.type === 'Signature') {
+            <section class="flex flex-col gap-2">
+              <h3 class="text-muted-foreground text-xs font-medium tracking-wide uppercase">{{ e.type === 'Line' || e.type === 'Signature' ? 'Line' : 'Border' }}</h3>
+              <div class="grid grid-cols-2 gap-1.5">
+                <div hlmField class="gap-1">
+                  <label hlmFieldLabel class="text-xs" for="el-bw">Thickness pt</label>
+                  <input hlmInput id="el-bw" class="h-8 text-xs tabular-nums" type="number" step="0.25" min="0" max="20" [value]="e.style.borderWidth"
+                    (change)="setStyle(e.id, 'borderWidth', Math.max(0, num($event)))" data-testid="el-border-width" />
+                </div>
+                <div hlmField class="gap-1">
+                  <span hlmFieldLabel class="text-xs">Style</span>
+                  <app-select size="sm" aria-label="Line style" [value]="e.style.borderStyle" (valueChange)="pick($event, setStyle.bind(this, e.id, 'borderStyle'))">
+                    <app-option value="Solid">Solid</app-option>
+                    <app-option value="Dashed">Dashed</app-option>
+                    <app-option value="Dotted">Dotted</app-option>
+                  </app-select>
+                </div>
+              </div>
+              <app-color-field label="Line colour" [value]="e.style.borderColor" (changed)="setStyle(e.id, 'borderColor', $event.value, $event.merge)" />
+            </section>
+          }
+
+          <!-- image -->
+          @if (e.type === 'Image') {
+            <section class="flex flex-col gap-2">
+              <h3 class="text-muted-foreground text-xs font-medium tracking-wide uppercase">Picture</h3>
+              <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Picture source" [value]="e.image?.src === 'logo' ? 'logo' : 'upload'"
+                (valueChange)="$event === 'logo' ? patch(e.id, { image: { fit: e.image?.fit ?? 'Contain', src: 'logo' } }) : patch(e.id, { image: { fit: e.image?.fit ?? 'Contain', src: null } })">
+                <button hlmToggleGroupItem type="button" value="logo">Company logo</button>
+                <button hlmToggleGroupItem type="button" value="upload">My picture</button>
+              </hlm-toggle-group>
+              @if (e.image?.src !== 'logo') {
+                <label hlmBtn variant="outline" size="sm" class="cursor-pointer self-start" for="el-upload">
+                  <ng-icon name="lucideUpload" /> {{ e.image?.src ? 'Replace picture' : 'Upload picture' }}
+                </label>
+                <input id="el-upload" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="sr-only" (change)="uploadImage(e, $event)" data-testid="el-upload" />
+                <p class="text-muted-foreground text-xs">PNG, JPEG, WebP or GIF. Big pictures are made smaller.</p>
+              } @else {
+                <p class="text-muted-foreground text-xs">The logo uploaded in Barcode settings.</p>
+              }
+              <div hlmField class="gap-1">
+                <span hlmFieldLabel class="text-xs">Fit</span>
+                <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Fit" [value]="e.image?.fit ?? 'Contain'"
+                  (valueChange)="pick($event, setImageFit.bind(this, e))">
+                  <button hlmToggleGroupItem type="button" value="Contain">Fit</button>
+                  <button hlmToggleGroupItem type="button" value="Cover">Fill</button>
+                  <button hlmToggleGroupItem type="button" value="Fill">Stretch</button>
+                </hlm-toggle-group>
+              </div>
+            </section>
+          }
+
+          <!-- barcode / QR -->
+          @if (e.type === 'Barcode' || e.type === 'Qr') {
+            <section class="flex flex-col gap-2">
+              <h3 class="text-muted-foreground text-xs font-medium tracking-wide uppercase">{{ e.type === 'Qr' ? 'QR code' : 'Barcode' }}</h3>
+              @if (e.type === 'Barcode') {
+                <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Barcode format" [value]="e.code?.format ?? 'Code128'"
+                  (valueChange)="pick($event, setCode.bind(this, e.id, 'format'))">
+                  <button hlmToggleGroupItem type="button" value="Code128">Code 128</button>
+                  <button hlmToggleGroupItem type="button" value="Ean13">EAN-13</button>
+                </hlm-toggle-group>
+                @if (e.code?.format === 'Ean13') {
+                  <p class="text-muted-foreground text-xs">EAN-13 takes 12 or 13 digits; anything else prints as Code 128.</p>
+                }
+                <div hlmField orientation="horizontal" class="items-center">
+                  <hlm-switch id="el-code-text" [checked]="e.code?.showText ?? true" (checkedChange)="setCode(e.id, 'showText', $event)" />
+                  <label hlmFieldLabel for="el-code-text" class="text-sm">Value under the bars</label>
+                </div>
+              } @else {
+                <div hlmField class="gap-1">
+                  <span hlmFieldLabel class="text-xs">Error correction</span>
+                  <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Error correction" [value]="e.code?.level ?? 'M'"
+                    (valueChange)="pick($event, setCode.bind(this, e.id, 'level'))">
+                    <button hlmToggleGroupItem type="button" value="L" title="7%">L</button>
+                    <button hlmToggleGroupItem type="button" value="M" title="15%">M</button>
+                    <button hlmToggleGroupItem type="button" value="Q" title="25%">Q</button>
+                    <button hlmToggleGroupItem type="button" value="H" title="30%">H</button>
+                  </hlm-toggle-group>
+                </div>
+              }
+              <div class="grid grid-cols-1 gap-1.5">
+                <div hlmField class="gap-1">
+                  <span hlmFieldLabel class="text-xs">Bars</span>
+                  <app-color-field label="Bar colour" [value]="e.code?.foreground ?? '#000000'" (changed)="setCode(e.id, 'foreground', $event.value, $event.merge)" />
+                </div>
+                <div hlmField class="gap-1">
+                  <span hlmFieldLabel class="text-xs">Background</span>
+                  <app-color-field label="Background colour" [value]="e.code?.background ?? '#FFFFFF'" (changed)="setCode(e.id, 'background', $event.value, $event.merge)" />
+                </div>
+              </div>
+            </section>
+          }
+
+          <!-- table -->
+          @if (e.type === 'Table' && e.table; as t) {
+            <section class="flex flex-col gap-2" data-testid="table-panel">
+              <h3 class="text-muted-foreground text-xs font-medium tracking-wide uppercase">Table</h3>
+              <div hlmField class="gap-1">
+                <span hlmFieldLabel class="text-xs">Repeats one row for each</span>
+                <app-select size="sm" aria-label="List" [value]="t.source" (valueChange)="pick($event, setTable.bind(this, e.id, 'source'))">
+                  @for (l of lists(); track l) {
+                    <app-option [value]="l">{{ l === 'items' ? 'Item' : l === 'lines' ? 'Voucher line' : l }}</app-option>
+                  }
+                </app-select>
+                <p class="text-muted-foreground text-xs">On the printed page it grows with its rows and pushes what is under it down. Drag the lines between columns on the page to resize them.</p>
+              </div>
+              <div class="flex flex-col gap-2">
+                @for (c of t.columns; track c.id; let i = $index) {
+                  <div class="flex flex-col gap-1.5 rounded-md border p-2" [attr.data-testid]="'col-' + i">
+                    <div class="flex items-center gap-1">
+                      <input hlmInput class="h-8 flex-1 text-xs font-medium" maxlength="80" [value]="c.header" aria-label="Heading"
+                        (input)="setColumn(e, i, { header: text($event) }, true)" [attr.data-testid]="'col-header-' + i" />
+                      <button hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Move left" [disabled]="i === 0" (click)="moveColumn(e, i, -1)"><ng-icon name="lucideArrowUp" /></button>
+                      <button hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Move right" [disabled]="i === t.columns.length - 1" (click)="moveColumn(e, i, 1)"><ng-icon name="lucideArrowDown" /></button>
+                      <button hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Remove column" (click)="removeColumn(e, i)"><ng-icon name="lucideX" /></button>
+                    </div>
+                    <input hlmInput class="h-8 text-xs" dir="rtl" lang="ur" maxlength="80" [value]="c.headerUr ?? ''" placeholder="اردو سرخی" aria-label="Urdu heading"
+                      (input)="setColumn(e, i, { headerUr: text($event) || null }, true)" />
+                    <div class="grid grid-cols-[minmax(0,1fr)_4rem] gap-1">
+                      <input hlmInput class="h-8 font-mono text-xs" maxlength="300" [value]="c.value" aria-label="Shows" [placeholder]="columnHint"
+                        (input)="setColumn(e, i, { value: text($event) }, true)" />
+                      <input hlmInput class="h-8 text-xs tabular-nums" type="number" min="2" step="1" [value]="c.width" aria-label="Width"
+                        (change)="setColumn(e, i, { width: Math.max(2, num($event)) })" />
+                    </div>
+                    <div class="grid grid-cols-2 gap-1">
+                      <app-select size="sm" aria-label="Pick a field" placeholder="Field…" [value]="''" (valueChange)="columnField(e, i, $event)">
+                        @for (f of listFields(t.source); track f.key) {
+                          <app-option [value]="f.key">{{ f.label }}</app-option>
+                        }
+                      </app-select>
+                      <app-select size="sm" aria-label="Number format" [value]="c.format" (valueChange)="pick($event, setColumnFormat.bind(this, e, i))">
+                        <app-option value="Text">Text</app-option>
+                        <app-option value="Number">Number</app-option>
+                        <app-option value="Money">Money</app-option>
+                        <app-option value="Qty">Quantity</app-option>
+                      </app-select>
+                    </div>
+                    <div class="flex items-center gap-1">
+                      <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Column align" [value]="c.align" (valueChange)="pick($event, setColumnAlign.bind(this, e, i))">
+                        <button hlmToggleGroupItem type="button" value="Left" aria-label="Left"><ng-icon name="lucideAlignLeft" /></button>
+                        <button hlmToggleGroupItem type="button" value="Center" aria-label="Centre"><ng-icon name="lucideAlignCenter" /></button>
+                        <button hlmToggleGroupItem type="button" value="Right" aria-label="Right"><ng-icon name="lucideAlignRight" /></button>
+                      </hlm-toggle-group>
+                      <button hlmToggle variant="outline" size="sm" type="button" class="ms-auto" aria-label="Right to left (Urdu)" [state]="c.dir === 'Rtl' ? 'on' : 'off'"
+                        (stateChange)="setColumn(e, i, { dir: $event === 'on' ? 'Rtl' : 'Auto' })" title="Urdu text in this column">RTL</button>
+                    </div>
+                  </div>
+                }
+                <button hlmBtn variant="outline" size="sm" type="button" class="self-start" (click)="addColumn(e)" data-testid="col-add"><ng-icon name="lucidePlus" /> Add column</button>
+              </div>
+              <h4 class="text-muted-foreground pt-1 text-xs font-medium">Heading row</h4>
+              <div class="grid grid-cols-2 gap-1.5">
+                <app-color-field label="Heading background" [value]="t.headerBackground" (changed)="setTable(e.id, 'headerBackground', $event.value, $event.merge)" />
+                <app-color-field label="Heading text" [value]="t.headerColor" (changed)="setTable(e.id, 'headerColor', $event.value, $event.merge)" />
+              </div>
+              <div class="grid grid-cols-2 items-center gap-1.5">
+                <input hlmInput class="h-8 text-xs tabular-nums" type="number" step="0.5" min="4" max="40" aria-label="Heading size (pt)" [value]="t.headerSize"
+                  (change)="setTable(e.id, 'headerSize', Math.max(4, num($event)))" />
+                <div hlmField orientation="horizontal" class="items-center">
+                  <hlm-switch id="tb-hbold" [checked]="t.headerBold" (checkedChange)="setTable(e.id, 'headerBold', $event)" />
+                  <label hlmFieldLabel for="tb-hbold" class="text-sm">Bold</label>
+                </div>
+              </div>
+              <div hlmField orientation="horizontal" class="items-center">
+                <hlm-switch id="tb-ur" [checked]="t.showHeaderUr" (checkedChange)="setTable(e.id, 'showHeaderUr', $event)" data-testid="tb-urdu" />
+                <label hlmFieldLabel for="tb-ur" class="text-sm">Urdu under the headings</label>
+              </div>
+              <h4 class="text-muted-foreground pt-1 text-xs font-medium">Rows</h4>
+              <div class="grid grid-cols-2 gap-1.5">
+                <input hlmInput class="h-8 text-xs tabular-nums" type="number" step="0.5" min="4" max="40" aria-label="Row text size (pt)" [value]="t.bodySize"
+                  (change)="setTable(e.id, 'bodySize', Math.max(4, num($event)))" />
+                <input hlmInput class="h-8 text-xs tabular-nums" type="number" step="0.2" min="0" max="10" aria-label="Cell padding (mm)" [value]="t.padding"
+                  (change)="setTable(e.id, 'padding', Math.max(0, num($event)))" />
+              </div>
+              <app-color-field label="Row text" [value]="t.bodyColor" (changed)="setTable(e.id, 'bodyColor', $event.value, $event.merge)" />
+              <div hlmField orientation="horizontal" class="items-center">
+                <hlm-switch id="tb-stripe" [checked]="!!t.stripeColor" (checkedChange)="setStripe(e, $event)" />
+                <label hlmFieldLabel for="tb-stripe" class="text-sm">Striped rows</label>
+              </div>
+              @if (t.stripeColor) {
+                <app-color-field label="Stripe colour" [value]="t.stripeColor" (changed)="setTable(e.id, 'stripeColor', $event.value, $event.merge)" />
+              }
+              <h4 class="text-muted-foreground pt-1 text-xs font-medium">Borders</h4>
+              <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Borders" [value]="t.borders" (valueChange)="pick($event, setTable.bind(this, e.id, 'borders'))">
+                <button hlmToggleGroupItem type="button" value="Grid">Grid</button>
+                <button hlmToggleGroupItem type="button" value="Rows">Rows</button>
+                <button hlmToggleGroupItem type="button" value="Outer">Outer</button>
+                <button hlmToggleGroupItem type="button" value="None">None</button>
+              </hlm-toggle-group>
+              <div class="grid grid-cols-[5rem_minmax(0,1fr)] gap-1.5">
+                <input hlmInput class="h-8 text-xs tabular-nums" type="number" step="0.25" min="0" max="5" aria-label="Border thickness (pt)" [value]="t.borderWidth"
+                  (change)="setTable(e.id, 'borderWidth', Math.max(0, num($event)))" />
+                <app-color-field label="Border colour" [value]="t.borderColor" (changed)="setTable(e.id, 'borderColor', $event.value, $event.merge)" />
+              </div>
+            </section>
+          }
+
+          <!-- arrange -->
+          <section class="flex flex-col gap-2">
+            <h3 class="text-muted-foreground text-xs font-medium tracking-wide uppercase">Arrange</h3>
+            <div class="flex flex-wrap gap-1">
+              <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="Align left on the page" [hlmTooltip]="'Left of the page'" (click)="alignSelected('left')"><ng-icon name="lucideAlignStartVertical" /></button>
+              <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="Centre on the page" [hlmTooltip]="'Centre of the page'" (click)="alignSelected('center')" data-testid="el-center"><ng-icon name="lucideAlignCenterVertical" /></button>
+              <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="Align right on the page" [hlmTooltip]="'Right of the page'" (click)="alignSelected('right')"><ng-icon name="lucideAlignEndVertical" /></button>
+              <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="Align top on the page" [hlmTooltip]="'Top of the page'" (click)="alignSelected('top')"><ng-icon name="lucideAlignStartHorizontal" /></button>
+              <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="Middle of the page" [hlmTooltip]="'Middle of the page'" (click)="alignSelected('middle')"><ng-icon name="lucideAlignCenterHorizontal" /></button>
+              <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="Align bottom on the page" [hlmTooltip]="'Bottom of the page'" (click)="alignSelected('bottom')"><ng-icon name="lucideAlignEndHorizontal" /></button>
+            </div>
+            <div class="grid grid-cols-2 gap-1">
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="arrange('forward')" [hlmTooltip]="'Ctrl+]'">Forward</button>
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="arrange('backward')" [hlmTooltip]="'Ctrl+['">Backward</button>
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="arrange('front')" [hlmTooltip]="'Ctrl+Shift+]'">To front</button>
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="arrange('back')" [hlmTooltip]="'Ctrl+Shift+['">To back</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-4">
+              <div hlmField orientation="horizontal" class="w-auto items-center">
+                <hlm-switch id="el-visible" [checked]="!e.hidden" (checkedChange)="toggleHidden(e)" />
+                <label hlmFieldLabel for="el-visible" class="text-sm">Visible</label>
+              </div>
+              <div hlmField orientation="horizontal" class="w-auto items-center">
+                <hlm-switch id="el-lock" [checked]="e.locked" (checkedChange)="patch(e.id, { locked: $event })" data-testid="el-lock" />
+                <label hlmFieldLabel for="el-lock" class="text-sm">Locked</label>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="duplicateSelected()" [hlmTooltip]="'Ctrl+D'" data-testid="el-duplicate"><ng-icon name="lucideCopy" /> Duplicate</button>
+              <button hlmBtn variant="outline" size="sm" type="button" class="text-destructive" (click)="removeSelected()" [hlmTooltip]="'Delete'" data-testid="el-remove">
+                <ng-icon name="lucideTrash2" /> Delete
+              </button>
+            </div>
+          </section>
+        </div>
+      } @else if (selected().length > 1) {
+        <div class="flex flex-col gap-4 p-3" data-testid="multi-panel">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-medium">{{ selected().length }} elements</h2>
+            <button hlmBtn variant="ghost" size="sm" type="button" (click)="selection.set([])">Clear</button>
+          </div>
+          <section class="flex flex-col gap-2">
+            <h3 class="text-muted-foreground text-xs font-medium tracking-wide uppercase">Align</h3>
+            <div class="flex flex-wrap gap-1">
+              <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="Align left edges" [hlmTooltip]="'Left edges'" (click)="alignSelected('left')" data-testid="al-left"><ng-icon name="lucideAlignStartVertical" /></button>
+              <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="Align centres" [hlmTooltip]="'Centres'" (click)="alignSelected('center')"><ng-icon name="lucideAlignCenterVertical" /></button>
+              <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="Align right edges" [hlmTooltip]="'Right edges'" (click)="alignSelected('right')"><ng-icon name="lucideAlignEndVertical" /></button>
+              <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="Align tops" [hlmTooltip]="'Tops'" (click)="alignSelected('top')" data-testid="al-top"><ng-icon name="lucideAlignStartHorizontal" /></button>
+              <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="Align middles" [hlmTooltip]="'Middles'" (click)="alignSelected('middle')"><ng-icon name="lucideAlignCenterHorizontal" /></button>
+              <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="Align bottoms" [hlmTooltip]="'Bottoms'" (click)="alignSelected('bottom')"><ng-icon name="lucideAlignEndHorizontal" /></button>
+            </div>
+            <div class="flex flex-wrap gap-1">
+              <button hlmBtn variant="outline" size="sm" type="button" [disabled]="selected().length < 3" (click)="distributeSelected('x')" data-testid="dist-x">
+                <ng-icon name="lucideAlignHorizontalSpaceAround" /> Space across
+              </button>
+              <button hlmBtn variant="outline" size="sm" type="button" [disabled]="selected().length < 3" (click)="distributeSelected('y')">
+                <ng-icon name="lucideAlignVerticalSpaceAround" /> Space down
+              </button>
+            </div>
+          </section>
+          <section class="flex flex-col gap-2">
+            <h3 class="text-muted-foreground text-xs font-medium tracking-wide uppercase">Arrange</h3>
+            <div class="grid grid-cols-2 gap-1">
+              <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!canGroup()" (click)="group()" [hlmTooltip]="'Ctrl+G'" data-testid="el-group"><ng-icon name="lucideGroup" /> Group</button>
+              <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!canUngroup()" (click)="ungroup()" [hlmTooltip]="'Ctrl+Shift+G'"><ng-icon name="lucideUngroup" /> Ungroup</button>
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="arrange('front')">To front</button>
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="arrange('back')">To back</button>
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="toggleLock()" [hlmTooltip]="'Ctrl+L'">
+                <ng-icon [name]="selected().some((x) => !x.locked) ? 'lucideLock' : 'lucideLockOpen'" /> {{ selected().some((x) => !x.locked) ? 'Lock' : 'Unlock' }}
+              </button>
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="duplicateSelected()"><ng-icon name="lucideCopy" /> Duplicate</button>
+            </div>
+            <button hlmBtn variant="outline" size="sm" type="button" class="text-destructive self-start" (click)="removeSelected()"><ng-icon name="lucideTrash2" /> Delete</button>
+          </section>
+        </div>
+      } @else {
+        <div class="flex flex-col gap-4 p-3" data-testid="page-panel">
+          <section class="flex flex-col gap-2">
+            <h3 class="text-muted-foreground text-xs font-medium tracking-wide uppercase">Template</h3>
+            <div hlmField class="gap-1">
+              <label hlmFieldLabel class="text-xs" for="tpl-name">Name</label>
+              <input hlmInput id="tpl-name" class="h-8" autocomplete="off" maxlength="60" [value]="name()" (input)="setName(text($event))" data-testid="tpl-name" />
+            </div>
+            <div hlmField class="gap-1">
+              <span hlmFieldLabel class="text-xs">For</span>
+              <app-select size="sm" aria-label="Document" [value]="d.doc" (valueChange)="pick($event, setDoc.bind(this))" data-testid="tpl-doc">
+                @for (t of docTypes; track t) {
+                  <app-option [value]="t">{{ docLabels[t] }}</app-option>
+                }
+              </app-select>
+              <p hlmFieldDescription class="text-xs">Decides the fields and sample data. Started from "{{ starterLabel() }}".</p>
+            </div>
+          </section>
+          <section class="flex flex-col gap-2">
+            <h3 class="text-muted-foreground text-xs font-medium tracking-wide uppercase">Page</h3>
+            <app-select size="sm" aria-label="Page format" [value]="p.format" (valueChange)="pick($event, setFormat.bind(this))">
+              @for (f of formats; track f.value) {
+                <app-option [value]="f.value">{{ f.label }} · {{ f.hint }}</app-option>
+              }
+            </app-select>
+            @if (!roll()) {
+              <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Orientation" [value]="p.orientation" (valueChange)="setOrientation($event)" data-testid="tpl-orientation">
+                <button hlmToggleGroupItem type="button" value="Portrait">Portrait</button>
+                <button hlmToggleGroupItem type="button" value="Landscape">Landscape</button>
+              </hlm-toggle-group>
+            }
+            <div class="grid grid-cols-2 gap-1.5">
+              <div hlmField class="gap-1">
+                <label hlmFieldLabel class="text-xs" for="pg-w">Width mm</label>
+                <input hlmInput id="pg-w" class="h-8 text-xs tabular-nums" type="number" [disabled]="p.format !== 'Custom'" [value]="p.width"
+                  (change)="setPageSize('width', num($event))" data-testid="pg-width" />
+              </div>
+              <div hlmField class="gap-1">
+                <label hlmFieldLabel class="text-xs" for="pg-h">{{ roll() ? 'Length designed' : 'Height' }} mm</label>
+                <input hlmInput id="pg-h" class="h-8 text-xs tabular-nums" type="number" [disabled]="p.format !== 'Custom' && !roll()" [value]="p.height"
+                  (change)="setPageSize('height', num($event))" data-testid="pg-height" />
+              </div>
+            </div>
+            @if (roll()) {
+              <p class="text-muted-foreground text-xs">A roll prints as long as its content; the length here is only room to design on.</p>
+            }
+            <span class="text-muted-foreground pt-1 text-xs">Margins mm</span>
+            <div class="grid grid-cols-4 gap-1.5">
+              @for (m of marginKeys; track m.key) {
+                <div hlmField class="gap-1">
+                  <label hlmFieldLabel class="text-xs" [for]="'pg-' + m.key">{{ m.label }}</label>
+                  <input hlmInput class="h-8 px-2 text-xs tabular-nums" type="number" min="0" max="40" step="1" [id]="'pg-' + m.key" [value]="p[m.key]"
+                    (change)="setPageSize(m.key, num($event))" />
+                </div>
+              }
+            </div>
+          </section>
+          <section class="flex flex-col gap-1.5 text-xs">
+            <h3 class="text-muted-foreground font-medium tracking-wide uppercase">Shortcuts</h3>
+            @for (s of shortcuts; track s.keys) {
+              <div class="flex items-center justify-between gap-2"><span class="text-muted-foreground">{{ s.label }}</span><kbd class="bg-muted rounded px-1.5 py-0.5 font-mono text-[10px]">{{ s.keys }}</kbd></div>
+            }
+          </section>
+        </div>
+      }
+    </aside>
+  </div>
+} @else if (!loadError()) {
+  <hlm-skeleton class="h-[70vh] w-full" />
+}

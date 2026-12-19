@@ -5,6 +5,7 @@ using EAS.PropertyERP.Core.Printing;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
 using EAS.PropertyERP.Modules.Accounts;
+using EAS.PropertyERP.Modules.Printing.Canvas;
 using Microsoft.EntityFrameworkCore;
 
 namespace EAS.PropertyERP.Modules.Printing;
@@ -40,11 +41,11 @@ public sealed class PrintSettingsService(AppDbContext db, ITenantContext tenant,
     {
         var company = await CompanyNameAsync(ct);
         var p = await db.CompanyProfiles.AsNoTracking()
-            .Select(x => new { x.PrintName, x.NameUr, x.Tagline, x.Address, x.Phone, x.Email, x.Website, x.Ntn, x.Strn, HasLogo = x.Logo != null })
+            .Select(x => new { x.PrintName, x.NameUr, x.Tagline, x.Address, x.Phone, x.Email, x.Website, x.Ntn, x.Strn, x.BankDetails, HasLogo = x.Logo != null })
             .FirstOrDefaultAsync(ct);
         return p is null
             ? new LetterheadItem(company, null, null, null, null, null, null, null, null, null, false)
-            : new LetterheadItem(company, p.PrintName, p.NameUr, p.Tagline, p.Address, p.Phone, p.Email, p.Website, p.Ntn, p.Strn, p.HasLogo);
+            : new LetterheadItem(company, p.PrintName, p.NameUr, p.Tagline, p.Address, p.Phone, p.Email, p.Website, p.Ntn, p.Strn, p.HasLogo, p.BankDetails);
     }
 
     public Task SaveLetterheadAsync(SaveLetterheadCommand c, CancellationToken ct = default) => db.InTransactionAsync(async () =>
@@ -56,8 +57,8 @@ public sealed class PrintSettingsService(AppDbContext db, ITenantContext tenant,
             p = new CompanyProfile { TenantId = TenantId };
             db.CompanyProfiles.Add(p);
         }
-        (p.PrintName, p.NameUr, p.Tagline, p.Address, p.Phone, p.Email, p.Website, p.Ntn, p.Strn) =
-            (v.PrintName, v.NameUr, v.Tagline, v.Address, v.Phone, v.Email, v.Website, v.Ntn, v.Strn);
+        (p.PrintName, p.NameUr, p.Tagline, p.Address, p.Phone, p.Email, p.Website, p.Ntn, p.Strn, p.BankDetails) =
+            (v.PrintName, v.NameUr, v.Tagline, v.Address, v.Phone, v.Email, v.Website, v.Ntn, v.Strn, v.BankDetails);
         (p.LetterheadUpdatedAt, p.UpdatedByUserId) = (clock.UtcNow, tenant.UserId);
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.LetterheadSaved, TenantId, tenant.UserId ?? Guid.Empty, "CompanyProfile", TenantId, v), ct);
@@ -69,11 +70,104 @@ public sealed class PrintSettingsService(AppDbContext db, ITenantContext tenant,
         var v = new SaveLetterheadCommand(
             Clean(c.PrintName, 120, "Name on prints"), Clean(c.NameUr, 120, "Urdu name"), Clean(c.Tagline, 120, "Tagline"),
             Clean(c.Address, 250, "Address"), Clean(c.Phone, 80, "Phone"), Clean(c.Email, 120, "Email"), Clean(c.Website, 120, "Website"),
-            Clean(c.Ntn, 30, "NTN"), Clean(c.Strn, 30, "STRN"));
+            Clean(c.Ntn, 30, "NTN"), Clean(c.Strn, 30, "STRN"), Clean(c.BankDetails, 300, "Bank details"));
         if (v.Email is not null && (!v.Email.Contains('@') || v.Email.Contains(' ')))
             throw Invalid("Enter a valid email address, or leave it empty.");
         return v;
     }
+
+    // ---- Templates (drawn freely in the document designer) ----
+
+    public async Task<IReadOnlyList<PrintTemplateListItem>> ListTemplatesAsync(CancellationToken ct = default)
+    {
+        var rows = await db.PrintTemplates.AsNoTracking().OrderBy(t => t.Name).Select(t => new { t.Id, t.Name, t.Design, t.UpdatedAt }).ToListAsync(ct);
+        var used = await UsedByAsync(ct);
+        return rows.Select(r =>
+        {
+            var d = CanvasTemplates.Read(r.Design);
+            return new PrintTemplateListItem(r.Id, r.Name, d.Doc, d.Page.Format, d.Starter, r.UpdatedAt, used.GetValueOrDefault(r.Id, []));
+        }).ToList();
+    }
+
+    public async Task<PrintTemplateItem> GetTemplateAsync(Guid id, CancellationToken ct = default)
+    {
+        var t = await db.PrintTemplates.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw TemplateNotFound();
+        var used = await UsedByAsync(ct);
+        return new PrintTemplateItem(t.Id, t.Name, CanvasTemplates.Read(t.Design), t.UpdatedAt, used.GetValueOrDefault(t.Id, []));
+    }
+
+    public Task<Guid> CreateTemplateAsync(CreatePrintTemplateCommand c, CancellationToken ct = default) => db.InTransactionAsync(async () =>
+    {
+        var name = await CleanNameAsync(c.Name, null, ct);
+        if (await db.PrintTemplates.CountAsync(ct) >= PrintTemplate.MaxPerCompany)
+            throw Invalid($"A company keeps at most {PrintTemplate.MaxPerCompany} print templates. Delete one you no longer use.");
+        CanvasTemplate design;
+        if (c.CopyOf is { } from)
+            design = CanvasTemplates.Read((await db.PrintTemplates.AsNoTracking().FirstOrDefaultAsync(x => x.Id == from, ct) ?? throw TemplateNotFound()).Design);
+        else
+        {
+            if (c.Starter is { } key && !CanvasStarters.Exists(key)) throw Invalid("Choose a ready design to start from.");
+            if (c.Format is { } f && !Enum.IsDefined(f)) throw Invalid("Choose a page format.");
+            design = CanvasStarters.Build(c.Starter ?? "Blank", c.Format ?? PageFormat.A4, c.Orientation ?? PageOrientation.Portrait, c.Width, c.Height,
+                c.Doc is { } doc && Enum.IsDefined(doc) ? doc : null);
+        }
+        var now = clock.UtcNow;
+        var t = new PrintTemplate
+        {
+            Id = Guid.NewGuid(), TenantId = TenantId, Name = name, Design = CanvasTemplates.Write(design), CreatedAt = now, UpdatedAt = now,
+            UpdatedByUserId = tenant.UserId ?? Guid.Empty,
+        };
+        db.PrintTemplates.Add(t);
+        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync(new AuditEntry(AuditActions.PrintTemplateSaved, TenantId, tenant.UserId ?? Guid.Empty, "PrintTemplate", t.Id,
+            new { t.Name, From = c.CopyOf is null ? design.Starter : "copy", Format = design.Page.Format.ToString(), Created = true }), ct);
+        return t.Id;
+    }, ct);
+
+    public Task SaveTemplateAsync(Guid id, SavePrintTemplateCommand c, CancellationToken ct = default) => db.InTransactionAsync(async () =>
+    {
+        var t = await db.PrintTemplates.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw TemplateNotFound();
+        var name = await CleanNameAsync(c.Name, id, ct);
+        var design = CanvasTemplates.Validate(c.Design);
+        (t.Name, t.Design, t.UpdatedAt, t.UpdatedByUserId) = (name, CanvasTemplates.Write(design), clock.UtcNow, tenant.UserId ?? Guid.Empty);
+        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync(new AuditEntry(AuditActions.PrintTemplateSaved, TenantId, tenant.UserId ?? Guid.Empty, "PrintTemplate", t.Id,
+            new { t.Name, Doc = design.Doc.ToString(), Format = design.Page.Format.ToString(), Elements = design.Elements.Count }), ct);
+    }, ct);
+
+    /// <summary>Deletes a template no document is set to (choose another template there first).</summary>
+    public Task DeleteTemplateAsync(Guid id, CancellationToken ct = default) => db.InTransactionAsync(async () =>
+    {
+        var t = await db.PrintTemplates.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw TemplateNotFound();
+        if ((await UsedByAsync(ct)).TryGetValue(id, out var kinds) && kinds.Count > 0)
+            throw ProblemException.BadRequest(PrintErrors.TemplateInUse,
+                $"{string.Join(" and ", kinds.Select(k => KindLabel(k)))} use this template. Choose another template there first.");
+        db.PrintTemplates.Remove(t);
+        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync(new AuditEntry(AuditActions.PrintTemplateDeleted, TenantId, tenant.UserId ?? Guid.Empty, "PrintTemplate", id, new { t.Name }), ct);
+    }, ct);
+
+    public static CanvasMeta Meta()
+    {
+        var docs = Enum.GetValues<CanvasDocType>();
+        return new CanvasMeta(CanvasStarters.All, docs.ToDictionary(d => d, CanvasSamples.Fields), docs.ToDictionary(d => d, CanvasSamples.Lists));
+    }
+
+    public static string KindLabel(PrintDocumentKind kind) => kind == PrintDocumentKind.SaleInvoice ? "Sales invoices" : "Vouchers";
+
+    private async Task<Dictionary<Guid, IReadOnlyList<PrintDocumentKind>>> UsedByAsync(CancellationToken ct) =>
+        (await db.PrintDocumentSettings.AsNoTracking().Where(s => s.TemplateId != null).Select(s => new { s.TemplateId, s.Kind }).ToListAsync(ct))
+        .GroupBy(x => x.TemplateId!.Value).ToDictionary(g => g.Key, g => (IReadOnlyList<PrintDocumentKind>)g.Select(x => x.Kind).ToList());
+
+    private async Task<string> CleanNameAsync(string? value, Guid? self, CancellationToken ct)
+    {
+        var name = Clean(value, PrintTemplate.MaxName, "Template name") ?? throw Invalid("Give the template a name.");
+        var lower = name.ToLower();
+        if (await db.PrintTemplates.AnyAsync(t => t.Name.ToLower() == lower && t.Id != self, ct)) throw Invalid("A template with this name already exists.");
+        return name;
+    }
+
+    private static ProblemException TemplateNotFound() => ProblemException.NotFound(PrintErrors.TemplateNotFound, "This print template was not found.");
 
     // ---- Document settings ----
 
@@ -92,6 +186,7 @@ public sealed class PrintSettingsService(AppDbContext db, ITenantContext tenant,
     public Task SaveAsync(PrintDocumentKind kind, SavePrintSettingCommand c, CancellationToken ct = default) => db.InTransactionAsync(async () =>
     {
         var o = Validate(kind, c);
+        if (c.TemplateId is { } templateId && !await db.PrintTemplates.AnyAsync(t => t.Id == templateId, ct)) throw TemplateNotFound();
         var row = await db.PrintDocumentSettings.FirstOrDefaultAsync(s => s.Kind == kind, ct);
         if (row is null)
         {
@@ -102,6 +197,8 @@ public sealed class PrintSettingsService(AppDbContext db, ITenantContext tenant,
         row.Title = o.Title == DefaultTitle(kind) ? null : o.Title;
         (row.ShowLogo, row.ShowUrdu, row.Terms, row.Footer, row.Copies) = (o.ShowLogo, o.ShowUrdu, o.Terms, o.Footer, o.Copies);
         row.Signatures = string.Join('|', o.Signatures);
+        row.Layout = o.Doc == DocumentLayout.Default ? null : o.Doc.Write();
+        row.TemplateId = c.TemplateId;
         (row.UpdatedAt, row.UpdatedByUserId) = (clock.UtcNow, tenant.UserId ?? Guid.Empty);
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.PrintSettingsSaved, TenantId, tenant.UserId ?? Guid.Empty, "PrintDocumentSetting", row.Id,
@@ -124,16 +221,16 @@ public sealed class PrintSettingsService(AppDbContext db, ITenantContext tenant,
         if (signatures.Count > PrintDocumentSetting.MaxSignatures) throw Invalid($"Use at most {PrintDocumentSetting.MaxSignatures} signature lines.");
         if (signatures.Any(s => s.Length > MaxSignature)) throw Invalid($"A signature line is at most {MaxSignature} characters.");
         if (string.Join('|', signatures).Length > MaxSignaturesText) throw Invalid("The signature lines are too long.");
-        return new PrintOptions(c.Paper, title, c.ShowLogo, c.ShowUrdu, terms, footer, signatures, c.Copies);
+        return new PrintOptions(c.Paper, title, c.ShowLogo, c.ShowUrdu, terms, footer, signatures, c.Copies, DocumentLayout.Validate(c.Layout));
     }
 
     public static PrintOptions ToOptions(PrintSettingItem s) =>
-        new(s.Paper, s.Title ?? s.DefaultTitle, s.ShowLogo, s.ShowUrdu, s.Terms, s.Footer, s.Signatures, s.Copies);
+        new(s.Paper, s.Title ?? s.DefaultTitle, s.ShowLogo, s.ShowUrdu, s.Terms, s.Footer, s.Signatures, s.Copies, s.Layout);
 
     private static PrintSettingItem ToItem(PrintDocumentKind kind, PrintDocumentSetting? r) => r is null
-        ? new PrintSettingItem(kind, DefaultTitle(kind), PaperSize.A4, null, true, true, null, null, DefaultSignatures(kind), 1, false)
+        ? new PrintSettingItem(kind, DefaultTitle(kind), PaperSize.A4, null, true, true, null, null, DefaultSignatures(kind), 1, false, DocumentLayout.Default)
         : new PrintSettingItem(kind, DefaultTitle(kind), r.Paper, r.Title, r.ShowLogo, r.ShowUrdu, r.Terms, r.Footer,
-            string.IsNullOrEmpty(r.Signatures) ? [] : r.Signatures.Split('|'), r.Copies, true);
+            string.IsNullOrEmpty(r.Signatures) ? [] : r.Signatures.Split('|'), r.Copies, true, DocumentLayout.Read(r.Layout), r.TemplateId);
 
     private Task<string> CompanyNameAsync(CancellationToken ct) =>
         db.Tenants.AsNoTracking().Where(t => t.Id == TenantId).Select(t => t.Name).FirstAsync(ct);

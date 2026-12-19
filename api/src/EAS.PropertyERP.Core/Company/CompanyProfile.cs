@@ -26,6 +26,8 @@ public class CompanyProfile : ITenantOwned
     public string? Website { get; set; }
     public string? Ntn { get; set; }
     public string? Strn { get; set; }
+    /// <summary>Bank name, account title, account no, IBAN: printed in a box on documents that turn it on.</summary>
+    public string? BankDetails { get; set; }
     public DateTimeOffset? LetterheadUpdatedAt { get; set; }
     public Guid? UpdatedByUserId { get; set; }
 }

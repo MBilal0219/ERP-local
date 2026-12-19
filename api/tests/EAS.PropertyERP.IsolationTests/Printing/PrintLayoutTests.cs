@@ -53,7 +53,7 @@ public class PrintLayoutTests
     public void Thermal_is_a_compact_roll()
     {
         var html = Invoice(PaperSize.Thermal80);
-        Assert.Contains("class=\"thermal\"", html);
+        Assert.Contains("class=\"thermal ", html);
         Assert.Contains("@page { size: 80mm 297mm; margin: 0; }", html);
     }
 

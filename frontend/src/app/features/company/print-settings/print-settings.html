@@ -1,4 +1,4 @@
-<app-page-header title="Print settings" description="The letterhead on every printed document, and how each document prints.">
+<app-page-header title="Print settings" description="Company details, print templates, and how each document prints.">
   <app-live-pulse [at]="updatedAt()" />
   @if (dirty()) {
     <button hlmBtn variant="ghost" type="button" (click)="discard()" data-testid="print-discard">Discard changes</button>
@@ -17,31 +17,38 @@
   <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
     <div hlmTabs [tab]="tab()" (tabActivated)="go($any($event))" class="flex min-w-0 flex-col gap-4">
       <div hlmTabsList aria-label="Print settings">
-        <button hlmTabsTrigger="letterhead" data-testid="tab-letterhead">
-          Letterhead
+        <button hlmTabsTrigger="company" data-testid="tab-company">
+          Company details
           @if (lhDirty()) {
             <span class="bg-primary size-1.5 rounded-full" aria-label="Changed"></span>
           }
         </button>
-        @for (s of saved(); track s.kind) {
-          <button [hlmTabsTrigger]="s.kind" [attr.data-testid]="'tab-' + s.kind">
-            {{ labels[s.kind] }}
-            @if (dirtyKinds().includes(s.kind)) {
+        <button hlmTabsTrigger="templates" data-testid="tab-templates">Templates</button>
+        @for (kind of docKinds; track kind) {
+          <button [hlmTabsTrigger]="kind" [attr.data-testid]="'tab-' + kind">
+            {{ labels[kind] }}
+            @if (dirtyKinds().includes(kind)) {
               <span class="bg-primary size-1.5 rounded-full" aria-label="Changed"></span>
             }
           </button>
         }
       </div>
 
-      <div hlmTabsContent="letterhead" class="flex flex-col gap-4">
-        <app-form-section title="Company details" description="Printed at the top of every document. Empty fields are left out." [cols]="2">
+      <!-- Company details -->
+      <div hlmTabsContent="company" class="flex flex-col gap-4">
+        <app-form-section title="Company details" description="Printed on the letterhead of every document. Empty fields are left out." [cols]="2">
           @for (f of fields; track f.key) {
             <div hlmField [class.md:col-span-2]="f.wide">
               <label hlmFieldLabel [for]="'lh-' + f.key">{{ f.label }}</label>
-              <input hlmInput [id]="'lh-' + f.key" autocomplete="off" [attr.maxlength]="f.max" [value]="lh[f.key] ?? ''"
-                [attr.dir]="f.urdu ? 'rtl' : null" [attr.lang]="f.urdu ? 'ur' : null" [class.bidi-ltr]="f.ltr"
-                [placeholder]="f.key === 'printName' ? (letterhead()?.companyName ?? '') : ''"
-                (input)="setLetterhead(f.key, $event)" [attr.data-testid]="'lh-' + f.key" />
+              @if (f.multi) {
+                <textarea hlmTextarea [id]="'lh-' + f.key" rows="3" [attr.maxlength]="f.max" [value]="lh[f.key] ?? ''" (input)="setLetterhead(f.key, $event)"
+                  placeholder="e.g. Meezan Bank · EAS Brass Works · 0101-0123456 · PK36MEZN0001010123456" [attr.data-testid]="'lh-' + f.key"></textarea>
+              } @else {
+                <input hlmInput [id]="'lh-' + f.key" autocomplete="off" [attr.maxlength]="f.max" [value]="lh[f.key] ?? ''"
+                  [attr.dir]="f.urdu ? 'rtl' : null" [attr.lang]="f.urdu ? 'ur' : null" [class.bidi-ltr]="f.ltr"
+                  [placeholder]="f.key === 'printName' ? (letterhead()?.companyName ?? '') : ''"
+                  (input)="setLetterhead(f.key, $event)" [attr.data-testid]="'lh-' + f.key" />
+              }
               @if (f.hint) {
                 <p hlmFieldDescription>{{ f.hint }}</p>
               }
@@ -49,7 +56,7 @@
           }
         </app-form-section>
 
-        <app-form-section title="Logo" description="The company logo prints beside the name." [cols]="1">
+        <app-form-section title="Logo" description="The company logo prints on the letterhead, and can be the watermark." [cols]="1">
           <div class="flex flex-wrap items-center gap-3 text-sm">
             @if (letterhead()?.hasLogo) {
               <span hlmBadge variant="secondary">Logo uploaded</span>
@@ -61,10 +68,167 @@
         </app-form-section>
       </div>
 
-      @for (s of saved(); track s.kind) {
-        <div [hlmTabsContent]="s.kind" class="flex flex-col gap-4">
-          @if (tab() === s.kind && current(); as d) {
-            <app-form-section title="Paper and copies" [description]="s.saved ? null : 'Nothing saved yet: these are the defaults.'" [cols]="2">
+      <!-- Templates -->
+      <div hlmTabsContent="templates" class="flex flex-col gap-4">
+        <app-form-section title="New template" description="Start from a ready design or an empty page, choose the page, then design it freely." [cols]="1">
+          <div class="grid gap-3 sm:grid-cols-4" role="radiogroup" aria-label="Start from" data-testid="new-from">
+            @for (p of meta()?.starters ?? []; track p.key) {
+              <button type="button" role="radio" [attr.aria-checked]="newFrom() === p.key" (click)="newFrom.set(p.key)"
+                class="hover:border-primary/60 focus-visible:ring-ring flex flex-col gap-2 rounded-lg border p-2.5 text-start transition-colors outline-none focus-visible:ring-2"
+                [class.border-primary]="newFrom() === p.key" [class.ring-1]="newFrom() === p.key" [class.ring-primary]="newFrom() === p.key"
+                [attr.data-testid]="'from-' + p.key">
+                <app-template-thumb [starter]="p.key" [format]="newFormat()" />
+                <span class="text-sm font-medium">{{ p.label }}</span>
+                <span class="text-muted-foreground text-xs">{{ p.description }}</span>
+              </button>
+            }
+          </div>
+          @if (!newFrom().startsWith('copy:')) {
+            <div class="flex flex-wrap items-end gap-3">
+              <div hlmField class="w-auto">
+                <span hlmFieldLabel id="tpl-format-label">Page</span>
+                <hlm-toggle-group type="single" variant="outline" size="sm" aria-labelledby="tpl-format-label" [value]="newFormat()" (valueChange)="pickFormat($event)"
+                  data-testid="tpl-format">
+                  @for (f of formats; track f.value) {
+                    <button hlmToggleGroupItem type="button" [value]="f.value" [title]="f.hint" [attr.data-testid]="'format-' + f.value">{{ f.label }}</button>
+                  }
+                </hlm-toggle-group>
+              </div>
+              @if (!newFormat().startsWith('Thermal')) {
+                <div hlmField class="w-auto">
+                  <span hlmFieldLabel id="tpl-orient-label">Orientation</span>
+                  <hlm-toggle-group type="single" variant="outline" size="sm" aria-labelledby="tpl-orient-label" [value]="newOrientation()"
+                    (valueChange)="pickOrientation($event)">
+                    <button hlmToggleGroupItem type="button" value="Portrait">Portrait</button>
+                    <button hlmToggleGroupItem type="button" value="Landscape">Landscape</button>
+                  </hlm-toggle-group>
+                </div>
+              }
+              @if (newFormat() === 'Custom') {
+                <div hlmField class="w-28">
+                  <label hlmFieldLabel for="tpl-w">Width (mm)</label>
+                  <input hlmInput id="tpl-w" type="number" min="40" max="420" [value]="newWidth()" (change)="newWidth.set(numberFrom($event))" />
+                </div>
+                <div hlmField class="w-28">
+                  <label hlmFieldLabel for="tpl-h">Height (mm)</label>
+                  <input hlmInput id="tpl-h" type="number" min="40" max="600" [value]="newHeight()" (change)="newHeight.set(numberFrom($event))" />
+                </div>
+              }
+              @if (newFrom() === 'Blank') {
+                <div hlmField class="w-48">
+                  <label hlmFieldLabel for="tpl-doc">For</label>
+                  <app-select selectId="tpl-doc" [value]="newDoc()" (valueChange)="pickDocType($event)">
+                    @for (d of docTypes; track d) {
+                      <app-option [value]="d">{{ docLabels[d] }}</app-option>
+                    }
+                  </app-select>
+                </div>
+              }
+            </div>
+          }
+          <div class="flex flex-wrap items-end gap-3">
+            <div hlmField class="min-w-56 flex-1">
+              <label hlmFieldLabel for="tpl-name">Name</label>
+              <input hlmInput id="tpl-name" autocomplete="off" maxlength="60" placeholder="e.g. Shop bill, Export invoice" [value]="newName()"
+                (input)="newName.set($any($event.target).value)" (keydown.enter)="createTemplate()" data-testid="tpl-name" />
+            </div>
+            @if (templates().length) {
+              <div hlmField class="min-w-56">
+                <label hlmFieldLabel for="tpl-copy">Or copy a template</label>
+                <app-select selectId="tpl-copy" [value]="newFrom().startsWith('copy:') ? newFrom() : ''" (valueChange)="setNewFrom($event || 'SalesInvoice')">
+                  <app-option value="">Don't copy</app-option>
+                  @for (t of templates(); track t.id) {
+                    <app-option [value]="'copy:' + t.id">{{ t.name }}</app-option>
+                  }
+                </app-select>
+              </div>
+            }
+            <button hlmBtn type="button" [disabled]="!newName().trim() || creating()" (click)="createTemplate()" data-testid="tpl-create">
+              @if (creating()) {
+                <hlm-spinner />
+              } @else {
+                <ng-icon name="lucidePlus" />
+              }
+              Create and design
+            </button>
+          </div>
+        </app-form-section>
+
+        <app-form-section title="Your templates" description="Each document chooses its default template in its own tab." [cols]="1">
+          @for (t of templates(); track t.id) {
+            <div class="flex items-center gap-3 rounded-lg border p-2.5" [attr.data-testid]="'tpl-' + t.name">
+              <app-template-thumb class="w-16 shrink-0" [starter]="t.starter" [format]="t.format" />
+              <div class="flex min-w-0 flex-1 flex-col gap-1">
+                @if (renaming()?.id === t.id) {
+                  <div class="flex items-center gap-1.5">
+                    <input hlmInput class="h-8" autocomplete="off" maxlength="60" [value]="renaming()!.name" aria-label="New name"
+                      (input)="renaming.set({ id: t.id, name: $any($event.target).value })" (keydown.enter)="rename()" (keydown.escape)="renaming.set(null)"
+                      data-testid="tpl-rename-input" />
+                    <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Save the name" (click)="rename()"><ng-icon name="lucideCheck" /></button>
+                    <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Cancel" (click)="renaming.set(null)"><ng-icon name="lucideX" /></button>
+                  </div>
+                } @else {
+                  <a class="truncate text-sm font-medium hover:underline" [routerLink]="['/app/settings/print/templates', t.id]">{{ t.name }}</a>
+                }
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span hlmBadge variant="outline">{{ docLabels[t.doc] }}</span>
+                  <span hlmBadge variant="outline">{{ formatLabel(t.format) }}</span>
+                  @for (k of t.usedBy; track k) {
+                    <span hlmBadge variant="secondary">Default · {{ labels[k] }}</span>
+                  }
+                </div>
+              </div>
+              <a hlmBtn variant="outline" size="sm" [routerLink]="['/app/settings/print/templates', t.id]" [attr.data-testid]="'tpl-open-' + t.name">
+                <ng-icon name="lucidePencil" /> Design
+              </a>
+              <button hlmBtn variant="ghost" size="sm" type="button" (click)="renaming.set({ id: t.id, name: t.name })" [attr.data-testid]="'tpl-rename-' + t.name">
+                Rename
+              </button>
+              <button hlmBtn variant="ghost" size="icon" type="button" [attr.aria-label]="'Duplicate ' + t.name" title="Duplicate" (click)="duplicate(t)"
+                [attr.data-testid]="'tpl-copy-' + t.name">
+                <ng-icon name="lucideCopy" />
+              </button>
+              <button hlmBtn variant="ghost" size="icon" type="button" [attr.aria-label]="'Delete ' + t.name" title="Delete" (click)="deleteTemplate(t)"
+                [attr.data-testid]="'tpl-delete-' + t.name">
+                <ng-icon name="lucideTrash2" />
+              </button>
+            </div>
+          } @empty {
+            <p class="text-muted-foreground text-sm">No templates yet. Start one from a ready design above.</p>
+          }
+        </app-form-section>
+      </div>
+
+      <!-- Documents -->
+      @for (kind of docKinds; track kind) {
+        <div [hlmTabsContent]="kind" class="flex flex-col gap-4">
+          @if (tab() === kind && current(); as d) {
+            @let s = currentSaved();
+            @let roll = isThermal(d.paper);
+            <app-form-section title="Default template" description="The designed template kept for this document. Printing from designed templates is switched on when documents are linked to them; until then documents print with the settings below." [cols]="1">
+              <div class="flex flex-wrap items-end gap-3">
+                <div hlmField class="min-w-64 flex-1">
+                  <label hlmFieldLabel for="ps-template">Template</label>
+                  <app-select selectId="ps-template" [value]="d.templateId ?? ''" (valueChange)="setTemplate($event)" data-testid="ps-template">
+                    <app-option value="">None</app-option>
+                    @for (t of templatesFor(kind); track t.id) {
+                      <app-option [value]="t.id">{{ t.name }}</app-option>
+                    }
+                  </app-select>
+                </div>
+                @if (d.templateId) {
+                  <a hlmBtn variant="outline" [routerLink]="['/app/settings/print/templates', d.templateId]">
+                    <ng-icon name="lucidePencil" /> Edit template
+                  </a>
+                } @else {
+                  <button hlmBtn variant="outline" type="button" (click)="go('templates')">
+                    <ng-icon name="lucidePlus" /> Make a template
+                  </button>
+                }
+              </div>
+            </app-form-section>
+
+            <app-form-section title="Paper and copies" [description]="s?.saved ? null : 'Nothing saved yet: these are the defaults.'" [cols]="2">
               <div hlmField class="md:col-span-2">
                 <span hlmFieldLabel id="ps-paper-label">Paper</span>
                 <hlm-toggle-group type="single" variant="outline" size="sm" aria-labelledby="ps-paper-label" [value]="d.paper"
@@ -73,13 +237,24 @@
                     <button hlmToggleGroupItem type="button" [value]="p.value" [title]="p.hint" [attr.data-testid]="'paper-' + p.value">{{ p.label }}</button>
                   }
                 </hlm-toggle-group>
-                <p hlmFieldDescription>{{ d.paper.startsWith('Thermal') ? 'Receipt rolls print in black, one column, as long as the document.' : 'Laser and inkjet printers.' }}</p>
+                <p hlmFieldDescription>{{ roll ? 'Receipt rolls print in black, one column, as long as the document.' : 'Laser and inkjet printers.' }}</p>
               </div>
+              @if (!roll) {
+                <div hlmField class="md:col-span-2">
+                  <span hlmFieldLabel id="ps-margins-label">Margins</span>
+                  <hlm-toggle-group type="single" variant="outline" size="sm" aria-labelledby="ps-margins-label" [value]="d.layout.margins"
+                    (valueChange)="pickDoc('margins', $event)" data-testid="ps-margins">
+                    @for (o of options.margins; track o.value) {
+                      <button hlmToggleGroupItem type="button" [value]="o.value">{{ o.label }}</button>
+                    }
+                  </hlm-toggle-group>
+                </div>
+              }
               <div hlmField>
                 <label hlmFieldLabel for="ps-title">Title</label>
-                <input hlmInput id="ps-title" autocomplete="off" maxlength="60" [placeholder]="s.kind === 'Voucher' ? 'Named by the voucher type' : s.defaultTitle"
+                <input hlmInput id="ps-title" autocomplete="off" maxlength="60" [placeholder]="kind === 'Voucher' ? 'Named by the voucher type' : (s?.defaultTitle ?? '')"
                   [value]="d.title ?? ''" (input)="setText('title', $event)" data-testid="ps-title" />
-                @if (s.kind === 'Voucher') {
+                @if (kind === 'Voucher') {
                   <p hlmFieldDescription>Empty = each voucher's own name, e.g. "Cash payment voucher".</p>
                 }
               </div>
@@ -101,6 +276,88 @@
                 <label hlmFieldLabel for="ps-urdu">Show Urdu names</label>
               </div>
             </app-form-section>
+
+            <app-form-section title="On the document" [cols]="2">
+              <div hlmField orientation="horizontal" class="items-center">
+                <hlm-switch id="ps-words" [checked]="d.layout.amountInWords" (checkedChange)="setDoc('amountInWords', $event)" data-testid="ps-words" />
+                <label hlmFieldLabel for="ps-words">Amount in words</label>
+              </div>
+              @if (kind === 'SaleInvoice') {
+                <div hlmField orientation="horizontal" class="items-center">
+                  <hlm-switch id="ps-sku" [checked]="d.layout.showSku" (checkedChange)="setDoc('showSku', $event)" data-testid="ps-sku" />
+                  <label hlmFieldLabel for="ps-sku">Item codes under the names</label>
+                </div>
+                <div hlmField orientation="horizontal" class="items-center">
+                  <hlm-switch id="ps-prev" [checked]="d.layout.previousBalance" (checkedChange)="setDoc('previousBalance', $event)" data-testid="ps-prev" />
+                  <label hlmFieldLabel for="ps-prev">Previous balance and total due</label>
+                </div>
+              }
+              <div hlmField orientation="horizontal" class="items-center">
+                <hlm-switch id="ps-bank" [checked]="d.layout.bankDetails" (checkedChange)="setDoc('bankDetails', $event)" data-testid="ps-bank" />
+                <label hlmFieldLabel for="ps-bank">Bank details box</label>
+              </div>
+              @if (d.layout.bankDetails && !lh.bankDetails) {
+                <p class="text-muted-foreground text-sm md:col-span-2">Type the bank details in Company details first.</p>
+              }
+            </app-form-section>
+
+            <app-form-section title="Footer" description="Under the terms, beside the signature lines." [cols]="2">
+              <div hlmField orientation="horizontal" class="items-center">
+                <hlm-switch id="ps-qr" [checked]="d.layout.qr" (checkedChange)="setDoc('qr', $event)" data-testid="ps-qr" />
+                <label hlmFieldLabel for="ps-qr">QR code (company, number, date, amount)</label>
+              </div>
+              @if (!roll) {
+                <div hlmField orientation="horizontal" class="items-center">
+                  <hlm-switch id="ps-stamp" [checked]="d.layout.stampBox" (checkedChange)="setDoc('stampBox', $event)" data-testid="ps-stamp" />
+                  <label hlmFieldLabel for="ps-stamp">Space for the company stamp</label>
+                </div>
+                <div hlmField orientation="horizontal" class="items-center">
+                  <hlm-switch id="ps-pages" [checked]="d.layout.pageNumbers" (checkedChange)="setDoc('pageNumbers', $event)" data-testid="ps-pages" />
+                  <label hlmFieldLabel for="ps-pages">Page numbers (Page 1 of 2)</label>
+                </div>
+              }
+            </app-form-section>
+
+            @if (!roll) {
+              <app-form-section title="Watermark" description="A faint mark behind every page: the logo or a word like PAID or COPY." [cols]="2">
+                <div hlmField class="md:col-span-2">
+                  <span hlmFieldLabel id="wm-kind-label">Watermark</span>
+                  <hlm-toggle-group type="single" variant="outline" size="sm" aria-labelledby="wm-kind-label" [value]="d.layout.watermark.kind"
+                    (valueChange)="pickWatermark($event)" data-testid="wm-kind">
+                    @for (o of options.watermark; track o.value) {
+                      <button hlmToggleGroupItem type="button" [value]="o.value" [attr.data-testid]="'wm-' + o.value">{{ o.label }}</button>
+                    }
+                  </hlm-toggle-group>
+                  @if (d.layout.watermark.kind === 'Logo' && !letterhead()?.hasLogo) {
+                    <p hlmFieldDescription>No logo yet: upload it in Barcode settings.</p>
+                  }
+                </div>
+                @if (d.layout.watermark.kind !== 'None') {
+                  @if (d.layout.watermark.kind === 'Text') {
+                    <div hlmField class="md:col-span-2">
+                      <label hlmFieldLabel for="wm-text">Text</label>
+                      <input hlmInput id="wm-text" maxlength="40" autocomplete="off" [value]="d.layout.watermark.text ?? ''" (input)="setWatermarkText($event)"
+                        placeholder="PAID" data-testid="wm-text" />
+                    </div>
+                  }
+                  <div hlmField>
+                    <span hlmFieldLabel id="wm-opacity-label">Strength · {{ d.layout.watermark.opacity }}%</span>
+                    <hlm-slider aria-labelledby="wm-opacity-label" [value]="[d.layout.watermark.opacity]" [min]="2" [max]="40" [step]="1"
+                      (valueChange)="slideWatermark('opacity', $event)" />
+                  </div>
+                  <div hlmField>
+                    <span hlmFieldLabel id="wm-size-label">Size · {{ d.layout.watermark.size }}% of the page</span>
+                    <hlm-slider aria-labelledby="wm-size-label" [value]="[d.layout.watermark.size]" [min]="10" [max]="100" [step]="5"
+                      (valueChange)="slideWatermark('size', $event)" />
+                  </div>
+                  <div hlmField>
+                    <span hlmFieldLabel id="wm-angle-label">Angle · {{ d.layout.watermark.angle }}°</span>
+                    <hlm-slider aria-labelledby="wm-angle-label" [value]="[d.layout.watermark.angle]" [min]="-90" [max]="90" [step]="5"
+                      (valueChange)="slideWatermark('angle', $event)" />
+                  </div>
+                }
+              </app-form-section>
+            }
 
             <app-form-section title="Signature lines" description="Printed at the bottom, side by side (one under another on rolls)." [cols]="1">
               @for (sig of d.signatures; track $index) {
@@ -144,7 +401,10 @@
     <section hlmCard class="xl:sticky xl:top-4">
       <div hlmCardHeader>
         <h2 hlmCardTitle>Preview</h2>
-        <p hlmCardDescription>{{ labels[previewKind()] }} on sample data · {{ paperLabel(drafts()[previewKind()]?.paper ?? 'A4') }}</p>
+        <p hlmCardDescription>
+          {{ previewBlank() ? 'Blank letterhead' : labels[previewKind()] + ' on sample data' }} ·
+          {{ paperLabel(previewBlank() && isThermal(drafts()[previewKind()]?.paper) ? 'A4' : (drafts()[previewKind()]?.paper ?? 'A4')) }}
+        </p>
         <div hlmCardAction class="flex items-center gap-2">
           @if (previewBusy()) {
             <hlm-spinner class="size-4" />
@@ -155,11 +415,19 @@
             } @else {
               <ng-icon name="lucideFileDown" />
             }
-            Sample PDF
+            {{ previewBlank() ? 'Letterhead PDF' : 'Sample PDF' }}
           </button>
         </div>
       </div>
-      <div hlmCardContent>
+      <div hlmCardContent class="flex flex-col gap-3">
+        @if (!onDocument()) {
+          <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Preview shows" [value]="previewTarget()" (valueChange)="setPreviewTarget($event)"
+            data-testid="preview-target">
+            @for (o of options.preview; track o.value) {
+              <button hlmToggleGroupItem type="button" [value]="o.value" [attr.data-testid]="'preview-' + o.value">{{ o.label }}</button>
+            }
+          </hlm-toggle-group>
+        }
         @if (previewError(); as message) {
           <p class="text-destructive text-sm" role="alert">{{ message }}</p>
         } @else if (preview(); as p) {
