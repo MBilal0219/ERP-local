@@ -1,0 +1,384 @@
+<app-page-header [title]="'Template · ' + (template()?.name ?? '…')" description="Design it on the page: drag the letterhead, choose a part to size, hide or move it.">
+  <a hlmBtn variant="ghost" routerLink="/app/settings/print" [queryParams]="{ tab: 'templates' }"><ng-icon name="lucideArrowLeft" /> Templates</a>
+  @if (dirty()) {
+    <button hlmBtn variant="ghost" type="button" (click)="discard()" data-testid="tpl-discard">Discard changes</button>
+  }
+  <button hlmBtn type="button" [disabled]="pending() || !dirty() || !name().trim()" (click)="save()" data-testid="tpl-save">
+    @if (pending()) {
+      <hlm-spinner />
+    }
+    Save template
+  </button>
+</app-page-header>
+
+<app-form-error-alert [message]="error() ?? loadError()" title="Something went wrong" />
+
+@if (design(); as d) {
+  <div class="grid items-start gap-4 xl:grid-cols-[22rem_minmax(0,1fr)]">
+    <!-- Left: what is chosen, then the template's styles -->
+    <div class="flex min-w-0 flex-col gap-4">
+      <app-form-section title="Name" [cols]="1">
+        <div hlmField>
+          <label hlmFieldLabel for="tpl-name" class="sr-only">Template name</label>
+          <input hlmInput id="tpl-name" autocomplete="off" maxlength="60" [value]="name()" (input)="name.set($any($event.target).value)" data-testid="tpl-name" />
+          <p hlmFieldDescription>Started from the {{ d.preset }} design.</p>
+        </div>
+      </app-form-section>
+
+      @if (selected(); as e) {
+        <app-form-section [title]="elementLabels[e.kind]" description="On the letterhead. Drag it on the page; the corner handle resizes." [cols]="1"
+          data-testid="el-panel">
+          @if (e.kind === 'Text' || e.kind === 'Qr') {
+            <div hlmField>
+              <label hlmFieldLabel for="el-text">{{ e.kind === 'Qr' ? 'QR content (empty = website or phone)' : 'Words' }}</label>
+              <input hlmInput id="el-text" autocomplete="off" maxlength="200" [value]="e.text ?? ''" (input)="setText(e.id, $event)" data-testid="el-text" />
+            </div>
+          }
+          @if (hasText(e)) {
+            <div hlmField>
+              <span hlmFieldLabel id="el-size-label">Text size · {{ e.size }} px</span>
+              <hlm-slider aria-labelledby="el-size-label" [value]="[e.size]" [min]="6" [max]="48" [step]="1" (valueChange)="slideSize(e.id, $event)"
+                data-testid="el-size" />
+            </div>
+            <div class="flex flex-wrap items-center gap-4">
+              <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Align" [value]="e.align" (valueChange)="setAlign(e.id, $event)">
+                <button hlmToggleGroupItem type="button" value="Left" aria-label="Align left"><ng-icon name="lucideAlignLeft" /></button>
+                <button hlmToggleGroupItem type="button" value="Center" aria-label="Align centre"><ng-icon name="lucideAlignCenter" /></button>
+                <button hlmToggleGroupItem type="button" value="Right" aria-label="Align right"><ng-icon name="lucideAlignRight" /></button>
+              </hlm-toggle-group>
+              <div hlmField orientation="horizontal" class="w-auto items-center">
+                <hlm-switch id="el-bold" [checked]="e.bold" (checkedChange)="patch(e.id, { bold: $event })" />
+                <label hlmFieldLabel for="el-bold">Bold</label>
+              </div>
+              <div hlmField orientation="horizontal" class="w-auto items-center">
+                <hlm-switch id="el-accent" [checked]="e.accent" (checkedChange)="patch(e.id, { accent: $event })" />
+                <label hlmFieldLabel for="el-accent">Main colour</label>
+              </div>
+            </div>
+          }
+          <div class="flex flex-wrap gap-2">
+            <button hlmBtn variant="outline" size="sm" type="button" (click)="duplicateSelected()"><ng-icon name="lucideCopy" /> Duplicate</button>
+            <button hlmBtn variant="outline" size="sm" type="button" class="text-destructive" (click)="removeSelected()" data-testid="el-remove">
+              <ng-icon name="lucideTrash2" /> Remove
+            </button>
+          </div>
+        </app-form-section>
+      } @else if (blockSel(); as b) {
+        <app-form-section [title]="blockLabels[b.key]" description="A part of the page. The table and totals grow with the document." [cols]="1"
+          data-testid="block-panel">
+          <div hlmField>
+            <span hlmFieldLabel id="blk-size-label">Text size · {{ b.style.scale }}%</span>
+            <hlm-slider aria-labelledby="blk-size-label" [value]="[b.style.scale]" [min]="70" [max]="160" [step]="5" (valueChange)="slideBlock(b.key, $event)" />
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!neighbour(b.key, -1)" (click)="moveBlock(b.key, -1)">
+              <ng-icon name="lucideArrowUp" /> Move up
+            </button>
+            <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!neighbour(b.key, 1)" (click)="moveBlock(b.key, 1)">
+              <ng-icon name="lucideArrowDown" /> Move down
+            </button>
+            @if (!isFixed(b.key)) {
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="hideBlock(b.key)"><ng-icon name="lucideEyeOff" /> Hide</button>
+            }
+          </div>
+        </app-form-section>
+      }
+
+      <app-form-section title="Colour and shape" [cols]="1">
+        <div hlmField>
+          <span hlmFieldLabel id="ds-color-label">Main colour</span>
+          <div class="flex flex-wrap items-center gap-2" role="radiogroup" aria-labelledby="ds-color-label">
+            @for (c of swatches; track c) {
+              <button type="button" role="radio" class="focus-visible:ring-ring flex size-7 items-center justify-center rounded-full border outline-none focus-visible:ring-2"
+                [style.background]="c" [attr.aria-checked]="d.color === c" [attr.aria-label]="'Colour ' + c" (click)="setDesign('color', c)">
+                @if (d.color === c) {
+                  <span class="size-2 rounded-full bg-white"></span>
+                }
+              </button>
+            }
+            <input hlmInput class="bidi-ltr h-8 w-24 font-mono" maxlength="7" aria-label="Colour code" [value]="d.color" (change)="setColor($event)" data-testid="ds-color" />
+          </div>
+        </div>
+        <div hlmField>
+          <span hlmFieldLabel id="ds-radius-label">Corners</span>
+          <hlm-toggle-group type="single" variant="outline" size="sm" aria-labelledby="ds-radius-label" [value]="d.radius" (valueChange)="pick('radius', $event)">
+            @for (o of options.radius; track o.value) {
+              <button hlmToggleGroupItem type="button" [value]="o.value">{{ o.label }}</button>
+            }
+          </hlm-toggle-group>
+        </div>
+        <div hlmField>
+          <span hlmFieldLabel id="ds-border-label">Box borders</span>
+          <hlm-toggle-group type="single" variant="outline" size="sm" aria-labelledby="ds-border-label" [value]="d.border" (valueChange)="pick('border', $event)">
+            @for (o of options.border; track o.value) {
+              <button hlmToggleGroupItem type="button" [value]="o.value">{{ o.label }}</button>
+            }
+          </hlm-toggle-group>
+        </div>
+        <div hlmField>
+          <span hlmFieldLabel id="ds-table-label">Table</span>
+          <hlm-toggle-group type="single" variant="outline" size="sm" aria-labelledby="ds-table-label" [value]="d.table" (valueChange)="pick('table', $event)">
+            @for (o of options.table; track o.value) {
+              <button hlmToggleGroupItem type="button" [value]="o.value" [attr.data-testid]="'table-' + o.value">{{ o.label }}</button>
+            }
+          </hlm-toggle-group>
+        </div>
+      </app-form-section>
+
+      <app-form-section title="Text" [cols]="1">
+        <div hlmField>
+          <span hlmFieldLabel id="ds-font-label">Font</span>
+          <hlm-toggle-group type="single" variant="outline" size="sm" aria-labelledby="ds-font-label" [value]="d.font" (valueChange)="pick('font', $event)">
+            @for (o of options.font; track o.value) {
+              <button hlmToggleGroupItem type="button" [value]="o.value">{{ o.label }}</button>
+            }
+          </hlm-toggle-group>
+        </div>
+        <div hlmField>
+          <span hlmFieldLabel id="ds-size-label">Text size</span>
+          <hlm-toggle-group type="single" variant="outline" size="sm" aria-labelledby="ds-size-label" [value]="d.fontSize" (valueChange)="pick('fontSize', $event)">
+            @for (o of options.fontSize; track o.value) {
+              <button hlmToggleGroupItem type="button" [value]="o.value">{{ o.label }}</button>
+            }
+          </hlm-toggle-group>
+        </div>
+      </app-form-section>
+
+      <app-form-section title="Letterhead" description="A4 and A5. Receipt rolls keep a compact one." [cols]="1">
+        <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Letterhead layout" [value]="d.header" (valueChange)="setHeader($event)"
+          data-testid="ds-header">
+          @for (o of options.header; track o.value) {
+            <button hlmToggleGroupItem type="button" [value]="o.value" [attr.data-testid]="'header-' + o.value">{{ o.label }}</button>
+          }
+        </hlm-toggle-group>
+        <div hlmField orientation="horizontal" class="items-center">
+          <hlm-switch id="ds-line" [checked]="d.headerLine" (checkedChange)="setDesign('headerLine', $event)" />
+          <label hlmFieldLabel for="ds-line">Rule under the letterhead</label>
+        </div>
+        @if (d.header === 'Custom') {
+          <div hlmField>
+            <span hlmFieldLabel id="ds-height-label">Height · {{ d.headerHeight }} mm</span>
+            <hlm-slider aria-labelledby="ds-height-label" [value]="[d.headerHeight]" [min]="15" [max]="70" [step]="1" (valueChange)="slideHeight($event)"
+              data-testid="ds-height" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <span class="text-sm font-medium">Add to the letterhead</span>
+            <div class="flex flex-wrap gap-1.5" data-testid="lh-palette">
+              @for (kind of kinds; track kind) {
+                <button hlmBtn variant="outline" size="sm" type="button" [disabled]="elements().length >= maxElements" (click)="add(kind)"
+                  [attr.data-testid]="'lh-add-' + kind">
+                  <ng-icon [name]="icons[kind]" />{{ elementLabels[kind] }}
+                </button>
+              }
+            </div>
+          </div>
+        } @else {
+          <div hlmField>
+            <span hlmFieldLabel id="ds-name-label">Company name size · {{ d.nameSize }} px</span>
+            <hlm-slider aria-labelledby="ds-name-label" [value]="[d.nameSize]" [min]="12" [max]="40" [step]="1" (valueChange)="slide('nameSize', $event)" />
+          </div>
+          <div hlmField>
+            <span hlmFieldLabel id="ds-urdu-label">Urdu name size · {{ d.urduSize }} px</span>
+            <hlm-slider aria-labelledby="ds-urdu-label" [value]="[d.urduSize]" [min]="12" [max]="40" [step]="1" (valueChange)="slide('urduSize', $event)" />
+          </div>
+        }
+      </app-form-section>
+
+      <app-form-section title="Receipt rolls" description="80 mm and 58 mm thermal receipts (black, one column)." [cols]="2">
+        <div hlmField>
+          <span hlmFieldLabel id="th-font-label">Text · {{ d.thermal.fontSize }} px</span>
+          <hlm-slider aria-labelledby="th-font-label" [value]="[d.thermal.fontSize]" [min]="8" [max]="14" [step]="1" (valueChange)="slideThermal('fontSize', $event)" />
+        </div>
+        <div hlmField>
+          <span hlmFieldLabel id="th-name-label">Name · {{ d.thermal.nameSize }} px</span>
+          <hlm-slider aria-labelledby="th-name-label" [value]="[d.thermal.nameSize]" [min]="10" [max]="28" [step]="1" (valueChange)="slideThermal('nameSize', $event)" />
+        </div>
+        <div hlmField>
+          <span hlmFieldLabel id="th-urdu-label">Urdu · {{ d.thermal.urduSize }} px</span>
+          <hlm-slider aria-labelledby="th-urdu-label" [value]="[d.thermal.urduSize]" [min]="10" [max]="32" [step]="1" (valueChange)="slideThermal('urduSize', $event)" />
+        </div>
+        <div hlmField>
+          <span hlmFieldLabel id="th-logo-label">Logo · {{ d.thermal.logoMm ? d.thermal.logoMm + ' mm' : 'none' }}</span>
+          <hlm-slider aria-labelledby="th-logo-label" [value]="[d.thermal.logoMm]" [min]="0" [max]="30" [step]="1" (valueChange)="slideThermal('logoMm', $event)" />
+        </div>
+      </app-form-section>
+    </div>
+
+    <!-- Right: the page itself -->
+    <section hlmCard class="min-w-0 gap-3">
+      <div hlmCardHeader class="flex flex-wrap items-center gap-2">
+        <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Edit or preview" [value]="mode()" (valueChange)="setMode($event)" data-testid="mode">
+          @for (o of options.mode; track o.value) {
+            <button hlmToggleGroupItem type="button" [value]="o.value" [attr.data-testid]="'mode-' + o.value">{{ o.label }}</button>
+          }
+        </hlm-toggle-group>
+        <span class="bg-border mx-1 h-5 w-px" aria-hidden="true"></span>
+        <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Undo" title="Undo (Ctrl+Z)" [disabled]="!canUndo()" (click)="undo()" data-testid="tpl-undo">
+          <ng-icon name="lucideUndo2" />
+        </button>
+        <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Redo" title="Redo (Ctrl+Y)" [disabled]="!canRedo()" (click)="redo()" data-testid="tpl-redo">
+          <ng-icon name="lucideRedo2" />
+        </button>
+        <button hlmBtn variant="ghost" size="sm" type="button" [disabled]="isReady()" (click)="reset()" data-testid="tpl-reset">
+          <ng-icon name="lucideRotateCcw" /> Reset to {{ d.preset }}
+        </button>
+        <div class="ms-auto flex flex-wrap items-center gap-2">
+          @if (busy()) {
+            <hlm-spinner class="size-4" />
+          }
+          <button hlmBtn variant="outline" size="sm" type="button" [disabled]="downloading()" (click)="samplePdf()" data-testid="tpl-pdf">
+            @if (downloading()) {
+              <hlm-spinner />
+            } @else {
+              <ng-icon name="lucideFileDown" />
+            }
+            {{ target() === 'Blank' ? 'Letterhead PDF' : 'Sample PDF' }}
+          </button>
+        </div>
+      </div>
+      <div hlmCardContent class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Page shows" [value]="target()" (valueChange)="setTarget($event)" data-testid="target">
+            @for (o of options.target; track o.value) {
+              <button hlmToggleGroupItem type="button" [value]="o.value" [attr.data-testid]="'target-' + o.value">{{ o.label }}</button>
+            }
+          </hlm-toggle-group>
+          <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Paper" [value]="paper()" (valueChange)="setPaper($event)" data-testid="paper">
+            @for (p of papers; track p.value) {
+              <button hlmToggleGroupItem type="button" [value]="p.value" [title]="p.hint" [attr.data-testid]="'paper-' + p.value">{{ p.label }}</button>
+            }
+          </hlm-toggle-group>
+        </div>
+        @if (hiddenBlocks().length) {
+          <div class="flex flex-wrap items-center gap-1.5 text-sm" data-testid="hidden-blocks">
+            <span class="text-muted-foreground">Hidden:</span>
+            @for (key of hiddenBlocks(); track key) {
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="hideBlock(key, false)" [attr.data-testid]="'show-' + key">
+                <ng-icon name="lucideEye" /> {{ blockLabels[key] }}
+              </button>
+            }
+          </div>
+        }
+        @if (mode() === 'edit') {
+          <p class="text-muted-foreground text-xs">
+            Click a part of the page to size, move or hide it. Letterhead items drag, resize from the corner, and move with the arrow keys; Ctrl + click picks several.
+          </p>
+        }
+        @if (previewError(); as message) {
+          <p class="text-destructive text-sm" role="alert">{{ message }}</p>
+        }
+
+        <div #stage class="bg-muted w-full overflow-hidden rounded-md border">
+          <div class="relative mx-auto" [style.width.px]="pageWidth() * scale()" [style.height.px]="pageHeight() * scale()">
+            <iframe #frame title="Template page" sandbox="allow-same-origin" class="absolute top-0 left-0 origin-top-left border-0"
+              [class.pointer-events-none]="mode() === 'edit'" [style.width.px]="pageWidth()" [style.height.px]="pageHeight()"
+              [style.transform]="'scale(' + scale() + ')'" [srcdoc]="emptyPage" (load)="frameLoaded()" data-testid="tpl-page"></iframe>
+
+            @if (mode() === 'edit' && geo(); as g) {
+              @let s = scale();
+              <div #overlay class="absolute inset-0 outline-none" tabindex="0" role="application"
+                aria-label="Page editor. Arrow keys move the chosen letterhead items, Alt and arrows resize, Delete removes or hides."
+                (pointerdown)="backgroundDown($event)" (pointermove)="pointerMove($event)" (pointerup)="pointerUp()" (pointercancel)="pointerUp()"
+                (keydown)="keydown($event)" data-testid="tpl-overlay">
+
+                <!-- body parts -->
+                @for (b of g.blocks; track b.key + $index) {
+                  <div class="absolute cursor-pointer rounded-sm"
+                    [class]="selectedBlock() === b.key ? 'outline-primary bg-primary/5 outline-2' : 'hover:outline-primary/60 hover:bg-primary/5 outline-1 outline-dashed outline-transparent'"
+                    [style.left.px]="b.rect.x * s - 3" [style.top.px]="b.rect.y * s - 2" [style.width.px]="b.rect.w * s + 6" [style.height.px]="b.rect.h * s + 4"
+                    [title]="blockLabels[b.key]" (pointerdown)="selectBlock($event, b.key)" [attr.data-block-box]="b.key"></div>
+                }
+
+                <!-- the chosen part's tools, just above it -->
+                @if (blockSel(); as sel) {
+                  @if (sel.box; as box) {
+                    <div class="bg-popover text-popover-foreground absolute z-10 flex items-center gap-0.5 rounded-md border p-0.5 shadow-md"
+                      [style.left.px]="box.rect.x * s" [style.top.px]="Math.max(0, box.rect.y * s - 38)" (pointerdown)="$event.stopPropagation()"
+                      data-testid="block-tools">
+                      <span class="px-1.5 text-xs font-medium whitespace-nowrap">{{ blockLabels[sel.key] }}</span>
+                      <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Smaller text" title="Smaller text" [disabled]="sel.style.scale <= 70"
+                        (click)="scaleBlock(sel.key, -10)" data-testid="block-smaller"><span class="text-xs font-semibold">A−</span></button>
+                      <span class="w-10 text-center text-xs tabular-nums">{{ sel.style.scale }}%</span>
+                      <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Bigger text" title="Bigger text" [disabled]="sel.style.scale >= 160"
+                        (click)="scaleBlock(sel.key, 10)" data-testid="block-bigger"><span class="text-sm font-semibold">A+</span></button>
+                      @if (box.direct) {
+                        <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Move up" title="Move up" [disabled]="!neighbour(sel.key, -1)"
+                          (click)="moveBlock(sel.key, -1)" data-testid="block-up"><ng-icon name="lucideArrowUp" /></button>
+                        <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Move down" title="Move down" [disabled]="!neighbour(sel.key, 1)"
+                          (click)="moveBlock(sel.key, 1)" data-testid="block-down"><ng-icon name="lucideArrowDown" /></button>
+                      }
+                      @if (!isFixed(sel.key)) {
+                        <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Hide" title="Hide" (click)="hideBlock(sel.key)"
+                          data-testid="block-hide"><ng-icon name="lucideEyeOff" /></button>
+                      }
+                    </div>
+                  }
+                }
+
+                <!-- the letterhead -->
+                @if (custom() && g.canvas; as c) {
+                  <div #canvas class="hover:bg-primary/5 absolute touch-none outline-1 outline-dashed outline-transparent hover:outline-primary/40"
+                    [style.left.px]="c.x * s" [style.top.px]="c.y * s" [style.width.px]="c.w * s" [style.height.px]="d.headerHeight * k()"
+                    (pointerdown)="canvasDown($event, canvas)" data-testid="lh-canvas">
+                    @for (e of elements(); track e.id) {
+                      <div class="absolute cursor-move touch-none"
+                        [class]="isSelected(e.id) ? 'outline-primary outline-2' : 'hover:outline-primary/60 outline-1 outline-dashed outline-transparent'"
+                        [style.left.px]="e.x * k()" [style.top.px]="e.y * k()" [style.width.px]="e.w * k()" [style.height.px]="e.h * k()"
+                        [title]="elementLabels[e.kind]" (pointerdown)="elementDown($event, e, 'move')" [attr.data-layer]="e.kind" [attr.data-el-box]="e.id">
+                        @if (e.id === selectedId() && selectedIds().length === 1) {
+                          <div class="bg-primary border-background absolute -right-1.5 -bottom-1.5 size-3 cursor-nwse-resize rounded-sm border"
+                            (pointerdown)="elementDown($event, e, 'resize')" data-testid="el-resize"></div>
+                        }
+                      </div>
+                    }
+                    <!-- the letterhead's height -->
+                    <div class="group absolute inset-x-0 -bottom-1.5 flex h-3 cursor-ns-resize items-center justify-center" title="Drag to change the letterhead height"
+                      (pointerdown)="heightDown($event)" data-testid="lh-height-handle">
+                      <span class="bg-primary/40 group-hover:bg-primary h-1 w-12 rounded-full"></span>
+                    </div>
+                    @if (marqueeBox(); as m) {
+                      <div class="border-primary bg-primary/10 pointer-events-none absolute border border-dashed"
+                        [style.left.px]="m.x * k()" [style.top.px]="m.y * k()" [style.width.px]="m.w * k()" [style.height.px]="m.h * k()"></div>
+                    }
+                  </div>
+                  <!-- the chosen item's quick tools -->
+                  @if (selected(); as e) {
+                    @if (selectedIds().length === 1) {
+                      <div class="bg-popover text-popover-foreground absolute z-10 flex items-center gap-0.5 rounded-md border p-0.5 shadow-md"
+                        [style.left.px]="c.x * s + e.x * k()" [style.top.px]="Math.max(0, c.y * s + e.y * k() - 38)" (pointerdown)="$event.stopPropagation()"
+                        data-testid="el-tools">
+                        <span class="px-1.5 text-xs font-medium whitespace-nowrap">{{ elementLabels[e.kind] }}</span>
+                        @if (hasText(e)) {
+                          <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Smaller text" [disabled]="e.size <= 6"
+                            (click)="patch(e.id, { size: e.size - 1 })" data-testid="el-smaller"><span class="text-xs font-semibold">A−</span></button>
+                          <span class="w-9 text-center text-xs tabular-nums">{{ e.size }}px</span>
+                          <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Bigger text" [disabled]="e.size >= 48"
+                            (click)="patch(e.id, { size: e.size + 1 })" data-testid="el-bigger"><span class="text-sm font-semibold">A+</span></button>
+                          <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Bold" [class.bg-accent]="e.bold"
+                            (click)="patch(e.id, { bold: !e.bold })"><ng-icon name="lucideBold" /></button>
+                        }
+                        <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Remove" class="text-destructive" (click)="removeSelected()">
+                          <ng-icon name="lucideTrash2" />
+                        </button>
+                      </div>
+                    }
+                  }
+                } @else if (!thermal() && g.lh; as lh) {
+                  <div class="hover:outline-primary/60 group absolute flex items-center justify-center rounded-sm outline-1 outline-dashed outline-transparent"
+                    [style.left.px]="lh.x * s" [style.top.px]="lh.y * s" [style.width.px]="lh.w * s" [style.height.px]="lh.h * s">
+                    <button hlmBtn size="sm" type="button" class="opacity-0 shadow-md group-hover:opacity-100 focus-visible:opacity-100"
+                      (pointerdown)="$event.stopPropagation()" (click)="placeMyself()" data-testid="place-myself">
+                      <ng-icon name="lucideMove" /> Move letterhead items myself
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+} @else if (!loadError()) {
+  <hlm-skeleton class="h-96 w-full" />
+}

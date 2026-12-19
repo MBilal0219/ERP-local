@@ -57,27 +57,60 @@ public static class PrintLayout
             html.Append("<section class=\"copy\">");
             if (watermark is not null) html.Append("<div class=\"wm wm-screen\">").Append(watermark).Append("</div>");
             html.Append(o.Thermal || d.Header == HeaderMode.Auto ? AutoLetterhead(lh, o, d) : CustomLetterhead(lh, o, d));
+            html.Append("<div class=\"body\">");
             if (page.Blank)
             {
                 html.Append("<div class=\"blank\"></div>");
-                if (o.Footer is { Length: > 0 }) html.Append("<div class=\"foot\"><span>").Append(H(o.Footer)).Append("</span></div>");
-                html.Append("</section>");
+                if (o.Footer is { Length: > 0 }) html.Append(Block("foot", $"<div class=\"foot\"><span>{H(o.Footer)}</span></div>"));
+                html.Append("</div></section>");
                 continue;
             }
-            html.Append("<div class=\"doc-head\"><div><div class=\"doc-title\">").Append(H(o.Title)).Append("</div>");
-            if (o.Copies > 1) html.Append("<div class=\"copy-name\">").Append(CopyNames[i]).Append("</div>");
-            html.Append("</div><div class=\"doc-no\">").Append(H(page.Number)).Append("</div></div>");
-            if (page.Stamp is { Length: > 0 }) html.Append("<div class=\"stamp\">").Append(H(page.Stamp)).Append("</div>");
+            var head = new StringBuilder("<div class=\"doc-head\"><div><div class=\"doc-title\">").Append(H(o.Title)).Append("</div>");
+            if (o.Copies > 1) head.Append("<div class=\"copy-name\">").Append(CopyNames[i]).Append("</div>");
+            head.Append("</div><div class=\"doc-no\">").Append(H(page.Number)).Append("</div></div>");
+            if (page.Stamp is { Length: > 0 }) head.Append("<div class=\"stamp\">").Append(H(page.Stamp)).Append("</div>");
+            html.Append(Block("head", head.ToString()));
             html.Append(page.Body(o));
             if (doc.BankDetails && lh.BankDetails is { Length: > 0 })
-                html.Append("<div class=\"bank\"><span>Bank details</span><div>").Append(Lines(lh.BankDetails)).Append("</div></div>");
-            if (o.Terms is { Length: > 0 }) html.Append("<div class=\"terms\"><b>Terms</b><div>").Append(Lines(o.Terms)).Append("</div></div>");
-            html.Append(End(o, page));
-            html.Append("<div class=\"foot\"><span>").Append(H(o.Footer)).Append("</span><span>Printed ").Append(H(Date(printedAt, true))).Append("</span></div>");
-            html.Append("</section>");
+                html.Append(Block("bank", $"<div class=\"bank\"><span>Bank details</span><div>{Lines(lh.BankDetails)}</div></div>"));
+            if (o.Terms is { Length: > 0 }) html.Append(Block("terms", $"<div class=\"terms\"><b>Terms</b><div>{Lines(o.Terms)}</div></div>"));
+            var end = End(o, page);
+            if (end.Length > 0) html.Append(Block("end", end));
+            html.Append(Block("foot", $"<div class=\"foot\"><span>{H(o.Footer)}</span><span>Printed {H(Date(printedAt, true))}</span></div>"));
+            html.Append("</div></section>");
         }
         return html.Append("</body></html>").ToString();
     }
+
+    /// <summary>
+    /// One part of the page body, marked for the designer (which measures it on the preview) and styled by the design's
+    /// block settings: hidden, its text size and its place in the order.
+    /// </summary>
+    public static string Block(string key, string inner) => $"<div class=\"blk\" data-block=\"{key}\">{inner}</div>";
+
+    /// <summary>The design's block settings as CSS. The body becomes a column only when a block was moved.</summary>
+    private static string BlockCss(PrintDesign d)
+    {
+        var blocks = d.Blocks ?? [];
+        if (blocks.Count == 0) return "";
+        var sb = new StringBuilder();
+        var moved = blocks.Any(b => b.Order != DefaultOrder(b.Key));
+        if (moved)
+        {
+            sb.Append(".body { display: flex; flex-direction: column; }\n");
+            foreach (var key in PrintDesigns.BlockKeys)
+                sb.Append(".body > [data-block=\"").Append(key).Append("\"] { order: ")
+                    .Append(blocks.FirstOrDefault(b => b.Key == key)?.Order ?? DefaultOrder(key)).Append("; }\n");
+        }
+        foreach (var b in blocks)
+        {
+            if (b.Hidden) sb.Append("[data-block=\"").Append(b.Key).Append("\"] { display: none; }\n");
+            else if (b.Scale != 100) sb.Append("[data-block=\"").Append(b.Key).Append("\"] { font-size: ").Append(b.Scale).Append("%; }\n");
+        }
+        return sb.ToString();
+    }
+
+    private static int DefaultOrder(string key) => Math.Max(0, PrintDesigns.BlockKeys.ToList().IndexOf(key)) * 2;
 
     /// <summary>
     /// The @page rule. A thermal roll's length is set to the content when printing (see the print service / PDF renderer).
@@ -140,7 +173,7 @@ public static class PrintLayout
         var logo = showLogo ? $"<img class=\"logo\" src=\"{lh.LogoDataUrl}\" alt=\"\">" : "";
         var ur = o.ShowUrdu && lh.NameUr is { Length: > 0 } ? $"<div class=\"lh-ur ur\" lang=\"ur\">{H(lh.NameUr)}</div>" : "";
         var urInside = o.Thermal || d.Preset == DesignPreset.Minimal;
-        var sb = new StringBuilder("<header class=\"lh lh-auto").Append(d.HeaderLine ? " line" : "").Append("\">");
+        var sb = new StringBuilder("<header class=\"lh lh-auto").Append(d.HeaderLine ? " line" : "").Append("\" data-block=\"lh\">");
         sb.Append(logo).Append("<div class=\"lh-main\"><div class=\"lh-name\">").Append(H(lh.Name)).Append("</div>");
         if (urInside) sb.Append(ur);
         if (lh.Tagline is { Length: > 0 }) sb.Append("<div class=\"lh-tag\">").Append(H(lh.Tagline)).Append("</div>");
@@ -157,14 +190,15 @@ public static class PrintLayout
     {
         var contentWidth = WidthMm(o.Paper) - 2 * MarginMm(o.Paper, o.Doc.Margins);
         var zoom = (decimal)contentWidth / PrintDesigns.CanvasWidth;
-        var sb = new StringBuilder("<header class=\"lh lh-free").Append(d.HeaderLine ? " line" : "").Append("\" style=\"height:")
+        var sb = new StringBuilder("<header class=\"lh lh-free").Append(d.HeaderLine ? " line" : "").Append("\" data-block=\"lh\" style=\"height:")
             .Append(PrintDesigns.Mm(d.HeaderHeight * zoom)).Append("mm\"><div class=\"lh-canvas\" style=\"height:").Append(PrintDesigns.Mm(d.HeaderHeight))
             .Append("mm;zoom:").Append(zoom.ToString("0.####", CultureInfo.InvariantCulture)).Append("\">");
         foreach (var e in d.Elements)
         {
             var inner = ElementContent(e, lh, o);
             if (inner is null) continue;
-            sb.Append("<div class=\"el k-").Append(e.Kind.ToString().ToLowerInvariant()).Append(e.Accent ? " accent" : "").Append("\" style=\"left:")
+            sb.Append("<div class=\"el k-").Append(e.Kind.ToString().ToLowerInvariant()).Append(e.Accent ? " accent" : "").Append("\" data-el=\"")
+                .Append(H(e.Id)).Append("\" style=\"left:")
                 .Append(PrintDesigns.Mm(e.X)).Append("mm;top:").Append(PrintDesigns.Mm(e.Y)).Append("mm;width:").Append(PrintDesigns.Mm(e.W))
                 .Append("mm;height:").Append(PrintDesigns.Mm(e.H)).Append("mm;");
             if (e.Kind is not (HeaderElementKind.Logo or HeaderElementKind.Line or HeaderElementKind.Qr))
@@ -324,6 +358,7 @@ public static class PrintLayout
         .wm { pointer-events: none; z-index: 5; }
         .wm > * { position: absolute; top: 50%; left: 50%; color: var(--accent); font-weight: 800; white-space: nowrap; letter-spacing: 2px; }
         .wm-print { display: none; }
+        {{BlockCss(d)}}
 
         /* Modern: the letterhead on a band of the theme colour. */
         .sheet.p-modern .lh-auto { background: var(--accent); color: #fff; padding: 12px 14px; border-radius: var(--r); }

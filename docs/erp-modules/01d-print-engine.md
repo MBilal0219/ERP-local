@@ -96,24 +96,31 @@ now.
   working and a toast when done or failed.
 
 ## 6b. Print designer
-The company's prints look branded without code: a ready design, adjusted a little. Built 2026-12-19 (`feature/print-designer`).
+The company's prints look branded without code. Built 2026-12-19 (`feature/print-designer`).
 
-**Design** (one per company, JSON in `CompanyProfiles.PrintDesign`; null = Classic). `GET / PUT api/print/design`
-returns it with the ready designs as they ship.
-- **Ready designs**: Classic (logo beside the name, rule under the letterhead, full grid), Modern (letterhead on a colour
-  band, round corners, striped rows), Minimal (centred, serif, rows only). Picking one replaces the colour, fonts and
-  letterhead layout after a confirm; **Reset to default** goes back to the chosen design as it ships. Nothing is saved
-  until Save.
-- **Colour and shape**: one main colour (8 swatches or a hex code) for the name, table header and lines; corners
-  square / small / round; box borders none / thin / thick; table full grid / rows only / striped.
-- **Text**: font Sans / Serif / Narrow; text size small / normal / large; company name size and Urdu name size (px).
-- **Letterhead**: laid out by the ready design, or **placed by hand** in the letterhead designer: logo, company name,
-  Urdu name, tagline, address, phone / email / website, NTN / STRN, branch line, free text, a line, a QR (website,
-  phone or any text). Items sit in mm on the A4 printable width (190 mm) and are scaled down for A5 and other margins.
-  Drag (0.5 mm snap), resize, arrow keys, Ctrl + click or a drawn box for several, duplicate, delete, undo / redo
-  (the label designer's history and selection helpers). Height 15-70 mm; rule under the letterhead on or off.
-- **Receipt rolls**: text size, name size, Urdu size and logo height (0 = no logo). Rolls always keep their compact,
-  black, centred letterhead; the preset colours and table styles apply to A4 / A5 only.
+**Print templates** (table `PrintTemplates`, tenant-owned + RLS 024; design as validated JSON). A company keeps up to 30,
+each with its own name (unique, at most 60 characters). Each document chooses one (`PrintDocumentSettings.TemplateId`);
+none = the built-in Classic design. A template in use is not deleted (400 `print_template_in_use`).
+API: `GET templates`, `GET templates/presets`, `GET / PUT / DELETE templates/{id}`, `POST templates` (`name` +
+`preset` Blank / Classic / Modern / Minimal, or `copyOf`). All need Settings.Manage.
+- **Ready designs**: Blank (an empty custom letterhead), Classic (logo beside the name, rule, full grid), Modern
+  (letterhead on a colour band, round corners, striped rows), Minimal (centred, serif, rows only). **Reset** takes a
+  template back to the ready design it started from.
+- **Template designer** (`/app/settings/print/templates/:id`): the real page, drawn by the server on sample data, is
+  edited in place. Invoice / voucher / blank letterhead, paper A4 / A5 / 80 mm / 58 mm, Edit / Preview (the page as the
+  file prints), Sample PDF, undo / redo (Ctrl + Z / Y), Save (Ctrl + S).
+  - **Letterhead**: the ready layout, or **placed by hand**: logo, company name, Urdu name, tagline, address, contact,
+    NTN / STRN, branch line, text, line, QR. Items sit in mm on the A4 printable width (190 mm), scaled for A5. Drag
+    on the page (0.5 mm snap), resize from the corner, drag the bottom handle for the height (15-70 mm), arrow keys,
+    Ctrl + click or a drawn box for several, A− / A+ and bold on the item, duplicate, delete.
+  - **Body parts** (blocks): Title and number, Details, Bill to, Narration / notes, Item table, Totals, Amount in words,
+    Entered by, Bank details, Terms, Signatures, Footer. Click one to change its text size (70-160 %), move it up or
+    down (parts directly in the body), or hide it (the title, table and totals always print). Hidden parts come back
+    from the chips above the page. The body keeps flowing; the table grows with the lines. Rendered as
+    `<div class="blk" data-block="...">`, styled by generated CSS; the body becomes a flex column only when a part moved.
+  - Left panel: colour (swatches or hex), corners, box borders, table style, font, text size, name / Urdu sizes (ready
+    layout), receipt sizes (text, name, Urdu, logo height).
+- **Receipt rolls** always keep their compact, black, centred letterhead; colours and table styles apply to A4 / A5.
 
 **Per document** (`PrintDocumentSettings.Layout`, JSON; null = defaults):
 - Margins small / normal / large (A4 6 / 10 / 16 mm, A5 5 / 8 / 12 mm).
@@ -127,8 +134,9 @@ returns it with the ready designs as they ship.
 **Blank letterhead**: the preview can show the letterhead alone ("Blank letterhead"), and **Blank letterhead PDF**
 downloads it (A4 when the document prints on a roll), for the company's own letters.
 
-The settings page now has four tabs: Company details (with bank details), Design, Sales invoices, Vouchers. Under
-Company details and Design the preview switches between invoice, voucher and blank letterhead. Print settings moved into
+The settings page has four tabs: Company details (with bank details), Templates (new from a ready design or a copy,
+open, copy, delete), Sales invoices, Vouchers (each chooses its template, with an Edit template link). Under Company
+details and Templates the preview switches between invoice, voucher and blank letterhead. Print settings moved into
 Administration → Company setup with Branches and Series setup (the list had grown past six items).
 
 ## 7. Tests

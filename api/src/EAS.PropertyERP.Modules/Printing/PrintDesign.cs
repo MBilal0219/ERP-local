@@ -6,7 +6,7 @@ using EAS.PropertyERP.Core.Common;
 
 namespace EAS.PropertyERP.Modules.Printing;
 
-public enum DesignPreset { Classic = 1, Modern = 2, Minimal = 3 }
+public enum DesignPreset { Classic = 1, Modern = 2, Minimal = 3, Blank = 4 }
 public enum DesignRadius { None = 1, Small = 2, Round = 3 }
 public enum DesignBorder { None = 1, Thin = 2, Thick = 3 }
 public enum TableStyle { Grid = 1, Rows = 2, Zebra = 3 }
@@ -25,16 +25,24 @@ public enum ElementAlign { Left = 1, Center = 2, Right = 3 }
 public sealed record HeaderElement(
     string Id, HeaderElementKind Kind, decimal X, decimal Y, decimal W, decimal H, int Size, ElementAlign Align, bool Bold, bool Accent, string? Text);
 
+/// <summary>
+/// One part of the page body as the designer left it: hidden, its text size (% of normal) and its place in the order.
+/// The body itself keeps flowing (the item table grows with the lines); only these are changed.
+/// </summary>
+public sealed record BlockStyle(string Key, bool Hidden, int Scale, int Order);
+
 /// <summary>Sizes on thermal rolls (px; the logo in mm high, 0 = no logo).</summary>
 public sealed record ThermalDesign(int FontSize, int NameSize, int UrduSize, int LogoMm);
 
 /// <summary>
-/// How every printed document looks (module 01d print designer): a ready design adjusted a little. One per company;
-/// the documents' own settings (paper, copies, switches, watermark) sit on top of it.
+/// How a printed document looks (module 01d print designer): a print template, started from a ready design (or Blank) and
+/// adjusted on the page. A company keeps several; each document chooses one. The documents' own settings (paper, copies,
+/// switches, watermark) sit on top of it.
 /// </summary>
 public sealed record PrintDesign(
     DesignPreset Preset, string Color, DesignRadius Radius, DesignBorder Border, TableStyle Table, DesignFont Font, TextSize FontSize,
-    int NameSize, int UrduSize, bool HeaderLine, HeaderMode Header, decimal HeaderHeight, IReadOnlyList<HeaderElement> Elements, ThermalDesign Thermal);
+    int NameSize, int UrduSize, bool HeaderLine, HeaderMode Header, decimal HeaderHeight, IReadOnlyList<HeaderElement> Elements, ThermalDesign Thermal,
+    IReadOnlyList<BlockStyle>? Blocks = null);
 
 /// <summary>The ready designs, their defaults (Reset), and the checks on a design before it is saved or previewed.</summary>
 public static partial class PrintDesigns
@@ -46,7 +54,11 @@ public static partial class PrintDesigns
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
-    public static readonly IReadOnlyList<DesignPreset> Presets = [DesignPreset.Classic, DesignPreset.Modern, DesignPreset.Minimal];
+    public static readonly IReadOnlyList<DesignPreset> Presets = [DesignPreset.Blank, DesignPreset.Classic, DesignPreset.Modern, DesignPreset.Minimal];
+
+    /// <summary>The body's parts in their default order. Head, lines and summary always print.</summary>
+    public static readonly IReadOnlyList<string> BlockKeys = ["head", "facts", "parties", "note", "lines", "summary", "words", "entered", "bank", "terms", "end", "foot"];
+    public static readonly IReadOnlySet<string> FixedBlocks = new HashSet<string> { "head", "lines", "summary" };
 
     public static PrintDesign Default => Preset(DesignPreset.Classic);
 
@@ -55,6 +67,8 @@ public static partial class PrintDesigns
     {
         DesignPreset.Modern => new(preset, "#1E3A8A", DesignRadius.Round, DesignBorder.None, TableStyle.Zebra, DesignFont.Sans, TextSize.Normal,
             22, 22, false, HeaderMode.Auto, 30, ModernElements(), new ThermalDesign(11, 16, 16, 10)),
+        DesignPreset.Blank => new(preset, "#1F2937", DesignRadius.Small, DesignBorder.Thin, TableStyle.Rows, DesignFont.Sans, TextSize.Normal,
+            20, 18, false, HeaderMode.Custom, 30, [], new ThermalDesign(11, 15, 16, 10)),
         DesignPreset.Minimal => new(preset, "#1F2937", DesignRadius.None, DesignBorder.Thin, TableStyle.Rows, DesignFont.Serif, TextSize.Normal,
             20, 20, true, HeaderMode.Auto, 34, MinimalElements(), new ThermalDesign(11, 15, 16, 0)),
         _ => new(DesignPreset.Classic, "#0F4C4C", DesignRadius.Small, DesignBorder.Thin, TableStyle.Grid, DesignFont.Sans, TextSize.Normal,
@@ -147,7 +161,16 @@ public static partial class PrintDesigns
             if (e.Kind == HeaderElementKind.Text && string.IsNullOrEmpty(text)) throw Invalid("Type the words of every text item, or remove it.");
             clean.Add(e with { X = Round(e.X), Y = Round(e.Y), W = Round(e.W), H = Round(e.H), Text = string.IsNullOrEmpty(text) ? null : text });
         }
-        return d with { Color = color.ToUpperInvariant(), HeaderHeight = Round(d.HeaderHeight), Elements = clean };
+        var blocks = new List<BlockStyle>();
+        foreach (var b in d.Blocks ?? [])
+        {
+            if (b is null || !BlockKeys.Contains(b.Key)) throw Invalid("A part of the page is unknown.");
+            if (blocks.Any(x => x.Key == b.Key)) throw Invalid("Each part of the page is set once.");
+            Range(b.Scale, 70, 160, "Text size of a part");
+            Range(b.Order, 0, 40, "Place of a part");
+            blocks.Add(FixedBlocks.Contains(b.Key) ? b with { Hidden = false } : b);
+        }
+        return d with { Color = color.ToUpperInvariant(), HeaderHeight = Round(d.HeaderHeight), Elements = clean, Blocks = blocks.Count == 0 ? null : blocks };
     }
 
     private static decimal Round(decimal v) => Math.Round(v, 1, MidpointRounding.AwayFromZero);

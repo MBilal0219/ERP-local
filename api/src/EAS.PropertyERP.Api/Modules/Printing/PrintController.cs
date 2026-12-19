@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace EAS.PropertyERP.Api.Modules.Printing;
 
 /// <param name="Letterhead">Unsaved letterhead to show; null = the saved one.</param>
-/// <param name="Design">Unsaved design to show; null = the saved one.</param>
+/// <param name="Design">Unsaved design to show (the template being edited); null = the settings' template.</param>
 /// <param name="Blank">Only the letterhead: a blank letterhead to write on.</param>
 public sealed record PrintPreviewRequest(
     PrintDocumentKind Kind, SavePrintSettingCommand Settings, SaveLetterheadCommand? Letterhead = null, PrintDesign? Design = null, bool Blank = false);
@@ -37,17 +37,40 @@ public sealed class PrintController(PrintSettingsService settings, PrintService 
         return await settings.GetLetterheadAsync(ct);
     }
 
-    /// <summary>The print design (theme, fonts, letterhead layout) and the ready designs it can start from.</summary>
-    [HttpGet("design")]
-    [HasPermission(Permissions.Settings.Manage)]
-    public Task<PrintDesignItem> Design(CancellationToken ct) => settings.GetDesignAsync(ct);
+    // ---- Templates (each document chooses one; none = the built-in Classic design) ----
 
-    [HttpPut("design")]
+    [HttpGet("templates")]
     [HasPermission(Permissions.Settings.Manage)]
-    public async Task<PrintDesignItem> SaveDesign(PrintDesign body, CancellationToken ct)
+    public Task<IReadOnlyList<PrintTemplateListItem>> Templates(CancellationToken ct) => settings.ListTemplatesAsync(ct);
+
+    /// <summary>The ready designs a template starts from (and resets to).</summary>
+    [HttpGet("templates/presets")]
+    [HasPermission(Permissions.Settings.Manage)]
+    public IReadOnlyList<PrintPresetItem> Presets() => PrintDesigns.Presets.Select(p => new PrintPresetItem(p, PrintDesigns.Preset(p))).ToList();
+
+    [HttpGet("templates/{id:guid}")]
+    [HasPermission(Permissions.Settings.Manage)]
+    public Task<PrintTemplateItem> Template(Guid id, CancellationToken ct) => settings.GetTemplateAsync(id, ct);
+
+    [HttpPost("templates")]
+    [HasPermission(Permissions.Settings.Manage)]
+    public async Task<PrintTemplateItem> CreateTemplate(CreatePrintTemplateCommand body, CancellationToken ct) =>
+        await settings.GetTemplateAsync(await settings.CreateTemplateAsync(body, ct), ct);
+
+    [HttpPut("templates/{id:guid}")]
+    [HasPermission(Permissions.Settings.Manage)]
+    public async Task<PrintTemplateItem> SaveTemplate(Guid id, SavePrintTemplateCommand body, CancellationToken ct)
     {
-        await settings.SaveDesignAsync(body, ct);
-        return await settings.GetDesignAsync(ct);
+        await settings.SaveTemplateAsync(id, body, ct);
+        return await settings.GetTemplateAsync(id, ct);
+    }
+
+    [HttpDelete("templates/{id:guid}")]
+    [HasPermission(Permissions.Settings.Manage)]
+    public async Task<IActionResult> DeleteTemplate(Guid id, CancellationToken ct)
+    {
+        await settings.DeleteTemplateAsync(id, ct);
+        return NoContent();
     }
 
     [HttpGet("settings")]

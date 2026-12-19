@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.Json;
 using EAS.PropertyERP.IsolationTests.Harness;
 
@@ -56,38 +56,72 @@ public sealed class PrintSettingsTests(ApiFactory factory)
         Assert.Equal(403, (await viewer.PutAsync("/api/print/letterhead", new { printName = "x" })).Status);
     }
 
-    [Fact(DisplayName = "Print design: Classic until saved; a ready design adjusted and saved per company; bad values refused; layout switches kept")]
-    public async Task Design()
+    [Fact(DisplayName = "Print templates: made from a ready design or a copy, saved, chosen per document, kept per company; in use not deleted")]
+    public async Task Templates()
     {
         var t = await data.TwoTenantsAsync();
         var a = await LoginAsync(t.OwnerA.Email!);
         var b = await LoginAsync(t.OwnerB.Email!);
 
-        var item = await a.GetAsync("/api/print/design");
-        Assert.Equal(200, item.Status);
-        Assert.False(item.Body.GetProperty("saved").GetBoolean());
-        Assert.Equal("Classic", item.Body.GetProperty("design").GetProperty("preset").GetString());
-        Assert.Equal(["Classic", "Modern", "Minimal"], item.Body.GetProperty("presets").EnumerateArray().Select(p => p.GetProperty("preset").GetString()));
+        Assert.Empty((await a.GetAsync("/api/print/templates")).Body.EnumerateArray());
+        var presets = (await a.GetAsync("/api/print/templates/presets")).Body;
+        Assert.Equal(["Blank", "Classic", "Modern", "Minimal"], presets.EnumerateArray().Select(p => p.GetProperty("preset").GetString()));
 
-        // Minimal, with a custom letterhead and a new colour.
-        var minimal = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(item.Body.GetProperty("presets")[2].GetRawText())!;
-        var design = minimal.ToDictionary(k => k.Key, k => (object)k.Value);
+        var blank = await a.PostAsync("/api/print/templates", new { name = "  Plain  " });
+        Assert.True(blank.Status == 200, blank.Body.ToString());
+        Assert.Equal(("Plain", "Blank"), (blank.Str("name"), blank.Body.GetProperty("design").GetProperty("preset").GetString()));
+        Assert.Empty(blank.Body.GetProperty("design").GetProperty("elements").EnumerateArray());
+        var modern = await a.PostAsync("/api/print/templates", new { name = "Shop bill", preset = "Modern" });
+        Assert.Equal(200, modern.Status);
+        Assert.Equal(400, (await a.PostAsync("/api/print/templates", new { name = "shop BILL" })).Status);
+        Assert.Equal(400, (await a.PostAsync("/api/print/templates", new { name = " " })).Status);
+        var copy = await a.PostAsync("/api/print/templates", new { name = "Shop bill 2", copyOf = modern.Str("id") });
+        Assert.Equal("Modern", copy.Body.GetProperty("design").GetProperty("preset").GetString());
+
+        // Save: a new colour, a hidden block and a bigger table; the name may not clash.
+        var design = JsonSerializer.Deserialize<Dictionary<string, object>>(modern.Body.GetProperty("design").GetRawText())!;
         design["color"] = "#7a1f1f";
-        design["header"] = "Custom";
-        var saved = await a.PutAsync("/api/print/design", design);
+        design["blocks"] = new[] { new { key = "terms", hidden = true, scale = 100, order = 18 }, new { key = "lines", hidden = true, scale = 120, order = 8 } };
+        var saved = await a.PutAsync($"/api/print/templates/{modern.Str("id")}", new { name = "Shop bill", design });
         Assert.True(saved.Status == 200, saved.Body.ToString());
-        Assert.True(saved.Body.GetProperty("saved").GetBoolean());
-        Assert.Equal("#7A1F1F", saved.Body.GetProperty("design").GetProperty("color").GetString());
-        Assert.Equal("Custom", saved.Body.GetProperty("design").GetProperty("header").GetString());
-
+        var d = saved.Body.GetProperty("design");
+        Assert.Equal("#7A1F1F", d.GetProperty("color").GetString());
+        var lines = d.GetProperty("blocks").EnumerateArray().Single(x => x.GetProperty("key").GetString() == "lines");
+        Assert.Equal((false, 120), (lines.GetProperty("hidden").GetBoolean(), lines.GetProperty("scale").GetInt32())); // the table is never hidden
+        Assert.Equal(400, (await a.PutAsync($"/api/print/templates/{modern.Str("id")}", new { name = "Plain", design })).Status);
         design["color"] = "red";
-        Assert.Equal(400, (await a.PutAsync("/api/print/design", design)).Status);
-        design["color"] = "#7A1F1F";
-        design["nameSize"] = 99;
-        Assert.Equal(400, (await a.PutAsync("/api/print/design", design)).Status);
+        Assert.Equal(400, (await a.PutAsync($"/api/print/templates/{modern.Str("id")}", new { name = "Shop bill", design })).Status);
 
-        // The other company still has the Classic design.
-        Assert.False((await b.GetAsync("/api/print/design")).Body.GetProperty("saved").GetBoolean());
+        // A document prints with its template; one in use is not deleted.
+        var invoice = await a.PutAsync("/api/print/settings/SaleInvoice", new
+        {
+            paper = "A4", showLogo = true, showUrdu = true, signatures = Array.Empty<string>(), copies = 1, templateId = modern.Str("id"),
+        });
+        Assert.True(invoice.Status == 200, invoice.Body.ToString());
+        Assert.Equal(modern.Str("id"), invoice.Str("templateId"));
+        var list = (await a.GetAsync("/api/print/templates")).Body.EnumerateArray().ToList();
+        Assert.Equal(["Plain", "Shop bill", "Shop bill 2"], list.Select(x => x.GetProperty("name").GetString()));
+        Assert.Equal(["SaleInvoice"], list[1].GetProperty("usedBy").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal(400, (await a.DeleteAsync($"/api/print/templates/{modern.Str("id")}")).Status);
+        Assert.Equal(204, (await a.DeleteAsync($"/api/print/templates/{copy.Str("id")}")).Status);
+        Assert.Equal(404, (await a.GetAsync($"/api/print/templates/{copy.Str("id")}")).Status);
+
+        // The preview draws the chosen template.
+        var preview = await a.PostAsync("/api/print/preview", new
+        {
+            kind = "SaleInvoice", settings = new { paper = "A4", showLogo = true, showUrdu = true, copies = 1, templateId = modern.Str("id") },
+        });
+        Assert.True(preview.Status == 200, preview.Body.ToString());
+        Assert.Contains("p-modern", preview.Str("html"));
+        Assert.Contains("#7A1F1F", preview.Str("html"));
+
+        // The other company sees none of it and cannot use it.
+        Assert.Empty((await b.GetAsync("/api/print/templates")).Body.EnumerateArray());
+        Assert.Equal(404, (await b.GetAsync($"/api/print/templates/{modern.Str("id")}")).Status);
+        Assert.Equal(404, (await b.PutAsync("/api/print/settings/Voucher", new
+        {
+            paper = "A4", showLogo = true, showUrdu = true, signatures = Array.Empty<string>(), copies = 1, templateId = modern.Str("id"),
+        })).Status);
 
         // A document's layout switches and watermark are kept; a text watermark needs its words.
         var layout = new { margins = "Large", amountInWords = false, showSku = false, previousBalance = true, bankDetails = true, stampBox = true, qr = true,
@@ -105,7 +139,8 @@ public sealed class PrintSettingsTests(ApiFactory factory)
         Assert.Equal(400, (await a.PutAsync("/api/print/settings/SaleInvoice", noWords)).Status);
 
         var viewer = await LoginAsync((await data.MemberWithRoleAsync(t.A.Id, "Viewer", "viewer")).Email!);
-        Assert.Equal(403, (await viewer.GetAsync("/api/print/design")).Status);
+        Assert.Equal(403, (await viewer.GetAsync("/api/print/templates")).Status);
+        Assert.Equal(403, (await viewer.PostAsync("/api/print/templates", new { name = "x" })).Status);
     }
 
     [Fact(DisplayName = "Print preview: unsaved settings on sample data with the company's letterhead; PDF when Chrome is present")]
@@ -126,7 +161,7 @@ public sealed class PrintSettingsTests(ApiFactory factory)
         Assert.Equal(400, (await a.PostAsync("/api/print/preview", new { kind = "Voucher", settings = Settings(copies: 0) })).Status);
 
         // An unsaved design and a blank letterhead.
-        var design = (await a.GetAsync("/api/print/design")).Body.GetProperty("presets")[1];
+        var design = (await a.GetAsync("/api/print/templates/presets")).Body[2].GetProperty("design");
         var modern = await a.PostAsync("/api/print/preview", new { kind = "SaleInvoice", settings = Settings("A4", 1), design, blank = true });
         Assert.True(modern.Status == 200, modern.Body.ToString());
         Assert.Contains("p-modern", modern.Str("html"));

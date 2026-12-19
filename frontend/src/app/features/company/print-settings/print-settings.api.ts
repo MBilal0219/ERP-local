@@ -35,13 +35,17 @@ export interface PrintSetting {
   copies: number;
   saved: boolean;
   layout: DocumentLayout;
+  /** The print template it uses; null = the built-in Classic design. */
+  templateId: string | null;
 }
 
-export type PrintSettingDraft = Pick<PrintSetting, 'paper' | 'title' | 'showLogo' | 'showUrdu' | 'terms' | 'footer' | 'signatures' | 'copies' | 'layout'>;
+export type PrintSettingDraft = Pick<
+  PrintSetting, 'paper' | 'title' | 'showLogo' | 'showUrdu' | 'terms' | 'footer' | 'signatures' | 'copies' | 'layout' | 'templateId'
+>;
 
-// ---- Design (theme, fonts, letterhead layout, thermal sizes) ----
+// ---- Templates (theme, fonts, letterhead layout, body blocks, thermal sizes) ----
 
-export type DesignPreset = 'Classic' | 'Modern' | 'Minimal';
+export type DesignPreset = 'Blank' | 'Classic' | 'Modern' | 'Minimal';
 export type DesignRadius = 'None' | 'Small' | 'Round';
 export type DesignBorder = 'None' | 'Thin' | 'Thick';
 export type TableStyle = 'Grid' | 'Rows' | 'Zebra';
@@ -73,6 +77,25 @@ export interface ThermalDesign {
   logoMm: number;
 }
 
+/** One part of the page body as the designer left it: hidden, text size (% of normal), place in the order. */
+export interface BlockStyle {
+  key: BlockKey;
+  hidden: boolean;
+  scale: number;
+  order: number;
+}
+
+/** The parts of the page body, in their default order. */
+export const BLOCK_KEYS = ['head', 'facts', 'parties', 'note', 'lines', 'summary', 'words', 'entered', 'bank', 'terms', 'end', 'foot'] as const;
+export type BlockKey = (typeof BLOCK_KEYS)[number];
+/** Always printed: the title and number, the table and the totals. */
+export const FIXED_BLOCKS: BlockKey[] = ['head', 'lines', 'summary'];
+export const BLOCK_LABELS: Record<BlockKey, string> = {
+  head: 'Title and number', facts: 'Details', parties: 'Bill to', note: 'Narration / notes', lines: 'Item table', summary: 'Totals',
+  words: 'Amount in words', entered: 'Entered by', bank: 'Bank details', terms: 'Terms', end: 'Signatures', foot: 'Footer',
+};
+export const defaultOrder = (key: BlockKey) => BLOCK_KEYS.indexOf(key) * 2;
+
 export interface PrintDesign {
   preset: DesignPreset;
   color: string;
@@ -88,12 +111,36 @@ export interface PrintDesign {
   headerHeight: number;
   elements: HeaderElement[];
   thermal: ThermalDesign;
+  blocks: BlockStyle[] | null;
 }
 
-export interface PrintDesignItem {
+export interface PrintTemplateListItem {
+  id: string;
+  name: string;
+  preset: DesignPreset;
+  color: string;
+  updatedAt: string;
+  usedBy: PrintDocumentKind[];
+}
+
+export interface PrintTemplate {
+  id: string;
+  name: string;
   design: PrintDesign;
-  saved: boolean;
-  presets: PrintDesign[];
+  updatedAt: string;
+  usedBy: PrintDocumentKind[];
+}
+
+export interface PrintPreset {
+  preset: DesignPreset;
+  design: PrintDesign;
+}
+
+/** A new template: from a ready design (Blank = an empty page) or a copy of another. */
+export interface CreateTemplate {
+  name: string;
+  preset?: DesignPreset;
+  copyOf?: string;
 }
 
 export type MarginSize = 'Small' | 'Normal' | 'Large';
@@ -127,6 +174,7 @@ export interface DocumentLayout {
 export const CANVAS_WIDTH = 190;
 
 export const PRESET_INFO: Record<DesignPreset, string> = {
+  Blank: 'An empty letterhead: place the logo, name and lines yourself.',
   Classic: 'Logo beside the name, a rule under the letterhead, a full grid.',
   Modern: 'The letterhead on a colour band, round corners, striped rows.',
   Minimal: 'Centred and quiet, a serif font, rows only.',
@@ -162,11 +210,11 @@ export function letterheadDraft(l: Letterhead): LetterheadDraft {
 export function settingDraft(s: PrintSetting): PrintSettingDraft {
   return {
     paper: s.paper, title: s.title, showLogo: s.showLogo, showUrdu: s.showUrdu, terms: s.terms, footer: s.footer, signatures: [...s.signatures], copies: s.copies,
-    layout: structuredClone(s.layout),
+    layout: structuredClone(s.layout), templateId: s.templateId ?? null,
   };
 }
 
-/** What the preview asks for: unsaved values (null = the saved ones), and blank = the letterhead alone. */
+/** What the preview asks for: unsaved values (null = the saved ones; design null = the settings' template), and blank = the letterhead alone. */
 export interface PreviewRequest {
   kind: PrintDocumentKind;
   settings: PrintSettingDraft;
@@ -189,12 +237,28 @@ export class PrintSettingsApi {
     return this.http.put<Letterhead>(`${BASE}/letterhead`, body);
   }
 
-  design(): Observable<PrintDesignItem> {
-    return this.http.get<PrintDesignItem>(`${BASE}/design`);
+  templates(): Observable<PrintTemplateListItem[]> {
+    return this.http.get<PrintTemplateListItem[]>(`${BASE}/templates`);
   }
 
-  saveDesign(body: PrintDesign): Observable<PrintDesignItem> {
-    return this.http.put<PrintDesignItem>(`${BASE}/design`, body);
+  presets(): Observable<PrintPreset[]> {
+    return this.http.get<PrintPreset[]>(`${BASE}/templates/presets`);
+  }
+
+  template(id: string): Observable<PrintTemplate> {
+    return this.http.get<PrintTemplate>(`${BASE}/templates/${id}`);
+  }
+
+  createTemplate(body: CreateTemplate): Observable<PrintTemplate> {
+    return this.http.post<PrintTemplate>(`${BASE}/templates`, body);
+  }
+
+  saveTemplate(id: string, body: { name: string; design: PrintDesign }): Observable<PrintTemplate> {
+    return this.http.put<PrintTemplate>(`${BASE}/templates/${id}`, body);
+  }
+
+  deleteTemplate(id: string): Observable<void> {
+    return this.http.delete<void>(`${BASE}/templates/${id}`);
   }
 
   /** The company logo (uploaded in Barcode settings), to show on the letterhead designer. */

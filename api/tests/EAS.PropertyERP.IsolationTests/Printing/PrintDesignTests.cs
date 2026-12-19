@@ -71,7 +71,7 @@ public class PrintDesignTests
         var a4 = Render(Options(), custom);
         Assert.Contains("lh lh-free line", a4);
         Assert.Contains("zoom:1\"", a4);
-        Assert.Contains("class=\"el k-name accent\" style=\"left:34mm;top:1mm;width:100mm;height:9mm;font-size:19px;font-weight:700;", a4);
+        Assert.Contains("class=\"el k-name accent\" data-el=\"name\" style=\"left:34mm;top:1mm;width:100mm;height:9mm;font-size:19px;font-weight:700;", a4);
         Assert.Contains("ای اے ایس", a4);
         var a5 = Render(Options(PaperSize.A5), custom);
         Assert.Contains("zoom:0.6947", a5);   // (148 - 2 × 8) / 190
@@ -128,5 +128,38 @@ public class PrintDesignTests
         Assert.DoesNotContain("Al-Madina Hardware", html);
         Assert.DoesNotContain("class=\"doc-title\"", html);
         Assert.Contains("Thank you", html);
+    }
+
+    [Fact]
+    public void Body_parts_are_marked_and_styled_by_the_design()
+    {
+        var plain = Render(Options());
+        foreach (var key in new[] { "lh", "head", "facts", "parties", "lines", "summary", "words", "end", "foot" })
+            Assert.Contains($"data-block=\"{key}\"", plain);
+        Assert.DoesNotContain(".body { display: flex", plain); // nothing moved: the body flows as before
+
+        var d = PrintDesigns.Default with
+        {
+            Blocks = [new BlockStyle("parties", false, 100, 1), new BlockStyle("terms", true, 100, 18), new BlockStyle("lines", true, 130, 8)],
+        };
+        var styled = Render(Options(), PrintDesigns.Validate(d));
+        Assert.Contains(".body { display: flex; flex-direction: column; }", styled);
+        Assert.Contains(".body > [data-block=\"parties\"] { order: 1; }", styled);
+        Assert.Contains("[data-block=\"terms\"] { display: none; }", styled);
+        Assert.Contains("[data-block=\"lines\"] { font-size: 130%; }", styled); // the table is never hidden
+
+        Assert.Throws<ProblemException>(() => PrintDesigns.Validate(d with { Blocks = [new BlockStyle("nope", false, 100, 0)] }));
+        Assert.Throws<ProblemException>(() => PrintDesigns.Validate(d with { Blocks = [new BlockStyle("facts", false, 300, 0)] }));
+    }
+
+    [Fact]
+    public void Blank_template_starts_empty_and_custom_elements_are_marked()
+    {
+        var blank = PrintDesigns.Preset(DesignPreset.Blank);
+        Assert.Equal((HeaderMode.Custom, 0), (blank.Header, blank.Elements.Count));
+        var name = new HeaderElement("n1", HeaderElementKind.Name, 0, 0, 120, 10, 22, ElementAlign.Left, true, true, null);
+        var html = Render(Options(), PrintDesigns.Validate(blank with { Elements = [name] }));
+        Assert.Contains("data-el=\"n1\"", html);
+        Assert.Contains("EAS Brass Works", html);
     }
 }

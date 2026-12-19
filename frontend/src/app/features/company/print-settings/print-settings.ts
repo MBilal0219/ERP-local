@@ -3,7 +3,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCheck, lucideFileDown, lucidePlus, lucideRotateCcw, lucideX } from '@ng-icons/lucide';
+import { lucideCopy, lucideFileDown, lucidePencil, lucidePlus, lucideTrash2, lucideX } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -28,17 +28,17 @@ import { FormSection } from '../../../shared/components/form-section/form-sectio
 import { LivePulse } from '../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../shared/components/page-header/page-header';
 import { SelectImports } from '../../../shared/components/select/select';
-import { LetterheadDesigner, LetterheadLayout } from './letterhead-designer/letterhead-designer';
 import {
-  COLOR_SWATCHES, designDraft, DesignPreset, DOCUMENT_LABELS, DocumentLayout, Letterhead, LetterheadDraft, letterheadDraft, MAX_SIGNATURES, PAPERS,
-  PRESET_INFO, PreviewRequest, PrintDesign, PrintDesignItem, PrintSetting, PrintSettingDraft, settingDraft, PrintSettingsApi, ThermalDesign, WatermarkSetting,
+  DesignPreset, DOCUMENT_LABELS, DocumentLayout, Letterhead, LetterheadDraft, letterheadDraft, MAX_SIGNATURES, PAPERS, PRESET_INFO, PreviewRequest,
+  PrintPreset, PrintSetting, PrintSettingDraft, PrintSettingsApi, PrintTemplateListItem, settingDraft, WatermarkSetting,
 } from './print-settings.api';
+import { TemplateThumb } from './template-thumb';
 
-type Tab = 'company' | 'design' | PrintDocumentKind;
-const TABS: Tab[] = ['company', 'design', 'SaleInvoice', 'Voucher'];
+type Tab = 'company' | 'templates' | PrintDocumentKind;
+const TABS: Tab[] = ['company', 'templates', 'SaleInvoice', 'Voucher'];
 const tabOf = (value: string | null): Tab => (TABS.includes(value as Tab) ? (value as Tab) : 'company');
 
-/** What the preview shows under Company details and Design. */
+/** What the preview shows under Company details and Templates. */
 type PreviewTarget = PrintDocumentKind | 'Blank';
 
 type LetterheadField = keyof LetterheadDraft;
@@ -59,31 +59,24 @@ const LETTERHEAD_FIELDS: { key: LetterheadField; label: string; max: number; hin
 
 /** Option sets shown as toggle groups. */
 const OPTIONS = {
-  radius: [{ value: 'None', label: 'Square' }, { value: 'Small', label: 'Small' }, { value: 'Round', label: 'Round' }],
-  border: [{ value: 'None', label: 'None' }, { value: 'Thin', label: 'Thin' }, { value: 'Thick', label: 'Thick' }],
-  table: [{ value: 'Grid', label: 'Full grid' }, { value: 'Rows', label: 'Rows only' }, { value: 'Zebra', label: 'Striped' }],
-  font: [{ value: 'Sans', label: 'Sans' }, { value: 'Serif', label: 'Serif' }, { value: 'Narrow', label: 'Narrow' }],
-  fontSize: [{ value: 'Small', label: 'Small' }, { value: 'Normal', label: 'Normal' }, { value: 'Large', label: 'Large' }],
-  header: [{ value: 'Auto', label: 'Ready design' }, { value: 'Custom', label: 'Place it myself' }],
   margins: [{ value: 'Small', label: 'Small' }, { value: 'Normal', label: 'Normal' }, { value: 'Large', label: 'Large' }],
   watermark: [{ value: 'None', label: 'None' }, { value: 'Logo', label: 'Logo' }, { value: 'Text', label: 'Text' }],
   preview: [{ value: 'SaleInvoice', label: 'Invoice' }, { value: 'Voucher', label: 'Voucher' }, { value: 'Blank', label: 'Blank letterhead' }],
 } as const;
 
 /**
- * Administration → Print settings (module 01d): the company details on every print, the design (a ready design, colour,
- * corners, table, fonts, the letterhead laid out automatically or placed by hand, thermal sizes) and per document its paper,
- * title, copies, body and footer switches, watermark, terms and signature lines. A live preview on sample data shows the
- * unsaved changes; Save writes them all.
+ * Administration → Print settings (module 01d): the company details on every print, the print templates (each designed on
+ * the page in the template designer) and per document its template, paper, title, copies, body and footer switches,
+ * watermark, terms and signature lines. A live preview on sample data shows the unsaved changes; Save writes them all.
  */
 @Component({
   selector: 'app-print-settings-page',
   imports: [
     NgIcon, RouterLink, HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSliderImports,
-    HlmSpinnerImports, HlmSwitchImports, HlmTabsImports, HlmTextareaImports, HlmToggleGroupImports, FormErrorAlert, FormSection, LetterheadDesigner,
-    LivePulse, PageHeader, SelectImports,
+    HlmSpinnerImports, HlmSwitchImports, HlmTabsImports, HlmTextareaImports, HlmToggleGroupImports, FormErrorAlert, FormSection, LivePulse,
+    PageHeader, SelectImports, TemplateThumb,
   ],
-  providers: [provideIcons({ lucideCheck, lucideFileDown, lucidePlus, lucideRotateCcw, lucideX })],
+  providers: [provideIcons({ lucideCopy, lucideFileDown, lucidePencil, lucidePlus, lucideTrash2, lucideX })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './print-settings.html',
 })
@@ -101,7 +94,6 @@ export class PrintSettingsPage {
   protected readonly copyOptions = [1, 2, 3];
   protected readonly docKinds: PrintDocumentKind[] = ['SaleInvoice', 'Voucher'];
   protected readonly options = OPTIONS;
-  protected readonly swatches = COLOR_SWATCHES;
   protected readonly presetInfo = PRESET_INFO;
 
   protected readonly tab = signal<Tab>(tabOf(this.route.snapshot.queryParamMap.get('tab')));
@@ -119,9 +111,12 @@ export class PrintSettingsPage {
   protected readonly lhDraft = signal<LetterheadDraft | null>(null);
   protected readonly saved = signal<PrintSetting[]>([]);
   protected readonly drafts = signal<Partial<Record<PrintDocumentKind, PrintSettingDraft>>>({});
-  protected readonly designItem = signal<PrintDesignItem | null>(null);
-  protected readonly design = signal<PrintDesign | null>(null);
-  protected readonly logo = signal<string | null>(null);
+  protected readonly templates = signal<PrintTemplateListItem[]>([]);
+  protected readonly presets = signal<PrintPreset[]>([]);
+  /** The new-template form: its name and what it starts from (a ready design, or `copy:<id>`). */
+  protected readonly newName = signal('');
+  protected readonly newFrom = signal<string>('Blank');
+  protected readonly creating = signal(false);
 
   protected readonly error = signal<string | null>(null);
   protected readonly pending = signal(false);
@@ -137,35 +132,19 @@ export class PrintSettingsPage {
     const d = this.lhDraft();
     return !!l && !!d && JSON.stringify(letterheadDraft(l)) !== JSON.stringify(d);
   });
-  protected readonly designDirty = computed(() => {
-    const i = this.designItem();
-    const d = this.design();
-    return !!i && !!d && JSON.stringify(i.design) !== JSON.stringify(d);
-  });
   protected readonly dirtyKinds = computed(() =>
     this.saved().filter((s) => JSON.stringify(settingDraft(s)) !== JSON.stringify(this.drafts()[s.kind])).map((s) => s.kind));
-  protected readonly dirty = computed(() => this.lhDirty() || this.designDirty() || this.dirtyKinds().length > 0);
+  protected readonly dirty = computed(() => this.lhDirty() || this.dirtyKinds().length > 0);
 
   protected readonly current = computed(() => {
     const t = this.tab();
     return t === 'SaleInvoice' || t === 'Voucher' ? (this.drafts()[t] ?? null) : null;
   });
   protected readonly currentSaved = computed(() => this.saved().find((s) => s.kind === this.tab()) ?? null);
-  /** The ready design the current one started from, as it ships. */
-  protected readonly presetDefault = computed(() => {
-    const d = this.design();
-    return this.designItem()?.presets.find((p) => p.preset === d?.preset) ?? null;
-  });
-  protected readonly isPresetDefault = computed(() => {
-    const p = this.presetDefault();
-    return !!p && JSON.stringify(p) === JSON.stringify(this.design());
-  });
-
   protected readonly updatedAt = liveRefresh([LiveTopics.print], () => this.load(!this.dirty()));
 
   constructor() {
     void this.load(true);
-    void firstValueFrom(this.api.logo()).then((l) => this.logo.set(l?.dataUrl ?? null), () => undefined);
     // the live preview: asked a moment after the last change
     let timer: ReturnType<typeof setTimeout> | undefined;
     let asked = 0;
@@ -196,13 +175,8 @@ export class PrintSettingsPage {
     const kind = this.previewKind();
     const settings = this.drafts()[kind];
     const letterhead = this.lhDraft();
-    const design = this.design();
-    if (!settings || !letterhead || !design) return null;
-    return {
-      kind, settings, blank: this.previewBlank(),
-      letterhead: this.lhDirty() ? letterhead : null,
-      design: this.designDirty() ? design : null,
-    };
+    if (!settings || !letterhead) return null;
+    return { kind, settings, blank: this.previewBlank(), letterhead: this.lhDirty() ? letterhead : null, design: null };
   });
 
   protected go(tab: Tab): void {
@@ -220,64 +194,54 @@ export class PrintSettingsPage {
     this.lhDraft.update((d) => (d ? { ...d, [key]: value.trim() ? value : null } : d));
   }
 
-  // ---- design ----
-  protected setDesign<K extends keyof PrintDesign>(key: K, value: PrintDesign[K]): void {
-    this.design.update((d) => (d ? { ...d, [key]: value } : d));
+  // ---- templates ----
+  protected templateName(id: string | null): string {
+    return id ? (this.templates().find((t) => t.id === id)?.name ?? 'Template') : 'Built-in Classic';
   }
 
-  /** A toggle group's value (ignores the empty value a second click on the chosen item sends). */
-  protected pick<K extends keyof PrintDesign>(key: K, value: unknown): void {
-    if (typeof value === 'string' && value) this.setDesign(key, value as PrintDesign[K]);
+  protected setNewFrom(value: unknown): void {
+    if (typeof value === 'string' && value) this.newFrom.set(value);
   }
 
-  protected setColor(event: Event): void {
-    const value = (event.target as HTMLInputElement).value.trim();
-    if (/^#[0-9a-fA-F]{6}$/.test(value)) this.setDesign('color', value.toUpperCase());
-  }
-
-  protected setThermal<K extends keyof ThermalDesign>(key: K, value: number[]): void {
-    const v = value[0];
-    this.design.update((d) => (d && typeof v === 'number' ? { ...d, thermal: { ...d.thermal, [key]: v } } : d));
-  }
-
-  protected setSize(key: 'nameSize' | 'urduSize', value: number[]): void {
-    if (typeof value[0] === 'number') this.setDesign(key, value[0]);
-  }
-
-  protected setLayout(layout: LetterheadLayout): void {
-    this.design.update((d) => (d ? { ...d, elements: layout.elements, headerHeight: layout.headerHeight } : d));
-  }
-
-  /** Starts from a ready design. Changes since the last ready design are replaced, so it asks first. */
-  protected async applyPreset(preset: DesignPreset): Promise<void> {
-    const ready = this.designItem()?.presets.find((p) => p.preset === preset);
-    const d = this.design();
-    if (!ready || !d) return;
-    if (d.preset === preset && this.isPresetDefault()) return;
-    if (!this.isPresetDefault()) {
-      const ok = await this.confirm.ask({
-        title: `Use the ${preset} design?`,
-        description: 'Your colour, fonts and letterhead layout change to the ready design. Nothing is saved until you press Save.',
-        confirmLabel: `Use ${preset}`,
-      });
-      if (!ok) return;
+  /** Makes a template from a ready design or a copy, then opens it in the designer. */
+  protected async createTemplate(): Promise<void> {
+    const name = this.newName().trim();
+    if (!name || this.creating()) return;
+    const from = this.newFrom();
+    this.creating.set(true);
+    try {
+      const body = from.startsWith('copy:') ? { name, copyOf: from.slice(5) } : { name, preset: from as DesignPreset };
+      const created = await firstValueFrom(this.api.createTemplate(body));
+      toast.success(`Template "${created.name}" created`, { description: 'Design it on the page, then save.' });
+      this.newName.set('');
+      await this.router.navigate(['/app/settings/print/templates', created.id]);
+    } catch (error) {
+      toastError(error);
+    } finally {
+      this.creating.set(false);
     }
-    this.design.set(designDraft(ready));
-    toast(`${preset} design applied`, { description: 'Save to use it on every print.' });
   }
 
-  /** Back to the ready design as it ships. */
-  protected async resetDesign(): Promise<void> {
-    const ready = this.presetDefault();
-    if (!ready || this.isPresetDefault()) return;
+  protected async deleteTemplate(t: PrintTemplateListItem): Promise<void> {
+    if (t.usedBy.length) {
+      toast.error(`"${t.name}" is in use`, { description: `${t.usedBy.map((k) => this.labels[k]).join(' and ')} print with it. Choose another template there first.` });
+      return;
+    }
     const ok = await this.confirm.ask({
-      title: 'Reset to the default design?',
-      description: `Colour, corners, fonts, letterhead layout and receipt sizes go back to the ${ready.preset} design as it ships. Nothing is saved until you press Save.`,
-      confirmLabel: 'Reset',
+      title: `Delete the template "${t.name}"?`, description: 'Its design is removed. No document prints with it.', confirmLabel: 'Delete', destructive: true,
     });
     if (!ok) return;
-    this.design.set(designDraft(ready));
-    toast('Design reset to default', { description: 'Save to keep it.' });
+    try {
+      await firstValueFrom(this.api.deleteTemplate(t.id));
+      this.templates.update((all) => all.filter((x) => x.id !== t.id));
+      toast.success(`Template "${t.name}" deleted`);
+    } catch (error) {
+      toastError(error);
+    }
+  }
+
+  protected setTemplate(value: unknown): void {
+    this.set('templateId', typeof value === 'string' && value ? value : null);
   }
 
   // ---- documents ----
@@ -346,8 +310,6 @@ export class PrintSettingsPage {
   protected discard(): void {
     const l = this.letterhead();
     if (l) this.lhDraft.set(letterheadDraft(l));
-    const i = this.designItem();
-    if (i) this.design.set(designDraft(i.design));
     this.drafts.set(Object.fromEntries(this.saved().map((s) => [s.kind, settingDraft(s)])));
     toast('Changes discarded');
   }
@@ -363,12 +325,6 @@ export class PrintSettingsPage {
         const saved = await firstValueFrom(this.api.saveLetterhead(lh));
         this.letterhead.set(saved);
         this.lhDraft.set(letterheadDraft(saved));
-      }
-      const design = this.design();
-      if (this.designDirty() && design) {
-        const saved = await firstValueFrom(this.api.saveDesign(design));
-        this.designItem.set(saved);
-        this.design.set(designDraft(saved.design));
       }
       for (const kind of this.dirtyKinds()) {
         const saved = await firstValueFrom(this.api.saveSetting(kind, this.drafts()[kind]!));
@@ -421,15 +377,16 @@ export class PrintSettingsPage {
 
   private async load(replaceDrafts: boolean): Promise<void> {
     try {
-      const [letterhead, settings, design] = await Promise.all([
-        firstValueFrom(this.api.letterhead()), firstValueFrom(this.api.settings()), firstValueFrom(this.api.design()),
+      const [letterhead, settings, templates, presets] = await Promise.all([
+        firstValueFrom(this.api.letterhead()), firstValueFrom(this.api.settings()), firstValueFrom(this.api.templates()),
+        firstValueFrom(this.api.presets()),
       ]);
       this.letterhead.set(letterhead);
       this.saved.set(settings);
-      this.designItem.set(design);
+      this.templates.set(templates);
+      this.presets.set(presets);
       if (replaceDrafts || !this.lhDraft()) this.lhDraft.set(letterheadDraft(letterhead));
       if (replaceDrafts || !Object.keys(this.drafts()).length) this.drafts.set(Object.fromEntries(settings.map((s) => [s.kind, settingDraft(s)])));
-      if (replaceDrafts || !this.design()) this.design.set(designDraft(design.design));
       this.error.set(null);
     } catch (error) {
       this.error.set(problemMessage(error));

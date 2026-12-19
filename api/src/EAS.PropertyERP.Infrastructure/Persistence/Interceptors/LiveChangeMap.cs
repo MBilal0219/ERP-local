@@ -132,6 +132,9 @@ public static partial class LiveChangeMap
             case Core.Printing.PrintDocumentSetting ps:
                 set.Tenant(ps.TenantId, LiveTopics.PrintChanged);
                 break;
+            case Core.Printing.PrintTemplate pt:
+                set.Tenant(pt.TenantId, LiveTopics.PrintChanged, pt.Id);
+                break;
             case Barcode or BarcodeSettings or LabelTemplate or PrinterProfile or LabelPrintLog:
                 set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.BarcodesChanged);
                 break;

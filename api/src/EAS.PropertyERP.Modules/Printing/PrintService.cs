@@ -33,7 +33,7 @@ public sealed class PrintService(
         if (options.Title == PrintSettingsService.DefaultTitle(PrintDocumentKind.Voucher)) options = options with { Title = PrintDocuments.VoucherTitle(v.VoucherType) };
         var lh = await LetterheadAsync(v.BranchId, ct);
         var qr = QrText(lh, options.Title, v.VoucherNo, v.Date, v.Amount);
-        return Draw(lh, options, await settings.DesignAsync(ct), new PrintPage(v.VoucherNo, model.Stamp, o => PrintDocuments.Voucher(model, o), qr), forPdf, v.VoucherNo);
+        return Draw(lh, options, await settings.DesignForAsync(PrintDocumentKind.Voucher, ct), new PrintPage(v.VoucherNo, model.Stamp, o => PrintDocuments.Voucher(model, o), qr), forPdf, v.VoucherNo);
     }
 
     public async Task<PrintedDocument> SaleAsync(Guid id, bool forPdf, CancellationToken ct = default)
@@ -44,20 +44,20 @@ public sealed class PrintService(
         var lh = await LetterheadAsync(s.BranchId, ct);
         var options = await settings.OptionsAsync(PrintDocumentKind.SaleInvoice, ct);
         var qr = s.InvoiceNo is null ? null : QrText(lh, options.Title, s.InvoiceNo, s.Date, s.Total);
-        return Draw(lh, options, await settings.DesignAsync(ct), new PrintPage(number, model.Stamp, o => PrintDocuments.Invoice(model, o), qr), forPdf,
+        return Draw(lh, options, await settings.DesignForAsync(PrintDocumentKind.SaleInvoice, ct), new PrintPage(number, model.Stamp, o => PrintDocuments.Invoice(model, o), qr), forPdf,
             s.InvoiceNo ?? $"draft-{s.Id:N}"[..14]);
     }
 
     /// <summary>The settings screen's preview: unsaved settings on sample data, so it works before any document exists.</summary>
     /// <param name="letterhead">An unsaved letterhead to show instead of the saved one.</param>
-    /// <param name="design">An unsaved design to show instead of the saved one.</param>
+    /// <param name="design">An unsaved design (the template being edited); else the settings' template.</param>
     /// <param name="blank">Only the letterhead and footer: a blank letterhead (A4 when the document prints on a roll).</param>
     public async Task<PrintedDocument> PreviewAsync(
         PrintDocumentKind kind, SavePrintSettingCommand command, SaveLetterheadCommand? letterhead = null, bool forPdf = false,
         PrintDesign? design = null, bool blank = false, CancellationToken ct = default)
     {
         var options = PrintSettingsService.Validate(kind, command);
-        var look = design is null ? await settings.DesignAsync(ct) : PrintDesigns.Validate(design);
+        var look = design is null ? await settings.DesignAsync(command.TemplateId, ct) : PrintDesigns.Validate(design);
         var lh = await LetterheadAsync(null, ct);
         if (letterhead is not null)
         {
