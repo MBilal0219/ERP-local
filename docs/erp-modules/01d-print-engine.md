@@ -95,16 +95,56 @@ now.
 - **Print and PDF buttons** (`app-print-actions`) on the voucher page and the sale invoice page, with a spinner while
   working and a toast when done or failed.
 
+## 6b. Print designer
+The company's prints look branded without code: a ready design, adjusted a little. Built 2026-12-19 (`feature/print-designer`).
+
+**Design** (one per company, JSON in `CompanyProfiles.PrintDesign`; null = Classic). `GET / PUT api/print/design`
+returns it with the ready designs as they ship.
+- **Ready designs**: Classic (logo beside the name, rule under the letterhead, full grid), Modern (letterhead on a colour
+  band, round corners, striped rows), Minimal (centred, serif, rows only). Picking one replaces the colour, fonts and
+  letterhead layout after a confirm; **Reset to default** goes back to the chosen design as it ships. Nothing is saved
+  until Save.
+- **Colour and shape**: one main colour (8 swatches or a hex code) for the name, table header and lines; corners
+  square / small / round; box borders none / thin / thick; table full grid / rows only / striped.
+- **Text**: font Sans / Serif / Narrow; text size small / normal / large; company name size and Urdu name size (px).
+- **Letterhead**: laid out by the ready design, or **placed by hand** in the letterhead designer: logo, company name,
+  Urdu name, tagline, address, phone / email / website, NTN / STRN, branch line, free text, a line, a QR (website,
+  phone or any text). Items sit in mm on the A4 printable width (190 mm) and are scaled down for A5 and other margins.
+  Drag (0.5 mm snap), resize, arrow keys, Ctrl + click or a drawn box for several, duplicate, delete, undo / redo
+  (the label designer's history and selection helpers). Height 15-70 mm; rule under the letterhead on or off.
+- **Receipt rolls**: text size, name size, Urdu size and logo height (0 = no logo). Rolls always keep their compact,
+  black, centred letterhead; the preset colours and table styles apply to A4 / A5 only.
+
+**Per document** (`PrintDocumentSettings.Layout`, JSON; null = defaults):
+- Margins small / normal / large (A4 6 / 10 / 16 mm, A5 5 / 8 / 12 mm).
+- Body switches: amount in words; item codes and previous balance / total due (invoices); bank details box (text from
+  Company details → Bank details).
+- Footer: QR (company, document, date, amount; any phone camera reads it), space for the company stamp, page numbers
+  ("Page 1 of 2" in the bottom margin; the count runs over all copies).
+- Watermark (A4 / A5 only, off by default): the logo or a word (PAID, COPY), strength 2-40 %, size 10-100 % of the page
+  width, angle -90 to 90. Printed once per page (fixed), drawn on each sheet in the preview.
+
+**Blank letterhead**: the preview can show the letterhead alone ("Blank letterhead"), and **Blank letterhead PDF**
+downloads it (A4 when the document prints on a roll), for the company's own letters.
+
+The settings page now has four tabs: Company details (with bank details), Design, Sales invoices, Vouchers. Under
+Company details and Design the preview switches between invoice, voucher and blank letterhead. Print settings moved into
+Administration → Company setup with Branches and Series setup (the list had grown past six items).
+
 ## 7. Tests
 - `PrintLayoutTests`: invoice content and escaping, copies, thermal layout, settings validation, and a real PDF from
   Chrome for A4 and 80 mm that must start with `%PDF` and embed Noto Nastaliq Urdu.
 - `PrintSettingsTests`: save and read back, two companies never see each other's settings, validation errors (400),
   Viewer gets 403, preview HTML and preview PDF.
+- `PrintDesignTests`: ready designs pass their own checks and round-trip, bad designs refused, colour / preset / table in
+  the page, custom letterhead positions and A5 scaling, watermark once per page and never on rolls, margins, page
+  numbers, QR, stamp, bank box and body switches, blank letterhead.
+- `PrintSettingsTests.Design`: Classic until saved, a ready design adjusted and saved per company, bad values 400,
+  layout switches kept, Viewer 403; preview with an unsaved design and a blank letterhead.
 - Frontend: `rollRule` spec (thermal `@page` size).
 
 ## 8. Later
-- **Print designer** (approved idea, not built): drag-drop letterhead, blank letterhead PDF, watermark (logo or text),
-  theme colour / radius / border / table style, fonts and Urdu size, bank details, QR, page X of Y, margins, 3-4 ready
-  designs with Reset. The body keeps flowing automatically.
+- Choose bank details from the cash & bank accounts instead of typing them.
+- A designed footer zone (like the letterhead) if companies ask for it.
 - More documents on the same engine: purchase, returns, delivery challan, cash / bank book, reports.
 - Test thermal browser print on a real 80 mm printer.

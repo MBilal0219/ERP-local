@@ -40,11 +40,11 @@ public sealed class PrintSettingsService(AppDbContext db, ITenantContext tenant,
     {
         var company = await CompanyNameAsync(ct);
         var p = await db.CompanyProfiles.AsNoTracking()
-            .Select(x => new { x.PrintName, x.NameUr, x.Tagline, x.Address, x.Phone, x.Email, x.Website, x.Ntn, x.Strn, HasLogo = x.Logo != null })
+            .Select(x => new { x.PrintName, x.NameUr, x.Tagline, x.Address, x.Phone, x.Email, x.Website, x.Ntn, x.Strn, x.BankDetails, HasLogo = x.Logo != null })
             .FirstOrDefaultAsync(ct);
         return p is null
             ? new LetterheadItem(company, null, null, null, null, null, null, null, null, null, false)
-            : new LetterheadItem(company, p.PrintName, p.NameUr, p.Tagline, p.Address, p.Phone, p.Email, p.Website, p.Ntn, p.Strn, p.HasLogo);
+            : new LetterheadItem(company, p.PrintName, p.NameUr, p.Tagline, p.Address, p.Phone, p.Email, p.Website, p.Ntn, p.Strn, p.HasLogo, p.BankDetails);
     }
 
     public Task SaveLetterheadAsync(SaveLetterheadCommand c, CancellationToken ct = default) => db.InTransactionAsync(async () =>
@@ -56,8 +56,8 @@ public sealed class PrintSettingsService(AppDbContext db, ITenantContext tenant,
             p = new CompanyProfile { TenantId = TenantId };
             db.CompanyProfiles.Add(p);
         }
-        (p.PrintName, p.NameUr, p.Tagline, p.Address, p.Phone, p.Email, p.Website, p.Ntn, p.Strn) =
-            (v.PrintName, v.NameUr, v.Tagline, v.Address, v.Phone, v.Email, v.Website, v.Ntn, v.Strn);
+        (p.PrintName, p.NameUr, p.Tagline, p.Address, p.Phone, p.Email, p.Website, p.Ntn, p.Strn, p.BankDetails) =
+            (v.PrintName, v.NameUr, v.Tagline, v.Address, v.Phone, v.Email, v.Website, v.Ntn, v.Strn, v.BankDetails);
         (p.LetterheadUpdatedAt, p.UpdatedByUserId) = (clock.UtcNow, tenant.UserId);
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.LetterheadSaved, TenantId, tenant.UserId ?? Guid.Empty, "CompanyProfile", TenantId, v), ct);
@@ -69,11 +69,40 @@ public sealed class PrintSettingsService(AppDbContext db, ITenantContext tenant,
         var v = new SaveLetterheadCommand(
             Clean(c.PrintName, 120, "Name on prints"), Clean(c.NameUr, 120, "Urdu name"), Clean(c.Tagline, 120, "Tagline"),
             Clean(c.Address, 250, "Address"), Clean(c.Phone, 80, "Phone"), Clean(c.Email, 120, "Email"), Clean(c.Website, 120, "Website"),
-            Clean(c.Ntn, 30, "NTN"), Clean(c.Strn, 30, "STRN"));
+            Clean(c.Ntn, 30, "NTN"), Clean(c.Strn, 30, "STRN"), Clean(c.BankDetails, 300, "Bank details"));
         if (v.Email is not null && (!v.Email.Contains('@') || v.Email.Contains(' ')))
             throw Invalid("Enter a valid email address, or leave it empty.");
         return v;
     }
+
+    // ---- Design ----
+
+    /// <summary>The company's design (the Classic ready design when none is saved) and the ready designs to pick from.</summary>
+    public async Task<PrintDesignItem> GetDesignAsync(CancellationToken ct = default)
+    {
+        var json = await db.CompanyProfiles.AsNoTracking().Select(x => x.PrintDesign).FirstOrDefaultAsync(ct);
+        return new PrintDesignItem(PrintDesigns.Read(json), json is not null, PrintDesigns.Presets.Select(PrintDesigns.Preset).ToList());
+    }
+
+    /// <summary>What documents print with.</summary>
+    public async Task<PrintDesign> DesignAsync(CancellationToken ct = default) =>
+        PrintDesigns.Read(await db.CompanyProfiles.AsNoTracking().Select(x => x.PrintDesign).FirstOrDefaultAsync(ct));
+
+    public Task SaveDesignAsync(PrintDesign design, CancellationToken ct = default) => db.InTransactionAsync(async () =>
+    {
+        var d = PrintDesigns.Validate(design);
+        var p = await db.CompanyProfiles.FirstOrDefaultAsync(ct);
+        if (p is null)
+        {
+            p = new CompanyProfile { TenantId = TenantId };
+            db.CompanyProfiles.Add(p);
+        }
+        p.PrintDesign = PrintDesigns.Write(d);
+        (p.LetterheadUpdatedAt, p.UpdatedByUserId) = (clock.UtcNow, tenant.UserId);
+        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync(new AuditEntry(AuditActions.PrintDesignSaved, TenantId, tenant.UserId ?? Guid.Empty, "CompanyProfile", TenantId,
+            new { Preset = d.Preset.ToString(), d.Color, Header = d.Header.ToString(), Elements = d.Elements.Count }), ct);
+    }, ct);
 
     // ---- Document settings ----
 
@@ -102,6 +131,7 @@ public sealed class PrintSettingsService(AppDbContext db, ITenantContext tenant,
         row.Title = o.Title == DefaultTitle(kind) ? null : o.Title;
         (row.ShowLogo, row.ShowUrdu, row.Terms, row.Footer, row.Copies) = (o.ShowLogo, o.ShowUrdu, o.Terms, o.Footer, o.Copies);
         row.Signatures = string.Join('|', o.Signatures);
+        row.Layout = o.Doc == DocumentLayout.Default ? null : o.Doc.Write();
         (row.UpdatedAt, row.UpdatedByUserId) = (clock.UtcNow, tenant.UserId ?? Guid.Empty);
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.PrintSettingsSaved, TenantId, tenant.UserId ?? Guid.Empty, "PrintDocumentSetting", row.Id,
@@ -124,16 +154,16 @@ public sealed class PrintSettingsService(AppDbContext db, ITenantContext tenant,
         if (signatures.Count > PrintDocumentSetting.MaxSignatures) throw Invalid($"Use at most {PrintDocumentSetting.MaxSignatures} signature lines.");
         if (signatures.Any(s => s.Length > MaxSignature)) throw Invalid($"A signature line is at most {MaxSignature} characters.");
         if (string.Join('|', signatures).Length > MaxSignaturesText) throw Invalid("The signature lines are too long.");
-        return new PrintOptions(c.Paper, title, c.ShowLogo, c.ShowUrdu, terms, footer, signatures, c.Copies);
+        return new PrintOptions(c.Paper, title, c.ShowLogo, c.ShowUrdu, terms, footer, signatures, c.Copies, DocumentLayout.Validate(c.Layout));
     }
 
     public static PrintOptions ToOptions(PrintSettingItem s) =>
-        new(s.Paper, s.Title ?? s.DefaultTitle, s.ShowLogo, s.ShowUrdu, s.Terms, s.Footer, s.Signatures, s.Copies);
+        new(s.Paper, s.Title ?? s.DefaultTitle, s.ShowLogo, s.ShowUrdu, s.Terms, s.Footer, s.Signatures, s.Copies, s.Layout);
 
     private static PrintSettingItem ToItem(PrintDocumentKind kind, PrintDocumentSetting? r) => r is null
-        ? new PrintSettingItem(kind, DefaultTitle(kind), PaperSize.A4, null, true, true, null, null, DefaultSignatures(kind), 1, false)
+        ? new PrintSettingItem(kind, DefaultTitle(kind), PaperSize.A4, null, true, true, null, null, DefaultSignatures(kind), 1, false, DocumentLayout.Default)
         : new PrintSettingItem(kind, DefaultTitle(kind), r.Paper, r.Title, r.ShowLogo, r.ShowUrdu, r.Terms, r.Footer,
-            string.IsNullOrEmpty(r.Signatures) ? [] : r.Signatures.Split('|'), r.Copies, true);
+            string.IsNullOrEmpty(r.Signatures) ? [] : r.Signatures.Split('|'), r.Copies, true, DocumentLayout.Read(r.Layout));
 
     private Task<string> CompanyNameAsync(CancellationToken ct) =>
         db.Tenants.AsNoTracking().Where(t => t.Id == TenantId).Select(t => t.Name).FirstAsync(ct);

@@ -15,6 +15,7 @@ export interface Letterhead {
   website: string | null;
   ntn: string | null;
   strn: string | null;
+  bankDetails: string | null;
   hasLogo: boolean;
 }
 
@@ -33,9 +34,114 @@ export interface PrintSetting {
   signatures: string[];
   copies: number;
   saved: boolean;
+  layout: DocumentLayout;
 }
 
-export type PrintSettingDraft = Pick<PrintSetting, 'paper' | 'title' | 'showLogo' | 'showUrdu' | 'terms' | 'footer' | 'signatures' | 'copies'>;
+export type PrintSettingDraft = Pick<PrintSetting, 'paper' | 'title' | 'showLogo' | 'showUrdu' | 'terms' | 'footer' | 'signatures' | 'copies' | 'layout'>;
+
+// ---- Design (theme, fonts, letterhead layout, thermal sizes) ----
+
+export type DesignPreset = 'Classic' | 'Modern' | 'Minimal';
+export type DesignRadius = 'None' | 'Small' | 'Round';
+export type DesignBorder = 'None' | 'Thin' | 'Thick';
+export type TableStyle = 'Grid' | 'Rows' | 'Zebra';
+export type DesignFont = 'Sans' | 'Serif' | 'Narrow';
+export type TextSize = 'Small' | 'Normal' | 'Large';
+export type HeaderMode = 'Auto' | 'Custom';
+export type HeaderElementKind = 'Logo' | 'Name' | 'NameUr' | 'Tagline' | 'Address' | 'Contact' | 'Tax' | 'Branch' | 'Text' | 'Line' | 'Qr';
+export type ElementAlign = 'Left' | 'Center' | 'Right';
+
+/** One thing on a custom letterhead, in mm on the A4 canvas (190 mm wide). `size` is the font size in px. */
+export interface HeaderElement {
+  id: string;
+  kind: HeaderElementKind;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  size: number;
+  align: ElementAlign;
+  bold: boolean;
+  accent: boolean;
+  text: string | null;
+}
+
+export interface ThermalDesign {
+  fontSize: number;
+  nameSize: number;
+  urduSize: number;
+  logoMm: number;
+}
+
+export interface PrintDesign {
+  preset: DesignPreset;
+  color: string;
+  radius: DesignRadius;
+  border: DesignBorder;
+  table: TableStyle;
+  font: DesignFont;
+  fontSize: TextSize;
+  nameSize: number;
+  urduSize: number;
+  headerLine: boolean;
+  header: HeaderMode;
+  headerHeight: number;
+  elements: HeaderElement[];
+  thermal: ThermalDesign;
+}
+
+export interface PrintDesignItem {
+  design: PrintDesign;
+  saved: boolean;
+  presets: PrintDesign[];
+}
+
+export type MarginSize = 'Small' | 'Normal' | 'Large';
+export type WatermarkKind = 'None' | 'Logo' | 'Text';
+
+export interface WatermarkSetting {
+  kind: WatermarkKind;
+  text: string | null;
+  /** 2–40 % */
+  opacity: number;
+  /** 10–100 % of the page width */
+  size: number;
+  /** -90–90 degrees */
+  angle: number;
+}
+
+/** A document's own layout switches on top of the design. */
+export interface DocumentLayout {
+  margins: MarginSize;
+  amountInWords: boolean;
+  showSku: boolean;
+  previousBalance: boolean;
+  bankDetails: boolean;
+  stampBox: boolean;
+  qr: boolean;
+  pageNumbers: boolean;
+  watermark: WatermarkSetting;
+}
+
+/** The letterhead designer's canvas: an A4 sheet's printable width at normal margins. */
+export const CANVAS_WIDTH = 190;
+
+export const PRESET_INFO: Record<DesignPreset, string> = {
+  Classic: 'Logo beside the name, a rule under the letterhead, a full grid.',
+  Modern: 'The letterhead on a colour band, round corners, striped rows.',
+  Minimal: 'Centred and quiet, a serif font, rows only.',
+};
+
+export const ELEMENT_LABELS: Record<HeaderElementKind, string> = {
+  Logo: 'Logo', Name: 'Company name', NameUr: 'Urdu name', Tagline: 'Tagline', Address: 'Address', Contact: 'Phone · email · website',
+  Tax: 'NTN · STRN', Branch: 'Branch line', Text: 'Text', Line: 'Line', Qr: 'QR code',
+};
+
+export const COLOR_SWATCHES = ['#0F4C4C', '#1E3A8A', '#1F2937', '#7A1F1F', '#14532D', '#7C2D12', '#4C1D95', '#B45309'];
+
+export function designDraft(d: PrintDesign): PrintDesign {
+  return structuredClone(d);
+}
 
 export const PAPERS: { value: PaperSize; label: string; hint: string }[] = [
   { value: 'A4', label: 'A4', hint: 'Office printers' },
@@ -54,7 +160,19 @@ export function letterheadDraft(l: Letterhead): LetterheadDraft {
 }
 
 export function settingDraft(s: PrintSetting): PrintSettingDraft {
-  return { paper: s.paper, title: s.title, showLogo: s.showLogo, showUrdu: s.showUrdu, terms: s.terms, footer: s.footer, signatures: [...s.signatures], copies: s.copies };
+  return {
+    paper: s.paper, title: s.title, showLogo: s.showLogo, showUrdu: s.showUrdu, terms: s.terms, footer: s.footer, signatures: [...s.signatures], copies: s.copies,
+    layout: structuredClone(s.layout),
+  };
+}
+
+/** What the preview asks for: unsaved values (null = the saved ones), and blank = the letterhead alone. */
+export interface PreviewRequest {
+  kind: PrintDocumentKind;
+  settings: PrintSettingDraft;
+  letterhead: LetterheadDraft | null;
+  design: PrintDesign | null;
+  blank: boolean;
 }
 
 const BASE = '/api/print';
@@ -71,6 +189,19 @@ export class PrintSettingsApi {
     return this.http.put<Letterhead>(`${BASE}/letterhead`, body);
   }
 
+  design(): Observable<PrintDesignItem> {
+    return this.http.get<PrintDesignItem>(`${BASE}/design`);
+  }
+
+  saveDesign(body: PrintDesign): Observable<PrintDesignItem> {
+    return this.http.put<PrintDesignItem>(`${BASE}/design`, body);
+  }
+
+  /** The company logo (uploaded in Barcode settings), to show on the letterhead designer. */
+  logo(): Observable<{ dataUrl: string } | null> {
+    return this.http.get<{ dataUrl: string } | null>('/api/company/logo');
+  }
+
   settings(): Observable<PrintSetting[]> {
     return this.http.get<PrintSetting[]>(`${BASE}/settings`);
   }
@@ -79,11 +210,11 @@ export class PrintSettingsApi {
     return this.http.put<PrintSetting>(`${BASE}/settings/${kind}`, body);
   }
 
-  preview(kind: PrintDocumentKind, settings: PrintSettingDraft, letterhead: LetterheadDraft | null): Observable<PrintedDocument> {
-    return this.http.post<PrintedDocument>(`${BASE}/preview`, { kind, settings, letterhead });
+  preview(body: PreviewRequest): Observable<PrintedDocument> {
+    return this.http.post<PrintedDocument>(`${BASE}/preview`, body);
   }
 
-  previewPdf(kind: PrintDocumentKind, settings: PrintSettingDraft, letterhead: LetterheadDraft | null): Observable<Blob> {
-    return this.http.post(`${BASE}/preview/pdf`, { kind, settings, letterhead }, { responseType: 'blob' });
+  previewPdf(body: PreviewRequest): Observable<Blob> {
+    return this.http.post(`${BASE}/preview/pdf`, body, { responseType: 'blob' });
   }
 }

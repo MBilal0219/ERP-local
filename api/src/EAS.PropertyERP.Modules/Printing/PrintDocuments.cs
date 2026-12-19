@@ -64,7 +64,7 @@ public static class PrintDocuments
             sb.Append("</tbody><tfoot><tr><td colspan=\"3\" class=\"num\">Totals</td><td class=\"num\">").Append(Money(v.Amount))
                 .Append("</td><td class=\"num\">").Append(Money(v.Amount)).Append("</td>").Append(v.Balances ? "<td></td>" : "").Append("</tr></tfoot></table>");
         }
-        sb.Append("<p class=\"words\">").Append(H(RupeesInWords(v.Amount))).Append("</p>");
+        if (o.Doc.AmountInWords) sb.Append("<p class=\"words\">").Append(H(RupeesInWords(v.Amount))).Append("</p>");
         if (v.CreatedBy is { Length: > 0 }) sb.Append("<div class=\"lh-line\">Entered by ").Append(H(v.CreatedBy)).Append("</div>");
         return sb.ToString();
     }
@@ -105,8 +105,8 @@ public static class PrintDocuments
                 .Append(hasDiscount ? "<th class=\"num\">Discount</th>" : "").Append("<th class=\"num\">Amount</th></tr></thead><tbody>");
             var i = 0;
             foreach (var l in s.Lines)
-                sb.Append("<tr><td class=\"sno\">").Append(++i).Append("</td><td>").Append(H(l.Name)).Append(Urdu(l.NameUr, o)).Append("<span class=\"sub\">")
-                    .Append(H(l.Sku)).Append(l.Variant is { Length: > 0 } ? " · " + H(l.Variant) : "").Append("</span></td><td class=\"num\">")
+                sb.Append("<tr><td class=\"sno\">").Append(++i).Append("</td><td>").Append(H(l.Name)).Append(Urdu(l.NameUr, o))
+                    .Append(Sub(o.Doc.ShowSku ? l.Sku : null, l.Variant)).Append("</td><td class=\"num\">")
                     .Append(Qty(l.Qty)).Append(' ').Append(H(l.Unit)).Append("</td><td class=\"num\">").Append(Money(l.Rate)).Append("</td>")
                     .Append(hasDiscount ? $"<td class=\"num\">{Amount(l.Discount)}</td>" : "").Append("<td class=\"num\">").Append(Money(l.Amount)).Append("</td></tr>");
             sb.Append("</tbody></table>");
@@ -115,16 +115,23 @@ public static class PrintDocuments
         var balanceDue = s.Total - s.Received;
         sb.Append("<div class=\"after\"><div>");
         if (s.Notes is { Length: > 0 }) sb.Append("<div class=\"note\"><span>Notes</span>").Append(Lines(s.Notes)).Append("</div>");
-        sb.Append("<p class=\"words\">").Append(H(RupeesInWords(s.Total))).Append("</p></div><table class=\"totals\">")
+        if (o.Doc.AmountInWords) sb.Append("<p class=\"words\">").Append(H(RupeesInWords(s.Total))).Append("</p>");
+        sb.Append("</div><table class=\"totals\">")
             .Append(Row("Subtotal", s.Subtotal));
         if (s.Discount != 0) sb.Append(Row("Discount", -s.Discount));
         if (s.Freight != 0) sb.Append(Row("Freight", s.Freight));
         sb.Append(Row("Total", s.Total, "grand"));
         if (s.Received != 0) sb.Append(Row("Received", s.Received)).Append(Row("Balance", balanceDue));
-        if (s.PreviousBalance is { } prev)
+        if (o.Doc.PreviousBalance && s.PreviousBalance is { } prev)
             sb.Append(Row("Previous balance", prev)).Append(Row("Total due", prev + balanceDue, "grand"));
         sb.Append("</table></div>");
         return sb.ToString();
+    }
+
+    private static string Sub(string? sku, string? variant)
+    {
+        var text = string.Join(" · ", new[] { sku, variant }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => H(x)));
+        return text.Length == 0 ? "" : $"<span class=\"sub\">{text}</span>";
     }
 
     private static string Fact(string label, string value) => $"<div><span>{H(label)}</span><b>{H(value)}</b></div>";

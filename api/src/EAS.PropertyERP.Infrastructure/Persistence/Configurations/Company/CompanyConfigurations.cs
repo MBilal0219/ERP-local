@@ -97,6 +97,7 @@ internal sealed class CompanyProfileConfiguration : IEntityTypeConfiguration<Com
         b.Property(x => x.PrintName).HasMaxLength(120);
         b.Property(x => x.NameUr).HasMaxLength(120);
         b.Property(x => x.Tagline).HasMaxLength(120);
+        b.Property(x => x.BankDetails).HasMaxLength(300);
         b.Property(x => x.Address).HasMaxLength(250);
         b.Property(x => x.Phone).HasMaxLength(80);
         b.Property(x => x.Email).HasMaxLength(120);
@@ -121,6 +122,7 @@ internal sealed class PrintDocumentSettingConfiguration : IEntityTypeConfigurati
         b.Property(x => x.Terms).HasMaxLength(Core.Printing.PrintDocumentSetting.MaxTerms);
         b.Property(x => x.Footer).HasMaxLength(Core.Printing.PrintDocumentSetting.MaxFooter);
         b.Property(x => x.Signatures).HasMaxLength(200);
+        b.Property(x => x.Layout).HasMaxLength(2000);
         b.HasIndex(x => new { x.TenantId, x.Kind }).IsUnique();
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
     }

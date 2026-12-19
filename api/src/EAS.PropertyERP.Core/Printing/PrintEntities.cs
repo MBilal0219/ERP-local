@@ -42,6 +42,8 @@ public class PrintDocumentSetting : ITenantOwned
     public string? Signatures { get; set; }
     /// <summary>1–3 copies, each page marked ("Customer copy", "Office copy", "Store copy").</summary>
     public int Copies { get; set; } = 1;
+    /// <summary>Margins, body and footer switches and the watermark, as JSON; null = the defaults.</summary>
+    public string? Layout { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public Guid UpdatedByUserId { get; set; }
 }

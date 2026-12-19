@@ -1194,6 +1194,10 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
+                    b.Property<string>("BankDetails")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<string>("Email")
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
@@ -1222,6 +1226,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<string>("Phone")
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("PrintDesign")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("PrintName")
                         .HasMaxLength(120)
@@ -1581,6 +1588,10 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("Kind")
                         .HasColumnType("int");
+
+                    b.Property<string>("Layout")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<int>("Paper")
                         .HasColumnType("int");

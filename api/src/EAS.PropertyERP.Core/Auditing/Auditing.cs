@@ -99,6 +99,7 @@ public static class AuditActions
     public const string CompanyLogoChanged = "company.logo.changed";
     public const string LetterheadSaved = "print.letterhead.saved";
     public const string PrintSettingsSaved = "print.settings.saved";
+    public const string PrintDesignSaved = "print.design.saved";
     public const string ProductBomCreated = "product.bom.created";
     public const string ProductBomUpdated = "product.bom.updated";
     public const string ProductBomActivated = "product.bom.activated";

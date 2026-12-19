@@ -56,6 +56,58 @@ public sealed class PrintSettingsTests(ApiFactory factory)
         Assert.Equal(403, (await viewer.PutAsync("/api/print/letterhead", new { printName = "x" })).Status);
     }
 
+    [Fact(DisplayName = "Print design: Classic until saved; a ready design adjusted and saved per company; bad values refused; layout switches kept")]
+    public async Task Design()
+    {
+        var t = await data.TwoTenantsAsync();
+        var a = await LoginAsync(t.OwnerA.Email!);
+        var b = await LoginAsync(t.OwnerB.Email!);
+
+        var item = await a.GetAsync("/api/print/design");
+        Assert.Equal(200, item.Status);
+        Assert.False(item.Body.GetProperty("saved").GetBoolean());
+        Assert.Equal("Classic", item.Body.GetProperty("design").GetProperty("preset").GetString());
+        Assert.Equal(["Classic", "Modern", "Minimal"], item.Body.GetProperty("presets").EnumerateArray().Select(p => p.GetProperty("preset").GetString()));
+
+        // Minimal, with a custom letterhead and a new colour.
+        var minimal = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(item.Body.GetProperty("presets")[2].GetRawText())!;
+        var design = minimal.ToDictionary(k => k.Key, k => (object)k.Value);
+        design["color"] = "#7a1f1f";
+        design["header"] = "Custom";
+        var saved = await a.PutAsync("/api/print/design", design);
+        Assert.True(saved.Status == 200, saved.Body.ToString());
+        Assert.True(saved.Body.GetProperty("saved").GetBoolean());
+        Assert.Equal("#7A1F1F", saved.Body.GetProperty("design").GetProperty("color").GetString());
+        Assert.Equal("Custom", saved.Body.GetProperty("design").GetProperty("header").GetString());
+
+        design["color"] = "red";
+        Assert.Equal(400, (await a.PutAsync("/api/print/design", design)).Status);
+        design["color"] = "#7A1F1F";
+        design["nameSize"] = 99;
+        Assert.Equal(400, (await a.PutAsync("/api/print/design", design)).Status);
+
+        // The other company still has the Classic design.
+        Assert.False((await b.GetAsync("/api/print/design")).Body.GetProperty("saved").GetBoolean());
+
+        // A document's layout switches and watermark are kept; a text watermark needs its words.
+        var layout = new { margins = "Large", amountInWords = false, showSku = false, previousBalance = true, bankDetails = true, stampBox = true, qr = true,
+            pageNumbers = true, watermark = new { kind = "Text", text = "PAID", opacity = 10, size = 50, angle = -30 } };
+        var withLayout = await a.PutAsync("/api/print/settings/SaleInvoice", new
+        {
+            paper = "A4", title = (string?)null, showLogo = true, showUrdu = true, terms = (string?)null, footer = (string?)null,
+            signatures = Array.Empty<string>(), copies = 1, layout,
+        });
+        Assert.True(withLayout.Status == 200, withLayout.Body.ToString());
+        var l = withLayout.Body.GetProperty("layout");
+        Assert.Equal(("Large", "PAID", false), (l.GetProperty("margins").GetString(), l.GetProperty("watermark").GetProperty("text").GetString(),
+            l.GetProperty("amountInWords").GetBoolean()));
+        var noWords = new { paper = "A4", copies = 1, showLogo = true, showUrdu = true, layout = layout with { watermark = layout.watermark with { text = " " } } };
+        Assert.Equal(400, (await a.PutAsync("/api/print/settings/SaleInvoice", noWords)).Status);
+
+        var viewer = await LoginAsync((await data.MemberWithRoleAsync(t.A.Id, "Viewer", "viewer")).Email!);
+        Assert.Equal(403, (await viewer.GetAsync("/api/print/design")).Status);
+    }
+
     [Fact(DisplayName = "Print preview: unsaved settings on sample data with the company's letterhead; PDF when Chrome is present")]
     public async Task Preview()
     {
@@ -69,9 +121,16 @@ public sealed class PrintSettingsTests(ApiFactory factory)
         Assert.Contains("EAS &lt;Brass&gt;", html);
         Assert.Contains("ای اے ایس", html);
         Assert.Contains("Bill", html);
-        Assert.Contains("class=\"thermal\"", html);
+        Assert.Contains("class=\"thermal ", html);
         Assert.Equal("Thermal80", preview.Str("paper"));
         Assert.Equal(400, (await a.PostAsync("/api/print/preview", new { kind = "Voucher", settings = Settings(copies: 0) })).Status);
+
+        // An unsaved design and a blank letterhead.
+        var design = (await a.GetAsync("/api/print/design")).Body.GetProperty("presets")[1];
+        var modern = await a.PostAsync("/api/print/preview", new { kind = "SaleInvoice", settings = Settings("A4", 1), design, blank = true });
+        Assert.True(modern.Status == 200, modern.Body.ToString());
+        Assert.Contains("p-modern", modern.Str("html"));
+        Assert.DoesNotContain("Al-Madina Hardware", modern.Str("html"));
 
         if (!new[] { @"C:\Program Files\Google\Chrome\Application\chrome.exe", @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
                 "/usr/bin/chromium", "/usr/bin/google-chrome" }.Any(File.Exists)) return;

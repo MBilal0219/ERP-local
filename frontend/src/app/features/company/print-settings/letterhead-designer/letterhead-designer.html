@@ -1,0 +1,158 @@
+<div class="flex flex-col gap-3" data-testid="letterhead-designer">
+  <!-- Palette and tools -->
+  <div class="flex flex-wrap items-center gap-1.5" data-testid="lh-palette">
+    @for (kind of kinds; track kind) {
+      <button hlmBtn variant="outline" size="sm" type="button" [disabled]="elements().length >= maxElements" (click)="add(kind)" [attr.data-testid]="'lh-add-' + kind">
+        <ng-icon [name]="icons[kind]" />{{ labels[kind] }}
+      </button>
+    }
+  </div>
+
+  <div class="flex flex-wrap items-center gap-1">
+    <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Undo" title="Undo (Ctrl+Z)" [disabled]="!canUndo()" (click)="undo()"
+      data-testid="lh-undo"><ng-icon name="lucideUndo2" /></button>
+    <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Redo" title="Redo (Ctrl+Y)" [disabled]="!canRedo()" (click)="redo()"
+      data-testid="lh-redo"><ng-icon name="lucideRedo2" /></button>
+    <span class="bg-border mx-1 h-5 w-px" aria-hidden="true"></span>
+    <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Duplicate selected" title="Duplicate (Ctrl+D)" [disabled]="!selectedIds().length"
+      (click)="duplicateSelected()"><ng-icon name="lucideCopy" /></button>
+    <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Remove selected" title="Remove (Delete)" class="text-destructive"
+      [disabled]="!selectedIds().length" (click)="removeSelected()" data-testid="lh-remove"><ng-icon name="lucideTrash2" /></button>
+    <div class="ms-auto flex items-center gap-2">
+      <label hlmFieldLabel for="lh-height" class="text-sm whitespace-nowrap">Letterhead height (mm)</label>
+      <input hlmInput id="lh-height" type="number" step="1" min="15" max="70" class="h-8 w-20" [value]="height()" (change)="setHeight($event)"
+        data-testid="lh-height" />
+    </div>
+  </div>
+
+  <!-- Canvas: the letterhead at A4 width -->
+  <div #frame class="w-full">
+    <div class="relative overflow-hidden rounded-sm border bg-white shadow-sm" [style.height.px]="height() * k()">
+      <div #canvas class="focus-visible:ring-ring absolute inset-0 outline-none focus-visible:ring-2" tabindex="0" role="application"
+        aria-label="Letterhead canvas. Arrow keys move the chosen items, Alt and arrows resize, Delete removes."
+        [style.background-image]="'linear-gradient(to right, rgb(0 0 0 / 0.05) 1px, transparent 1px), linear-gradient(to bottom, rgb(0 0 0 / 0.05) 1px, transparent 1px)'"
+        [style.background-size]="(k() * 5) + 'px ' + (k() * 5) + 'px'"
+        (pointerdown)="canvas.focus(); canvasDown($event, canvas)" (pointermove)="pointerMove($event, canvas)" (pointerup)="pointerUp()" (pointercancel)="pointerUp()"
+        (keydown)="keydown($event)" data-testid="lh-canvas">
+        @for (e of elements(); track e.id) {
+          <div class="absolute flex cursor-move touch-none items-center overflow-hidden leading-tight whitespace-nowrap text-[#1f2a2a]"
+            [class]="isSelected(e.id) ? 'outline-primary outline-2' : 'hover:outline-primary/50 outline-1 hover:outline-dashed'"
+            [style.left.px]="e.x * k()" [style.top.px]="e.y * k()" [style.width.px]="e.w * k()" [style.height.px]="e.h * k()"
+            [style.justify-content]="justify(e.align)" [style.text-align]="e.align.toLowerCase()"
+            [style.font-size.px]="fontPx(e)" [style.font-weight]="e.bold ? 700 : 400" [style.color]="e.accent ? design().color : null"
+            (pointerdown)="canvas.focus(); pointerDown($event, e, 'move')" [attr.data-el]="e.id">
+            @switch (e.kind) {
+              @case ('Logo') {
+                @if (logo(); as src) {
+                  <img [src]="src" alt="" class="pointer-events-none max-h-full max-w-full object-contain" />
+                } @else {
+                  <span class="text-muted-foreground flex size-full items-center justify-center gap-1 border border-dashed text-xs"><ng-icon name="lucideImage" />Logo</span>
+                }
+              }
+              @case ('Line') {
+                <i class="block w-full border-t-[1.5px]" [style.border-color]="design().color"></i>
+              }
+              @case ('Qr') {
+                <span class="text-foreground flex size-full items-center justify-center border border-dashed"><ng-icon name="lucideQrCode" size="24" /></span>
+              }
+              @default {
+                @let c = content(e);
+                <span class="pointer-events-none truncate" [class.opacity-40]="c.placeholder" [class.italic]="e.kind === 'Tagline'" [class.lh-ur]="e.kind === 'NameUr'"
+                  [attr.dir]="e.kind === 'NameUr' ? 'rtl' : null" [attr.lang]="e.kind === 'NameUr' ? 'ur' : null">{{ c.text }}</span>
+              }
+            }
+            @if (e.id === selectedId() && selectedIds().length === 1) {
+              <div class="bg-primary border-background absolute right-0 bottom-0 size-3 cursor-nwse-resize rounded-sm border"
+                (pointerdown)="canvas.focus(); pointerDown($event, e, 'resize')" data-testid="lh-resize"></div>
+            }
+          </div>
+        }
+        @if (marqueeBox(); as m) {
+          <div class="border-primary bg-primary/10 pointer-events-none absolute border border-dashed"
+            [style.left.px]="m.x * k()" [style.top.px]="m.y * k()" [style.width.px]="m.w * k()" [style.height.px]="m.h * k()"></div>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- On the letterhead (layers) -->
+  <div class="flex flex-wrap gap-1">
+    @for (e of elements(); track e.id) {
+      <button hlmBtn size="xs" type="button" [variant]="isSelected(e.id) ? 'secondary' : 'ghost'" (click)="layerClick($event, e.id)" [attr.data-layer]="e.id">
+        <ng-icon [name]="icons[e.kind]" />{{ e.kind === 'Text' ? (e.text ?? 'Text') : labels[e.kind] }}
+      </button>
+    } @empty {
+      <p class="text-muted-foreground text-sm">Nothing on the letterhead: add the logo, the name and the contact lines above.</p>
+    }
+  </div>
+
+  <!-- Properties of the chosen item -->
+  @if (selectedIds().length > 1) {
+    <p class="text-muted-foreground text-sm" data-testid="lh-multi">{{ selectedIds().length }} selected: drag one to move them together, or use the arrow keys.</p>
+  } @else if (selected(); as e) {
+    <div class="bg-muted/40 grid grid-cols-2 gap-3 rounded-md border p-3 md:grid-cols-4" data-testid="lh-properties">
+      <div hlmField>
+        <label hlmFieldLabel for="lh-x">X (mm)</label>
+        <input hlmInput id="lh-x" type="number" step="0.5" min="0" class="h-8" [value]="e.x" (change)="num($event) !== null && patch(e.id, { x: num($event)! })" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="lh-y">Y (mm)</label>
+        <input hlmInput id="lh-y" type="number" step="0.5" min="0" class="h-8" [value]="e.y" (change)="num($event) !== null && patch(e.id, { y: num($event)! })" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="lh-w">Width (mm)</label>
+        <input hlmInput id="lh-w" type="number" step="0.5" min="1" class="h-8" [value]="e.w" (change)="num($event) !== null && patch(e.id, { w: num($event)! })" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="lh-h">Height (mm)</label>
+        <input hlmInput id="lh-h" type="number" step="0.5" min="0.5" class="h-8" [value]="e.h" (change)="num($event) !== null && patch(e.id, { h: num($event)! })" />
+      </div>
+      @if (hasText(e)) {
+        <div hlmField>
+          <label hlmFieldLabel for="lh-size">Text size (px)</label>
+          <input hlmInput id="lh-size" type="number" step="1" min="6" max="48" class="h-8" [value]="e.size"
+            (change)="num($event) !== null && patch(e.id, { size: num($event)! })" data-testid="lh-size" />
+        </div>
+        <div hlmField>
+          <span hlmFieldLabel id="lh-align-label">Align</span>
+          <hlm-toggle-group type="single" variant="outline" size="sm" aria-labelledby="lh-align-label" [value]="e.align" (valueChange)="setAlign(e.id, $event)">
+            <button hlmToggleGroupItem type="button" value="Left" aria-label="Left"><ng-icon name="lucideAlignLeft" /></button>
+            <button hlmToggleGroupItem type="button" value="Center" aria-label="Centre"><ng-icon name="lucideAlignCenter" /></button>
+            <button hlmToggleGroupItem type="button" value="Right" aria-label="Right"><ng-icon name="lucideAlignRight" /></button>
+          </hlm-toggle-group>
+        </div>
+        <div hlmField orientation="horizontal" class="items-center self-end">
+          <hlm-switch id="lh-bold" [checked]="e.bold" (checkedChange)="patch(e.id, { bold: $event })" />
+          <label hlmFieldLabel for="lh-bold">Bold</label>
+        </div>
+        <div hlmField orientation="horizontal" class="items-center self-end">
+          <hlm-switch id="lh-accent" [checked]="e.accent" (checkedChange)="patch(e.id, { accent: $event })" />
+          <label hlmFieldLabel for="lh-accent">Theme colour</label>
+        </div>
+      }
+      @if (e.kind === 'Text') {
+        <div hlmField class="col-span-2 md:col-span-4">
+          <label hlmFieldLabel for="lh-text">Text</label>
+          <input hlmInput id="lh-text" class="h-8" maxlength="200" autocomplete="off" [value]="e.text ?? ''" (input)="patch(e.id, { text: text($event) }, true)"
+            data-testid="lh-text" />
+        </div>
+      }
+      @if (e.kind === 'Qr') {
+        <div hlmField class="col-span-2 md:col-span-4">
+          <label hlmFieldLabel for="lh-qr">QR holds</label>
+          <input hlmInput id="lh-qr" class="bidi-ltr h-8" maxlength="200" autocomplete="off" placeholder="Empty = the website, else the phone"
+            [value]="e.text ?? ''" (input)="patch(e.id, { text: text($event) }, true)" />
+        </div>
+      }
+      @if (e.kind === 'Logo') {
+        <p class="text-muted-foreground col-span-2 text-sm md:col-span-4">The logo from Barcode settings, fitted inside the box.</p>
+      }
+    </div>
+  } @else {
+    <p class="text-muted-foreground text-sm">Click an item to change it. Fields left empty in Company details are not printed.</p>
+  }
+  <p class="text-muted-foreground text-xs">
+    Snaps to 0.5 mm. Ctrl + click or drag a box on empty space: select several · Arrows: move 0.5 mm (Shift: 5 mm) · Alt + arrows: resize ·
+    Ctrl + D: duplicate · Delete: remove · Ctrl + Z / Ctrl + Y: undo / redo. The preview shows the letterhead as it prints.
+  </p>
+</div>

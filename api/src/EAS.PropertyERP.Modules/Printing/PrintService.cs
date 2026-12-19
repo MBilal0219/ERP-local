@@ -32,7 +32,8 @@ public sealed class PrintService(
         // The voucher's own type names it unless a title was saved.
         if (options.Title == PrintSettingsService.DefaultTitle(PrintDocumentKind.Voucher)) options = options with { Title = PrintDocuments.VoucherTitle(v.VoucherType) };
         var lh = await LetterheadAsync(v.BranchId, ct);
-        return Draw(lh, options, new PrintPage(v.VoucherNo, model.Stamp, o => PrintDocuments.Voucher(model, o)), forPdf, v.VoucherNo);
+        var qr = QrText(lh, options.Title, v.VoucherNo, v.Date, v.Amount);
+        return Draw(lh, options, await settings.DesignAsync(ct), new PrintPage(v.VoucherNo, model.Stamp, o => PrintDocuments.Voucher(model, o), qr), forPdf, v.VoucherNo);
     }
 
     public async Task<PrintedDocument> SaleAsync(Guid id, bool forPdf, CancellationToken ct = default)
@@ -42,15 +43,21 @@ public sealed class PrintService(
         var number = s.InvoiceNo ?? "Draft";
         var lh = await LetterheadAsync(s.BranchId, ct);
         var options = await settings.OptionsAsync(PrintDocumentKind.SaleInvoice, ct);
-        return Draw(lh, options, new PrintPage(number, model.Stamp, o => PrintDocuments.Invoice(model, o)), forPdf, s.InvoiceNo ?? $"draft-{s.Id:N}"[..14]);
+        var qr = s.InvoiceNo is null ? null : QrText(lh, options.Title, s.InvoiceNo, s.Date, s.Total);
+        return Draw(lh, options, await settings.DesignAsync(ct), new PrintPage(number, model.Stamp, o => PrintDocuments.Invoice(model, o), qr), forPdf,
+            s.InvoiceNo ?? $"draft-{s.Id:N}"[..14]);
     }
 
     /// <summary>The settings screen's preview: unsaved settings on sample data, so it works before any document exists.</summary>
     /// <param name="letterhead">An unsaved letterhead to show instead of the saved one.</param>
+    /// <param name="design">An unsaved design to show instead of the saved one.</param>
+    /// <param name="blank">Only the letterhead and footer: a blank letterhead (A4 when the document prints on a roll).</param>
     public async Task<PrintedDocument> PreviewAsync(
-        PrintDocumentKind kind, SavePrintSettingCommand command, SaveLetterheadCommand? letterhead = null, bool forPdf = false, CancellationToken ct = default)
+        PrintDocumentKind kind, SavePrintSettingCommand command, SaveLetterheadCommand? letterhead = null, bool forPdf = false,
+        PrintDesign? design = null, bool blank = false, CancellationToken ct = default)
     {
         var options = PrintSettingsService.Validate(kind, command);
+        var look = design is null ? await settings.DesignAsync(ct) : PrintDesigns.Validate(design);
         var lh = await LetterheadAsync(null, ct);
         if (letterhead is not null)
         {
@@ -58,19 +65,29 @@ public sealed class PrintService(
             lh = lh with
             {
                 Name = l.PrintName ?? (await settings.GetLetterheadAsync(ct)).CompanyName, NameUr = l.NameUr, Tagline = l.Tagline, Address = l.Address,
-                Phone = l.Phone, Email = l.Email, Website = l.Website, Ntn = l.Ntn, Strn = l.Strn,
+                Phone = l.Phone, Email = l.Email, Website = l.Website, Ntn = l.Ntn, Strn = l.Strn, BankDetails = l.BankDetails,
             };
         }
+        if (blank)
+        {
+            if (options.Thermal) options = options with { Paper = PaperSize.A4 };
+            return Draw(lh, options, look, new PrintPage("", null, _ => "", null, Blank: true), forPdf, "letterhead");
+        }
+        var today = Today(clock);
         var page = kind == PrintDocumentKind.SaleInvoice
-            ? new PrintPage("SI-0001", null, o => PrintDocuments.Invoice(SampleInvoice(clock), o))
-            : new PrintPage("CPV-0001", null, o => PrintDocuments.Voucher(SampleVoucher(clock), o));
-        return Draw(lh, options, page, forPdf, "preview");
+            ? new PrintPage("SI-0001", null, o => PrintDocuments.Invoice(SampleInvoice(clock), o), QrText(lh, options.Title, "SI-0001", today, 37_700))
+            : new PrintPage("CPV-0001", null, o => PrintDocuments.Voucher(SampleVoucher(clock), o), QrText(lh, options.Title, "CPV-0001", today, 25_000));
+        return Draw(lh, options, look, page, forPdf, "preview");
     }
+
+    /// <summary>What a document's QR carries: who issued it, what it is, its date and amount (read by any phone camera).</summary>
+    private static string QrText(PrintLetterhead lh, string title, string number, DateOnly date, decimal amount) =>
+        $"{lh.Name}\n{title} {number}\nDate {PrintFormat.Date(date)}\nAmount Rs {PrintFormat.Money(amount)}";
 
     public Task<byte[]> PdfAsync(PrintedDocument document, CancellationToken ct = default) => pdf.RenderAsync(document.Html, document.Paper, ct);
 
-    private PrintedDocument Draw(PrintLetterhead lh, PrintOptions options, PrintPage page, bool forPdf, string fileName) =>
-        new(PrintLayout.Render(lh, options, page, forPdf ? IPdfRenderer.AssetBase : BrowserAssetBase, clock.UtcNow), options.Paper, SafeName(fileName));
+    private PrintedDocument Draw(PrintLetterhead lh, PrintOptions options, PrintDesign design, PrintPage page, bool forPdf, string fileName) =>
+        new(PrintLayout.Render(lh, options, page, forPdf ? IPdfRenderer.AssetBase : BrowserAssetBase, clock.UtcNow, design), options.Paper, SafeName(fileName));
 
     private async Task<PrintLetterhead> LetterheadAsync(Guid? branchId, CancellationToken ct)
     {
@@ -84,7 +101,7 @@ public sealed class PrintService(
                 branchLine = string.Join(" · ", new[] { $"Branch: {b.Name}", b.Address, b.City, b.Phone }.Where(x => !string.IsNullOrWhiteSpace(x)));
         }
         return new PrintLetterhead(l.PrintName ?? l.CompanyName, l.NameUr, l.Tagline, l.Address, l.Phone, l.Email, l.Website, l.Ntn, l.Strn,
-            logo is null ? null : $"data:{logo.ContentType};base64,{Convert.ToBase64String(logo.Data)}", branchLine);
+            logo is null ? null : $"data:{logo.ContentType};base64,{Convert.ToBase64String(logo.Data)}", branchLine, l.BankDetails);
     }
 
     public static InvoicePrintModel ToModel(SaleDetail s)
