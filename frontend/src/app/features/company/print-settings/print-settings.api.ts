@@ -2,6 +2,9 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { PaperSize, PrintDocumentKind, PrintedDocument } from '../../../core/print/print.service';
+import {
+  CanvasDocType, CanvasMeta, CanvasPage, CanvasTemplate, PageFormat, PageOrientation, RenderMode, SampleVariant,
+} from './template-designer/canvas.model';
 
 /** The company's letterhead on every printed document. `companyName` is the company's own name (used when printName is empty). */
 export interface Letterhead {
@@ -35,7 +38,7 @@ export interface PrintSetting {
   copies: number;
   saved: boolean;
   layout: DocumentLayout;
-  /** The print template it uses; null = the built-in Classic design. */
+  /** Its default print template (used once documents print from templates); null = none yet. */
   templateId: string | null;
 }
 
@@ -43,82 +46,14 @@ export type PrintSettingDraft = Pick<
   PrintSetting, 'paper' | 'title' | 'showLogo' | 'showUrdu' | 'terms' | 'footer' | 'signatures' | 'copies' | 'layout' | 'templateId'
 >;
 
-// ---- Templates (theme, fonts, letterhead layout, body blocks, thermal sizes) ----
-
-export type DesignPreset = 'Blank' | 'Classic' | 'Modern' | 'Minimal';
-export type DesignRadius = 'None' | 'Small' | 'Round';
-export type DesignBorder = 'None' | 'Thin' | 'Thick';
-export type TableStyle = 'Grid' | 'Rows' | 'Zebra';
-export type DesignFont = 'Sans' | 'Serif' | 'Narrow';
-export type TextSize = 'Small' | 'Normal' | 'Large';
-export type HeaderMode = 'Auto' | 'Custom';
-export type HeaderElementKind = 'Logo' | 'Name' | 'NameUr' | 'Tagline' | 'Address' | 'Contact' | 'Tax' | 'Branch' | 'Text' | 'Line' | 'Qr';
-export type ElementAlign = 'Left' | 'Center' | 'Right';
-
-/** One thing on a custom letterhead, in mm on the A4 canvas (190 mm wide). `size` is the font size in px. */
-export interface HeaderElement {
-  id: string;
-  kind: HeaderElementKind;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  size: number;
-  align: ElementAlign;
-  bold: boolean;
-  accent: boolean;
-  text: string | null;
-}
-
-export interface ThermalDesign {
-  fontSize: number;
-  nameSize: number;
-  urduSize: number;
-  logoMm: number;
-}
-
-/** One part of the page body as the designer left it: hidden, text size (% of normal), place in the order. */
-export interface BlockStyle {
-  key: BlockKey;
-  hidden: boolean;
-  scale: number;
-  order: number;
-}
-
-/** The parts of the page body, in their default order. */
-export const BLOCK_KEYS = ['head', 'facts', 'parties', 'note', 'lines', 'summary', 'words', 'entered', 'bank', 'terms', 'end', 'foot'] as const;
-export type BlockKey = (typeof BLOCK_KEYS)[number];
-/** Always printed: the title and number, the table and the totals. */
-export const FIXED_BLOCKS: BlockKey[] = ['head', 'lines', 'summary'];
-export const BLOCK_LABELS: Record<BlockKey, string> = {
-  head: 'Title and number', facts: 'Details', parties: 'Bill to', note: 'Narration / notes', lines: 'Item table', summary: 'Totals',
-  words: 'Amount in words', entered: 'Entered by', bank: 'Bank details', terms: 'Terms', end: 'Signatures', foot: 'Footer',
-};
-export const defaultOrder = (key: BlockKey) => BLOCK_KEYS.indexOf(key) * 2;
-
-export interface PrintDesign {
-  preset: DesignPreset;
-  color: string;
-  radius: DesignRadius;
-  border: DesignBorder;
-  table: TableStyle;
-  font: DesignFont;
-  fontSize: TextSize;
-  nameSize: number;
-  urduSize: number;
-  headerLine: boolean;
-  header: HeaderMode;
-  headerHeight: number;
-  elements: HeaderElement[];
-  thermal: ThermalDesign;
-  blocks: BlockStyle[] | null;
-}
+// ---- Templates (drawn freely in the document designer) ----
 
 export interface PrintTemplateListItem {
   id: string;
   name: string;
-  preset: DesignPreset;
-  color: string;
+  doc: CanvasDocType;
+  format: PageFormat;
+  starter: string;
   updatedAt: string;
   usedBy: PrintDocumentKind[];
 }
@@ -126,21 +61,28 @@ export interface PrintTemplateListItem {
 export interface PrintTemplate {
   id: string;
   name: string;
-  design: PrintDesign;
+  design: CanvasTemplate;
   updatedAt: string;
   usedBy: PrintDocumentKind[];
 }
 
-export interface PrintPreset {
-  preset: DesignPreset;
-  design: PrintDesign;
-}
-
-/** A new template: from a ready design (Blank = an empty page) or a copy of another. */
+/** A new template: a ready design on a page, or a copy of another. */
 export interface CreateTemplate {
   name: string;
-  preset?: DesignPreset;
+  starter?: string;
+  format?: PageFormat;
+  orientation?: PageOrientation;
+  width?: number | null;
+  height?: number | null;
+  doc?: CanvasDocType | null;
   copyOf?: string;
+}
+
+export interface RenderRequest {
+  design: CanvasTemplate;
+  variant: SampleVariant;
+  seed: number;
+  mode: RenderMode;
 }
 
 export type MarginSize = 'Small' | 'Normal' | 'Large';
@@ -170,27 +112,6 @@ export interface DocumentLayout {
   watermark: WatermarkSetting;
 }
 
-/** The letterhead designer's canvas: an A4 sheet's printable width at normal margins. */
-export const CANVAS_WIDTH = 190;
-
-export const PRESET_INFO: Record<DesignPreset, string> = {
-  Blank: 'An empty letterhead: place the logo, name and lines yourself.',
-  Classic: 'Logo beside the name, a rule under the letterhead, a full grid.',
-  Modern: 'The letterhead on a colour band, round corners, striped rows.',
-  Minimal: 'Centred and quiet, a serif font, rows only.',
-};
-
-export const ELEMENT_LABELS: Record<HeaderElementKind, string> = {
-  Logo: 'Logo', Name: 'Company name', NameUr: 'Urdu name', Tagline: 'Tagline', Address: 'Address', Contact: 'Phone · email · website',
-  Tax: 'NTN · STRN', Branch: 'Branch line', Text: 'Text', Line: 'Line', Qr: 'QR code',
-};
-
-export const COLOR_SWATCHES = ['#0F4C4C', '#1E3A8A', '#1F2937', '#7A1F1F', '#14532D', '#7C2D12', '#4C1D95', '#B45309'];
-
-export function designDraft(d: PrintDesign): PrintDesign {
-  return structuredClone(d);
-}
-
 export const PAPERS: { value: PaperSize; label: string; hint: string }[] = [
   { value: 'A4', label: 'A4', hint: 'Office printers' },
   { value: 'A5', label: 'A5', hint: 'Half an A4 sheet' },
@@ -214,12 +135,11 @@ export function settingDraft(s: PrintSetting): PrintSettingDraft {
   };
 }
 
-/** What the preview asks for: unsaved values (null = the saved ones; design null = the settings' template), and blank = the letterhead alone. */
+/** What the preview asks for: unsaved values (null = the saved ones), and blank = the letterhead alone. */
 export interface PreviewRequest {
   kind: PrintDocumentKind;
   settings: PrintSettingDraft;
   letterhead: LetterheadDraft | null;
-  design: PrintDesign | null;
   blank: boolean;
 }
 
@@ -241,8 +161,25 @@ export class PrintSettingsApi {
     return this.http.get<PrintTemplateListItem[]>(`${BASE}/templates`);
   }
 
-  presets(): Observable<PrintPreset[]> {
-    return this.http.get<PrintPreset[]>(`${BASE}/templates/presets`);
+  /** The ready designs and, per kind of document, its placeholders and lists. */
+  meta(): Observable<CanvasMeta> {
+    return this.http.get<CanvasMeta>(`${BASE}/templates/meta`);
+  }
+
+  /** A ready design on a page (Reset). */
+  starter(key: string, page: Pick<CanvasPage, 'format' | 'orientation' | 'width' | 'height'>, doc: CanvasDocType): Observable<CanvasTemplate> {
+    const params: Record<string, string> = { format: page.format, orientation: page.orientation, doc };
+    if (page.format === 'Custom') Object.assign(params, { width: String(page.width), height: String(page.height) });
+    return this.http.get<CanvasTemplate>(`${BASE}/templates/starters/${encodeURIComponent(key)}`, { params });
+  }
+
+  /** An unsaved design on sample data: the page to edit on, or the document as it prints. */
+  render(body: RenderRequest): Observable<{ html: string }> {
+    return this.http.post<{ html: string }>(`${BASE}/templates/render`, body);
+  }
+
+  renderPdf(body: RenderRequest): Observable<Blob> {
+    return this.http.post(`${BASE}/templates/render/pdf`, body, { responseType: 'blob' });
   }
 
   template(id: string): Observable<PrintTemplate> {
@@ -253,17 +190,12 @@ export class PrintSettingsApi {
     return this.http.post<PrintTemplate>(`${BASE}/templates`, body);
   }
 
-  saveTemplate(id: string, body: { name: string; design: PrintDesign }): Observable<PrintTemplate> {
+  saveTemplate(id: string, body: { name: string; design: CanvasTemplate }): Observable<PrintTemplate> {
     return this.http.put<PrintTemplate>(`${BASE}/templates/${id}`, body);
   }
 
   deleteTemplate(id: string): Observable<void> {
     return this.http.delete<void>(`${BASE}/templates/${id}`);
-  }
-
-  /** The company logo (uploaded in Barcode settings), to show on the letterhead designer. */
-  logo(): Observable<{ dataUrl: string } | null> {
-    return this.http.get<{ dataUrl: string } | null>('/api/company/logo');
   }
 
   settings(): Observable<PrintSetting[]> {

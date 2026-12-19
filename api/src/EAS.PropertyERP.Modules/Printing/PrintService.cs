@@ -6,6 +6,7 @@ using EAS.PropertyERP.Infrastructure.Persistence;
 using EAS.PropertyERP.Modules.Accounts.Vouchers;
 using EAS.PropertyERP.Modules.Products.Barcodes;
 using EAS.PropertyERP.Modules.Sales;
+using EAS.PropertyERP.Modules.Printing.Canvas;
 using Microsoft.EntityFrameworkCore;
 
 namespace EAS.PropertyERP.Modules.Printing;
@@ -33,7 +34,7 @@ public sealed class PrintService(
         if (options.Title == PrintSettingsService.DefaultTitle(PrintDocumentKind.Voucher)) options = options with { Title = PrintDocuments.VoucherTitle(v.VoucherType) };
         var lh = await LetterheadAsync(v.BranchId, ct);
         var qr = QrText(lh, options.Title, v.VoucherNo, v.Date, v.Amount);
-        return Draw(lh, options, await settings.DesignForAsync(PrintDocumentKind.Voucher, ct), new PrintPage(v.VoucherNo, model.Stamp, o => PrintDocuments.Voucher(model, o), qr), forPdf, v.VoucherNo);
+        return Draw(lh, options, PrintDesigns.Default, new PrintPage(v.VoucherNo, model.Stamp, o => PrintDocuments.Voucher(model, o), qr), forPdf, v.VoucherNo);
     }
 
     public async Task<PrintedDocument> SaleAsync(Guid id, bool forPdf, CancellationToken ct = default)
@@ -44,20 +45,19 @@ public sealed class PrintService(
         var lh = await LetterheadAsync(s.BranchId, ct);
         var options = await settings.OptionsAsync(PrintDocumentKind.SaleInvoice, ct);
         var qr = s.InvoiceNo is null ? null : QrText(lh, options.Title, s.InvoiceNo, s.Date, s.Total);
-        return Draw(lh, options, await settings.DesignForAsync(PrintDocumentKind.SaleInvoice, ct), new PrintPage(number, model.Stamp, o => PrintDocuments.Invoice(model, o), qr), forPdf,
+        return Draw(lh, options, PrintDesigns.Default, new PrintPage(number, model.Stamp, o => PrintDocuments.Invoice(model, o), qr), forPdf,
             s.InvoiceNo ?? $"draft-{s.Id:N}"[..14]);
     }
 
     /// <summary>The settings screen's preview: unsaved settings on sample data, so it works before any document exists.</summary>
     /// <param name="letterhead">An unsaved letterhead to show instead of the saved one.</param>
-    /// <param name="design">An unsaved design (the template being edited); else the settings' template.</param>
     /// <param name="blank">Only the letterhead and footer: a blank letterhead (A4 when the document prints on a roll).</param>
     public async Task<PrintedDocument> PreviewAsync(
         PrintDocumentKind kind, SavePrintSettingCommand command, SaveLetterheadCommand? letterhead = null, bool forPdf = false,
-        PrintDesign? design = null, bool blank = false, CancellationToken ct = default)
+        bool blank = false, CancellationToken ct = default)
     {
         var options = PrintSettingsService.Validate(kind, command);
-        var look = design is null ? await settings.DesignAsync(command.TemplateId, ct) : PrintDesigns.Validate(design);
+        var look = PrintDesigns.Default;
         var lh = await LetterheadAsync(null, ct);
         if (letterhead is not null)
         {
@@ -78,6 +78,25 @@ public sealed class PrintService(
             ? new PrintPage("SI-0001", null, o => PrintDocuments.Invoice(SampleInvoice(clock), o), QrText(lh, options.Title, "SI-0001", today, 37_700))
             : new PrintPage("CPV-0001", null, o => PrintDocuments.Voucher(SampleVoucher(clock), o), QrText(lh, options.Title, "CPV-0001", today, 25_000));
         return Draw(lh, options, look, page, forPdf, "preview");
+    }
+
+    /// <summary>
+    /// A designed template on sample data (the document designer): the page to edit on, or the document as it prints. The
+    /// company's own letterhead and logo fill the company placeholders.
+    /// </summary>
+    public async Task<string> RenderTemplateAsync(CanvasRenderRequest r, bool forPdf, CancellationToken ct = default)
+    {
+        var design = CanvasTemplates.Validate(r.Design);
+        var variant = Enum.IsDefined(r.Variant) ? r.Variant : SampleVariant.Normal;
+        var data = CanvasSamples.Build(design.Doc, variant, Math.Abs(r.Seed) % 10_000, await LetterheadAsync(null, ct), Today(clock));
+        return CanvasRenderer.Render(design, data, forPdf ? CanvasRenderMode.Print : r.Mode, forPdf ? IPdfRenderer.AssetBase : BrowserAssetBase);
+    }
+
+    public async Task<byte[]> TemplatePdfAsync(CanvasRenderRequest r, CancellationToken ct = default)
+    {
+        var html = await RenderTemplateAsync(r, true, ct);
+        var page = CanvasTemplates.Validate(r.Design).Page;
+        return await pdf.RenderSheetAsync(html, page.Width, page.Thermal ? null : page.Height, ct);
     }
 
     /// <summary>What a document's QR carries: who issued it, what it is, its date and amount (read by any phone camera).</summary>

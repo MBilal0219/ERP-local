@@ -70,19 +70,62 @@
 
       <!-- Templates -->
       <div hlmTabsContent="templates" class="flex flex-col gap-4">
-        <app-form-section title="New template" description="Start from an empty page or a ready design, then design it on the page." [cols]="1">
+        <app-form-section title="New template" description="Start from a ready design or an empty page, choose the page, then design it freely." [cols]="1">
           <div class="grid gap-3 sm:grid-cols-4" role="radiogroup" aria-label="Start from" data-testid="new-from">
-            @for (p of presets(); track p.preset) {
-              <button type="button" role="radio" [attr.aria-checked]="newFrom() === p.preset" (click)="newFrom.set(p.preset)"
+            @for (p of meta()?.starters ?? []; track p.key) {
+              <button type="button" role="radio" [attr.aria-checked]="newFrom() === p.key" (click)="newFrom.set(p.key)"
                 class="hover:border-primary/60 focus-visible:ring-ring flex flex-col gap-2 rounded-lg border p-2.5 text-start transition-colors outline-none focus-visible:ring-2"
-                [class.border-primary]="newFrom() === p.preset" [class.ring-1]="newFrom() === p.preset" [class.ring-primary]="newFrom() === p.preset"
-                [attr.data-testid]="'from-' + p.preset">
-                <app-template-thumb [preset]="p.preset" [color]="p.design.color" />
-                <span class="text-sm font-medium">{{ p.preset }}</span>
-                <span class="text-muted-foreground text-xs">{{ presetInfo[p.preset] }}</span>
+                [class.border-primary]="newFrom() === p.key" [class.ring-1]="newFrom() === p.key" [class.ring-primary]="newFrom() === p.key"
+                [attr.data-testid]="'from-' + p.key">
+                <app-template-thumb [starter]="p.key" [format]="newFormat()" />
+                <span class="text-sm font-medium">{{ p.label }}</span>
+                <span class="text-muted-foreground text-xs">{{ p.description }}</span>
               </button>
             }
           </div>
+          @if (!newFrom().startsWith('copy:')) {
+            <div class="flex flex-wrap items-end gap-3">
+              <div hlmField class="w-auto">
+                <span hlmFieldLabel id="tpl-format-label">Page</span>
+                <hlm-toggle-group type="single" variant="outline" size="sm" aria-labelledby="tpl-format-label" [value]="newFormat()" (valueChange)="pickFormat($event)"
+                  data-testid="tpl-format">
+                  @for (f of formats; track f.value) {
+                    <button hlmToggleGroupItem type="button" [value]="f.value" [title]="f.hint" [attr.data-testid]="'format-' + f.value">{{ f.label }}</button>
+                  }
+                </hlm-toggle-group>
+              </div>
+              @if (!newFormat().startsWith('Thermal')) {
+                <div hlmField class="w-auto">
+                  <span hlmFieldLabel id="tpl-orient-label">Orientation</span>
+                  <hlm-toggle-group type="single" variant="outline" size="sm" aria-labelledby="tpl-orient-label" [value]="newOrientation()"
+                    (valueChange)="pickOrientation($event)">
+                    <button hlmToggleGroupItem type="button" value="Portrait">Portrait</button>
+                    <button hlmToggleGroupItem type="button" value="Landscape">Landscape</button>
+                  </hlm-toggle-group>
+                </div>
+              }
+              @if (newFormat() === 'Custom') {
+                <div hlmField class="w-28">
+                  <label hlmFieldLabel for="tpl-w">Width (mm)</label>
+                  <input hlmInput id="tpl-w" type="number" min="40" max="420" [value]="newWidth()" (change)="newWidth.set(numberFrom($event))" />
+                </div>
+                <div hlmField class="w-28">
+                  <label hlmFieldLabel for="tpl-h">Height (mm)</label>
+                  <input hlmInput id="tpl-h" type="number" min="40" max="600" [value]="newHeight()" (change)="newHeight.set(numberFrom($event))" />
+                </div>
+              }
+              @if (newFrom() === 'Blank') {
+                <div hlmField class="w-48">
+                  <label hlmFieldLabel for="tpl-doc">For</label>
+                  <app-select selectId="tpl-doc" [value]="newDoc()" (valueChange)="pickDocType($event)">
+                    @for (d of docTypes; track d) {
+                      <app-option [value]="d">{{ docLabels[d] }}</app-option>
+                    }
+                  </app-select>
+                </div>
+              }
+            </div>
+          }
           <div class="flex flex-wrap items-end gap-3">
             <div hlmField class="min-w-56 flex-1">
               <label hlmFieldLabel for="tpl-name">Name</label>
@@ -92,7 +135,7 @@
             @if (templates().length) {
               <div hlmField class="min-w-56">
                 <label hlmFieldLabel for="tpl-copy">Or copy a template</label>
-                <app-select selectId="tpl-copy" [value]="newFrom().startsWith('copy:') ? newFrom() : ''" (valueChange)="setNewFrom($event || 'Blank')">
+                <app-select selectId="tpl-copy" [value]="newFrom().startsWith('copy:') ? newFrom() : ''" (valueChange)="setNewFrom($event || 'SalesInvoice')">
                   <app-option value="">Don't copy</app-option>
                   @for (t of templates(); track t.id) {
                     <app-option [value]="'copy:' + t.id">{{ t.name }}</app-option>
@@ -111,26 +154,38 @@
           </div>
         </app-form-section>
 
-        <app-form-section title="Your templates" description="Each document chooses one in its own tab. No template = the built-in Classic design." [cols]="1">
+        <app-form-section title="Your templates" description="Each document chooses its default template in its own tab." [cols]="1">
           @for (t of templates(); track t.id) {
             <div class="flex items-center gap-3 rounded-lg border p-2.5" [attr.data-testid]="'tpl-' + t.name">
-              <app-template-thumb class="w-20 shrink-0" [preset]="t.preset" [color]="t.color" />
+              <app-template-thumb class="w-16 shrink-0" [starter]="t.starter" [format]="t.format" />
               <div class="flex min-w-0 flex-1 flex-col gap-1">
-                <a class="truncate text-sm font-medium hover:underline" [routerLink]="['/app/settings/print/templates', t.id]">{{ t.name }}</a>
+                @if (renaming()?.id === t.id) {
+                  <div class="flex items-center gap-1.5">
+                    <input hlmInput class="h-8" autocomplete="off" maxlength="60" [value]="renaming()!.name" aria-label="New name"
+                      (input)="renaming.set({ id: t.id, name: $any($event.target).value })" (keydown.enter)="rename()" (keydown.escape)="renaming.set(null)"
+                      data-testid="tpl-rename-input" />
+                    <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Save the name" (click)="rename()"><ng-icon name="lucideCheck" /></button>
+                    <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Cancel" (click)="renaming.set(null)"><ng-icon name="lucideX" /></button>
+                  </div>
+                } @else {
+                  <a class="truncate text-sm font-medium hover:underline" [routerLink]="['/app/settings/print/templates', t.id]">{{ t.name }}</a>
+                }
                 <div class="flex flex-wrap items-center gap-1.5">
-                  <span hlmBadge variant="outline">{{ t.preset }}</span>
+                  <span hlmBadge variant="outline">{{ docLabels[t.doc] }}</span>
+                  <span hlmBadge variant="outline">{{ formatLabel(t.format) }}</span>
                   @for (k of t.usedBy; track k) {
-                    <span hlmBadge variant="secondary">{{ labels[k] }}</span>
-                  } @empty {
-                    <span class="text-muted-foreground text-xs">Not used yet</span>
+                    <span hlmBadge variant="secondary">Default · {{ labels[k] }}</span>
                   }
                 </div>
               </div>
               <a hlmBtn variant="outline" size="sm" [routerLink]="['/app/settings/print/templates', t.id]" [attr.data-testid]="'tpl-open-' + t.name">
                 <ng-icon name="lucidePencil" /> Design
               </a>
-              <button hlmBtn variant="ghost" size="icon" type="button" [attr.aria-label]="'Copy ' + t.name" title="Copy"
-                (click)="newFrom.set('copy:' + t.id); newName.set(t.name + ' copy')">
+              <button hlmBtn variant="ghost" size="sm" type="button" (click)="renaming.set({ id: t.id, name: t.name })" [attr.data-testid]="'tpl-rename-' + t.name">
+                Rename
+              </button>
+              <button hlmBtn variant="ghost" size="icon" type="button" [attr.aria-label]="'Duplicate ' + t.name" title="Duplicate" (click)="duplicate(t)"
+                [attr.data-testid]="'tpl-copy-' + t.name">
                 <ng-icon name="lucideCopy" />
               </button>
               <button hlmBtn variant="ghost" size="icon" type="button" [attr.aria-label]="'Delete ' + t.name" title="Delete" (click)="deleteTemplate(t)"
@@ -139,7 +194,7 @@
               </button>
             </div>
           } @empty {
-            <p class="text-muted-foreground text-sm">No templates yet. Every document prints with the built-in Classic design.</p>
+            <p class="text-muted-foreground text-sm">No templates yet. Start one from a ready design above.</p>
           }
         </app-form-section>
       </div>
@@ -150,19 +205,19 @@
           @if (tab() === kind && current(); as d) {
             @let s = currentSaved();
             @let roll = isThermal(d.paper);
-            <app-form-section title="Template" description="The design this document prints with." [cols]="1">
+            <app-form-section title="Default template" description="The designed template kept for this document. Printing from designed templates is switched on when documents are linked to them; until then documents print with the settings below." [cols]="1">
               <div class="flex flex-wrap items-end gap-3">
                 <div hlmField class="min-w-64 flex-1">
                   <label hlmFieldLabel for="ps-template">Template</label>
                   <app-select selectId="ps-template" [value]="d.templateId ?? ''" (valueChange)="setTemplate($event)" data-testid="ps-template">
-                    <app-option value="">Built-in Classic</app-option>
-                    @for (t of templates(); track t.id) {
+                    <app-option value="">None</app-option>
+                    @for (t of templatesFor(kind); track t.id) {
                       <app-option [value]="t.id">{{ t.name }}</app-option>
                     }
                   </app-select>
                 </div>
                 @if (d.templateId) {
-                  <a hlmBtn variant="outline" [routerLink]="['/app/settings/print/templates', d.templateId]" [queryParams]="{ doc: kind }">
+                  <a hlmBtn variant="outline" [routerLink]="['/app/settings/print/templates', d.templateId]">
                     <ng-icon name="lucidePencil" /> Edit template
                   </a>
                 } @else {

@@ -3,15 +3,16 @@ using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Printing;
 using EAS.PropertyERP.Core.Security;
 using EAS.PropertyERP.Modules.Printing;
+using EAS.PropertyERP.Modules.Printing.Canvas;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EAS.PropertyERP.Api.Modules.Printing;
 
 /// <param name="Letterhead">Unsaved letterhead to show; null = the saved one.</param>
-/// <param name="Design">Unsaved design to show (the template being edited); null = the settings' template.</param>
 /// <param name="Blank">Only the letterhead: a blank letterhead to write on.</param>
-public sealed record PrintPreviewRequest(
-    PrintDocumentKind Kind, SavePrintSettingCommand Settings, SaveLetterheadCommand? Letterhead = null, PrintDesign? Design = null, bool Blank = false);
+public sealed record CanvasRendered(string Html);
+
+public sealed record PrintPreviewRequest(PrintDocumentKind Kind, SavePrintSettingCommand Settings, SaveLetterheadCommand? Letterhead = null, bool Blank = false);
 
 /// <summary>
 /// ERP module 01d — the print engine. A document comes back as HTML inside JSON (the browser prints it in its own window;
@@ -37,16 +38,23 @@ public sealed class PrintController(PrintSettingsService settings, PrintService 
         return await settings.GetLetterheadAsync(ct);
     }
 
-    // ---- Templates (each document chooses one; none = the built-in Classic design) ----
+    // ---- Templates (the document designer; each document chooses one) ----
 
     [HttpGet("templates")]
     [HasPermission(Permissions.Settings.Manage)]
     public Task<IReadOnlyList<PrintTemplateListItem>> Templates(CancellationToken ct) => settings.ListTemplatesAsync(ct);
 
-    /// <summary>The ready designs a template starts from (and resets to).</summary>
-    [HttpGet("templates/presets")]
+    /// <summary>The ready designs, and per kind of document the placeholders and lists it offers.</summary>
+    [HttpGet("templates/meta")]
     [HasPermission(Permissions.Settings.Manage)]
-    public IReadOnlyList<PrintPresetItem> Presets() => PrintDesigns.Presets.Select(p => new PrintPresetItem(p, PrintDesigns.Preset(p))).ToList();
+    public CanvasMeta Meta() => PrintSettingsService.Meta();
+
+    /// <summary>A ready design on a page (Reset, and a format change that starts over).</summary>
+    [HttpGet("templates/starters/{key}")]
+    [HasPermission(Permissions.Settings.Manage)]
+    public IActionResult Starter(string key, [FromQuery] PageFormat format = PageFormat.A4, [FromQuery] PageOrientation orientation = PageOrientation.Portrait,
+        [FromQuery] decimal? width = null, [FromQuery] decimal? height = null, [FromQuery] CanvasDocType? doc = null) =>
+        CanvasStarters.Exists(key) ? Ok(CanvasStarters.Build(key, format, orientation, width, height, doc)) : NotFound();
 
     [HttpGet("templates/{id:guid}")]
     [HasPermission(Permissions.Settings.Manage)]
@@ -73,6 +81,16 @@ public sealed class PrintController(PrintSettingsService settings, PrintService 
         return NoContent();
     }
 
+    /// <summary>An unsaved design drawn on sample data: the page to edit on, or the document as it prints.</summary>
+    [HttpPost("templates/render")]
+    [HasPermission(Permissions.Settings.Manage)]
+    public async Task<CanvasRendered> Render(CanvasRenderRequest body, CancellationToken ct) => new(await print.RenderTemplateAsync(body, false, ct));
+
+    [HttpPost("templates/render/pdf")]
+    [HasPermission(Permissions.Settings.Manage)]
+    public async Task<IActionResult> RenderPdf(CanvasRenderRequest body, CancellationToken ct) =>
+        File(await print.TemplatePdfAsync(body, ct), Pdf, "sample.pdf");
+
     [HttpGet("settings")]
     [HasPermission(Permissions.Settings.Manage)]
     public Task<IReadOnlyList<PrintSettingItem>> Settings(CancellationToken ct) => settings.ListAsync(ct);
@@ -88,13 +106,13 @@ public sealed class PrintController(PrintSettingsService settings, PrintService 
     /// <summary>Unsaved settings drawn on sample data, for the settings screen.</summary>
     [HttpPost("preview")]
     [HasPermission(Permissions.Settings.Manage)]
-    public Task<PrintedDocument> Preview(PrintPreviewRequest body, CancellationToken ct) => print.PreviewAsync(body.Kind, body.Settings, body.Letterhead, false, body.Design, body.Blank, ct);
+    public Task<PrintedDocument> Preview(PrintPreviewRequest body, CancellationToken ct) => print.PreviewAsync(body.Kind, body.Settings, body.Letterhead, false, body.Blank, ct);
 
     [HttpPost("preview/pdf")]
     [HasPermission(Permissions.Settings.Manage)]
     public async Task<IActionResult> PreviewPdf(PrintPreviewRequest body, CancellationToken ct)
     {
-        var doc = await print.PreviewAsync(body.Kind, body.Settings, body.Letterhead, true, body.Design, body.Blank, ct);
+        var doc = await print.PreviewAsync(body.Kind, body.Settings, body.Letterhead, true, body.Blank, ct);
         return File(await print.PdfAsync(doc, ct), Pdf, $"{doc.FileName}.pdf");
     }
 

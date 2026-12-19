@@ -3,7 +3,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCopy, lucideFileDown, lucidePencil, lucidePlus, lucideTrash2, lucideX } from '@ng-icons/lucide';
+import { lucideCheck, lucideCopy, lucideFileDown, lucidePencil, lucidePlus, lucideTrash2, lucideX } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -29,9 +29,10 @@ import { LivePulse } from '../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../shared/components/page-header/page-header';
 import { SelectImports } from '../../../shared/components/select/select';
 import {
-  DesignPreset, DOCUMENT_LABELS, DocumentLayout, Letterhead, LetterheadDraft, letterheadDraft, MAX_SIGNATURES, PAPERS, PRESET_INFO, PreviewRequest,
-  PrintPreset, PrintSetting, PrintSettingDraft, PrintSettingsApi, PrintTemplateListItem, settingDraft, WatermarkSetting,
+  CreateTemplate, DOCUMENT_LABELS, DocumentLayout, Letterhead, LetterheadDraft, letterheadDraft, MAX_SIGNATURES, PAPERS, PreviewRequest, PrintSetting,
+  PrintSettingDraft, PrintSettingsApi, PrintTemplateListItem, settingDraft, WatermarkSetting,
 } from './print-settings.api';
+import { CanvasDocType, CanvasMeta, DOC_LABELS, FORMATS, PageFormat, PageOrientation } from './template-designer/canvas.model';
 import { TemplateThumb } from './template-thumb';
 
 type Tab = 'company' | 'templates' | PrintDocumentKind;
@@ -76,7 +77,7 @@ const OPTIONS = {
     HlmSpinnerImports, HlmSwitchImports, HlmTabsImports, HlmTextareaImports, HlmToggleGroupImports, FormErrorAlert, FormSection, LivePulse,
     PageHeader, SelectImports, TemplateThumb,
   ],
-  providers: [provideIcons({ lucideCopy, lucideFileDown, lucidePencil, lucidePlus, lucideTrash2, lucideX })],
+  providers: [provideIcons({ lucideCheck, lucideCopy, lucideFileDown, lucidePencil, lucidePlus, lucideTrash2, lucideX })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './print-settings.html',
 })
@@ -94,7 +95,9 @@ export class PrintSettingsPage {
   protected readonly copyOptions = [1, 2, 3];
   protected readonly docKinds: PrintDocumentKind[] = ['SaleInvoice', 'Voucher'];
   protected readonly options = OPTIONS;
-  protected readonly presetInfo = PRESET_INFO;
+  protected readonly formats = FORMATS;
+  protected readonly docLabels = DOC_LABELS;
+  protected readonly docTypes: CanvasDocType[] = ['SaleInvoice', 'Voucher', 'Letterhead'];
 
   protected readonly tab = signal<Tab>(tabOf(this.route.snapshot.queryParamMap.get('tab')));
   protected readonly previewTarget = signal<PreviewTarget>('SaleInvoice');
@@ -112,11 +115,18 @@ export class PrintSettingsPage {
   protected readonly saved = signal<PrintSetting[]>([]);
   protected readonly drafts = signal<Partial<Record<PrintDocumentKind, PrintSettingDraft>>>({});
   protected readonly templates = signal<PrintTemplateListItem[]>([]);
-  protected readonly presets = signal<PrintPreset[]>([]);
-  /** The new-template form: its name and what it starts from (a ready design, or `copy:<id>`). */
+  protected readonly meta = signal<CanvasMeta | null>(null);
+  /** The new-template form: its name, what it starts from (a ready design, or `copy:<id>`) and its page. */
   protected readonly newName = signal('');
-  protected readonly newFrom = signal<string>('Blank');
+  protected readonly newFrom = signal<string>('SalesInvoice');
+  protected readonly newFormat = signal<PageFormat>('A4');
+  protected readonly newOrientation = signal<PageOrientation>('Portrait');
+  protected readonly newWidth = signal(100);
+  protected readonly newHeight = signal(150);
+  protected readonly newDoc = signal<CanvasDocType>('SaleInvoice');
   protected readonly creating = signal(false);
+  /** The template being renamed in the list, and the name typed. */
+  protected readonly renaming = signal<{ id: string; name: string } | null>(null);
 
   protected readonly error = signal<string | null>(null);
   protected readonly pending = signal(false);
@@ -176,7 +186,7 @@ export class PrintSettingsPage {
     const settings = this.drafts()[kind];
     const letterhead = this.lhDraft();
     if (!settings || !letterhead) return null;
-    return { kind, settings, blank: this.previewBlank(), letterhead: this.lhDirty() ? letterhead : null, design: null };
+    return { kind, settings, blank: this.previewBlank(), letterhead: this.lhDirty() ? letterhead : null };
   });
 
   protected go(tab: Tab): void {
@@ -196,7 +206,32 @@ export class PrintSettingsPage {
 
   // ---- templates ----
   protected templateName(id: string | null): string {
-    return id ? (this.templates().find((t) => t.id === id)?.name ?? 'Template') : 'Built-in Classic';
+    return id ? (this.templates().find((t) => t.id === id)?.name ?? 'Template') : 'None';
+  }
+
+  /** Templates a document can take: made for it, or a letterhead. */
+  protected templatesFor(kind: PrintDocumentKind): PrintTemplateListItem[] {
+    return this.templates().filter((t) => t.doc === kind || t.doc === 'Letterhead');
+  }
+
+  protected formatLabel(value: PageFormat): string {
+    return FORMATS.find((f) => f.value === value)?.label ?? value;
+  }
+
+  protected pickFormat(value: unknown): void {
+    if (typeof value === 'string' && value) this.newFormat.set(value as PageFormat);
+  }
+
+  protected pickOrientation(value: unknown): void {
+    if (value === 'Portrait' || value === 'Landscape') this.newOrientation.set(value);
+  }
+
+  protected pickDocType(value: unknown): void {
+    if (typeof value === 'string' && value) this.newDoc.set(value as CanvasDocType);
+  }
+
+  protected numberFrom(event: Event): number {
+    return Number((event.target as HTMLInputElement).value) || 0;
   }
 
   protected setNewFrom(value: unknown): void {
@@ -210,7 +245,12 @@ export class PrintSettingsPage {
     const from = this.newFrom();
     this.creating.set(true);
     try {
-      const body = from.startsWith('copy:') ? { name, copyOf: from.slice(5) } : { name, preset: from as DesignPreset };
+      const body: CreateTemplate = from.startsWith('copy:')
+        ? { name, copyOf: from.slice(5) }
+        : {
+            name, starter: from, format: this.newFormat(), orientation: this.newOrientation(), doc: from === 'Blank' ? this.newDoc() : null,
+            width: this.newFormat() === 'Custom' ? this.newWidth() : null, height: this.newFormat() === 'Custom' ? this.newHeight() : null,
+          };
       const created = await firstValueFrom(this.api.createTemplate(body));
       toast.success(`Template "${created.name}" created`, { description: 'Design it on the page, then save.' });
       this.newName.set('');
@@ -219,6 +259,40 @@ export class PrintSettingsPage {
       toastError(error);
     } finally {
       this.creating.set(false);
+    }
+  }
+
+  /** A copy beside the original, named "… copy" (a number added when that is taken). */
+  protected async duplicate(t: PrintTemplateListItem): Promise<void> {
+    const taken = new Set(this.templates().map((x) => x.name.toLowerCase()));
+    let name = `${t.name} copy`.slice(0, 60);
+    for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${t.name} copy ${i}`.slice(0, 60);
+    try {
+      const created = await firstValueFrom(this.api.createTemplate({ name, copyOf: t.id }));
+      this.templates.set(await firstValueFrom(this.api.templates()));
+      toast.success(`Template "${created.name}" created`, { description: `A copy of "${t.name}".` });
+    } catch (error) {
+      toastError(error);
+    }
+  }
+
+  protected async rename(): Promise<void> {
+    const r = this.renaming();
+    const name = r?.name.trim();
+    if (!r || !name) return;
+    const old = this.templates().find((t) => t.id === r.id);
+    if (old?.name === name) {
+      this.renaming.set(null);
+      return;
+    }
+    try {
+      const t = await firstValueFrom(this.api.template(r.id));
+      await firstValueFrom(this.api.saveTemplate(r.id, { name, design: t.design }));
+      this.templates.update((all) => all.map((x) => (x.id === r.id ? { ...x, name } : x)).sort((a, b) => a.name.localeCompare(b.name)));
+      this.renaming.set(null);
+      toast.success(`Template renamed to "${name}"`);
+    } catch (error) {
+      toastError(error);
     }
   }
 
@@ -377,14 +451,14 @@ export class PrintSettingsPage {
 
   private async load(replaceDrafts: boolean): Promise<void> {
     try {
-      const [letterhead, settings, templates, presets] = await Promise.all([
+      const [letterhead, settings, templates, meta] = await Promise.all([
         firstValueFrom(this.api.letterhead()), firstValueFrom(this.api.settings()), firstValueFrom(this.api.templates()),
-        firstValueFrom(this.api.presets()),
+        firstValueFrom(this.api.meta()),
       ]);
       this.letterhead.set(letterhead);
       this.saved.set(settings);
       this.templates.set(templates);
-      this.presets.set(presets);
+      this.meta.set(meta);
       if (replaceDrafts || !this.lhDraft()) this.lhDraft.set(letterheadDraft(letterhead));
       if (replaceDrafts || !Object.keys(this.drafts()).length) this.drafts.set(Object.fromEntries(settings.map((s) => [s.kind, settingDraft(s)])));
       this.error.set(null);
