@@ -91,7 +91,7 @@ public static class MenuCatalog
         P("admin.branches", "Branches", "lucideMapPinned", "/app/settings/branches", Permissions.Branches.View,
             Permissions.Branches.Manage, Permissions.Branches.ViewAll),
         P("admin.numbering", "Series setup", "lucideHash", "/app/settings/numbering", Permissions.Settings.Manage),
-        P("admin.print", "Print settings", "lucidePrinter", "/app/settings/print", Permissions.Settings.Manage),
+        P("admin.print", "Reports & print", "lucidePrinter", "/app/settings/print", Permissions.Settings.Manage),
         P("admin.audit", "Audit log", "lucideHistory", "/app/settings/audit", Permissions.Audit.View),
         P("admin.sidebar", "Sidebar design", "lucidePanelLeft", "/app/settings/sidebar", Permissions.Menu.Design),
     ];

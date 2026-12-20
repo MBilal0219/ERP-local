@@ -48,7 +48,7 @@ import { Sale, SaleLine, SalesApi, saleStatus } from '../../data-access/sales.ap
       <app-page-header [title]="s.invoiceNo ?? 'Draft invoice'" [description]="s.customerName">
         <app-live-pulse [at]="updatedAt()" />
         <a hlmBtn variant="outline" routerLink="/app/sales/invoices">Back</a>
-        <app-print-actions doc="sales" [id]="s.id" [fileName]="s.invoiceNo ?? 'draft-invoice'" />
+        <app-print-actions [target]="{ doc: 'sales', id: s.id }" [fileName]="s.invoiceNo ?? 'draft-invoice'" />
         @if (s.status === 'Draft' && canManage()) {
           <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="remove(s)" data-testid="sale-delete">Delete</button>
           <a hlmBtn variant="outline" [routerLink]="['/app/sales/invoices', s.id, 'edit']" data-testid="sale-edit">Edit</a>

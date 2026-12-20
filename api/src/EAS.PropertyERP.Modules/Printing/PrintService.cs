@@ -1,168 +1,169 @@
-using EAS.PropertyERP.Core.Accounts;
 using EAS.PropertyERP.Core.Common;
 using EAS.PropertyERP.Core.Printing;
-using EAS.PropertyERP.Core.Sales;
+using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
+using EAS.PropertyERP.Modules.Accounts.Reports;
 using EAS.PropertyERP.Modules.Accounts.Vouchers;
+using EAS.PropertyERP.Modules.Printing.Reports;
 using EAS.PropertyERP.Modules.Products.Barcodes;
 using EAS.PropertyERP.Modules.Sales;
-using EAS.PropertyERP.Modules.Printing.Canvas;
 using Microsoft.EntityFrameworkCore;
 
 namespace EAS.PropertyERP.Modules.Printing;
 
 /// <summary>
-/// Draws documents for printing (module 01d): HTML the browser prints, or a PDF from the same HTML. The documents are read
-/// through their own services, so a user prints only what they may open.
+/// Prints documents and reports (module 01d): the document's data + the report chosen for it = HTML the browser prints, or a
+/// PDF from the same HTML. Documents are read through their own services, so a user prints only what they may open.
 /// </summary>
 public sealed class PrintService(
-    AppDbContext db, PrintSettingsService settings, CompanyLogoService logos, VoucherService vouchers, SaleService sales, IPdfRenderer pdf, IClock clock)
+    AppDbContext db, ITenantContext tenant, PrintSettingsService settings, CompanyLogoService logos, VoucherService vouchers, SaleService sales,
+    LedgerService ledger, IPdfRenderer pdf, IClock clock)
 {
     /// <summary>Where the browser loads the Urdu font from (the app's own wwwroot).</summary>
     public const string BrowserAssetBase = "/";
 
-    public async Task<PrintedDocument> VoucherAsync(Guid id, bool forPdf, CancellationToken ct = default)
-    {
-        var print = await vouchers.PrintAsync(id, ct);
-        var v = print.Voucher;
-        var model = new VoucherPrintModel(v.VoucherNo, v.VoucherType, v.Date, v.Narration, v.Reference, v.Amount,
-            Stamp(v), v.CreatedBy, print.ShowBalance,
-            v.Lines.Select(l => new VoucherPrintLine(l.AccountCode, l.AccountName, l.Narration, l.Debit, l.Credit,
-                print.ShowBalance ? print.Balances.GetValueOrDefault(l.AccountId) : null)).ToList());
-        var options = await settings.OptionsAsync(PrintDocumentKind.Voucher, ct);
-        // The voucher's own type names it unless a title was saved.
-        if (options.Title == PrintSettingsService.DefaultTitle(PrintDocumentKind.Voucher)) options = options with { Title = PrintDocuments.VoucherTitle(v.VoucherType) };
-        var lh = await LetterheadAsync(v.BranchId, ct);
-        var qr = QrText(lh, options.Title, v.VoucherNo, v.Date, v.Amount);
-        return Draw(lh, options, PrintDesigns.Default, new PrintPage(v.VoucherNo, model.Stamp, o => PrintDocuments.Voucher(model, o), qr), forPdf, v.VoucherNo);
-    }
+    // ---- Documents ----
 
-    public async Task<PrintedDocument> SaleAsync(Guid id, bool forPdf, CancellationToken ct = default)
+    public async Task<PrintedDocument> SaleAsync(Guid id, PrintRequest r, bool forPdf, CancellationToken ct = default)
     {
         var s = await sales.GetAsync(id, ct);
-        var model = ToModel(s);
-        var number = s.InvoiceNo ?? "Draft";
-        var lh = await LetterheadAsync(s.BranchId, ct);
-        var options = await settings.OptionsAsync(PrintDocumentKind.SaleInvoice, ct);
-        var qr = s.InvoiceNo is null ? null : QrText(lh, options.Title, s.InvoiceNo, s.Date, s.Total);
-        return Draw(lh, options, PrintDesigns.Default, new PrintPage(number, model.Stamp, o => PrintDocuments.Invoice(model, o), qr), forPdf,
-            s.InvoiceNo ?? $"draft-{s.Id:N}"[..14]);
+        var data = ReportSources.FromSale(await StartAsync(s.BranchId, ct), s);
+        return await DrawAsync(PrintDocumentKind.SaleInvoice, data, r.TemplateId, r.Values, forPdf, s.InvoiceNo ?? $"draft-{s.Id:N}"[..14], ct);
     }
 
-    /// <summary>The settings screen's preview: unsaved settings on sample data, so it works before any document exists.</summary>
-    /// <param name="letterhead">An unsaved letterhead to show instead of the saved one.</param>
-    /// <param name="blank">Only the letterhead and footer: a blank letterhead (A4 when the document prints on a roll).</param>
-    public async Task<PrintedDocument> PreviewAsync(
-        PrintDocumentKind kind, SavePrintSettingCommand command, SaveLetterheadCommand? letterhead = null, bool forPdf = false,
-        bool blank = false, CancellationToken ct = default)
+    public async Task<PrintedDocument> VoucherAsync(Guid id, PrintRequest r, bool forPdf, CancellationToken ct = default)
     {
-        var options = PrintSettingsService.Validate(kind, command);
-        var look = PrintDesigns.Default;
-        var lh = await LetterheadAsync(null, ct);
-        if (letterhead is not null)
+        var v = await vouchers.PrintAsync(id, ct);
+        var data = ReportSources.FromVoucher(await StartAsync(v.Voucher.BranchId, ct), v);
+        return await DrawAsync(PrintDocumentKind.Voucher, data, r.TemplateId, r.Values, forPdf, v.Voucher.VoucherNo, ct);
+    }
+
+    public async Task<PrintedDocument> LedgerAsync(LedgerPrintRequest r, bool forPdf, CancellationToken ct = default)
+    {
+        if (r.To < r.From) throw ReportRules.Invalid("The end date is before the start date.");
+        var view = await ledger.GetAsync(r.AccountId, r.From, r.To, ct);
+        var data = ReportSources.FromLedger(await StartAsync(null, ct), view);
+        return await DrawAsync(PrintDocumentKind.PartyLedger, data, r.TemplateId, r.Values, forPdf, $"ledger-{view.Code}", ct);
+    }
+
+    /// <summary>The templates a document can print with (its report's active ones) and what the report asks when printing.</summary>
+    public async Task<PrintOptions> OptionsAsync(PrintDocumentKind kind, CancellationToken ct = default)
+    {
+        var (id, name, pack) = await settings.ReportForAsync(kind, ct);
+        var choices = pack.Templates.Where(t => t.Active && !t.IsEmpty).Select(t => new PrintChoice(t.Id, t.Name, t.Paper, t.IsDefault)).ToList();
+        return new PrintOptions(id, name, choices, pack.Prompts ?? []);
+    }
+
+    private async Task<PrintedDocument> DrawAsync(PrintDocumentKind kind, ReportData data, string? templateId, Dictionary<string, string?>? values,
+        bool forPdf, string fileName, CancellationToken ct)
+    {
+        var (_, _, pack) = await settings.ReportForAsync(kind, ct);
+        var t = Pick(pack, templateId);
+        Ask(data, pack, values);
+        var source = ReportSources.Get(pack.Source)!;
+        var letterhead = t.Letterhead ? (await settings.GetLetterheadAsync(ct)).Design : null;
+        var title = $"{PrintSettingsService.Document(kind).Label} {fileName}";
+        var html = ReportRenderer.Render(t, source, data, letterhead, forPdf ? IPdfRenderer.AssetBase : BrowserAssetBase, title);
+        return new PrintedDocument(html, t.Paper, SafeName(fileName)) { Template = t };
+    }
+
+    /// <summary>The template asked for (it must be switched on and have something on it), else the report's default.</summary>
+    private static ReportTemplate Pick(ReportPack pack, string? templateId)
+    {
+        var t = templateId is { Length: > 0 }
+            ? pack.Templates.FirstOrDefault(x => x.Id == templateId)
+            : pack.Templates.FirstOrDefault(x => x.IsDefault) ?? pack.Templates.FirstOrDefault(x => x.Active && !x.IsEmpty);
+        if (t is null || !t.Active || t.IsEmpty)
+            throw ProblemException.BadRequest(PrintErrors.NothingToPrint,
+                templateId is { Length: > 0 }
+                    ? "This template is switched off or empty. Choose another one."
+                    : "This report has no template to print. Switch one on in Reports & print.");
+        return t;
+    }
+
+    private static void Ask(ReportData data, ReportPack pack, Dictionary<string, string?>? values)
+    {
+        foreach (var p in pack.Prompts ?? [])
         {
-            var l = PrintSettingsService.CleanLetterhead(letterhead);
-            lh = lh with
-            {
-                Name = l.PrintName ?? (await settings.GetLetterheadAsync(ct)).CompanyName, NameUr = l.NameUr, Tagline = l.Tagline, Address = l.Address,
-                Phone = l.Phone, Email = l.Email, Website = l.Website, Ntn = l.Ntn, Strn = l.Strn, BankDetails = l.BankDetails,
-            };
+            var v = values?.FirstOrDefault(x => x.Key.Equals(p.Key, StringComparison.OrdinalIgnoreCase)).Value?.Trim();
+            if (v is { Length: > 200 }) throw ReportRules.Invalid($"{p.Label} is at most 200 characters.");
+            data.Set("ask." + p.Key, v);
         }
-        if (blank)
+    }
+
+    public async Task<byte[]> PdfAsync(PrintedDocument d, CancellationToken ct = default)
+    {
+        var t = d.Template!;
+        var (w, h) = ReportRules.Sheet(t.Paper, t.Orientation);
+        return await pdf.RenderSheetAsync(d.Html, w, t.Thermal ? null : h, ct);
+    }
+
+    // ---- Designer ----
+
+    /// <summary>The sample values the designer draws with: the company's own letterhead and logo, made-up document values.</summary>
+    public async Task<ReportSample> SampleAsync(string sourceKey, SampleSize size, CancellationToken ct = default)
+    {
+        var source = ReportSources.Get(sourceKey) ?? throw ReportRules.Invalid("There is no such module to report on.");
+        var data = ReportSources.Sample(source.Key, await StartAsync(null, ct), Today(), size);
+        return new ReportSample(data.Fields, data.Lists, data.LogoDataUrl);
+    }
+
+    /// <summary>An unsaved report's template on sample data, as it prints (the designer's Preview and PDF).</summary>
+    public async Task<PrintedDocument> PreviewAsync(ReportPreviewRequest r, bool forPdf, CancellationToken ct = default)
+    {
+        var pack = ReportRules.Validate(r.Design);
+        var t = (r.TemplateId is { Length: > 0 } ? pack.Templates.FirstOrDefault(x => x.Id == r.TemplateId) : null) ?? pack.Templates[0];
+        var source = ReportSources.Get(pack.Source)!;
+        var data = ReportSources.Sample(source.Key, await StartAsync(null, ct), Today(), Enum.IsDefined(r.Sample) ? r.Sample : SampleSize.Normal);
+        foreach (var p in pack.Prompts ?? []) data.Set("ask." + p.Key, p.Label);
+        var letterhead = !t.Letterhead ? null : r.Letterhead is { } l ? ReportRules.ValidateLetterhead(l) : (await settings.GetLetterheadAsync(ct)).Design;
+        var html = ReportRenderer.Render(t, source, data, letterhead, forPdf ? IPdfRenderer.AssetBase : BrowserAssetBase, t.Name);
+        return new PrintedDocument(html, t.Paper, SafeName(t.Name)) { Template = t };
+    }
+
+    /// <summary>The letterhead on a blank page: to look at while designing it, or to download and print letters on.</summary>
+    public async Task<PrintedDocument> LetterheadAsync(LetterheadPreviewRequest r, bool forPdf, CancellationToken ct = default)
+    {
+        var design = ReportRules.ValidateLetterhead(r.Design);
+        var company = await StartAsync(null, ct);
+        if (r.Company is { } c)
         {
-            if (options.Thermal) options = options with { Paper = PaperSize.A4 };
-            return Draw(lh, options, look, new PrintPage("", null, _ => "", null, Blank: true), forPdf, "letterhead");
+            var v = PrintSettingsService.CleanLetterhead(c);
+            company.Set("company.name", v.PrintName ?? (await settings.GetLetterheadAsync(ct)).CompanyName).Set("company.nameUr", v.NameUr)
+                .Set("company.tagline", v.Tagline).Set("company.address", v.Address).Set("company.phone", v.Phone).Set("company.email", v.Email)
+                .Set("company.website", v.Website).Set("company.ntn", v.Ntn).Set("company.strn", v.Strn).Set("company.bank", v.BankDetails);
         }
-        var today = Today(clock);
-        var page = kind == PrintDocumentKind.SaleInvoice
-            ? new PrintPage("SI-0001", null, o => PrintDocuments.Invoice(SampleInvoice(clock), o), QrText(lh, options.Title, "SI-0001", today, 37_700))
-            : new PrintPage("CPV-0001", null, o => PrintDocuments.Voucher(SampleVoucher(clock), o), QrText(lh, options.Title, "CPV-0001", today, 25_000));
-        return Draw(lh, options, look, page, forPdf, "preview");
+        var paper = r.Paper == PaperSize.A5 ? PaperSize.A5 : PaperSize.A4;
+        var blank = ReportStarters.Blank(ReportSources.SaleInvoice, paper, PageOrientation.Portrait) with
+        {
+            Top = ReportBand.Empty(), Sections = [], Bottom = ReportBand.Empty(), Footer = ReportBand.Empty(), Letterhead = true,
+        };
+        var html = ReportRenderer.Render(blank, ReportSources.All[0], company, design, forPdf ? IPdfRenderer.AssetBase : BrowserAssetBase, "Letterhead");
+        return new PrintedDocument(html, paper, "letterhead") { Template = blank };
     }
 
-    /// <summary>
-    /// A designed template on sample data (the document designer): the page to edit on, or the document as it prints. The
-    /// company's own letterhead and logo fill the company placeholders.
-    /// </summary>
-    public async Task<string> RenderTemplateAsync(CanvasRenderRequest r, bool forPdf, CancellationToken ct = default)
-    {
-        var design = CanvasTemplates.Validate(r.Design);
-        var variant = Enum.IsDefined(r.Variant) ? r.Variant : SampleVariant.Normal;
-        var data = CanvasSamples.Build(design.Doc, variant, Math.Abs(r.Seed) % 10_000, await LetterheadAsync(null, ct), Today(clock));
-        return CanvasRenderer.Render(design, data, forPdf ? CanvasRenderMode.Print : r.Mode, forPdf ? IPdfRenderer.AssetBase : BrowserAssetBase);
-    }
+    // ---- Data ----
 
-    public async Task<byte[]> TemplatePdfAsync(CanvasRenderRequest r, CancellationToken ct = default)
-    {
-        var html = await RenderTemplateAsync(r, true, ct);
-        var page = CanvasTemplates.Validate(r.Design).Page;
-        return await pdf.RenderSheetAsync(html, page.Width, page.Thermal ? null : page.Height, ct);
-    }
-
-    /// <summary>What a document's QR carries: who issued it, what it is, its date and amount (read by any phone camera).</summary>
-    private static string QrText(PrintLetterhead lh, string title, string number, DateOnly date, decimal amount) =>
-        $"{lh.Name}\n{title} {number}\nDate {PrintFormat.Date(date)}\nAmount Rs {PrintFormat.Money(amount)}";
-
-    public Task<byte[]> PdfAsync(PrintedDocument document, CancellationToken ct = default) => pdf.RenderAsync(document.Html, document.Paper, ct);
-
-    private PrintedDocument Draw(PrintLetterhead lh, PrintOptions options, PrintDesign design, PrintPage page, bool forPdf, string fileName) =>
-        new(PrintLayout.Render(lh, options, page, forPdf ? IPdfRenderer.AssetBase : BrowserAssetBase, clock.UtcNow, design), options.Paper, SafeName(fileName));
-
-    private async Task<PrintLetterhead> LetterheadAsync(Guid? branchId, CancellationToken ct)
+    /// <summary>The company's values (letterhead, logo, branch, who prints and when) every report starts with.</summary>
+    private async Task<ReportData> StartAsync(Guid? branchId, CancellationToken ct)
     {
         var l = await settings.GetLetterheadAsync(ct);
         var logo = await logos.GetAsync(ct);
-        string? branchLine = null;
+        string? branchName = null, branchAddress = null;
         if (branchId is { } id)
         {
-            var b = await db.Branches.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Name, x.Address, x.City, x.Phone, x.IsHeadOffice }).FirstOrDefaultAsync(ct);
-            if (b is { IsHeadOffice: false })
-                branchLine = string.Join(" · ", new[] { $"Branch: {b.Name}", b.Address, b.City, b.Phone }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            var b = await db.Branches.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Name, x.Address, x.City }).FirstOrDefaultAsync(ct);
+            if (b is not null) (branchName, branchAddress) = (b.Name, string.Join(", ", new[] { b.Address, b.City }.Where(x => !string.IsNullOrWhiteSpace(x))));
         }
-        return new PrintLetterhead(l.PrintName ?? l.CompanyName, l.NameUr, l.Tagline, l.Address, l.Phone, l.Email, l.Website, l.Ntn, l.Strn,
-            logo is null ? null : $"data:{logo.ContentType};base64,{Convert.ToBase64String(logo.Data)}", branchLine, l.BankDetails);
+        var user = tenant.UserId is { } uid ? await db.Users.AsNoTracking().Where(u => u.Id == uid).Select(u => u.FullName).FirstOrDefaultAsync(ct) : null;
+        var company = new PrintLetterhead(l.PrintName ?? l.CompanyName, l.NameUr, l.Tagline, l.Address, l.Phone, l.Email, l.Website, l.Ntn, l.Strn,
+            logo is null ? null : $"data:{logo.ContentType};base64,{Convert.ToBase64String(logo.Data)}", branchName,
+            string.IsNullOrEmpty(branchAddress) ? null : branchAddress, l.BankDetails);
+        return ReportSources.Start(company, PrintFormat.Local(clock.UtcNow), user);
     }
 
-    public static InvoicePrintModel ToModel(SaleDetail s)
-    {
-        var walkIn = s.CustomerPartyId is null;
-        return new InvoicePrintModel(
-            s.InvoiceNo ?? "Draft", s.Date, s.DueDate,
-            walkIn ? (s.WalkInName is { Length: > 0 } ? s.WalkInName : "Walk-in customer") : s.CustomerName,
-            walkIn ? null : s.CustomerNameUr, walkIn ? s.WalkInPhone : s.CustomerPhone, walkIn ? null : s.CustomerAddress, walkIn,
-            s.CustomerRef, s.BiltyNo, s.VehicleNo, s.BranchName, s.StoreName,
-            s.Lines.OrderBy(l => l.LineNo).Select(l => new InvoicePrintLine(l.VariantSku is { Length: > 0 } ? l.VariantSku : l.Sku, l.ProductName,
-                l.ProductNameUr, l.VariantName, l.Qty, l.UnitCode, l.Rate, l.DiscountAmount, l.Amount)).ToList(),
-            s.Subtotal, s.Discount, s.Freight, s.Total, s.ReceivedAmount, walkIn ? null : s.CustomerBalance, s.Notes,
-            s.Status switch { SaleStatus.Draft => "Draft", SaleStatus.Cancelled => "Cancelled", _ => null });
-    }
-
-    /// <summary>Reversed (by which voucher, why), or the reversal of which voucher.</summary>
-    private static string? Stamp(VoucherDetails v) =>
-        v.Status == JournalStatus.Reversed
-            ? "Reversed" + (v.ReversedBy is { } by ? $" by {by.VoucherNo}" : "") + (v.ReversalReason is { Length: > 0 } r ? $" — {r}" : "")
-            : v.ReversalOf is { } of ? $"Reversal of {of.VoucherNo}" : null;
+    private DateOnly Today() => DateOnly.FromDateTime(PrintFormat.Local(clock.UtcNow));
 
     private static string SafeName(string name) =>
         new string(name.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '-').ToArray());
-
-    private static DateOnly Today(IClock clock) => DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
-
-    public static InvoicePrintModel SampleInvoice(IClock clock) => new(
-        "SI-0001", Today(clock), Today(clock).AddDays(30), "Al-Madina Hardware", "المدینہ ہارڈویئر", "0300-1234567", "Shop 12, Main Bazar, Lahore",
-        false, "PO-778", "B-4521", "LEA-1234", "Head office", "Main store",
-        [
-            new("BR-HNG-01", "Brass door handle", "پیتل دروازے کا ہینڈل", "Antique · 8 inch", 24, "pcs", 850, 0, 20_400),
-            new("BR-KNB-02", "Brass cabinet knob", "پیتل کیبنٹ ناب", "Gold", 100, "pcs", 120, 600, 11_400),
-            new("BR-HNG-03", "Brass hinge", "پیتل قبضہ", null, 12, "pair", 450, 0, 5_400),
-        ],
-        37_800, 600, 500, 37_700, 10_000, 15_250, "Deliver to the back gate.", null);
-
-    public static VoucherPrintModel SampleVoucher(IClock clock) => new(
-        "CPV-0001", VoucherTypes.CashPayment, Today(clock), "Paid for brass sheet purchase", "INV-5521", 25_000, null, "Accounts",
-        false,
-        [
-            new("2010-001", "Pak Metals (vendor)", "Brass sheet, invoice 5521", 25_000, 0, null),
-            new("1010-001", "Cash in hand", null, 0, 25_000, null),
-        ]);
 }

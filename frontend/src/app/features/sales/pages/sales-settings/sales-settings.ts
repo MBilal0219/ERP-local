@@ -14,6 +14,7 @@ import { Permissions } from '../../../../core/permissions/permissions';
 import { FormErrorAlert } from '../../../../shared/components/form-error-alert/form-error-alert';
 import { FormSection } from '../../../../shared/components/form-section/form-section';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import { ReportPicker } from '../../../company/reports/report-picker';
 import { PRICE_LISTS, PriceList, SaleRuleMode, SalesApi, SalesSettings } from '../../data-access/sales.api';
 
 /**
@@ -24,7 +25,7 @@ import { PRICE_LISTS, PriceList, SaleRuleMode, SalesApi, SalesSettings } from '.
 @Component({
   selector: 'app-sales-settings-page',
   imports: [
-    HlmButtonImports, HlmFieldImports, HlmSkeletonImports, HlmSpinnerImports, HlmToggleGroupImports, FormErrorAlert, FormSection, PageHeader,
+    HlmButtonImports, HlmFieldImports, HlmSkeletonImports, HlmSpinnerImports, HlmToggleGroupImports, FormErrorAlert, FormSection, PageHeader, ReportPicker,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -70,6 +71,11 @@ import { PRICE_LISTS, PriceList, SaleRuleMode, SalesApi, SalesSettings } from '.
           <p hlmFieldDescription>Each invoice can still switch its price list.</p>
         </div>
       </app-form-section>
+      @if (canManage()) {
+        <app-form-section title="Printing" description="The invoice report: its A4, A5 and receipt templates, designed in Reports & print." [cols]="1">
+          <app-report-picker kind="SaleInvoice" label="Invoices print with" />
+        </app-form-section>
+      }
     } @else {
       <hlm-skeleton class="h-64 w-full" />
     }

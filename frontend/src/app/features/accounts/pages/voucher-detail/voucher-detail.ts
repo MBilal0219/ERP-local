@@ -48,7 +48,7 @@ import { toastError } from '../../../../core/http/error-toast.interceptor';
       <app-page-header [title]="v.voucherNo" [description]="label(v.voucherType)">
         <app-live-pulse [at]="updatedAt()" />
         <a hlmBtn variant="outline" routerLink="/app/accounts/transactions/vouchers">Back</a>
-        <app-print-actions doc="vouchers" [id]="v.id" [fileName]="v.voucherNo" />
+        <app-print-actions [target]="{ doc: 'vouchers', id: v.id }" [fileName]="v.voucherNo" />
         @if (v.canReverse && canReverse() && !reversing()) {
           <button hlmBtn variant="destructive" type="button" (click)="reversing.set(true)">Reverse</button>
         }

@@ -1202,6 +1202,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<string>("LetterheadDesign")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTimeOffset?>("LetterheadUpdatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -1576,46 +1579,14 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<int>("Copies")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Footer")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
                     b.Property<int>("Kind")
                         .HasColumnType("int");
 
-                    b.Property<string>("Layout")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
-
-                    b.Property<int>("Paper")
-                        .HasColumnType("int");
-
-                    b.Property<bool>("ShowLogo")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("ShowUrdu")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("Signatures")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<Guid?>("TemplateId")
+                    b.Property<Guid?>("ReportId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("Terms")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
-
-                    b.Property<string>("Title")
-                        .HasMaxLength(60)
-                        .HasColumnType("nvarchar(60)");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset");
@@ -1627,22 +1598,17 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
 
                     b.HasAlternateKey("TenantId", "Id");
 
-                    b.HasIndex("TemplateId");
+                    b.HasIndex("ReportId");
 
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "Kind")
                         .IsUnique();
 
-                    b.ToTable("PrintDocumentSettings", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_PrintDocumentSettings_Copies", "[Copies] BETWEEN 1 AND 3");
-
-                            t.HasCheckConstraint("CK_PrintDocumentSettings_Paper", "[Paper] BETWEEN 1 AND 4");
-                        });
+                    b.ToTable("PrintDocumentSettings", (string)null);
                 });
 
-            modelBuilder.Entity("EAS.PropertyERP.Core.Printing.PrintTemplate", b =>
+            modelBuilder.Entity("EAS.PropertyERP.Core.Printing.PrintReport", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -1659,6 +1625,15 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("SystemKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
@@ -1677,6 +1652,10 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "Name")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "SystemKey")
+                        .IsUnique()
+                        .HasFilter("[SystemKey] IS NOT NULL");
 
                     b.ToTable("PrintTemplates", (string)null);
                 });
@@ -4627,9 +4606,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Printing.PrintDocumentSetting", b =>
                 {
-                    b.HasOne("EAS.PropertyERP.Core.Printing.PrintTemplate", null)
+                    b.HasOne("EAS.PropertyERP.Core.Printing.PrintReport", null)
                         .WithMany()
-                        .HasForeignKey("TemplateId")
+                        .HasForeignKey("ReportId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("EAS.PropertyERP.Core.Tenancy.Tenant", null)
@@ -4639,7 +4618,7 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("EAS.PropertyERP.Core.Printing.PrintTemplate", b =>
+            modelBuilder.Entity("EAS.PropertyERP.Core.Printing.PrintReport", b =>
                 {
                     b.HasOne("EAS.PropertyERP.Core.Tenancy.Tenant", null)
                         .WithMany()

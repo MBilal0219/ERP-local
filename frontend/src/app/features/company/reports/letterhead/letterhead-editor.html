@@ -1,0 +1,160 @@
+<div class="flex flex-wrap items-center gap-2">
+  <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Mode" [value]="mode()" (valueChange)="setMode($event)" data-testid="lh-mode">
+    <button hlmToggleGroupItem type="button" value="edit">Edit</button>
+    <button hlmToggleGroupItem type="button" value="preview" data-testid="lh-preview">Preview</button>
+  </hlm-toggle-group>
+  <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Undo" [hlmTooltip]="'Undo (Ctrl+Z)'" [disabled]="!canUndo()" (click)="undo()"><ng-icon name="lucideUndo2" /></button>
+  <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Redo" [hlmTooltip]="'Redo (Ctrl+Y)'" [disabled]="!canRedo()" (click)="redo()"><ng-icon name="lucideRedo2" /></button>
+  <div class="ms-auto flex items-center gap-2">
+    <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Paper" [value]="paper()" (valueChange)="setPaper($event)">
+      <button hlmToggleGroupItem type="button" value="A4">A4</button>
+      <button hlmToggleGroupItem type="button" value="A5">A5</button>
+    </hlm-toggle-group>
+    <button hlmBtn variant="outline" size="sm" type="button" [disabled]="downloading()" (click)="download()" data-testid="lh-pdf">
+      @if (downloading()) {
+        <hlm-spinner />
+      } @else {
+        <ng-icon name="lucideFileDown" />
+      }
+      Download PDF
+    </button>
+    @if (dirty()) {
+      <button hlmBtn variant="ghost" size="sm" type="button" (click)="discard()">Discard</button>
+    }
+    <button hlmBtn size="sm" type="button" [disabled]="saving() || !dirty()" (click)="save()" data-testid="lh-save">
+      @if (saving()) {
+        <hlm-spinner />
+      }
+      Save letterhead
+    </button>
+  </div>
+</div>
+
+<app-form-error-alert [message]="error()" title="Something went wrong" />
+
+@if (design(); as d) {
+  @if (mode() === 'edit') {
+    <div class="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_19rem]">
+      <div class="flex min-w-0 flex-col gap-3">
+        <!-- the two bands, on A4's width -->
+        <div class="bg-card flex flex-col gap-2 rounded-lg border p-3">
+          <div class="flex flex-wrap gap-1">
+            @for (p of palette; track p.kind) {
+              <button type="button" draggable="true" (dragstart)="dragStart($event, { kind: p.kind })" (click)="add({ kind: p.kind })"
+                class="hover:bg-accent flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs" [attr.data-testid]="'lh-pal-' + p.kind">
+                <ng-icon [name]="p.icon" size="14" class="text-muted-foreground" /> {{ p.label }}
+              </button>
+            }
+          </div>
+          <div class="flex flex-wrap gap-1">
+            @for (f of fields(); track f.key) {
+              <button type="button" draggable="true" (dragstart)="dragStart($event, { field: f.key })" (click)="add({ field: f.key })"
+                class="bg-muted hover:bg-accent rounded px-1.5 py-0.5 text-[11px]" [title]="f.key">{{ f.label }}</button>
+            }
+          </div>
+          <p class="text-muted-foreground text-xs">Drag onto the header or footer, or click to add to the selected one. Empty company details are left out when printing.</p>
+        </div>
+
+        <div class="bg-muted/40 overflow-auto rounded-lg border p-4" (pointerdown)="select(part() ?? 'header', null)">
+          <div class="mx-auto flex w-max flex-col gap-1" (pointerdown)="$event.stopPropagation()">
+            @for (p of ['header', 'footer']; track p) {
+              @let key = $any(p);
+              <div class="flex items-center gap-2 text-xs">
+                <span class="font-medium">{{ p === 'header' ? 'Header · first page' : 'Footer · every page' }}</span>
+                <label class="text-muted-foreground ms-auto" [for]="'lh-h-' + p">Height</label>
+                <input hlmInput type="number" min="0" step="0.5" class="h-7 w-20 text-xs" [id]="'lh-h-' + p" [value]="d[key === 'header' ? 'header' : 'footer'].height" (change)="setHeight(key, $event)" />
+                <span class="text-muted-foreground">mm</span>
+              </div>
+              <div class="bg-background mb-3 shadow-sm" [class.ring-1]="part() === p" [class.ring-primary]="part() === p">
+                <app-band-canvas [key]="p" [band]="p === 'header' ? d.header : d.footer" [width]="width" [scale]="zoom()" [describe]="describe()"
+                  [selected]="part() === p ? elementId() : null" (select)="select(key, $event)" (change)="changeBand(key, $event)" (dropped)="drop(key, $event)" />
+              </div>
+            }
+          </div>
+        </div>
+
+        <app-form-section title="Watermark" description="A faint mark behind every A4 / A5 page: a word like PAID or COPY, or the logo." [cols]="2">
+          <div hlmField class="md:col-span-2">
+            <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Watermark" [value]="d.watermark.kind" (valueChange)="pickWatermark($event)" data-testid="lh-wm-kind">
+              <button hlmToggleGroupItem type="button" value="None">None</button>
+              <button hlmToggleGroupItem type="button" value="Text">Text</button>
+              <button hlmToggleGroupItem type="button" value="Logo">Logo</button>
+            </hlm-toggle-group>
+            @if (d.watermark.kind === 'Logo' && !saved()?.hasLogo) {
+              <p hlmFieldDescription>No logo yet: upload it in <a class="underline" routerLink="/app/products/barcodes">Barcode settings</a>.</p>
+            }
+          </div>
+          @if (d.watermark.kind !== 'None') {
+            @if (d.watermark.kind === 'Text') {
+              <div hlmField class="md:col-span-2">
+                <label hlmFieldLabel for="wm-text">Text</label>
+                <input hlmInput id="wm-text" maxlength="40" [value]="d.watermark.text ?? ''" (input)="watermarkText($event)" data-testid="lh-wm-text" />
+              </div>
+            }
+            <div hlmField>
+              <span hlmFieldLabel id="wm-op">Opacity · {{ d.watermark.opacity }}%</span>
+              <hlm-slider aria-labelledby="wm-op" [value]="[d.watermark.opacity]" [min]="2" [max]="40" [step]="1" (valueChange)="slide('opacity', $event)" />
+            </div>
+            <div hlmField>
+              <span hlmFieldLabel id="wm-size">Size · {{ d.watermark.size }}% of the page</span>
+              <hlm-slider aria-labelledby="wm-size" [value]="[d.watermark.size]" [min]="10" [max]="100" [step]="5" (valueChange)="slide('size', $event)" />
+            </div>
+            <div hlmField>
+              <span hlmFieldLabel id="wm-angle">Angle · {{ d.watermark.angle }}°</span>
+              <hlm-slider aria-labelledby="wm-angle" [value]="[d.watermark.angle]" [min]="-90" [max]="90" [step]="5" (valueChange)="slide('angle', $event)" />
+            </div>
+          }
+        </app-form-section>
+      </div>
+
+      <aside class="bg-card flex flex-col gap-4 rounded-lg border p-3 xl:sticky xl:top-2" aria-label="Options">
+        @if (selected(); as e) {
+          <app-element-props [element]="e" [fields]="fields()" [bands]="bandChoices" [bandKey]="part()!" [dateFormats]="meta()?.dateFormats ?? []"
+            [defaultDate]="meta()?.defaultDateFormat ?? 'dd-MMM-yyyy'" [bandWidth]="width" (patch)="patch($event)" (moveTo)="move($event)" (remove)="remove()"
+            (duplicate)="duplicate()" />
+        } @else if (info(); as i) {
+          <div>
+            <h3 class="text-sm font-semibold">Company details</h3>
+            <p class="text-muted-foreground text-xs">What the letterhead's fields print. Click something on the letterhead to change its look.</p>
+          </div>
+          @for (f of details; track f.key) {
+            <div hlmField>
+              <label hlmFieldLabel [for]="'lh-' + f.key">{{ f.label }}</label>
+              @if (f.multi) {
+                <textarea hlmTextarea rows="3" class="text-sm" [id]="'lh-' + f.key" [attr.maxlength]="f.max" [value]="i[f.key] ?? ''" (input)="setDetail(f.key, $event)"></textarea>
+              } @else {
+                <input hlmInput class="h-8" autocomplete="off" [id]="'lh-' + f.key" [attr.maxlength]="f.max" [value]="i[f.key] ?? ''"
+                  [attr.dir]="f.urdu ? 'rtl' : null" [attr.lang]="f.urdu ? 'ur' : null" [class.bidi-ltr]="f.ltr"
+                  [placeholder]="f.key === 'printName' ? (saved()?.companyName ?? '') : ''" (input)="setDetail(f.key, $event)" [attr.data-testid]="'lh-' + f.key" />
+              }
+              @if (f.hint) {
+                <p hlmFieldDescription>{{ f.hint }}</p>
+              }
+            </div>
+          }
+          <div class="flex flex-wrap items-center gap-2 text-sm">
+            @if (saved()?.hasLogo) {
+              <span hlmBadge variant="secondary">Logo uploaded</span>
+            } @else {
+              <span hlmBadge variant="outline">No logo yet</span>
+            }
+            <a hlmBtn variant="link" size="sm" class="px-0" routerLink="/app/products/barcodes">Change it in Barcode settings</a>
+          </div>
+        }
+      </aside>
+    </div>
+  } @else {
+    <div class="bg-card overflow-hidden rounded-lg border">
+      @if (pdfUrl(); as url) {
+        <iframe title="Letterhead preview" class="h-[80vh] w-full" [src]="url" data-testid="lh-frame"></iframe>
+      } @else {
+        <hlm-skeleton class="m-4 h-[70vh]" />
+      }
+      @if (previewBusy()) {
+        <div class="text-muted-foreground flex items-center gap-2 p-2 text-xs"><hlm-spinner class="size-4" /> Drawing…</div>
+      }
+    </div>
+  }
+} @else if (!error()) {
+  <hlm-skeleton class="h-[60vh] w-full" />
+}

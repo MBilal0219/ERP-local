@@ -64,18 +64,18 @@ export const SETTINGS_ROUTES: Routes = [
   {
     path: 'print',
     canActivate: [permissionGuard(Permissions.Settings.Manage)],
-    data: { breadcrumb: 'Print settings' },
+    data: { breadcrumb: 'Reports & print' },
     children: [
       {
         path: '',
-        title: 'Print settings · EAS ERP',
-        loadComponent: () => import('../company/print-settings/print-settings').then((m) => m.PrintSettingsPage),
+        title: 'Reports & print · EAS ERP',
+        loadComponent: () => import('../company/reports/library/reports-library').then((m) => m.ReportsLibraryPage),
       },
       {
-        path: 'templates/:id',
-        data: { breadcrumb: 'Print template' },
-        title: 'Print template · EAS ERP',
-        loadComponent: () => import('../company/print-settings/template-designer/template-designer').then((m) => m.TemplateDesignerPage),
+        path: 'reports/:id',
+        data: { breadcrumb: 'Report designer' },
+        title: 'Report designer · EAS ERP',
+        loadComponent: () => import('../company/reports/designer/report-designer').then((m) => m.ReportDesignerPage),
       },
     ],
   },

@@ -112,32 +112,27 @@ internal sealed class PrintDocumentSettingConfiguration : IEntityTypeConfigurati
 {
     public void Configure(EntityTypeBuilder<Core.Printing.PrintDocumentSetting> b)
     {
-        b.ToTable("PrintDocumentSettings", t =>
-        {
-            t.HasCheckConstraint("CK_PrintDocumentSettings_Copies", "[Copies] BETWEEN 1 AND 3");
-            t.HasCheckConstraint("CK_PrintDocumentSettings_Paper", "[Paper] BETWEEN 1 AND 4");
-        });
+        b.ToTable("PrintDocumentSettings");
         b.HasKey(x => x.Id);
-        b.Property(x => x.Title).HasMaxLength(60);
-        b.Property(x => x.Terms).HasMaxLength(Core.Printing.PrintDocumentSetting.MaxTerms);
-        b.Property(x => x.Footer).HasMaxLength(Core.Printing.PrintDocumentSetting.MaxFooter);
-        b.Property(x => x.Signatures).HasMaxLength(200);
-        b.Property(x => x.Layout).HasMaxLength(2000);
-        b.HasOne<Core.Printing.PrintTemplate>().WithMany().HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Core.Printing.PrintReport>().WithMany().HasForeignKey(x => x.ReportId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.TenantId, x.Kind }).IsUnique();
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
-internal sealed class PrintTemplateConfiguration : IEntityTypeConfiguration<Core.Printing.PrintTemplate>
+/// <summary>Reports keep the table the print templates had (its RLS policy stays).</summary>
+internal sealed class PrintReportConfiguration : IEntityTypeConfiguration<Core.Printing.PrintReport>
 {
-    public void Configure(EntityTypeBuilder<Core.Printing.PrintTemplate> b)
+    public void Configure(EntityTypeBuilder<Core.Printing.PrintReport> b)
     {
         b.ToTable("PrintTemplates");
         b.HasKey(x => x.Id);
-        b.Property(x => x.Name).HasMaxLength(Core.Printing.PrintTemplate.MaxName).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(Core.Printing.PrintReport.MaxName).IsRequired();
+        b.Property(x => x.Source).HasMaxLength(40).IsRequired();
+        b.Property(x => x.SystemKey).HasMaxLength(40);
         b.Property(x => x.Design).IsRequired();
         b.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.SystemKey }).IsUnique().HasFilter("[SystemKey] IS NOT NULL");
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }

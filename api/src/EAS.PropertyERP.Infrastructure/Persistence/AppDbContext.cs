@@ -80,7 +80,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<LabelPrintLog> LabelPrintLogs => Set<LabelPrintLog>();
     public DbSet<Core.Company.CompanyProfile> CompanyProfiles => Set<Core.Company.CompanyProfile>();
     public DbSet<Core.Printing.PrintDocumentSetting> PrintDocumentSettings => Set<Core.Printing.PrintDocumentSetting>();
-    public DbSet<Core.Printing.PrintTemplate> PrintTemplates => Set<Core.Printing.PrintTemplate>();
+    public DbSet<Core.Printing.PrintReport> PrintReports => Set<Core.Printing.PrintReport>();
     public DbSet<ProductBom> ProductBoms => Set<ProductBom>();
     public DbSet<ProductBomLine> ProductBomLines => Set<ProductBomLine>();
     public DbSet<ProductBomLabour> ProductBomLabour => Set<ProductBomLabour>();

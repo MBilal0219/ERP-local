@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace EAS.PropertyERP.Modules.Printing.Canvas;
+namespace EAS.PropertyERP.Modules.Printing.Reports;
 
 /// <summary>
 /// Barcodes for printed documents, drawn as SVG on the server (so the PDF and the browser print show the same bars):

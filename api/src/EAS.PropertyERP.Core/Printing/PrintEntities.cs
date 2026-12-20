@@ -2,11 +2,12 @@ using EAS.PropertyERP.Core.Tenancy;
 
 namespace EAS.PropertyERP.Core.Printing;
 
-/// <summary>The documents the print engine draws (module 01d). New documents are added here and get their own settings row.</summary>
+/// <summary>The documents and reports a module prints (module 01d). Each one chooses the report it prints with.</summary>
 public enum PrintDocumentKind
 {
     Voucher = 1,
     SaleInvoice = 2,
+    PartyLedger = 3,
 }
 
 /// <summary>A4 / A5 sheets, or a thermal receipt roll (80 or 58 mm wide, as long as the document).</summary>
@@ -18,50 +19,32 @@ public enum PaperSize
     Thermal58 = 4,
 }
 
-/// <summary>How one kind of document prints for a company (module 01d). One row per kind; missing = the defaults.</summary>
+/// <summary>Which report a document prints with, chosen in its module's settings (module 01d). Missing = the default report.</summary>
 public class PrintDocumentSetting : ITenantOwned
 {
-    public const int MaxTerms = 1000;
-    public const int MaxFooter = 200;
-    public const int MaxSignatures = 4;
-
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
     public PrintDocumentKind Kind { get; set; }
-    public PaperSize Paper { get; set; } = PaperSize.A4;
-    /// <summary>Null = the document's own title ("Sales invoice").</summary>
-    public string? Title { get; set; }
-    public bool ShowLogo { get; set; } = true;
-    /// <summary>Urdu names of items and customers next to the English ones (Noto Nastaliq Urdu).</summary>
-    public bool ShowUrdu { get; set; } = true;
-    /// <summary>Terms and conditions under the lines; new lines kept.</summary>
-    public string? Terms { get; set; }
-    /// <summary>A short line at the bottom ("Thank you for your business").</summary>
-    public string? Footer { get; set; }
-    /// <summary>Signature boxes, separated by "|" ("Prepared by|Checked by|Approved by"); empty = none.</summary>
-    public string? Signatures { get; set; }
-    /// <summary>1–3 copies, each page marked ("Customer copy", "Office copy", "Store copy").</summary>
-    public int Copies { get; set; } = 1;
-    /// <summary>Margins, body and footer switches and the watermark, as JSON; null = the defaults.</summary>
-    public string? Layout { get; set; }
-    /// <summary>The template the document prints with; null = the built-in Classic design.</summary>
-    public Guid? TemplateId { get; set; }
+    public Guid? ReportId { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public Guid UpdatedByUserId { get; set; }
 }
 
 /// <summary>
-/// A print template (module 01d print designer): how a page looks (colour, fonts, letterhead placed by hand, body blocks,
-/// receipt sizes), as JSON. Started from a ready design or a blank page; documents choose which one they print with.
+/// A report (module 01d report designer): the data it is built on (<see cref="Source"/>: a module's document or report) and
+/// its templates (A4, A5, receipt…), as JSON. <see cref="SystemKey"/> marks the default reports every company has; they
+/// can be changed, not deleted.
 /// </summary>
-public class PrintTemplate : ITenantOwned
+public class PrintReport : ITenantOwned
 {
     public const int MaxName = 60;
-    public const int MaxPerCompany = 30;
+    public const int MaxPerCompany = 200;
 
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
     public string Name { get; set; } = "";
+    public string Source { get; set; } = "";
+    public string? SystemKey { get; set; }
     public string Design { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

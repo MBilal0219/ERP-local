@@ -1,0 +1,358 @@
+<!-- Top bar: back, name, module, paper of the open template, Edit | Preview, undo / redo, Save -->
+<div class="bg-card flex flex-wrap items-center gap-2 rounded-lg border p-2">
+  <a hlmBtn variant="ghost" size="icon-sm" routerLink="/app/settings/print" aria-label="Back to reports" [hlmTooltip]="'Reports'">
+    <ng-icon name="lucideArrowLeft" />
+  </a>
+  <input hlmInput class="h-8 w-56 font-medium" maxlength="60" aria-label="Report name" placeholder="Report name" [value]="name()" (input)="rename($event)"
+    data-testid="rd-name" />
+  @if (meta(); as m) {
+    <app-select class="w-48" size="sm" aria-label="Module" [value]="design()?.source ?? ''" [disabled]="!!reportId()" (valueChange)="changeSource($event)"
+      data-testid="rd-source">
+      @for (s of m.sources; track s.key) {
+        <app-option-group [label]="s.moduleLabel"><app-option [value]="s.key">{{ s.label }}</app-option></app-option-group>
+      }
+    </app-select>
+  }
+  @if (isSystem()) {
+    <span hlmBadge variant="secondary">Default report</span>
+  }
+  @if (usedBy().length) {
+    <span hlmBadge variant="outline">Used by {{ usedBy().join(', ') }}</span>
+  }
+
+  <div class="ms-auto flex items-center gap-1">
+    <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Mode" [value]="mode()" (valueChange)="setMode($event)" data-testid="rd-mode">
+      <button hlmToggleGroupItem type="button" value="edit" data-testid="rd-edit">Edit</button>
+      <button hlmToggleGroupItem type="button" value="preview" data-testid="rd-preview">Preview</button>
+    </hlm-toggle-group>
+    <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Undo" [hlmTooltip]="'Undo (Ctrl+Z)'" [disabled]="!canUndo()" (click)="undo()" data-testid="rd-undo">
+      <ng-icon name="lucideUndo2" />
+    </button>
+    <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Redo" [hlmTooltip]="'Redo (Ctrl+Y)'" [disabled]="!canRedo()" (click)="redo()" data-testid="rd-redo">
+      <ng-icon name="lucideRedo2" />
+    </button>
+    <button hlmBtn size="sm" type="button" [disabled]="saving() || (!dirty() && !!reportId())" (click)="save()" data-testid="rd-save">
+      @if (saving()) {
+        <hlm-spinner />
+      }
+      Save
+    </button>
+  </div>
+</div>
+
+<app-form-error-alert [message]="loadError()" title="The report could not be opened" />
+
+@if (design(); as d) {
+  <!-- Template tabs: active tick, name, default star; + adds one -->
+  <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Templates" data-testid="rd-tabs">
+    @for (t of d.templates; track t.id) {
+      <div class="flex items-center gap-1.5 rounded-md border px-2 py-1 text-sm transition-colors" role="tab" [attr.aria-selected]="t.id === tab()"
+        [class.bg-primary/10]="t.id === tab()" [class.border-primary]="t.id === tab()" [class.opacity-60]="!t.active" [attr.data-testid]="'rd-tab-' + t.id">
+        <hlm-checkbox [inputId]="'act-' + t.id" [checked]="t.active" (checkedChange)="setActive(t.id, $event)" [attr.aria-label]="'Print with ' + t.name" />
+        <button type="button" class="max-w-40 truncate font-medium outline-none" (click)="openTab(t.id)">{{ t.name }}</button>
+        @if (t.name !== paperLabel(t.paper)) {
+          <span class="text-muted-foreground text-xs">{{ paperLabel(t.paper) }}</span>
+        }
+        @if (templateEmpty(t)) {
+          <span class="text-muted-foreground text-xs italic">empty</span>
+        }
+        <button type="button" class="outline-none" [attr.aria-label]="t.isDefault ? 'Default template' : 'Make ' + t.name + ' the default'"
+          [hlmTooltip]="t.isDefault ? 'Prints by default' : 'Make this the default'" (click)="makeDefault(t.id)">
+          <ng-icon name="lucideStar" size="14" [class.text-amber-500]="t.isDefault" [class.fill-amber-400]="t.isDefault" [class.text-muted-foreground]="!t.isDefault" />
+        </button>
+      </div>
+    }
+    @if (d.templates.length < maxTemplates) {
+      <button hlmBtn variant="outline" size="sm" type="button" [hlmDropdownMenuTrigger]="addMenu" data-testid="rd-add-template">
+        <ng-icon name="lucidePlus" /> Template
+      </button>
+      <ng-template #addMenu>
+        <hlm-dropdown-menu class="w-60">
+          <div hlmDropdownMenuLabel>Copy "{{ template()?.name }}" to</div>
+          @for (p of papers; track p.value) {
+            <button hlmDropdownMenuItem (triggered)="addTemplate(p.value, 'copy')">{{ p.label }}</button>
+          }
+          <hlm-dropdown-menu-separator />
+          <div hlmDropdownMenuLabel>Ready design</div>
+          @for (p of papers; track p.value) {
+            <button hlmDropdownMenuItem (triggered)="addTemplate(p.value, 'ready')">{{ p.label }}</button>
+          }
+          <hlm-dropdown-menu-separator />
+          <div hlmDropdownMenuLabel>Blank</div>
+          @for (p of papers; track p.value) {
+            <button hlmDropdownMenuItem (triggered)="addTemplate(p.value, 'blank')" [attr.data-testid]="'rd-blank-' + p.value">{{ p.label }}</button>
+          }
+        </hlm-dropdown-menu>
+      </ng-template>
+    }
+  </div>
+
+  @if (template(); as t) {
+    @if (mode() === 'edit') {
+      <div class="grid min-h-[70vh] items-start gap-3 lg:grid-cols-[14rem_minmax(0,1fr)_19rem]">
+        <!-- Left: elements and fields -->
+        <aside class="bg-card flex max-h-[80vh] flex-col gap-3 overflow-y-auto rounded-lg border p-3 lg:sticky lg:top-2" aria-label="Elements and fields">
+          <div>
+            <h3 class="text-muted-foreground mb-1.5 text-xs font-medium uppercase">Elements</h3>
+            <div class="grid grid-cols-2 gap-1">
+              @for (p of palette; track p.kind) {
+                <button type="button" draggable="true" (dragstart)="dragStart($event, { kind: p.kind })" (click)="add({ kind: p.kind })"
+                  class="hover:bg-accent flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-start text-xs" [attr.data-testid]="'pal-' + p.kind">
+                  <ng-icon [name]="p.icon" size="14" class="text-muted-foreground" /> {{ p.label }}
+                </button>
+              }
+            </div>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <h3 class="text-muted-foreground text-xs font-medium uppercase">Fields</h3>
+            <input hlmInput class="h-8 text-sm" placeholder="Search fields…" aria-label="Search fields" [value]="search()" (input)="search.set($any($event.target).value)" />
+            @for (g of fieldGroups(); track g.label) {
+              <div class="mt-1">
+                <div class="text-muted-foreground mb-0.5 text-[11px] font-semibold">{{ g.label }}{{ g.list ? ' (list)' : '' }}</div>
+                @for (f of g.fields; track f.key) {
+                  <button type="button" draggable="true" (dragstart)="dragStart($event, { field: f.key })" (click)="add({ field: f.key })"
+                    class="hover:bg-accent block w-full cursor-grab truncate rounded px-1.5 py-1 text-start text-xs" [title]="f.key" [attr.data-testid]="'fld-' + f.key">
+                    {{ f.label }}
+                  </button>
+                }
+              </div>
+            } @empty {
+              <p class="text-muted-foreground text-xs">No field matches.</p>
+            }
+          </div>
+          <p class="text-muted-foreground text-xs">Drag onto a band, or click to add to the selected band. A list field dropped on its row gets a heading too.</p>
+        </aside>
+
+        <!-- Centre: the bands -->
+        <div class="bg-muted/40 flex min-w-0 flex-col rounded-lg border">
+          <div class="flex items-center gap-1 border-b px-2 py-1">
+            <span class="text-muted-foreground text-xs">{{ paperLabel(t.paper) }} · {{ width() }} mm wide · {{ t.theme }}</span>
+            <div class="ms-auto flex items-center gap-1">
+              <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Zoom out" (click)="zoomStep(-1)"><ng-icon name="lucideZoomOut" /></button>
+              <span class="w-12 text-center text-xs tabular-nums">{{ zoomLabel() }}</span>
+              <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Zoom in" (click)="zoomStep(1)"><ng-icon name="lucideZoomIn" /></button>
+            </div>
+          </div>
+          <div class="overflow-auto p-4" (pointerdown)="clearSelection()">
+            <div class="mx-auto flex w-max flex-col" (pointerdown)="$event.stopPropagation()">
+              @if (t.letterhead && !isThermal(t.paper)) {
+                <div class="text-muted-foreground mb-1 ms-36 flex items-center justify-center rounded border border-dashed bg-[repeating-linear-gradient(45deg,transparent,transparent_6px,var(--muted)_6px,var(--muted)_12px)] py-2 text-xs"
+                  [style.width.px]="width() * zoom()">
+                  Letterhead header prints here (first page) ·&nbsp;<a class="underline" routerLink="/app/settings/print" [queryParams]="{ tab: 'letterhead' }">edit letterhead</a>
+                </div>
+              }
+              @for (b of bands(); track b.key) {
+                <div class="flex items-stretch" [class.mt-2]="b.kind === 'footer'">
+                  <button type="button" (click)="selectBand(b.key)" [attr.data-testid]="'band-label-' + b.key"
+                    class="me-2 flex w-34 shrink-0 flex-col items-start justify-start rounded-s-md border-s-4 px-2 py-1 text-start outline-none"
+                    [class.border-s-primary]="bandKey() === b.key" [class.bg-primary/10]="bandKey() === b.key"
+                    [class.border-s-sky-500]="bandKey() !== b.key && b.kind === 'row'" [class.border-s-amber-500]="bandKey() !== b.key && b.kind === 'group'"
+                    [class.border-s-muted-foreground/40]="bandKey() !== b.key && (b.kind === 'once' || b.kind === 'list' || b.kind === 'footer')">
+                    <span class="text-xs leading-tight font-medium">{{ b.label }}</span>
+                    <span class="text-muted-foreground text-[10px] leading-tight">{{ b.hint }}</span>
+                  </button>
+                  <div class="bg-background border-b border-dashed shadow-sm" [class.ring-1]="bandKey() === b.key" [class.ring-primary]="bandKey() === b.key"
+                    [class.min-h-3]="!b.band.height">
+                    <app-band-canvas [key]="b.key" [band]="b.band" [width]="width()" [scale]="zoom()" [baseSize]="baseSize()" [describe]="describe()"
+                      [selected]="bandKey() === b.key ? elementId() : null" (select)="$event ? selectElement(b.key, $event) : selectBand(b.key)"
+                      (change)="changeBand(b.key, $event)" (dropped)="drop(b.key, $event)" />
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: the options of what is selected -->
+        <aside class="bg-card flex max-h-[80vh] flex-col gap-4 overflow-y-auto rounded-lg border p-3 lg:sticky lg:top-2" aria-label="Options">
+          @if (selectedElement(); as e) {
+            <app-element-props [element]="e" [fields]="selectedFields()" [bands]="bandChoices()" [bandKey]="bandKey()!" [isRow]="bandKey()!.endsWith('.row')"
+              [dateFormats]="meta()?.dateFormats ?? []" [defaultDate]="meta()?.defaultDateFormat ?? 'dd-MMM-yyyy'" [bandWidth]="width()"
+              (patch)="patchElement($event)" (moveTo)="moveElement($event)" (remove)="removeElement()" (duplicate)="duplicateElement()" />
+          } @else if (bandKey(); as key) {
+            @let b = bands().find((x) => x.key === key);
+            @if (b) {
+              <div>
+                <h3 class="text-sm font-semibold">{{ b.label }}</h3>
+                <p class="text-muted-foreground text-xs">{{ b.hint }}</p>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div hlmField>
+                  <label hlmFieldLabel for="band-h">Height (mm)</label>
+                  <input hlmInput id="band-h" type="number" min="0" step="0.5" class="h-8" [value]="b.band.height" (change)="setBandHeight(key, $event)" data-testid="band-height" />
+                </div>
+                <div hlmField>
+                  <span hlmFieldLabel>Fill</span>
+                  <div class="flex items-center gap-1">
+                    <app-color-field label="Band fill" [value]="b.band.fill ?? null" (changed)="setBand(key, 'fill', $event.value)" />
+                    @if (b.band.fill) {
+                      <button hlmBtn variant="ghost" size="sm" type="button" class="px-1.5" (click)="setBand(key, 'fill', null)">None</button>
+                    }
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <hlm-switch id="band-shrink" [checked]="b.band.shrink" (checkedChange)="setBand(key, 'shrink', $event)" />
+                <label hlmFieldLabel for="band-shrink">Only as tall as what it shows</label>
+              </div>
+            }
+
+            @if (selectedSection(); as s) {
+              <hlm-separator />
+              <h3 class="text-sm font-semibold">List</h3>
+              <div hlmField>
+                <label hlmFieldLabel for="sec-list">Repeats for</label>
+                <app-select selectId="sec-list" size="sm" [value]="s.list" (valueChange)="setSectionList(s.id, $event)">
+                  @for (l of source()?.lists ?? []; track l.key) {
+                    <app-option [value]="l.key">{{ l.label }}</app-option>
+                  }
+                </app-select>
+              </div>
+              <div class="flex items-center gap-2">
+                <hlm-switch id="sec-repeat" [checked]="s.repeatHeadings" (checkedChange)="updateSectionRepeat(s.id, $event)" />
+                <label hlmFieldLabel for="sec-repeat">Headings on every page</label>
+              </div>
+              <div class="flex flex-col gap-2">
+                <span class="text-xs font-medium">Groups</span>
+                @for (g of s.groups; track g.id; let i = $index) {
+                  <div class="flex flex-col gap-2 rounded-md border p-2">
+                    <div class="flex items-center gap-2">
+                      <span class="text-muted-foreground text-xs">Level {{ i + 1 }}</span>
+                      <button hlmBtn variant="ghost" size="icon-sm" type="button" class="ms-auto" aria-label="Remove group" (click)="removeGroup(s.id, g.id)">
+                        <ng-icon name="lucideX" />
+                      </button>
+                    </div>
+                    <app-select size="sm" aria-label="Group by" [value]="g.field" (valueChange)="setGroupField(s.id, g.id, $event)">
+                      @for (f of listFields(s.list); track f.key) {
+                        <app-option [value]="f.key">{{ f.label }}</app-option>
+                      }
+                    </app-select>
+                    @if (isDateField(g.field)) {
+                      <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Break on" [value]="g.datePart" (valueChange)="setDatePart(s.id, g.id, $event)">
+                        @for (p of dateParts; track p.value) {
+                          <button hlmToggleGroupItem type="button" [value]="p.value">{{ p.label }}</button>
+                        }
+                      </hlm-toggle-group>
+                    }
+                  </div>
+                }
+                @if (s.groups.length < 2) {
+                  <button hlmBtn variant="outline" size="sm" type="button" (click)="addGroup(s.id)" data-testid="sec-add-group"><ng-icon name="lucidePlus" /> Group</button>
+                }
+              </div>
+              <button hlmBtn variant="ghost" size="sm" type="button" class="text-destructive self-start" (click)="removeSection(s.id)"><ng-icon name="lucideTrash2" /> Remove this list</button>
+            }
+            @if (t.sections.length < 3 && (source()?.lists?.length ?? 0) > 0) {
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="addSection()" data-testid="rd-add-list"><ng-icon name="lucidePlus" /> List</button>
+            }
+          } @else {
+            <!-- The template -->
+            <div>
+              <h3 class="text-sm font-semibold">Template</h3>
+              <p class="text-muted-foreground text-xs">Click a band or an element to see its options.</p>
+            </div>
+            <div hlmField>
+              <label hlmFieldLabel for="t-name">Name</label>
+              <input hlmInput id="t-name" class="h-8" maxlength="40" [value]="t.name" (change)="setTemplateName($event)" data-testid="t-name" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div hlmField>
+                <label hlmFieldLabel for="t-paper">Paper</label>
+                <app-select selectId="t-paper" size="sm" [value]="t.paper" (valueChange)="setPaper($event)" data-testid="t-paper">
+                  @for (p of papers; track p.value) {
+                    <app-option [value]="p.value">{{ p.label }}</app-option>
+                  }
+                </app-select>
+              </div>
+              <div hlmField>
+                <label hlmFieldLabel for="t-margin">Margin (mm)</label>
+                <input hlmInput id="t-margin" type="number" step="0.5" class="h-8" [value]="t.margin" (change)="setMargin($event)" />
+              </div>
+            </div>
+            @if (!isThermal(t.paper)) {
+              <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Orientation" [value]="t.orientation" (valueChange)="setOrientation($event)">
+                <button hlmToggleGroupItem type="button" value="Portrait">Portrait</button>
+                <button hlmToggleGroupItem type="button" value="Landscape">Landscape</button>
+              </hlm-toggle-group>
+            }
+            <div hlmField>
+              <span hlmFieldLabel>Theme</span>
+              <div class="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Theme">
+                @for (th of themes; track th.value) {
+                  <button type="button" role="radio" [attr.aria-checked]="t.theme === th.value" (click)="setTheme(th.value)" [attr.data-testid]="'theme-' + th.value"
+                    class="hover:border-primary/60 rounded-md border p-2 text-start" [class.border-primary]="t.theme === th.value" [class.bg-primary/5]="t.theme === th.value">
+                    <span class="block text-xs font-medium">{{ th.label }}</span>
+                    <span class="text-muted-foreground block text-[10px] leading-tight">{{ th.hint }}</span>
+                  </button>
+                }
+              </div>
+            </div>
+            <div hlmField>
+              <span hlmFieldLabel>Accent colour</span>
+              <app-color-field label="Accent colour" [value]="t.accent" (changed)="setTemplate('accent', $event.value, $event.merge)" />
+            </div>
+            @if (!isThermal(t.paper)) {
+              <div class="flex items-center gap-2">
+                <hlm-switch id="t-lh" [checked]="t.letterhead" (checkedChange)="setTemplate('letterhead', $event)" data-testid="t-letterhead" />
+                <label hlmFieldLabel for="t-lh">Print the letterhead</label>
+              </div>
+            }
+
+            <hlm-separator />
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center">
+                <span class="text-sm font-semibold">Ask when printing</span>
+                <button hlmBtn variant="ghost" size="sm" type="button" class="ms-auto" (click)="addPrompt()" data-testid="rd-add-prompt"><ng-icon name="lucidePlus" /> Add</button>
+              </div>
+              <p class="text-muted-foreground text-xs">Values the data does not have (gate pass no., driver). Asked each time it prints; use them like fields.</p>
+              @for (p of prompts(); track $index; let i = $index) {
+                <div class="grid grid-cols-[1fr_6rem_auto] items-center gap-1">
+                  <input hlmInput class="h-8 text-sm" maxlength="60" aria-label="Question" [value]="p.label" (change)="setPrompt(i, 'label', $event)" />
+                  <input hlmInput class="h-8 font-mono text-xs" maxlength="24" aria-label="Key" [value]="p.key" (change)="setPrompt(i, 'key', $event)" />
+                  <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Remove question" (click)="removePrompt(i)"><ng-icon name="lucideX" /></button>
+                </div>
+              }
+            </div>
+
+            <hlm-separator />
+            <button hlmBtn variant="ghost" size="sm" type="button" class="text-destructive self-start" (click)="removeTemplate()" data-testid="t-remove">
+              <ng-icon name="lucideTrash2" /> Remove this template
+            </button>
+          }
+        </aside>
+      </div>
+    } @else {
+      <!-- Preview: the template on sample data, as it prints -->
+      <div class="bg-card flex flex-col rounded-lg border">
+        <div class="flex flex-wrap items-center gap-2 border-b p-2">
+          <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Sample" [value]="sample()" (valueChange)="setSample($event)">
+            <button hlmToggleGroupItem type="button" value="Normal">Normal</button>
+            <button hlmToggleGroupItem type="button" value="ManyRows" data-testid="rd-many">Many rows</button>
+          </hlm-toggle-group>
+          @if (previewBusy()) {
+            <hlm-spinner class="size-4" />
+          }
+          <span class="text-muted-foreground text-xs">{{ t.name }} · {{ paperLabel(t.paper) }}{{ t.active ? '' : ' · switched off' }}</span>
+          <button hlmBtn variant="outline" size="sm" type="button" class="ms-auto" [disabled]="downloading()" (click)="downloadPdf()" data-testid="rd-pdf">
+            @if (downloading()) {
+              <hlm-spinner />
+            } @else {
+              <ng-icon name="lucideFileDown" />
+            }
+            Download PDF
+          </button>
+        </div>
+        @if (previewError(); as err) {
+          <div class="text-destructive p-3 text-sm" role="alert">{{ err }}</div>
+        }
+        @if (preview(); as html) {
+          <iframe #frame title="Preview" class="h-[78vh] w-full bg-[#E5E7EB]" sandbox="allow-same-origin" [srcdoc]="html" (load)="fitFrame()" data-testid="rd-frame"></iframe>
+        } @else {
+          <hlm-skeleton class="m-4 h-[70vh]" />
+        }
+      </div>
+    }
+  }
+} @else if (!loadError()) {
+  <hlm-skeleton class="h-[70vh] w-full" />
+}

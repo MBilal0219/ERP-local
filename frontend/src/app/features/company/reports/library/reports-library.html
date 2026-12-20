@@ -1,0 +1,129 @@
+<app-page-header title="Reports & print" description="Every printed document and report: design them on bands, pick which one each document prints with, and the company letterhead.">
+  <app-live-pulse [at]="updatedAt()" />
+  @if (tab() === 'reports') {
+    <a hlmBtn routerLink="/app/settings/print/reports/new" data-testid="reports-new"><ng-icon name="lucidePlus" /> New report</a>
+  }
+</app-page-header>
+
+<div hlmTabs [tab]="tab()" (tabActivated)="go($event)" class="flex flex-col gap-4">
+  <div hlmTabsList aria-label="Reports and print">
+    <button hlmTabsTrigger="reports" data-testid="tab-reports">Reports</button>
+    <button hlmTabsTrigger="letterhead" data-testid="tab-letterhead">Letterhead</button>
+  </div>
+
+  <div hlmTabsContent="reports" class="flex flex-col gap-4">
+    <app-form-error-alert [message]="error()" title="The reports could not be loaded" />
+
+    <section hlmCard>
+      <div hlmCardHeader>
+        <h3 hlmCardTitle>Documents print with</h3>
+        <p hlmCardDescription>Each document prints with one report; its active templates are offered when printing. Module settings show the same choice.</p>
+      </div>
+      <div hlmCardContent class="grid gap-4 md:grid-cols-3">
+        <app-report-picker kind="SaleInvoice" label="Sale invoices" />
+        <app-report-picker kind="Voucher" label="Vouchers" />
+        <app-report-picker kind="PartyLedger" label="Party ledger" />
+      </div>
+    </section>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <input hlmInput class="w-64" type="search" placeholder="Search reports…" aria-label="Search reports" [value]="search()" (input)="search.set($any($event.target).value)"
+        data-testid="reports-search" />
+      <app-select class="w-44" aria-label="Module" [value]="module()" (valueChange)="pick('module', $event)">
+        <app-option value="">All modules</app-option>
+        @for (m of modules(); track m) {
+          <app-option [value]="m">{{ m }}</app-option>
+        }
+      </app-select>
+      <app-select class="w-44" aria-label="Paper" [value]="paper()" (valueChange)="pick('paper', $event)">
+        <app-option value="">Any paper</app-option>
+        @for (p of papers; track p.value) {
+          <app-option [value]="p.value">{{ p.label }}</app-option>
+        }
+      </app-select>
+      <app-select class="w-44" aria-label="Kind" [value]="kind()" (valueChange)="pick('kind', $event)">
+        <app-option value="">Default and custom</app-option>
+        <app-option value="default">Default reports</app-option>
+        <app-option value="custom">My reports</app-option>
+      </app-select>
+      @if (filtered()) {
+        <button hlmBtn variant="ghost" size="sm" type="button" (click)="clearFilters()">Clear</button>
+      }
+    </div>
+
+    @if (reports(); as all) {
+      @if (shown().length) {
+        <div hlmTableContainer class="rounded-lg border">
+          <table hlmTable>
+            <thead hlmTHead>
+              <tr hlmTr>
+                <th hlmTh>Report</th>
+                <th hlmTh>Module</th>
+                <th hlmTh>Templates</th>
+                <th hlmTh>Used by</th>
+                <th hlmTh class="text-end">Updated</th>
+                <th hlmTh class="w-10"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody hlmTBody>
+              @for (r of shown(); track r.id) {
+                <tr hlmTr class="cursor-pointer" (click)="open(r)" [attr.data-testid]="'report-' + r.id">
+                  <td hlmTd>
+                    <div class="flex items-center gap-2">
+                      <a class="font-medium hover:underline" [routerLink]="['/app/settings/print/reports', r.id]" (click)="$event.stopPropagation()">{{ r.name }}</a>
+                      @if (r.isSystem) {
+                        <span hlmBadge variant="secondary">Default</span>
+                      }
+                    </div>
+                  </td>
+                  <td hlmTd><span class="text-muted-foreground">{{ r.moduleLabel }} · </span>{{ r.sourceLabel }}</td>
+                  <td hlmTd>
+                    <div class="flex flex-wrap gap-1">
+                      @for (t of r.templates; track t.id) {
+                        <span hlmBadge [variant]="t.isDefault ? 'default' : 'outline'" [class.opacity-50]="!t.active || t.isEmpty"
+                          [attr.title]="t.name + (t.active ? '' : ' · switched off') + (t.isEmpty ? ' · empty' : '')">
+                          @if (t.isDefault) {
+                            <ng-icon name="lucideStar" size="11" />
+                          }
+                          {{ paperLabel(t.paper) }}
+                        </span>
+                      }
+                    </div>
+                  </td>
+                  <td hlmTd class="text-muted-foreground">{{ r.usedBy.length ? r.usedBy.join(', ') : '—' }}</td>
+                  <td hlmTd class="text-muted-foreground text-end tabular-nums">{{ r.updatedAt | date: 'dd-MMM-yyyy' }}</td>
+                  <td hlmTd (click)="$event.stopPropagation()">
+                    <button hlmBtn variant="ghost" size="icon-sm" type="button" [hlmDropdownMenuTrigger]="menu" align="end" [attr.aria-label]="'Actions for ' + r.name">
+                      <ng-icon name="lucideEllipsis" />
+                    </button>
+                    <ng-template #menu>
+                      <hlm-dropdown-menu class="w-44">
+                        <button hlmDropdownMenuItem (triggered)="open(r)"><ng-icon name="lucidePencil" /> Design</button>
+                        <button hlmDropdownMenuItem (triggered)="duplicate(r)"><ng-icon name="lucideCopy" /> Duplicate</button>
+                        @if (!r.isSystem) {
+                          <button hlmDropdownMenuItem variant="destructive" (triggered)="remove(r)"><ng-icon name="lucideTrash2" /> Delete</button>
+                        }
+                      </hlm-dropdown-menu>
+                    </ng-template>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (filtered()) {
+        <app-empty-state icon="lucideSearchX" title="No report matches" description="Clear the search or the filters." />
+      } @else {
+        <app-empty-state title="No reports yet" description="New report starts one in the designer." />
+      }
+    } @else if (!error()) {
+      <hlm-skeleton class="h-64 w-full" />
+    }
+  </div>
+
+  <div hlmTabsContent="letterhead">
+    @if (tab() === 'letterhead') {
+      <app-letterhead-editor />
+    }
+  </div>
+</div>
