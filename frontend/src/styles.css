@@ -314,6 +314,9 @@
   --shadow-md: var(--shadow-md);
   --shadow-card: var(--shadow-card);
   --shadow-primary: var(--shadow-primary);
+  /* The sidebar's logo / profile lifted over the menu scrolling under them. */
+  --shadow-lift-down: 0 8px 12px -10px rgb(0 0 0 / 0.25);
+  --shadow-lift-up: 0 -8px 12px -10px rgb(0 0 0 / 0.25);
 }
 
 @layer base {

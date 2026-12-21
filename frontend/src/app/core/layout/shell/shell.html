@@ -3,13 +3,15 @@
   <!-- Floating: the sidebar is the same white card as the header bar (owner 2026-12-21). -->
   <hlm-sidebar variant="floating" collapsible="icon" [side]="side()" srOnlySheetTitle="Navigation"
     sidebarContainerClass="*:data-[slot=sidebar-inner]:bg-card *:data-[slot=sidebar-inner]:shadow-card *:data-[slot=sidebar-inner]:rounded-2xl *:data-[slot=sidebar-inner]:ring-0 *:data-[slot=sidebar-inner]:border">
-    <div hlmSidebarHeader>
+    <!-- A line under the logo and over the profile; once the menu scrolls under one, it lifts with a soft shadow. -->
+    <div hlmSidebarHeader class="relative z-10 border-b transition-shadow" [class.shadow-lift-down]="navScrolled()">
       <app-sidebar-org [platform]="platform()" [current]="tenant()" [options]="tenants()" [side]="side()" (switchTo)="switchTenant.emit($event)" />
     </div>
-    <div hlmSidebarContent>
+    <!-- spartan stops the menu scrolling when collapsed to icons; a long menu must still scroll there. -->
+    <div hlmSidebarContent #navContent class="group-data-[collapsible=icon]:overflow-auto" (scroll)="measureNav()">
       <app-sidebar-nav [groups]="groups()" [loading]="menuLoading()" (action)="menuAction.emit($event)" />
     </div>
-    <div hlmSidebarFooter>
+    <div hlmSidebarFooter class="relative z-10 border-t transition-shadow" [class.shadow-lift-up]="navMore()">
       <app-sidebar-user [name]="userName()" [email]="userEmail()" [side]="side()" (signOut)="signOut.emit($event)" />
     </div>
   </hlm-sidebar>

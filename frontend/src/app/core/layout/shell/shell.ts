@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, output, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
@@ -59,10 +59,30 @@ export class Shell {
   readonly menuAction = output<NonNullable<MenuItem['action']>>();
 
   private readonly scroller = viewChild.required(NgScrollbar);
+  private readonly navContent = viewChild.required<ElementRef<HTMLElement>>('navContent');
+  /** The menu has scrolled under the logo. */
+  protected readonly navScrolled = signal(false);
+  /** More menu below, under the profile. */
+  protected readonly navMore = signal(false);
+
+  protected measureNav(): void {
+    const el = this.navContent().nativeElement;
+    this.navScrolled.set(el.scrollTop > 0);
+    this.navMore.set(el.scrollTop + el.clientHeight < el.scrollHeight - 1);
+  }
 
   constructor() {
+    const destroyRef = inject(DestroyRef);
+    // The menu grows (loaded, a folder opened) and the window resizes without a scroll event.
+    afterNextRender(() => {
+      const el = this.navContent().nativeElement;
+      const observer = new ResizeObserver(() => this.measureNav());
+      observer.observe(el);
+      for (const child of Array.from(el.children)) observer.observe(child);
+      destroyRef.onDestroy(() => observer.disconnect());
+    });
     // The page scrolls inside the shell, not the window: start each new page at its top.
-    inject(Router).events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed(inject(DestroyRef)))
+    inject(Router).events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed(destroyRef))
       .subscribe(() => void this.scroller().scrollTo({ top: 0, duration: 0 }));
   }
 }
