@@ -2,7 +2,7 @@
   <app-live-pulse [at]="updatedAt()" />
 </app-page-header>
 
-<app-data-grid
+<app-data-grid serverPaged
   [rows]="result.data()?.items ?? null"
   [columns]="columns"
   [loading]="result.loading()"

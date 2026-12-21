@@ -128,7 +128,7 @@ type Card = 'inHand' | 'due' | 'overdue' | 'issued' | 'bounced';
       </section>
     }
 
-    <app-data-grid [rows]="register.data()?.page?.items ?? null" [columns]="columns" [loading]="register.loading()" [error]="register.error()"
+    <app-data-grid serverPaged [search]="false" [rows]="register.data()?.page?.items ?? null" [columns]="columns" [loading]="register.loading()" [error]="register.error()"
       [rowId]="rowId" emptyTitle="No cheques here" (retry)="load()" (rowClicked)="open($event)" />
     @if (register.data(); as d) {
       <app-pager [page]="page()" [pageSize]="pageSize" [total]="d.page.total" (pageChange)="page.set($event)" />

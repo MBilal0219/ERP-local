@@ -38,7 +38,7 @@ import { PURCHASE_STATUSES, PurchaseListItem, purchaseStatus, PurchaseStatus, Pu
       <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search vendor, number, bill…" aria-label="Search purchases"
         [value]="search()" (input)="search.set($any($event.target).value)" />
     </div>
-    <app-data-grid columnsMenu [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId"
+    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId"
       emptyTitle="No purchases yet" emptyDescription="Enter what you bought: it goes into stock as a batch at its cost, and the vendor's account shows what you owe."
       (retry)="reload()" (rowClicked)="open($event)" />
   `,

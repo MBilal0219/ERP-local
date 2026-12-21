@@ -44,7 +44,7 @@ const amountCol = (headerName: string, field: keyof PayablesRow, danger = false)
       <input hlmInput type="search" class="w-full sm:ms-auto sm:w-64" placeholder="Search vendor…" aria-label="Search vendors"
         [value]="search()" (input)="search.set($any($event.target).value)" />
     </div>
-    <app-data-grid [rows]="rows()" [columns]="columns" [loading]="report.loading()" [error]="report.error()" [rowId]="rowId"
+    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="report.loading()" [error]="report.error()" [rowId]="rowId"
       emptyTitle="Nothing owed" emptyDescription="Vendors you owe money to show here, aged by when each bill fell due."
       (retry)="reload()" (rowClicked)="open($event)" />
   `,

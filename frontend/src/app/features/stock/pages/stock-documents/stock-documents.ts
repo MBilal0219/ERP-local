@@ -37,7 +37,7 @@ import { STOCK_DOCUMENT_KINDS, StockApi, StockDocumentKind, StockDocumentListIte
       <input hlmInput type="search" class="ms-auto w-full sm:w-64" placeholder="Search number, store…" aria-label="Search documents"
         [value]="search()" (input)="search.set($any($event.target).value)" />
     </div>
-    <app-data-grid [rows]="rows()" [columns]="columns" [loading]="docs.loading()" [error]="docs.error()" [rowId]="rowId"
+    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="docs.loading()" [error]="docs.error()" [rowId]="rowId"
       emptyTitle="No stock documents" emptyDescription="Start with opening stock: what you have in each store today, at its cost."
       (retry)="reload()" (rowClicked)="open($event)" />
   `,

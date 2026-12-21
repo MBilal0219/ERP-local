@@ -51,7 +51,7 @@ import { Store, StockApi, StockBalanceReport, StockBalanceRow } from '../../data
           [value]="search()" (input)="search.set($any($event.target).value)" />
       </div>
     </div>
-    <app-data-grid [rows]="rows()" [columns]="columns()" [loading]="report.loading()" [error]="report.error()" [rowId]="rowId"
+    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns()" [loading]="report.loading()" [error]="report.error()" [rowId]="rowId"
       emptyTitle="No stock yet" emptyDescription="Enter opening stock, or receive goods once purchasing is on."
       (retry)="reload()" (rowClicked)="open($event)" />
     <p class="text-sm tabular-nums" aria-live="polite">

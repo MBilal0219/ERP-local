@@ -1,7 +1,7 @@
 import { NgComponentOutlet } from '@angular/common';
 import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input, output, signal, WritableSignal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowDown, lucideArrowUp, lucideChevronsUpDown, lucideColumns3, lucideSearch } from '@ng-icons/lucide';
+import { lucideArrowDown, lucideArrowUp, lucideChevronDown, lucideChevronsUpDown } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
@@ -16,7 +16,6 @@ import {
 } from '@tanstack/angular-table';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { EmptyState } from '../empty-state/empty-state';
-import { Pager } from '../pager/pager';
 import { TableSkeleton } from '../table-skeleton/table-skeleton';
 import { CellParams, ColDef } from './grid-column';
 
@@ -47,15 +46,15 @@ const set = <S>(target: WritableSignal<S>) => (next: Updater<S>) =>
   typeof next === 'function' ? target.update(next as (old: S) => S) : target.set(next);
 
 /**
- * The one list table (M00 §8): spartan table + TanStack Table. Sorting on every column, pages when the list is long,
- * and on request a search box, a Columns menu and row checkboxes. Keeps the three list states: loading (table-shaped
- * skeleton with the real headers), empty (projected `[empty]` actions) and error (retry).
+ * The one list table (M00 §8), laid out like spartan's data table: a Filter box and a Columns menu above, row
+ * checkboxes, sortable headers, and "n of m row(s) selected" with Previous / Next below. Keeps the three list states:
+ * loading (table-shaped skeleton with the real headers), empty (projected `[empty]` actions) and error (retry).
  */
 @Component({
   selector: 'app-data-grid',
   imports: [NgComponentOutlet, NgIcon, NgScrollbar, HlmScrollAreaImports, HlmButtonImports, HlmCheckboxImports, HlmDropdownMenuImports,
-    HlmInputImports, HlmTableImports, EmptyState, Pager, TableSkeleton],
-  providers: [provideIcons({ lucideArrowDown, lucideArrowUp, lucideChevronsUpDown, lucideColumns3, lucideSearch })],
+    HlmInputImports, HlmTableImports, EmptyState, TableSkeleton],
+  providers: [provideIcons({ lucideArrowDown, lucideArrowUp, lucideChevronDown, lucideChevronsUpDown })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './data-grid.html',
 })
@@ -69,14 +68,16 @@ export class DataGrid<T extends object> {
   readonly rowId = input<((params: { data: T }) => string) | undefined>(undefined);
   /** Passed to getters, formatters and cell components as `params.context` (e.g. row actions). */
   readonly context = input<unknown>(null);
-  /** Rows per page; a longer list gets Previous / Next. */
-  readonly pageSize = input(50);
-  /** A search box over every column's shown text. */
-  readonly search = input(false, { transform: booleanAttribute });
+  /** Rows per page. */
+  readonly pageSize = input(10);
+  /** The page already searches on the server: no Filter box here. */
+  readonly search = input(true, { transform: booleanAttribute });
   /** A Columns menu to hide and show columns. */
-  readonly columnsMenu = input(false, { transform: booleanAttribute });
+  readonly columnsMenu = input(true, { transform: booleanAttribute });
   /** Row checkboxes; the chosen rows come out of selectionChange. */
-  readonly selectable = input(false, { transform: booleanAttribute });
+  readonly selectable = input(true, { transform: booleanAttribute });
+  /** The rows are one server page (the page has its own app-pager): show them all, no Previous / Next here. */
+  readonly serverPaged = input(false, { transform: booleanAttribute });
   readonly retry = output<void>();
   readonly rowClicked = output<T>();
   readonly selectionChange = output<T[]>();
@@ -85,7 +86,7 @@ export class DataGrid<T extends object> {
 
   private readonly sorting = signal<SortingState>([]);
   protected readonly filter = signal('');
-  protected readonly pagination = signal<PaginationState>({ pageIndex: 0, pageSize: 50 });
+  private readonly pagination = signal<PaginationState>({ pageIndex: 0, pageSize: 10 });
   private readonly selection = signal<RowSelectionState>({});
   private readonly hidden = signal<ColumnVisibilityState | null>(null);   // null: as the columns say
 
@@ -112,7 +113,7 @@ export class DataGrid<T extends object> {
     state: {
       sorting: this.sorting(),
       globalFilter: this.filter(),
-      pagination: { ...this.pagination(), pageSize: this.pageSize() },
+      pagination: this.serverPaged() ? { pageIndex: 0, pageSize: Math.max(1, (this.rows() ?? []).length) } : { ...this.pagination(), pageSize: this.pageSize() },
       rowSelection: this.selection(),
       columnVisibility: this.visibility(),
     },

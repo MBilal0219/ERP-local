@@ -63,7 +63,12 @@ describe('DataGrid', () => {
     fixture.componentInstance.pageSize.set(2);
     await fixture.whenStable();
     expect(names()).toEqual(['Mora', 'Nozzle']);
-    expect(root.textContent).toContain('Page 1 of 2');
+    expect(root.textContent).toContain('0 of 3 row(s) selected');
+    const next = [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Next') as HTMLButtonElement;
+    next.click();
+    await fixture.whenStable();
+    expect(names()).toEqual(['Brass rod']);
+    expect(next.disabled).toBe(true);
   });
 
   it('hands out the chosen rows', async () => {

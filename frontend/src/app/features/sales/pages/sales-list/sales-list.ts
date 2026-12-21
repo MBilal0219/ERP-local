@@ -41,7 +41,7 @@ const amount = ({ value }: { value: number | null | undefined }) => (value === n
       <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search customer, number…" aria-label="Search sales"
         [value]="search()" (input)="search.set($any($event.target).value)" />
     </div>
-    <app-data-grid columnsMenu [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId"
+    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId"
       emptyTitle="No sales yet" emptyDescription="Make an invoice: the goods leave stock at their cost and the customer's account shows what they owe."
       (retry)="reload()" (rowClicked)="open($event)" />
   `,

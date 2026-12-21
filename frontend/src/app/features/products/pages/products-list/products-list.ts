@@ -46,7 +46,7 @@ import { formatQty } from '../../data-access/units.api';
           [value]="search()" (input)="search.set($any($event.target).value)" />
       </div>
     </div>
-    <app-data-grid columnsMenu [rows]="rows()" [columns]="columns" [loading]="products.loading()" [error]="products.error()" [context]="gridContext"
+    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="products.loading()" [error]="products.error()" [context]="gridContext"
       [rowId]="rowId" emptyTitle="No products" emptyDescription="Add a product; give it a base unit, its packings and prices."
       (retry)="reload()" (rowClicked)="open($event)" />
   `,

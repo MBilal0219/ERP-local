@@ -68,7 +68,7 @@ const PAGE_SIZE = 50;
       <input hlmInput type="search" class="w-full sm:w-56" placeholder="Voucher no, narration…" aria-label="Search vouchers" [value]="search()"
         (change)="search.set($any($event.target).value)" />
     </div>
-    <app-data-grid [rows]="vouchers.data()?.items ?? null" [columns]="columns" [loading]="vouchers.loading()" [error]="vouchers.error()"
+    <app-data-grid serverPaged [search]="false" [rows]="vouchers.data()?.items ?? null" [columns]="columns" [loading]="vouchers.loading()" [error]="vouchers.error()"
       [rowId]="rowId" emptyTitle="No vouchers in this period" (retry)="load()" (rowClicked)="open($event)" />
     @if (vouchers.data(); as d) {
       <app-pager [page]="page()" [pageSize]="pageSize" [total]="d.total" (pageChange)="page.set($event)" />

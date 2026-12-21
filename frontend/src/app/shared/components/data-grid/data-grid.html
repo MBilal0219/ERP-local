@@ -9,19 +9,16 @@
     <ng-content select="[empty]" />
   </app-empty-state>
 } @else {
-  <div class="flex flex-col gap-3">
+  <div class="flex flex-col">
     @if (search() || columnsMenu()) {
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-col justify-between gap-4 pb-4 sm:flex-row sm:items-center">
         @if (search()) {
-          <div class="relative w-full max-w-xs">
-            <ng-icon name="lucideSearch" class="text-muted-foreground pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2" />
-            <input hlmInput type="search" class="w-full ps-8" placeholder="Search this list…" aria-label="Search this list" autocomplete="off"
-              [value]="filter()" (input)="searchFor($any($event.target).value)" />
-          </div>
+          <input hlmInput type="search" class="w-full md:w-80" placeholder="Filter…" aria-label="Filter this list" autocomplete="off"
+            [value]="filter()" (input)="searchFor($any($event.target).value)" />
         }
         @if (columnsMenu()) {
-          <button hlmBtn variant="outline" size="sm" type="button" class="ms-auto" [hlmDropdownMenuTrigger]="columnsList" align="end">
-            <ng-icon name="lucideColumns3" /> Columns
+          <button hlmBtn variant="outline" type="button" class="sm:ms-auto" [hlmDropdownMenuTrigger]="columnsList" align="end">
+            Columns <ng-icon name="lucideChevronDown" />
           </button>
           <ng-template #columnsList>
             <hlm-dropdown-menu class="w-52">
@@ -39,10 +36,10 @@
       </div>
     }
 
-    <ng-scrollbar hlm orientation="horizontal" class="border-border bg-card overflow-hidden rounded-lg border transition-opacity" [class.opacity-60]="loading()"
+    <ng-scrollbar hlm orientation="horizontal" class="border-border bg-card overflow-hidden rounded-md border transition-opacity" [class.opacity-60]="loading()"
       [attr.aria-busy]="loading() || null">
       <table hlmTable>
-        <thead hlmTHead class="bg-muted/50">
+        <thead hlmTHead>
           @for (group of table.getHeaderGroups(); track group.id) {
             <tr hlmTr>
               @if (selectable()) {
@@ -96,8 +93,8 @@
             </tr>
           } @empty {
             <tr hlmTr>
-              <td hlmTd class="text-muted-foreground px-4 py-6 text-center" [attr.colspan]="table.getVisibleLeafColumns().length + (selectable() ? 1 : 0)">
-                No rows match.
+              <td hlmTd class="text-muted-foreground h-24 px-4 text-center" [attr.colspan]="table.getVisibleLeafColumns().length + (selectable() ? 1 : 0)">
+                No results.
               </td>
             </tr>
           }
@@ -105,9 +102,20 @@
       </table>
     </ng-scrollbar>
 
-    @if (table.getPageCount() > 1) {
-      <app-pager [page]="pagination().pageIndex + 1" [pageSize]="pageSize()" [total]="table.getFilteredRowModel().rows.length"
-        (pageChange)="table.setPageIndex($event - 1)" />
-    }
+    <div class="flex flex-col justify-between gap-2 py-4 sm:flex-row sm:items-center">
+      <div class="text-muted-foreground text-sm tabular-nums">
+        @if (selectable()) {
+          {{ table.getSelectedRowModel().rows.length }} of {{ table.getFilteredRowModel().rows.length }} row(s) selected
+        } @else {
+          {{ table.getFilteredRowModel().rows.length }} row(s)
+        }
+      </div>
+      @if (!serverPaged()) {
+        <div class="flex gap-2">
+          <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!table.getCanPreviousPage()" (click)="table.previousPage()">Previous</button>
+          <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!table.getCanNextPage()" (click)="table.nextPage()">Next</button>
+        </div>
+      }
+    </div>
   </div>
 }

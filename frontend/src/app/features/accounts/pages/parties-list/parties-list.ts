@@ -38,7 +38,7 @@ import { formatSide, PARTY_TYPES, partyLabel } from '../../util/accounts.util';
       <input hlmInput type="search" class="ms-auto w-full sm:w-64" placeholder="Search name, phone, city…" aria-label="Search parties"
         [value]="search()" (input)="search.set($any($event.target).value)" />
     </div>
-    <app-data-grid [rows]="rows()" [columns]="columns" [loading]="parties.loading()" [error]="parties.error()" [context]="gridContext"
+    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="parties.loading()" [error]="parties.error()" [context]="gridContext"
       [rowId]="rowId" emptyTitle="No parties" emptyDescription="Add a customer or vendor; its ledger account is created with it."
       (retry)="reload()" (rowClicked)="open($event)" />
   `,
