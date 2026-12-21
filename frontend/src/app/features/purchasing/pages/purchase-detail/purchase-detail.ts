@@ -109,6 +109,7 @@ import { Purchase, PurchaseLine, PurchasingApi, purchaseStatus } from '../../dat
                   <th hlmTh class="text-end">Rate</th>
                   <th hlmTh class="text-end">Discount</th>
                   <th hlmTh class="text-end">Amount</th>
+                  @if (p.taxTotal) { <th hlmTh class="text-end">Tax</th> }
                   <th hlmTh class="text-end">Charges</th>
                   <th hlmTh class="text-end">Cost / unit</th>
                   <th hlmTh>Batch</th>
@@ -133,6 +134,9 @@ import { Purchase, PurchaseLine, PurchasingApi, purchaseStatus } from '../../dat
                       } @else { — }
                     </td>
                     <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.amount | money: '' : false }}</td>
+                    @if (p.taxTotal) {
+                      <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.taxAmount | money: '' : false }}{{ l.taxAmount ? ' (' + l.taxPercent + '%)' : '' }}</td>
+                    }
                     <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.landedShare ? (l.landedShare | money: '' : false) : '—' }}</td>
                     <td hlmTd class="bidi-ltr text-end tabular-nums">
                       @if (l.unitCost !== null) {
@@ -155,6 +159,9 @@ import { Purchase, PurchaseLine, PurchasingApi, purchaseStatus } from '../../dat
             }
             @if (p.discount) {
               <dt class="text-muted-foreground">Bill discount</dt><dd class="text-end">−{{ p.discount | money }}</dd>
+            }
+            @if (p.taxTotal) {
+              <dt class="text-muted-foreground">Sales tax</dt><dd class="text-end">{{ p.taxTotal | money }}</dd>
             }
             <dt class="font-medium">Bill total</dt><dd class="text-end font-medium">{{ p.total | money }}</dd>
             @if (p.paidAmount) {

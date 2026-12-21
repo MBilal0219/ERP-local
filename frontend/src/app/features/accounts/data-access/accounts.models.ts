@@ -681,3 +681,18 @@ export interface BouncedByParty {
   amount: number;
   lastBounced: string;
 }
+
+export interface TaxRate {
+  id: string;
+  percent: number;
+  effectiveFrom: string;
+  notes: string | null;
+  createdAt: string;
+}
+
+/** Sales tax switch and its dated rates, newest first; currentPercent is the rate on today (null when none starts yet). */
+export interface TaxSettings {
+  enabled: boolean;
+  currentPercent: number | null;
+  rates: TaxRate[];
+}

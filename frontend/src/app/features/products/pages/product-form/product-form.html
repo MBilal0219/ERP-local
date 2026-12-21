@@ -107,6 +107,11 @@
       <input hlmInput id="product-cost" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="costRate" />
       <p hlmFieldDescription>{{ showBom() ? 'Used only while it has no BOM.' : 'Used to cost the BOMs it is a material of, until purchases keep it.' }}</p>
     </div>
+    <div hlmField [attr.data-invalid]="form.controls.taxPercent.invalid || null">
+      <label hlmFieldLabel for="product-tax">Tax % <span class="text-muted-foreground font-normal">(optional)</span></label>
+      <input hlmInput id="product-tax" type="number" min="0" max="100" step="any" class="text-end tabular-nums" formControlName="taxPercent" />
+      <p hlmFieldDescription>Empty takes the company's sales tax rate; 0 means exempt.</p>
+    </div>
     <div hlmField orientation="horizontal">
       <hlm-checkbox inputId="product-batch" formControlName="isBatchTracked" />
       <div hlmFieldContent>

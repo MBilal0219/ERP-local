@@ -234,12 +234,12 @@ public static class ReportStarters
         y = 3;
         foreach (var (label, field, bold) in new[]
                  {
-                     ("Subtotal", "doc.subtotal", false), ("Discount", "doc.discount", false), ("Freight", "doc.freight", false),
+                     ("Subtotal", "doc.subtotal", false), ("Discount", "doc.discount", false), ("Freight", "doc.freight", false), ("Sales tax", "doc.tax", false),
                      ("Grand total", "doc.total", true), ("Received", "doc.received", false), ("Balance", "doc.balance", false),
                      ("Previous balance", "doc.previousBalance", false), ("Total due", "doc.totalDue", true),
                  })
         {
-            var optional = field is "doc.discount" or "doc.freight" or "doc.received" or "doc.previousBalance" ? field : null;
+            var optional = field is "doc.discount" or "doc.freight" or "doc.tax" or "doc.received" or "doc.previousBalance" ? field : null;
             if (bold) bottom.Add(b.Box(118, y - 1, 72, 6, "#EEF4F3"));
             bottom.AddRange(b.Pair(120, y, 38, 31, label, field, bold ? 9.5m : 8.5m, bold, optional));
             y += 5.5m;
@@ -281,11 +281,11 @@ public static class ReportStarters
         decimal y = 2.5m;
         foreach (var (label, field, bold) in new[]
                  {
-                     ("Subtotal", "doc.subtotal", false), ("Discount", "doc.discount", false), ("Freight", "doc.freight", false),
+                     ("Subtotal", "doc.subtotal", false), ("Discount", "doc.discount", false), ("Freight", "doc.freight", false), ("Sales tax", "doc.tax", false),
                      ("TOTAL", "doc.total", true), ("Received", "doc.received", false), ("Balance", "doc.balance", false),
                  })
         {
-            bottom.AddRange(b.Pair(20, y, 26, 28, label, field, bold ? 9 : 7.5m, bold, field is "doc.discount" or "doc.freight" or "doc.received" ? field : null));
+            bottom.AddRange(b.Pair(20, y, 26, 28, label, field, bold ? 9 : 7.5m, bold, field is "doc.discount" or "doc.freight" or "doc.tax" or "doc.received" ? field : null));
             y += bold ? 5 : 4;
         }
         bottom.Add(b.Line(0, y + 1, w, 0.75m, null, StrokeStyle.Dashed));

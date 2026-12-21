@@ -193,6 +193,10 @@ export const ACCOUNTS_ROUTES: Routes = [
         path: 'mappings', data: { breadcrumb: 'Account mappings' }, title: 'Account mappings · EAS ERP',
         loadComponent: () => import('./pages/mappings/mappings').then((m) => m.MappingsPage),
       },
+      {
+        path: 'tax', data: { breadcrumb: 'Sales tax' }, title: 'Sales tax · EAS ERP',
+        loadComponent: () => import('./pages/tax/tax').then((m) => m.TaxPage),
+      },
     ],
   },
 ];

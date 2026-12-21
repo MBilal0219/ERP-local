@@ -59,6 +59,7 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             t.HasCheckConstraint("CK_Products_Weight", "[WeightPerPieceG] IS NULL OR [WeightPerPieceG] > 0");
             t.HasCheckConstraint("CK_Products_Reorder", "[ReorderLevel] IS NULL OR [ReorderLevel] >= 0");
             t.HasCheckConstraint("CK_Products_CostRate", "[CostRate] IS NULL OR [CostRate] >= 0");
+            t.HasCheckConstraint("CK_Products_TaxPercent", "[TaxPercent] IS NULL OR ([TaxPercent] >= 0 AND [TaxPercent] <= 100)");
         });
         b.Property(x => x.Type).HasConversion<int>();
         b.Property(x => x.Sku).HasMaxLength(40).IsRequired();
@@ -68,6 +69,7 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         b.Property(x => x.WeightPerPieceG).HasPrecision(18, 4);
         b.Property(x => x.ReorderLevel).HasPrecision(18, 3);
         b.Property(x => x.CostRate).HasPrecision(18, 4);
+        b.Property(x => x.TaxPercent).HasPrecision(9, 4);
         b.HasIndex(x => new { x.TenantId, x.Sku }, "UX_Products_Sku").IsUnique();
         b.HasIndex(x => new { x.TenantId, x.Name }, "UX_Products_Name").IsUnique();
         b.HasOne<ProductCategory>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.CategoryId }).OnDelete(DeleteBehavior.Restrict);

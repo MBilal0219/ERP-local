@@ -83,6 +83,7 @@ public static class MenuCatalog
             Permissions.Accounts.Manage),
         P("accounts.mappings", "Account mappings", "lucideWaypoints", "/app/accounts/setup/mappings", Permissions.Accounts.View,
             Permissions.Accounts.Manage),
+        P("accounts.tax", "Sales tax", "lucidePercent", "/app/accounts/setup/tax", Permissions.Accounts.View, Permissions.Accounts.Manage),
 
         P("admin.users", "Users", "lucideUsers", "/app/settings/users", Permissions.Users.View, Permissions.Users.Manage),
         P("admin.roles", "Roles", "lucideShieldCheck", "/app/settings/roles", Permissions.Roles.View, Permissions.Roles.Manage),
@@ -134,6 +135,7 @@ public static class MenuCatalog
             Folder("accounts-setup", "Setup", "lucideSlidersHorizontal",
                 "accounts.financial-years", "accounts.types-currencies", "accounts.levels", "accounts.designer",
                 "accounts.control", "accounts.mappings"),
+            Page("accounts.tax"),
         ]),
         new("administration", "Administration",
             [

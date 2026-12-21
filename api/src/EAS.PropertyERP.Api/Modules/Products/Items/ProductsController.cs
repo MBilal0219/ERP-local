@@ -22,11 +22,12 @@ public sealed record SaveProductUnitRequest(
 public sealed record SaveProductRequest(
     string Sku, string Name, ProductType Type, Guid BaseUnitId, string? NameUr = null, Guid? CategoryId = null, Guid? FamilyId = null,
     decimal? WeightPerPieceG = null, bool IsBatchTracked = false, decimal? ReorderLevel = null, decimal? CostRate = null, string? Notes = null, bool IsActive = true,
-    IReadOnlyList<ProductAttributeItem>? Attributes = null, IReadOnlyList<Guid>? BranchIds = null, IReadOnlyList<SaveProductUnitRequest>? Units = null)
+    IReadOnlyList<ProductAttributeItem>? Attributes = null, IReadOnlyList<Guid>? BranchIds = null, IReadOnlyList<SaveProductUnitRequest>? Units = null,
+    decimal? TaxPercent = null)
 {
     public SaveProductCommand ToCommand() => new(
         Sku, Name, NameUr, Type, CategoryId, FamilyId, BaseUnitId, WeightPerPieceG, IsBatchTracked, ReorderLevel, CostRate, Notes, IsActive,
-        Attributes ?? [], BranchIds ?? [], (Units ?? []).Select(u => u.ToCommand()).ToList());
+        Attributes ?? [], BranchIds ?? [], (Units ?? []).Select(u => u.ToCommand()).ToList(), TaxPercent);
 }
 
 public sealed record SaveVariantRequest(

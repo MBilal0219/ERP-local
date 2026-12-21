@@ -23,7 +23,7 @@ internal sealed class PurchaseConfiguration : IEntityTypeConfiguration<Purchase>
         b.Property(x => x.Notes).HasMaxLength(500);
         b.Property(x => x.CancelReason).HasMaxLength(300);
         foreach (var p in new[] { nameof(Purchase.Subtotal), nameof(Purchase.Discount), nameof(Purchase.Freight), nameof(Purchase.OtherCharges),
-                     nameof(Purchase.Total), nameof(Purchase.PaidAmount) })
+                     nameof(Purchase.Total), nameof(Purchase.PaidAmount), nameof(Purchase.TaxTotal) })
             b.Property(p).HasPrecision(18, 2);
         b.HasIndex(x => new { x.TenantId, x.PurchaseNo }, "UX_Purchases_No").IsUnique().HasFilter("[PurchaseNo] IS NOT NULL");
         b.HasIndex(x => new { x.TenantId, x.VendorPartyId, x.Date });
@@ -51,6 +51,8 @@ internal sealed class PurchaseLineConfiguration : IEntityTypeConfiguration<Purch
         b.Property(x => x.DiscountAmount).HasPrecision(18, 2);
         b.Property(x => x.Amount).HasPrecision(18, 2);
         b.Property(x => x.LandedShare).HasPrecision(18, 2);
+        b.Property(x => x.TaxPercent).HasPrecision(9, 4);
+        b.Property(x => x.TaxAmount).HasPrecision(18, 2);
         b.Property(x => x.UnitCost).HasPrecision(18, 4);
         b.Property(x => x.BatchNo).HasMaxLength(60);
         b.Property(x => x.WeightSlipNo).HasMaxLength(60);

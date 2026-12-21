@@ -87,6 +87,8 @@ public class Product : ITenantOwned
     /// A product with an active BOM costs what its BOM says instead.
     /// </summary>
     public decimal? CostRate { get; set; }
+    /// <summary>Sales tax % of this product (0 = exempt); null = the company's rate on the document date.</summary>
+    public decimal? TaxPercent { get; set; }
     public string? Notes { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; }

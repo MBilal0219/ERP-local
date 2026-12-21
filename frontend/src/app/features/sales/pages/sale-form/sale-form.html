@@ -290,6 +290,9 @@
           @if (sums().freight) {
             <dt class="text-muted-foreground">Freight</dt><dd class="text-end">{{ sums().freight | money }}</dd>
           }
+          @if (sums().tax) {
+            <dt class="text-muted-foreground">Sales tax</dt><dd class="text-end" data-testid="sale-tax">{{ sums().tax | money }}</dd>
+          }
           <dt class="font-medium">Invoice total</dt><dd class="text-end font-medium" data-testid="sale-total">{{ sums().total | money }}</dd>
           @if (sums().received > 0) {
             <dt class="text-muted-foreground">Received now</dt><dd class="text-end">{{ sums().received | money }}</dd>

@@ -103,6 +103,11 @@ public sealed class PurchasesController(PurchaseService purchases, PayablesServi
     [HasPermission(Permissions.Purchases.View)]
     public Task<PurchaseDetail> Get(Guid id, CancellationToken ct) => purchases.GetAsync(id, ct);
 
+    /// <summary>The bill's sales tax and total, as saving would work them out. Writes nothing.</summary>
+    [HttpPost("purchases/preview")]
+    [HasPermission(Permissions.Purchases.Manage)]
+    public Task<PurchasePreview> Preview(SavePurchaseRequest body, CancellationToken ct) => purchases.PreviewAsync(body.ToCommand(), ct);
+
     /// <summary>Save a draft; <c>post=true</c> also posts it (needs Purchases.Post too).</summary>
     [HttpPost("purchases")]
     [HasPermission(Permissions.Purchases.Manage)]

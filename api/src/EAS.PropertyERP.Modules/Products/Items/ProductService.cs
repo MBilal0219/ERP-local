@@ -118,7 +118,7 @@ public sealed class ProductService(
         }).ToList();
         return new ProductDetail(p.Id, p.Sku, p.Name, p.NameUr, p.Type, p.CategoryId, categoryPath, p.FamilyId, familyName, p.BaseUnitId, baseUnit.Code,
             baseUnit.Group, p.WeightPerPieceG, p.IsBatchTracked, p.ReorderLevel, p.CostRate, p.Notes, p.IsActive, attributes, branchIds, Project(p, rows, master, prices),
-            variantItems);
+            variantItems, p.TaxPercent);
     }
 
     /// <summary>
@@ -279,6 +279,7 @@ public sealed class ProductService(
         if (c.WeightPerPieceG is <= 0) throw Invalid("The weight per piece must be above 0 grams (or left empty).");
         if (c.ReorderLevel is < 0) throw Invalid("The reorder level cannot be below 0.");
         if (c.CostRate is < 0) throw Invalid("The cost rate cannot be below 0.");
+        if (c.TaxPercent is < 0 or > 100) throw Invalid("The tax % must be between 0 and 100 (or left empty for the company's rate).");
         if (!IsMade(c.Type) && await db.ProductBoms.AnyAsync(b => b.ProductId == product.Id, ct))
             throw Invalid("This product has a bill of materials, so it stays semi-finished or finished. Delete its BOM versions first.");
 
@@ -309,6 +310,7 @@ public sealed class ProductService(
         (product.CategoryId, product.FamilyId, product.BaseUnitId, product.WeightPerPieceG) = (categoryId, c.FamilyId, c.BaseUnitId, c.WeightPerPieceG);
         (product.IsBatchTracked, product.ReorderLevel, product.CostRate, product.IsActive) = (c.IsBatchTracked, c.ReorderLevel, c.CostRate, c.IsActive);
         product.Notes = string.IsNullOrWhiteSpace(c.Notes) ? null : c.Notes.Trim();
+        product.TaxPercent = c.TaxPercent is { } tp ? Math.Round(tp, 4) : null;
         return new Plan(attributes, branchIds, units);
     }
 

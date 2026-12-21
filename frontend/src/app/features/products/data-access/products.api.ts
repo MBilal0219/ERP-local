@@ -262,6 +262,8 @@ export interface Product {
   reorderLevel: number | null;
   /** Cost of one base unit, by hand until purchases keep it. A product with an active BOM costs what the BOM says. */
   costRate: number | null;
+  /** Sales tax % of this product; null takes the company rate, 0 is exempt. */
+  taxPercent: number | null;
   notes: string | null;
   isActive: boolean;
   attributes: ProductAttribute[];
@@ -298,6 +300,8 @@ export interface SaveProduct {
   isBatchTracked: boolean;
   reorderLevel: number | null;
   costRate: number | null;
+  /** Sales tax % of this product; null takes the company rate, 0 is exempt. */
+  taxPercent: number | null;
   notes: string | null;
   isActive: boolean;
   attributes: ProductAttribute[];
