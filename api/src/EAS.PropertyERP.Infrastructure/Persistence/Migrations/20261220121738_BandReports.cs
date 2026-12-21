@@ -69,8 +69,13 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                 newName: "IX_PrintDocumentSettings_ReportId");
 
             // The free-canvas templates of the first designer cannot be read by the report designer: they go, and documents
-            // print with their default report again.
-            migrationBuilder.Sql("UPDATE dbo.PrintDocumentSettings SET ReportId = NULL; DELETE FROM dbo.PrintTemplates;");
+            // print with their default report again. Rows of every tenant, so RLS is opened for this batch only.
+            migrationBuilder.Sql("""
+                EXEC sp_set_session_context N'IsPlatform', 1;
+                UPDATE dbo.PrintDocumentSettings SET ReportId = NULL;
+                DELETE FROM dbo.PrintTemplates;
+                EXEC sp_set_session_context N'IsPlatform', NULL;
+                """);
 
             migrationBuilder.AddColumn<string>(
                 name: "Source",
