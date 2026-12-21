@@ -43,7 +43,7 @@ public sealed class TenantAdminService(
                  where m.TenantId == t.Id && m.IsOwner select u.Email).FirstOrDefault(),
                 db.TenantMemberships.Count(m => m.TenantId == t.Id && m.IsActive),
                 db.TenantMemberships.Count(m => m.TenantId == t.Id && !m.IsActive && m.DeactivatedAt == null),
-                null, null, t.SupportExpiresOn, t.CreatedAt))
+                t.SupportExpiresOn, t.CreatedAt))
             .ToListAsync(ct);
         return new PagedResult<TenantListItem>(items, total, page.Number, page.Size);
     }
@@ -62,10 +62,10 @@ public sealed class TenantAdminService(
         var roles = await db.Roles.IgnoreQueryFilters([AppDbContext.TenantFilter]).CountAsync(r => r.TenantId == id, ct);
         var organization = await db.Organizations.Where(o => o.Id == t.OrganizationId).Select(o => o.Name).FirstOrDefaultAsync(ct);
 
-        return new TenantDetails(t.Id, t.Name, t.Code, t.OrganizationId, organization, t.Status, t.SuspensionReason, t.MaxPlazas, t.MaxUnits, t.MaxUsers,
+        return new TenantDetails(t.Id, t.Name, t.Code, t.OrganizationId, organization, t.Status, t.SuspensionReason, t.MaxUsers,
             t.SupportExpiresOn, t.PlanCode, t.CreatedAt, owner,
             members.Count(m => m.IsActive), members.Count(m => !m.IsActive && m.DeactivatedAt == null),
-            members.Count(m => m.DeactivatedAt != null), roles, null, null, t.ReceivesNewModules);
+            members.Count(m => m.DeactivatedAt != null), roles, t.ReceivesNewModules);
     }
 
     public async Task UpdateAsync(Guid id, UpdateTenantCommand command, CancellationToken ct = default)
@@ -73,14 +73,14 @@ public sealed class TenantAdminService(
         var t = await FindAsync(id, ct);
         if (t.OrganizationId != command.OrganizationId && !await db.Organizations.AnyAsync(o => o.Id == command.OrganizationId && o.DeletedAt == null, ct))
             throw ProblemException.BadRequest(PlatformErrors.OrganizationNotFound, "Choose an existing organization.");
-        var before = new { t.OrganizationId, t.Name, t.MaxPlazas, t.MaxUnits, t.MaxUsers, t.SupportExpiresOn, t.PlanCode };
+        var before = new { t.OrganizationId, t.Name, t.MaxUsers, t.SupportExpiresOn, t.PlanCode };
         t.OrganizationId = command.OrganizationId;
         t.Name = command.Name.Trim();
-        (t.MaxPlazas, t.MaxUnits, t.MaxUsers) = (command.Limits.MaxPlazas, command.Limits.MaxUnits, command.Limits.MaxUsers);
+        t.MaxUsers = command.Limits.MaxUsers;
         (t.SupportExpiresOn, t.PlanCode) = (command.Limits.SupportExpiresOn, command.Limits.PlanCode?.Trim());
         await db.SaveChangesAsync(ct);
         authState.InvalidateTenant(id);   // tenant name is part of the cached membership state
-        await Audit(AuditActions.TenantUpdated, id, new { before, after = new { t.OrganizationId, t.Name, t.MaxPlazas, t.MaxUnits, t.MaxUsers, t.SupportExpiresOn, t.PlanCode } }, ct);
+        await Audit(AuditActions.TenantUpdated, id, new { before, after = new { t.OrganizationId, t.Name, t.MaxUsers, t.SupportExpiresOn, t.PlanCode } }, ct);
     }
 
     /// <summary>Takes effect on the next request of every session of the tenant (cache invalidation, M01 §8.7).</summary>

@@ -23,7 +23,6 @@ public static class ErpModules
     public const string Expenses = "EXPENSES";
     public const string Payroll = "PAYROLL";
     public const string Reports = "REPORTS";
-    public const string Property = "PROPERTY";
     /// <summary>ERP module 02b: the company arranges its own sidebar and the sidebar of each role.</summary>
     public const string SidebarDesign = "SIDEBAR_DESIGN";
 
@@ -42,7 +41,6 @@ public static class ErpModules
         new(Expenses, "Expenses", "Daily expenses and bills", [CashBank], false),
         new(Payroll, "Payroll", "Attendance, wages, advances and salaries", [Accounts], false),
         new(Reports, "Reports", "Business reports across modules", [Accounts], false),
-        new(Property, "Property", "Plazas, shops and units", [], true),
         new(SidebarDesign, "Sidebar design", "The company arranges its own sidebar and one for each role", [], true),
     ];
 

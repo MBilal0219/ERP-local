@@ -3,8 +3,6 @@
 export type TenantStatus = 'Active' | 'Suspended' | 'Closed';
 
 export interface TenantLimits {
-  maxPlazas: number | null;
-  maxUnits: number | null;
   maxUsers: number | null;
   supportExpiresOn: string | null;
   planCode: string | null;
@@ -20,8 +18,6 @@ export interface TenantRow {
   ownerEmail: string | null;
   activeUsers: number;
   invitedUsers: number;
-  plazas: number | null;
-  units: number | null;
   supportExpiresOn: string | null;
   createdAt: string;
 }
@@ -40,8 +36,6 @@ export interface TenantDetails extends TenantLimits {
   invitedUsers: number;
   deactivatedUsers: number;
   roles: number;
-  plazas: number | null;
-  units: number | null;
   /** EAS's own testing tenant: every module, and new modules arrive here first. */
   receivesNewModules: boolean;
 }

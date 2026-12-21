@@ -74,7 +74,7 @@ public static class UniversalTenantSeeder
 
         var allModules = ErpModules.ToSwitchOn(new Dictionary<string, bool>(), onlyUndecided: false);
         var tenantId = await scope.ServiceProvider.GetRequiredService<ProvisioningService>().CreateTenantAsync(
-            new CreateTenantCommand(organizationId.Value, o.Name, o.Code, email, "EAS Maintenance", new TenantLimits(null, null, null, null, null),
+            new CreateTenantCommand(organizationId.Value, o.Name, o.Code, email, "EAS Maintenance", new TenantLimits(null, null, null),
                 allModules, o.Password), actor, ct);
 
         // The owner is EAS itself: no forced change at first sign-in.

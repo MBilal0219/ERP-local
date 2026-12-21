@@ -37,11 +37,11 @@ public sealed class UniversalTenantTests(ApiFactory factory)
     {
         Assert.Equal(Available.ToHashSet(), ErpModules.ToSwitchOn(new Dictionary<string, bool>(), onlyUndecided: false).ToHashSet());
 
-        var rows = new Dictionary<string, bool> { [ErpModules.Property] = false, [ErpModules.Accounts] = true };
-        Assert.DoesNotContain(ErpModules.Property, ErpModules.ToSwitchOn(rows, onlyUndecided: true));
-        Assert.Contains(ErpModules.Property, ErpModules.ToSwitchOn(rows, onlyUndecided: false));
+        var rows = new Dictionary<string, bool> { [ErpModules.SidebarDesign] = false, [ErpModules.Accounts] = true };
+        Assert.DoesNotContain(ErpModules.SidebarDesign, ErpModules.ToSwitchOn(rows, onlyUndecided: true));
+        Assert.Contains(ErpModules.SidebarDesign, ErpModules.ToSwitchOn(rows, onlyUndecided: false));
         Assert.DoesNotContain(ErpModules.Accounts, ErpModules.ToSwitchOn(rows, onlyUndecided: false));   // already on
-        Assert.DoesNotContain(ErpModules.Sales, ErpModules.ToSwitchOn(rows, onlyUndecided: false));      // not available yet
+        Assert.DoesNotContain(ErpModules.Production, ErpModules.ToSwitchOn(rows, onlyUndecided: false)); // not available yet
     }
 
     [Fact(DisplayName = "Super admin turns 'receives new modules' on: every module now, a hand-made off sticks on sync; other tenant and tenant tokens untouched")]
@@ -58,13 +58,13 @@ public sealed class UniversalTenantTests(ApiFactory factory)
         Assert.Equal(200, on.Status);
         Assert.Equal(Available.ToHashSet(), Enabled(on));
         Assert.True((await admin.GetAsync($"/api/platform/tenants/{t.A.Id}")).Body.GetProperty("receivesNewModules").GetBoolean());
-        Assert.Equal(200, (await owner.GetAsync("/api/plazas")).Status);   // PROPERTY reached the tenant's own screens
+        Assert.Equal(200, (await owner.GetAsync("/api/products")).Status);   // PRODUCTS reached the tenant's own screens
 
-        Assert.DoesNotContain(ErpModules.Property, Enabled(await admin.GetAsync($"/api/platform/tenants/{t.B.Id}/modules")));
+        Assert.DoesNotContain(ErpModules.SidebarDesign, Enabled(await admin.GetAsync($"/api/platform/tenants/{t.B.Id}/modules")));
 
-        await data.EnableModuleAsync(t.A.Id, ErpModules.Property, enabled: false);
+        await data.EnableModuleAsync(t.A.Id, ErpModules.SidebarDesign, enabled: false);
         Assert.Empty(await SyncAsync(t.A.Id));
-        Assert.DoesNotContain(ErpModules.Property, Enabled(await admin.GetAsync($"/api/platform/tenants/{t.A.Id}/modules")));
+        Assert.DoesNotContain(ErpModules.SidebarDesign, Enabled(await admin.GetAsync($"/api/platform/tenants/{t.A.Id}/modules")));
 
         Assert.Equal(200, (await admin.PutAsync(path, new { enabled = false })).Status);
         Assert.False((await admin.GetAsync($"/api/platform/tenants/{t.A.Id}")).Body.GetProperty("receivesNewModules").GetBoolean());

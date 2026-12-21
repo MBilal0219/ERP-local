@@ -99,8 +99,7 @@ export class TenantForm {
       organizationId, name: v.name.trim(), code: v.code, ownerEmail: v.ownerEmail.trim(), ownerFullName: v.ownerFullName.trim() || null,
       ownerPassword: setsSecret ? this.secret.controls.password.value : null,
       limits: {
-        maxUsers: v.maxUsers, supportExpiresOn: v.supportExpiresOn || null,
-        maxPlazas: this.value()?.maxPlazas ?? null, maxUnits: this.value()?.maxUnits ?? null, planCode: this.value()?.planCode ?? null,
+        maxUsers: v.maxUsers, supportExpiresOn: v.supportExpiresOn || null, planCode: this.value()?.planCode ?? null,
       },
     });
   }

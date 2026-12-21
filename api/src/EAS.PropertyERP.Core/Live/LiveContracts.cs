@@ -24,7 +24,6 @@ public static class LiveTopics
     // Tenant group
     public const string UsersChanged = "users.changed";
     public const string RolesChanged = "roles.changed";
-    public const string PlazasChanged = "plazas.changed";
     public const string BranchesChanged = "branches.changed";
     public const string AccountsChanged = "accounts.changed";
     public const string PartiesChanged = "parties.changed";

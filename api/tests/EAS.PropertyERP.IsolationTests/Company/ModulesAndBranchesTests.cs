@@ -27,21 +27,21 @@ public sealed class ModulesAndBranchesTests(ApiFactory factory)
         var t = await data.TwoTenantsAsync();
         var owner = await LoginAsync(t.OwnerA.Email!);
 
-        var off = await owner.GetAsync("/api/plazas");
+        var off = await owner.GetAsync("/api/products");
         Assert.Equal((403, "module_disabled"), (off.Status, off.Code));
-        Assert.DoesNotContain(Permissions.Plazas.View, Strings(await owner.GetAsync("/api/auth/me"), "permissions"));
+        Assert.DoesNotContain(Permissions.Products.View, Strings(await owner.GetAsync("/api/auth/me"), "permissions"));
 
-        await data.EnableModuleAsync(t.A.Id, ErpModules.Property);
-        Assert.Equal(200, (await owner.GetAsync("/api/plazas")).Status);
+        await data.EnableModuleAsync(t.A.Id, ErpModules.Products);
+        Assert.Equal(200, (await owner.GetAsync("/api/products")).Status);
         var me = await owner.GetAsync("/api/auth/me");
-        Assert.Contains(Permissions.Plazas.View, Strings(me, "permissions"));
-        Assert.Equal([ErpModules.Property], Strings(me, "modules"));
+        Assert.Contains(Permissions.Products.View, Strings(me, "permissions"));
+        Assert.Equal([ErpModules.Products], Strings(me, "modules"));
 
         var ownerB = await LoginAsync(t.OwnerB.Email!);
-        Assert.Equal(403, (await ownerB.GetAsync("/api/plazas")).Status);   // another tenant is untouched
+        Assert.Equal(403, (await ownerB.GetAsync("/api/products")).Status);   // another tenant is untouched
 
-        await data.EnableModuleAsync(t.A.Id, ErpModules.Property, enabled: false);
-        Assert.Equal("module_disabled", (await owner.GetAsync("/api/plazas")).Code);
+        await data.EnableModuleAsync(t.A.Id, ErpModules.Products, enabled: false);
+        Assert.Equal("module_disabled", (await owner.GetAsync("/api/products")).Code);
     }
 
     [Fact(DisplayName = "Super admin API: list, switch on, unknown / planned module refused; tenant token refused")]
@@ -53,31 +53,31 @@ public sealed class ModulesAndBranchesTests(ApiFactory factory)
         var path = $"/api/platform/tenants/{t.A.Id}/modules";
 
         Assert.Equal(ErpModules.All.Count, (await client.GetAsync(path)).Body.GetArrayLength());
-        Assert.Equal(200, (await client.PutAsync($"{path}/PROPERTY", new { enabled = true })).Status);
+        Assert.Equal(200, (await client.PutAsync($"{path}/PRODUCTS", new { enabled = true })).Status);
         Assert.Equal("module_unknown", (await client.PutAsync($"{path}/NOPE", new { enabled = true })).Code);
         Assert.Equal("module_not_available", (await client.PutAsync($"{path}/PRODUCTION", new { enabled = true })).Code);
 
         var owner = await LoginAsync(t.OwnerA.Email!);
-        Assert.Equal(403, (await owner.PutAsync($"{path}/PROPERTY", new { enabled = false })).Status);
+        Assert.Equal(403, (await owner.PutAsync($"{path}/PRODUCTS", new { enabled = false })).Status);
     }
 
     [Fact(DisplayName = "Role editor: only enabled modules' permissions; those of a module that is off are kept, not lost")]
     public async Task RolesFollowModules()
     {
         var t = await data.TwoTenantsAsync();
-        await data.EnableModuleAsync(t.A.Id, ErpModules.Property);
+        await data.EnableModuleAsync(t.A.Id, ErpModules.Products);
         var owner = await LoginAsync(t.OwnerA.Email!);
-        var created = await owner.PostAsync("/api/roles", new { name = "Plaza clerk", permissions = new[] { Permissions.Plazas.View, Permissions.Users.View } });
+        var created = await owner.PostAsync("/api/roles", new { name = "Stock clerk", permissions = new[] { Permissions.Products.View, Permissions.Users.View } });
         Assert.Equal(201, created.Status);
         var id = created.Str("id");
 
-        await data.EnableModuleAsync(t.A.Id, ErpModules.Property, enabled: false);
-        var refused = await owner.PostAsync("/api/roles", new { name = "Other", permissions = new[] { Permissions.Plazas.View } });
+        await data.EnableModuleAsync(t.A.Id, ErpModules.Products, enabled: false);
+        var refused = await owner.PostAsync("/api/roles", new { name = "Other", permissions = new[] { Permissions.Products.View } });
         Assert.Equal(400, refused.Status);
-        Assert.Equal(200, (await owner.PutAsync($"/api/roles/{id}", new { name = "Plaza clerk", permissions = new[] { Permissions.Users.View } })).Status);
+        Assert.Equal(200, (await owner.PutAsync($"/api/roles/{id}", new { name = "Stock clerk", permissions = new[] { Permissions.Users.View } })).Status);
 
-        await data.EnableModuleAsync(t.A.Id, ErpModules.Property);
-        Assert.Contains(Permissions.Plazas.View, Strings(await owner.GetAsync($"/api/roles/{id}"), "permissions"));
+        await data.EnableModuleAsync(t.A.Id, ErpModules.Products);
+        Assert.Contains(Permissions.Products.View, Strings(await owner.GetAsync($"/api/roles/{id}"), "permissions"));
     }
 
     [Fact(DisplayName = "Owner creates branches and ties a user to one; /me lists only that branch; owner sees all")]

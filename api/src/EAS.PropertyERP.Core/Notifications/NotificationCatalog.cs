@@ -48,8 +48,6 @@ public static class NotificationCatalog
         ["Branch"] = new("branch", Permissions.Branches.View, id => $"/app/settings/branches/{id}"),
         ["MenuLayout"] = new("sidebar", Permissions.Menu.Design, _ => "/app/settings/sidebar"),
         ["MenuTemplate"] = new("sidebar template", Permissions.Menu.Design, _ => "/app/settings/sidebar"),
-        ["Plaza"] = new("plaza", Permissions.Plazas.View, id => $"/app/plazas/{id}"),
-        ["Unit"] = new("shop", Permissions.Plazas.View, null),
     };
 
     /// <summary>The last word of an action, as a verb in the past.</summary>

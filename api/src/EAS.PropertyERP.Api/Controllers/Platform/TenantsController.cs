@@ -20,7 +20,7 @@ public sealed class TenantsController(TenantAdminService tenants, ProvisioningSe
     [HttpPost("tenants")]
     public async Task<IActionResult> Create(CreateTenantRequest body, CancellationToken ct)
     {
-        var limits = body.Limits?.ToLimits() ?? new TenantLimits(null, null, null, null, null);
+        var limits = body.Limits?.ToLimits() ?? new TenantLimits(null, null, null);
         var id = await provisioning.CreateTenantAsync(
             new CreateTenantCommand(body.OrganizationId, body.Name, body.Code, body.OwnerEmail, body.OwnerFullName, limits, body.Modules, body.OwnerPassword), current.RequireUserId(), ct);
         return StatusCode(201, await tenants.GetAsync(id, ct));
@@ -32,7 +32,7 @@ public sealed class TenantsController(TenantAdminService tenants, ProvisioningSe
     [HttpPut("tenants/{id:guid}")]
     public async Task<TenantDetails> Update(Guid id, UpdateTenantRequest body, CancellationToken ct)
     {
-        await tenants.UpdateAsync(id, new UpdateTenantCommand(body.OrganizationId, body.Name, body.Limits?.ToLimits() ?? new TenantLimits(null, null, null, null, null)), ct);
+        await tenants.UpdateAsync(id, new UpdateTenantCommand(body.OrganizationId, body.Name, body.Limits?.ToLimits() ?? new TenantLimits(null, null, null)), ct);
         return await tenants.GetAsync(id, ct);
     }
 

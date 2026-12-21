@@ -131,24 +131,6 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.ToTable("UserPermissionOverrides", (string)null);
                 });
 
-            modelBuilder.Entity("EAS.PropertyERP.Core.Access.UserPlazaAccess", b =>
-                {
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("PlazaId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.HasKey("TenantId", "UserId", "PlazaId");
-
-                    b.HasIndex("TenantId");
-
-                    b.ToTable("UserPlazaAccess", (string)null);
-                });
-
             modelBuilder.Entity("EAS.PropertyERP.Core.Access.UserRole", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -2744,125 +2726,6 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.ToTable("VariantAttributeValues", (string)null);
                 });
 
-            modelBuilder.Entity("EAS.PropertyERP.Core.Properties.Plaza", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("Address")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<string>("City")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("Code")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<Guid>("CreatedByUserId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset?>("DeletedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("Floors")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("TenantId", "Name")
-                        .IsUnique()
-                        .HasFilter("[DeletedAt] IS NULL");
-
-                    b.ToTable("Plazas", (string)null);
-                });
-
-            modelBuilder.Entity("EAS.PropertyERP.Core.Properties.Unit", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<decimal?>("AreaSqFt")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<DateTimeOffset?>("DeletedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<string>("Floor")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<decimal?>("MonthlyRent")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
-
-                    b.Property<string>("OccupantName")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<Guid>("PlazaId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<decimal?>("SalePrice")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("int");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<int>("Type")
-                        .HasColumnType("int");
-
-                    b.Property<string>("UnitNo")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.HasKey("Id");
-
-                    b.HasAlternateKey("TenantId", "Id");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("TenantId", "PlazaId", "UnitNo")
-                        .IsUnique()
-                        .HasFilter("[DeletedAt] IS NULL");
-
-                    b.ToTable("Units", (string)null);
-                });
-
             modelBuilder.Entity("EAS.PropertyERP.Core.Purchasing.Purchase", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3855,12 +3718,6 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("DeletedByUserId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<int?>("MaxPlazas")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("MaxUnits")
-                        .HasColumnType("int");
-
                     b.Property<int?>("MaxUsers")
                         .HasColumnType("int");
 
@@ -4273,16 +4130,6 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Access.UserPermissionOverride", b =>
-                {
-                    b.HasOne("EAS.PropertyERP.Core.Tenancy.TenantMembership", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId", "UserId")
-                        .HasPrincipalKey("TenantId", "UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("EAS.PropertyERP.Core.Access.UserPlazaAccess", b =>
                 {
                     b.HasOne("EAS.PropertyERP.Core.Tenancy.TenantMembership", null)
                         .WithMany()
@@ -4839,16 +4686,6 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "AttributeId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("EAS.PropertyERP.Core.Properties.Unit", b =>
-                {
-                    b.HasOne("EAS.PropertyERP.Core.Properties.Plaza", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId", "PlazaId")
-                        .HasPrincipalKey("TenantId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

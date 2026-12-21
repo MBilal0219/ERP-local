@@ -8,7 +8,7 @@ describe('topicMatches', () => {
   });
 
   it('supports * wildcards without treating dots as regex', () => {
-    expect(topicMatches('*.changed', 'plazas.changed')).toBe(true);
+    expect(topicMatches('*.changed', 'roles.changed')).toBe(true);
     expect(topicMatches('*.changed', 'dashboard.changed')).toBe(true);
     expect(topicMatches('*.changed', 'live.reconnected')).toBe(false);
     expect(topicMatches('users.*', 'usersXchanged')).toBe(false);

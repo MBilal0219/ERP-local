@@ -12,7 +12,6 @@ export const LiveTopics = {
   // tenant sessions
   users: 'users.changed',
   roles: 'roles.changed',
-  plazas: 'plazas.changed',
   branches: 'branches.changed',
   accounts: 'accounts.changed',
   parties: 'parties.changed',

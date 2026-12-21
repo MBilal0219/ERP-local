@@ -2,7 +2,7 @@ using EAS.PropertyERP.Core.Tenancy;
 
 namespace EAS.PropertyERP.Modules.Platform;
 
-public sealed record TenantLimits(int? MaxPlazas, int? MaxUnits, int? MaxUsers, DateOnly? SupportExpiresOn, string? PlanCode);
+public sealed record TenantLimits(int? MaxUsers, DateOnly? SupportExpiresOn, string? PlanCode);
 
 public sealed record CreateTenantCommand(Guid OrganizationId, string Name, string Code, string OwnerEmail, string? OwnerFullName, TenantLimits Limits,
     IReadOnlyList<string>? Modules = null,
@@ -22,8 +22,6 @@ public sealed record TenantListItem(
     string? OwnerEmail,
     int ActiveUsers,
     int InvitedUsers,
-    int? Plazas,
-    int? Units,
     DateOnly? SupportExpiresOn,
     DateTimeOffset CreatedAt);
 
@@ -37,8 +35,6 @@ public sealed record TenantDetails(
     string? OrganizationName,
     TenantStatus Status,
     string? SuspensionReason,
-    int? MaxPlazas,
-    int? MaxUnits,
     int? MaxUsers,
     DateOnly? SupportExpiresOn,
     string? PlanCode,
@@ -48,8 +44,6 @@ public sealed record TenantDetails(
     int InvitedUsers,
     int DeactivatedUsers,
     int Roles,
-    int? Plazas,
-    int? Units,
     bool ReceivesNewModules);
 
 /// <summary>Contact and identification details of a customer company. Name is unique among live organizations.</summary>

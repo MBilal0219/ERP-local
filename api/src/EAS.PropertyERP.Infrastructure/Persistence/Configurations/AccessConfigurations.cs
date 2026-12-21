@@ -65,20 +65,6 @@ internal sealed class UserRoleConfiguration : IEntityTypeConfiguration<UserRole>
     }
 }
 
-internal sealed class UserPlazaAccessConfiguration : IEntityTypeConfiguration<UserPlazaAccess>
-{
-    public void Configure(EntityTypeBuilder<UserPlazaAccess> b)
-    {
-        b.ToTable("UserPlazaAccess");
-        b.HasKey(a => new { a.TenantId, a.UserId, a.PlazaId });
-        b.HasOne<TenantMembership>().WithMany()
-            .HasForeignKey(a => new { a.TenantId, a.UserId })
-            .HasPrincipalKey(m => new { m.TenantId, m.UserId })
-            .OnDelete(DeleteBehavior.Restrict);
-        // PlazaId FK is added by M04 when the Plazas table exists.
-    }
-}
-
 internal sealed class UserPermissionOverrideConfiguration : IEntityTypeConfiguration<UserPermissionOverride>
 {
     public void Configure(EntityTypeBuilder<UserPermissionOverride> b)

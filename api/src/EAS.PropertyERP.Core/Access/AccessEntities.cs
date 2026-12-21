@@ -36,7 +36,6 @@ public class UserRole : ITenantOwned
     public Guid RoleId { get; set; }
 }
 
-/// <summary>Plaza scope (created now, enforced from M04). No rows = access to all plazas.</summary>
 /// <summary>Grant adds a permission the user's roles lack; Deny takes one away (and wins over every role).</summary>
 public enum PermissionEffect
 {
@@ -56,13 +55,6 @@ public class UserPermissionOverride : ITenantOwned
     public PermissionEffect Effect { get; set; }
     public Guid SetBy { get; set; }
     public DateTimeOffset SetAt { get; set; }
-}
-
-public class UserPlazaAccess : ITenantOwned
-{
-    public Guid TenantId { get; set; }
-    public Guid UserId { get; set; }
-    public Guid PlazaId { get; set; }
 }
 
 public static class SystemRoles
