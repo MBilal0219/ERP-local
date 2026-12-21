@@ -11,6 +11,7 @@ import { LiveTopics } from '../../../../core/live/live.models';
 import { EmptyState } from '../../../../shared/components/empty-state/empty-state';
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import { PrintActions } from '../../../../shared/components/print-actions/print-actions';
 import { AppDatePipe } from '../../../../shared/pipes/app-date.pipe';
 import { ResourceState } from '../../../../shared/util/resource-state';
 import { AccountSelect } from '../../components/account-select/account-select';
@@ -25,12 +26,16 @@ import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 @Component({
   selector: 'app-ledger-page',
   imports: [NgScrollbar, HlmScrollAreaImports, 
-    RouterLink, HlmButtonImports, HlmCardImports, HlmSkeletonImports, HlmTableImports, AccountSelect, AppDatePipe, DateRange, EmptyState, LivePulse, PageHeader,
+    RouterLink, HlmButtonImports, HlmCardImports, HlmSkeletonImports, HlmTableImports, AccountSelect, AppDatePipe, DateRange, EmptyState, LivePulse, PageHeader, PrintActions,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header [title]="ledger.data()?.name ?? 'Ledger'" [description]="subtitle()">
       <app-live-pulse [at]="updatedAt()" />
+      @if (accountId(); as id) {
+        <app-print-actions [target]="{ doc: 'ledger', accountId: id, from: span().from, to: span().to }"
+          [fileName]="'Ledger ' + (ledger.data()?.name ?? '') + ' ' + span().from + ' to ' + span().to" />
+      }
     </app-page-header>
     <div class="flex flex-wrap items-end gap-3">
       <div class="w-full sm:w-80">

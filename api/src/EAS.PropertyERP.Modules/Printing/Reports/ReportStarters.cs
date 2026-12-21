@@ -1,0 +1,402 @@
+using EAS.PropertyERP.Core.Printing;
+
+namespace EAS.PropertyERP.Modules.Printing.Reports;
+
+/// <summary>
+/// The ready designs: each data source's default report (its templates on A4, A5 and receipt rolls), a blank template, and
+/// the letterhead every company starts with. Designed on A4; the other papers are the same design fitted to their width.
+/// </summary>
+public static class ReportStarters
+{
+    /// <summary>The default reports every company has (they can be changed, not deleted). Key = the source's key.</summary>
+    public static readonly IReadOnlyList<(string Source, string Name)> Defaults =
+    [
+        (ReportSources.SaleInvoice, "Sale invoice"), (ReportSources.Voucher, "Voucher"), (ReportSources.PartyLedger, "Party ledger"),
+    ];
+
+    public static decimal DefaultMargin(PaperSize paper) => paper switch
+    {
+        PaperSize.A5 => 8, PaperSize.Thermal80 => 3, PaperSize.Thermal58 => 2, _ => 10,
+    };
+
+    private static string Label(PaperSize p) => p switch
+    {
+        PaperSize.A5 => "A5", PaperSize.Thermal80 => "80 mm receipt", PaperSize.Thermal58 => "58 mm receipt", _ => "A4",
+    };
+
+    /// <summary>A source's default report, with all its templates.</summary>
+    public static ReportPack Pack(string source)
+    {
+        List<ReportTemplate> templates = source switch
+        {
+            ReportSources.SaleInvoice =>
+            [
+                Invoice() with { Name = "A4 invoice", IsDefault = true },
+                Fit(Invoice(), PaperSize.A5, PageOrientation.Portrait) with { Name = "A5 invoice", Theme = ReportTheme.Classic, Accent = "#1F2A2A" },
+                Receipt() with { Name = "80 mm receipt" },
+                Fit(Receipt(), PaperSize.Thermal58, PageOrientation.Portrait) with { Name = "58 mm receipt", Active = false },
+            ],
+            ReportSources.Voucher =>
+            [
+                Voucher() with { Name = "A4 voucher", IsDefault = true },
+                Fit(Voucher(), PaperSize.A5, PageOrientation.Portrait) with { Name = "A5 voucher" },
+            ],
+            ReportSources.PartyLedger =>
+            [
+                Ledger() with { Name = "A4 statement", IsDefault = true },
+                Fit(Ledger(), PaperSize.A5, PageOrientation.Portrait) with { Name = "A5 statement", Active = false },
+            ],
+            _ => new List<ReportTemplate> { Blank(source, PaperSize.A4, PageOrientation.Portrait) },
+        };
+        // Fixed ids, so a document printed before the company's copy is saved names the same templates every time.
+        templates = templates.Select((t, i) => t with { Id = $"t{i + 1}" }).ToList();
+        return ReportRules.Validate(new ReportPack(ReportRules.CurrentVersion, source, templates, []));
+    }
+
+    /// <summary>
+    /// One template to start a tab with: the source's ready design on that paper, or a blank one (a title and the bands of
+    /// its first list, nothing else).
+    /// </summary>
+    public static ReportTemplate Template(string source, PaperSize paper, PageOrientation orientation, bool blank)
+    {
+        if (blank) return Blank(source, paper, orientation);
+        var pack = Pack(source);
+        var thermal = paper is PaperSize.Thermal80 or PaperSize.Thermal58;
+        var basis = pack.Templates.FirstOrDefault(t => t.Paper == paper && t.Orientation == orientation)
+            ?? (thermal ? pack.Templates.FirstOrDefault(t => t.Thermal) : null)
+            ?? pack.Templates[0];
+        var t = basis.Paper == paper && basis.Orientation == orientation ? basis : Fit(basis, paper, orientation);
+        return t with { Id = NewId(), Name = Label(paper), Active = true, IsDefault = false };
+    }
+
+    public static ReportTemplate Blank(string source, PaperSize paper, PageOrientation orientation)
+    {
+        var s = ReportSources.Get(source) ?? ReportSources.All[0];
+        var thermal = paper is PaperSize.Thermal80 or PaperSize.Thermal58;
+        var margin = DefaultMargin(paper);
+        var width = ReportRules.Sheet(paper, orientation).W - 2 * margin;
+        var b = new B();
+        var top = new ReportBand(thermal ? 14 : 20, [b.Text(0, 2, width, 8, s.Label, thermal ? 11 : 15, true, thermal ? TextAlign.Center : TextAlign.Left)]);
+        var sections = s.Lists.Take(1).Select(l => new ReportSection("s1", l.Key, ReportBand.Empty(thermal ? 5 : 8), ReportBand.Empty(thermal ? 5 : 7), [])).ToList();
+        return new ReportTemplate(NewId(), Label(paper), true, false, paper, thermal ? PageOrientation.Portrait : orientation, margin,
+            thermal ? ReportTheme.Compact : ReportTheme.Modern, "#0F4C4C", !thermal, top, sections, ReportBand.Empty(thermal ? 10 : 20), ReportBand.Empty());
+    }
+
+    public static string NewId() => "t" + Guid.NewGuid().ToString("N")[..10];
+
+    // ---- Fitting a design to another paper ----
+
+    /// <summary>
+    /// The same design on another paper: every position, size, band height and font scaled to the new width (fonts never
+    /// below what prints readably). Receipts get the compact theme and no letterhead.
+    /// </summary>
+    public static ReportTemplate Fit(ReportTemplate t, PaperSize paper, PageOrientation orientation)
+    {
+        var thermal = paper is PaperSize.Thermal80 or PaperSize.Thermal58;
+        if (thermal) orientation = PageOrientation.Portrait;
+        var margin = DefaultMargin(paper);
+        var k = (ReportRules.Sheet(paper, orientation).W - 2 * margin) / ReportRules.ContentWidth(t);
+        ReportBand Band(ReportBand b) => b with { Height = R(b.Height * k), Elements = b.Elements.Select(e => Scale(e, k)).ToList() };
+        return t with
+        {
+            Paper = paper, Orientation = orientation, Margin = margin, Letterhead = t.Letterhead && !thermal,
+            Theme = thermal ? ReportTheme.Compact : t.Theme == ReportTheme.Compact ? ReportTheme.Modern : t.Theme,
+            Top = Band(t.Top), Bottom = Band(t.Bottom), Footer = Band(t.Footer),
+            Sections = t.Sections.Select(s => s with
+            {
+                Headings = Band(s.Headings), Row = Band(s.Row),
+                Groups = s.Groups.Select(g => g with { Head = Band(g.Head), Foot = Band(g.Foot) }).ToList(),
+            }).ToList(),
+        };
+    }
+
+    private static ReportElement Scale(ReportElement e, decimal k) => e with
+    {
+        X = R(e.X * k), Y = R(e.Y * k), W = R(e.W * k), H = R(e.H * k),
+        Size = e.Size is { } s ? Math.Max(e.Font == ReportFont.Urdu ? 7 : 6, R(s * k)) : null,
+        Padding = R(e.Padding * k), Radius = R(e.Radius * k),
+    };
+
+    private static decimal R(decimal v) => Math.Round(v, 2);
+
+    // ---- The designs ----
+
+    /// <summary>Builds elements with ids unique within one template.</summary>
+    private sealed class B
+    {
+        private int n;
+        private string Id() => $"e{++n}";
+
+        public ReportElement Text(decimal x, decimal y, decimal w, decimal h, string text, decimal? size = null, bool bold = false,
+            TextAlign align = TextAlign.Left, string? color = null) =>
+            new(Id(), ElementKind.Text, x, y, w, h, Text: text, Size: size, Bold: bold, Align: align, Color: color);
+
+        public ReportElement Urdu(decimal x, decimal y, decimal w, decimal h, string? text, string? field, decimal size, TextAlign align = TextAlign.Right) =>
+            new(Id(), field is null ? ElementKind.Text : ElementKind.Field, x, y, w, h, Text: text, Field: field, Font: ReportFont.Urdu, Size: size,
+                Align: align, Dir: TextDirection.Rtl);
+
+        public ReportElement Field(decimal x, decimal y, decimal w, decimal h, string field, decimal? size = null, bool bold = false,
+            TextAlign align = TextAlign.Left, Aggregate aggregate = Aggregate.None, FieldFormat format = FieldFormat.Auto, string? prefix = null,
+            string? showIf = null, string? color = null, string? dateFormat = null, bool blankZero = false) =>
+            new(Id(), ElementKind.Field, x, y, w, h, Field: field, Size: size, Bold: bold, Align: align, Aggregate: aggregate, Format: format,
+                Prefix: prefix, ShowIf: showIf, Color: color, DateFormat: dateFormat, BlankZero: blankZero);
+
+        public ReportElement Line(decimal x, decimal y, decimal w, decimal thickness = 0.75m, string? color = null, StrokeStyle style = StrokeStyle.Solid) =>
+            new(Id(), ElementKind.Line, x, y, w, 0, Border: thickness, BorderColor: color, BorderStyle: style);
+
+        public ReportElement Box(decimal x, decimal y, decimal w, decimal h, string? fill, decimal border = 0, string? color = null, decimal radius = 0) =>
+            new(Id(), ElementKind.Box, x, y, w, h, Fill: fill, Border: border, BorderColor: color, Radius: radius);
+
+        public ReportElement Logo(decimal x, decimal y, decimal w, decimal h) => new(Id(), ElementKind.Image, x, y, w, h, Image: "logo");
+
+        public ReportElement Qr(decimal x, decimal y, decimal size, string text) => new(Id(), ElementKind.Qr, x, y, size, size, Text: text);
+
+        public ReportElement PageNumber(decimal x, decimal y, decimal w, TextAlign align) =>
+            new(Id(), ElementKind.PageNumber, x, y, w, 4, Text: "Page {page} of {pages}", Size: 7.5m, Align: align, Color: "#6B7280");
+
+        /// <summary>A label on the left and its value on the right of one line ("Invoice no.  SI-1024").</summary>
+        public IEnumerable<ReportElement> Pair(decimal x, decimal y, decimal labelW, decimal valueW, string label, string field, decimal size,
+            bool bold = false, string? showIf = null)
+        {
+            yield return new ReportElement(Id(), ElementKind.Text, x, y, labelW, size * 0.5m, Text: label, Size: size, Color: "#6B7280", ShowIf: showIf);
+            yield return Field(x + labelW, y, valueW, size * 0.5m, field, size, bold, TextAlign.Right, showIf: showIf);
+        }
+    }
+
+    /// <summary>A column of a list: heading, the field its rows show, width in mm, alignment.</summary>
+    private sealed record Col(string Heading, string Field, decimal W, TextAlign Align = TextAlign.Left);
+
+    /// <summary>Headings band and row band for columns side by side (each heading over its field).</summary>
+    private static (ReportBand Headings, ReportBand Row, Dictionary<string, (decimal X, decimal W)> At) Columns(
+        B b, IEnumerable<Col> cols, decimal headH, decimal rowH, decimal size, List<ReportElement>? extraRow = null)
+    {
+        var heads = new List<ReportElement>();
+        var cells = new List<ReportElement>();
+        var at = new Dictionary<string, (decimal, decimal)>();
+        decimal x = 0;
+        foreach (var c in cols)
+        {
+            heads.Add(b.Text(x + 1, 1.5m, c.W - 2, headH - 2.5m, c.Heading, size, true, c.Align));
+            if (c.Field.Length > 0) cells.Add(b.Field(x + 1, 1.2m, c.W - 2, rowH - 2, c.Field, size, false, c.Align, blankZero: c.Align == TextAlign.Right));
+            at[c.Field.Length > 0 ? c.Field : c.Heading] = (x, c.W);
+            x += c.W;
+        }
+        if (extraRow is not null) cells.AddRange(extraRow);
+        return (new ReportBand(headH, heads), new ReportBand(rowH, cells), at);
+    }
+
+    private static ReportTemplate Make(string name, PaperSize paper, ReportTheme theme, ReportBand top, ReportSection section, ReportBand bottom,
+        ReportBand footer, bool letterhead = true, string accent = "#0F4C4C") =>
+        new(NewId(), name, true, false, paper, PageOrientation.Portrait, DefaultMargin(paper), theme, accent, letterhead, top, [section], bottom, footer);
+
+    /// <summary>Sale invoice, A4: bill-to and invoice facts, items with the Urdu name beside the English, totals, words, signatures.</summary>
+    private static ReportTemplate Invoice()
+    {
+        var b = new B();
+        var top = new List<ReportElement>
+        {
+            b.Text(0, 1, 90, 8, "Sales invoice", 16, true),
+            b.Field(100, 2, 90, 6, "doc.status", 11, true, TextAlign.Right, color: "#B42318"),
+            b.Text(0, 12, 60, 4, "BILL TO", 7.5m, true, color: "#6B7280"),
+            b.Field(0, 16.5m, 100, 6, "customer.name", 11, true),
+            b.Urdu(0, 23, 100, 8, null, "customer.nameUr", 11, TextAlign.Left),
+            b.Field(0, 31, 100, 4.5m, "customer.address", 8.5m),
+            b.Field(0, 35.5m, 100, 4.5m, "customer.phone", 8.5m, prefix: "Phone: "),
+        };
+        decimal y = 12;
+        foreach (var (label, field) in new[]
+                 {
+                     ("Invoice no.", "doc.number"), ("Date", "doc.date"), ("Due date", "doc.dueDate"), ("Payment", "doc.payment"),
+                     ("Reference", "doc.reference"), ("Bilty / vehicle", "doc.bilty"),
+                 })
+        {
+            top.AddRange(b.Pair(120, y, 30, 40, label, field, 8.5m, field == "doc.number", field is "doc.reference" or "doc.bilty" or "doc.dueDate" ? field : null));
+            y += 5;
+        }
+        var (head, row, _) = Columns(b,
+            [
+                new Col("#", "items.no", 9), new Col("Item", "", 84), new Col("Qty", "items.qty", 19, TextAlign.Right), new Col("Unit", "items.unit", 14),
+                new Col("Rate", "items.rate", 22, TextAlign.Right), new Col("Disc.", "items.discount", 17, TextAlign.Right),
+                new Col("Amount", "items.amount", 25, TextAlign.Right),
+            ], 8, 9, 8.5m,
+            [
+                b.Field(10, 1.2m, 50, 4.5m, "items.name", 8.5m, true),
+                b.Field(10, 5, 50, 3.5m, "items.sku", 6.5m, color: "#6B7280"),
+                b.Urdu(61, 0.6m, 31, 7.4m, null, "items.nameUr", 8.5m),
+            ]);
+        var bottom = new List<ReportElement>
+        {
+            b.Text(0, 3, 100, 4, "AMOUNT IN WORDS", 7, true, color: "#6B7280"),
+            b.Field(0, 7, 105, 9, "doc.total", 8.5m, format: FieldFormat.Words),
+            b.Field(0, 17, 105, 10, "doc.notes", 8, prefix: "Note: ", showIf: "doc.notes"),
+            b.Text(0, 28, 105, 9, "Goods once sold will not be taken back. Please check the goods on delivery.", 7.5m, color: "#6B7280"),
+        };
+        y = 3;
+        foreach (var (label, field, bold) in new[]
+                 {
+                     ("Subtotal", "doc.subtotal", false), ("Discount", "doc.discount", false), ("Freight", "doc.freight", false),
+                     ("Grand total", "doc.total", true), ("Received", "doc.received", false), ("Balance", "doc.balance", false),
+                     ("Previous balance", "doc.previousBalance", false), ("Total due", "doc.totalDue", true),
+                 })
+        {
+            var optional = field is "doc.discount" or "doc.freight" or "doc.received" or "doc.previousBalance" ? field : null;
+            if (bold) bottom.Add(b.Box(118, y - 1, 72, 6, "#EEF4F3"));
+            bottom.AddRange(b.Pair(120, y, 38, 31, label, field, bold ? 9.5m : 8.5m, bold, optional));
+            y += 5.5m;
+        }
+        bottom.Add(b.Line(0, y + 16, 55));
+        bottom.Add(b.Text(0, y + 17, 55, 4, "Received by", 8, align: TextAlign.Center));
+        bottom.Add(b.Line(135, y + 16, 55));
+        bottom.Add(b.Text(135, y + 17, 55, 4, "Authorised signature", 8, align: TextAlign.Center));
+        var footer = new ReportBand(6, [b.Field(0, 1, 100, 4, "printed", 7.5m, prefix: "Printed ", color: "#6B7280", dateFormat: "dd-MMM-yyyy HH:mm"), b.PageNumber(110, 1, 80, TextAlign.Right)]);
+        return Make("A4 invoice", PaperSize.A4, ReportTheme.Modern, new ReportBand(42, top), new ReportSection("s1", "items", head, row, []),
+            new ReportBand(y + 22, bottom), footer);
+    }
+
+    /// <summary>Sale invoice on an 80 mm roll: the shop's name on top, two lines per item, totals, a thank-you and a QR.</summary>
+    private static ReportTemplate Receipt()
+    {
+        var b = new B();
+        const decimal w = 74;
+        var top = new List<ReportElement>
+        {
+            b.Field(0, 0, w, 6, "company.name", 12, true, TextAlign.Center),
+            b.Urdu(0, 6, w, 7, null, "company.nameUr", 9, TextAlign.Center),
+            b.Field(0, 13, w, 4, "company.address", 7, align: TextAlign.Center),
+            b.Field(0, 17, w, 4, "company.phone", 7, align: TextAlign.Center, prefix: "Ph: "),
+            b.Line(0, 22, w, 0.75m, null, StrokeStyle.Dashed),
+            b.Text(0, 23.5m, w, 5, "SALES INVOICE", 9, true, TextAlign.Center),
+            b.Field(0, 29, 37, 4, "doc.number", 7.5m, true),
+            b.Field(37, 29, 37, 4, "doc.date", 7.5m, align: TextAlign.Right),
+            b.Field(0, 33, w, 4, "customer.name", 7.5m, prefix: "Customer: "),
+        };
+        var head = new ReportBand(5, [b.Text(0, 0.8m, 40, 3.5m, "Item", 7, true), b.Text(40, 0.8m, 34, 3.5m, "Amount", 7, true, TextAlign.Right)]);
+        var row = new ReportBand(8.5m,
+        [
+            b.Field(0, 0.5m, w, 4, "items.name", 7.5m, true),
+            b.Text(0, 4.3m, 48, 3.6m, "{{items.qty|qty}} {{items.unit}} x {{items.rate|money}}", 7),
+            b.Field(48, 4.3m, 26, 3.6m, "items.amount", 7.5m, true, TextAlign.Right),
+        ]);
+        var bottom = new List<ReportElement> { b.Line(0, 1, w, 0.75m, null, StrokeStyle.Dashed) };
+        decimal y = 2.5m;
+        foreach (var (label, field, bold) in new[]
+                 {
+                     ("Subtotal", "doc.subtotal", false), ("Discount", "doc.discount", false), ("Freight", "doc.freight", false),
+                     ("TOTAL", "doc.total", true), ("Received", "doc.received", false), ("Balance", "doc.balance", false),
+                 })
+        {
+            bottom.AddRange(b.Pair(20, y, 26, 28, label, field, bold ? 9 : 7.5m, bold, field is "doc.discount" or "doc.freight" or "doc.received" ? field : null));
+            y += bold ? 5 : 4;
+        }
+        bottom.Add(b.Line(0, y + 1, w, 0.75m, null, StrokeStyle.Dashed));
+        bottom.Add(b.Text(0, y + 2.5m, w, 4, "Thank you for your business", 7.5m, align: TextAlign.Center));
+        bottom.Add(b.Qr(25, y + 7.5m, 24, "{{company.name}} {{doc.number}} {{doc.total|money}}"));
+        return Make("80 mm receipt", PaperSize.Thermal80, ReportTheme.Compact, new ReportBand(38, top), new ReportSection("s1", "items", head, row, []),
+            new ReportBand(y + 33, bottom), ReportBand.Empty(), letterhead: false);
+    }
+
+    /// <summary>Voucher, A4: number, date and narration, the lines with debit and credit, totals, words and three signatures.</summary>
+    private static ReportTemplate Voucher()
+    {
+        var b = new B();
+        var top = new List<ReportElement>
+        {
+            b.Field(0, 1, 190, 8, "doc.title", 15, true, TextAlign.Center, format: FieldFormat.Upper),
+            b.Field(0, 10, 190, 5, "doc.status", 10, true, TextAlign.Center, color: "#B42318"),
+        };
+        top.AddRange(b.Pair(0, 16, 26, 40, "Voucher no.", "doc.number", 9.5m, true));
+        top.AddRange(b.Pair(124, 16, 26, 40, "Date", "doc.date", 9.5m));
+        top.AddRange(b.Pair(0, 22, 26, 40, "Reference", "doc.reference", 9, false, "doc.reference"));
+        top.AddRange(b.Pair(124, 22, 26, 40, "Type", "doc.type", 9));
+        top.Add(b.Field(0, 28, 190, 9, "doc.narration", 9, prefix: "Narration: ", showIf: "doc.narration"));
+        var (head, row, at) = Columns(b,
+            [
+                new Col("#", "lines.no", 9), new Col("Code", "lines.code", 22), new Col("Account", "lines.account", 64),
+                new Col("Narration", "lines.narration", 47), new Col("Debit", "lines.debit", 24, TextAlign.Right),
+                new Col("Credit", "lines.credit", 24, TextAlign.Right),
+            ], 8, 7, 8.5m);
+        var (dx, dw) = at["lines.debit"];
+        var (cx, cw) = at["lines.credit"];
+        var bottom = new List<ReportElement>
+        {
+            b.Line(0, 0.5m, 190, 1),
+            b.Text(dx - 40, 2, 39, 5, "Total", 9.5m, true, TextAlign.Right),
+            b.Field(dx + 1, 2, dw - 2, 5, "lines.debit", 9.5m, true, TextAlign.Right, Aggregate.Sum),
+            b.Field(cx + 1, 2, cw - 2, 5, "lines.credit", 9.5m, true, TextAlign.Right, Aggregate.Sum),
+            b.Field(0, 9, 190, 5, "doc.total", 8.5m, format: FieldFormat.Words, prefix: "In words: "),
+            b.Line(0, 34, 50), b.Text(0, 35, 50, 4, "Prepared by", 8, align: TextAlign.Center),
+            b.Field(0, 29, 50, 4, "doc.enteredBy", 8, align: TextAlign.Center),
+            b.Line(70, 34, 50), b.Text(70, 35, 50, 4, "Checked by", 8, align: TextAlign.Center),
+            b.Line(140, 34, 50), b.Text(140, 35, 50, 4, "Approved by", 8, align: TextAlign.Center),
+        };
+        var footer = new ReportBand(6, [b.Field(0, 1, 100, 4, "printed", 7.5m, prefix: "Printed ", color: "#6B7280", dateFormat: "dd-MMM-yyyy HH:mm"), b.PageNumber(110, 1, 80, TextAlign.Right)]);
+        return Make("A4 voucher", PaperSize.A4, ReportTheme.Classic, new ReportBand(38, top), new ReportSection("s1", "lines", head, row, []),
+            new ReportBand(41, bottom), footer, accent: "#1F2A2A");
+    }
+
+    /// <summary>Party ledger, A4: the account and period, entries broken by month with month totals, running balance, closing.</summary>
+    private static ReportTemplate Ledger()
+    {
+        var b = new B();
+        var top = new List<ReportElement>
+        {
+            b.Text(0, 1, 120, 8, "Account statement", 15, true),
+            b.Field(0, 10, 120, 6, "account.name", 12, true),
+            b.Field(0, 16, 120, 4.5m, "account.code", 8.5m, prefix: "Account ", color: "#6B7280"),
+            b.Text(0, 21, 120, 4.5m, "From {{report.from}} to {{report.to}}", 8.5m),
+        };
+        top.AddRange(b.Pair(130, 11, 30, 30, "Opening", "doc.opening", 9));
+        top.AddRange(b.Pair(130, 16, 30, 30, "Closing", "doc.closing", 9, true));
+        var (head, row, at) = Columns(b,
+            [
+                new Col("Date", "entries.date", 22), new Col("Voucher", "entries.voucher", 24), new Col("Narration", "entries.narration", 66),
+                new Col("Debit", "entries.debit", 26, TextAlign.Right), new Col("Credit", "entries.credit", 26, TextAlign.Right),
+                new Col("Balance", "entries.balance", 26, TextAlign.Right),
+            ], 8, 6.5m, 8);
+        var (dx, dw) = at["entries.debit"];
+        var (cx, cw) = at["entries.credit"];
+        var group = new ReportGroup("g1", "entries.date", DatePart.Month,
+            new ReportBand(7, [b.Field(1, 1.5m, 80, 4.5m, "entries.date", 8.5m, true, dateFormat: "MMMM yyyy")], Fill: "#F1F5F4"),
+            new ReportBand(7,
+            [
+                b.Text(dx - 50, 1.5m, 49, 4.5m, "Month total", 8, true, TextAlign.Right),
+                b.Field(dx + 1, 1.5m, dw - 2, 4.5m, "entries.debit", 8, true, TextAlign.Right, Aggregate.Sum),
+                b.Field(cx + 1, 1.5m, cw - 2, 4.5m, "entries.credit", 8, true, TextAlign.Right, Aggregate.Sum),
+            ]));
+        var bottom = new List<ReportElement>
+        {
+            b.Line(0, 1, 190, 1),
+            b.Text(dx - 50, 3, 49, 5, "Total", 9, true, TextAlign.Right),
+            b.Field(dx + 1, 3, dw - 2, 5, "doc.debit", 9, true, TextAlign.Right),
+            b.Field(cx + 1, 3, cw - 2, 5, "doc.credit", 9, true, TextAlign.Right),
+            b.Text(dx - 50, 9, 49, 5, "Closing balance", 9, true, TextAlign.Right),
+            b.Field(cx + 1, 9, 26 + cw - 2, 5, "doc.closing", 10, true, TextAlign.Right),
+        };
+        var footer = new ReportBand(6, [b.Field(0, 1, 100, 4, "printed", 7.5m, prefix: "Printed ", color: "#6B7280", dateFormat: "dd-MMM-yyyy HH:mm"), b.PageNumber(110, 1, 80, TextAlign.Right)]);
+        return Make("A4 statement", PaperSize.A4, ReportTheme.Minimal, new ReportBand(28, top), new ReportSection("s1", "entries", head, row, [group]),
+            new ReportBand(16, bottom), footer);
+    }
+
+    /// <summary>The letterhead a company starts with: logo, English and Urdu name, contact lines, a rule; contact line at the foot.</summary>
+    public static LetterheadDesign Letterhead()
+    {
+        var b = new B();
+        var header = new ReportBand(31,
+        [
+            b.Logo(0, 0, 26, 24),
+            b.Field(30, 0, 105, 9, "company.name", 18, true, color: "#0F4C4C"),
+            b.Urdu(130, 0, 60, 12, null, "company.nameUr", 15),
+            b.Field(30, 9.5m, 105, 4.5m, "company.tagline", 9, color: "#6B7280"),
+            b.Field(30, 14.5m, 160, 4.5m, "company.address", 8.5m),
+            b.Text(30, 19, 160, 4.5m, "{{company.phone}}   {{company.email}}   {{company.website}}", 8.5m),
+            b.Field(130, 14.5m, 60, 4.5m, "company.ntn", 8.5m, align: TextAlign.Right, prefix: "NTN ", showIf: "company.ntn"),
+            b.Line(0, 27, 190, 1.5m, "#0F4C4C"),
+        ]);
+        var footer = new ReportBand(8,
+        [
+            b.Line(0, 1, 190, 0.5m, "#9AA19E"),
+            b.Text(0, 2.5m, 190, 4, "{{company.address}}  ·  {{company.phone}}  ·  {{company.website}}", 7.5m, align: TextAlign.Center, color: "#6B7280"),
+        ]);
+        return new LetterheadDesign(ReportRules.CurrentVersion, header, footer, new Watermark(WatermarkKind.None));
+    }
+}

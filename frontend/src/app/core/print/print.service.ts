@@ -1,9 +1,10 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom, Observable } from 'rxjs';
+import { quietErrors } from '../http/error-toast.interceptor';
 
 export type PaperSize = 'A4' | 'A5' | 'Thermal80' | 'Thermal58';
-export type PrintDocumentKind = 'Voucher' | 'SaleInvoice';
+export type PrintDocumentKind = 'Voucher' | 'SaleInvoice' | 'PartyLedger';
 
 /** A document drawn by the print engine (module 01d): its HTML and the paper it is laid out for. */
 export interface PrintedDocument {
@@ -12,8 +13,37 @@ export interface PrintedDocument {
   fileName: string;
 }
 
-/** The documents the engine prints, by their API path. */
-export type PrintTarget = { doc: 'vouchers' | 'sales'; id: string };
+/** A template the document can print with (its report's active ones); the default prints on a plain click. */
+export interface PrintChoice {
+  id: string;
+  name: string;
+  paper: PaperSize;
+  isDefault: boolean;
+}
+
+/** A value the report asks for each time it prints ("Gate pass no."). */
+export interface PrintPrompt {
+  key: string;
+  label: string;
+}
+
+export interface PrintOptions {
+  reportId: string;
+  reportName: string;
+  templates: PrintChoice[];
+  prompts: PrintPrompt[];
+}
+
+/** What to print: a voucher or a sale by its id, or an account's ledger over a period. */
+export type PrintTarget =
+  | { doc: 'vouchers' | 'sales'; id: string }
+  | { doc: 'ledger'; accountId: string; from: string; to: string };
+
+/** Which template (null = the default) and the values asked when printing. */
+export interface PrintChoices {
+  templateId: string | null;
+  values: Record<string, string | null>;
+}
 
 const BASE = '/api/print';
 
@@ -31,12 +61,19 @@ const toMm = (px: number) => (px * 25.4) / 96;
 export class PrintService {
   private readonly http = inject(HttpClient);
 
-  document(t: PrintTarget): Observable<PrintedDocument> {
-    return this.http.get<PrintedDocument>(`${BASE}/${t.doc}/${t.id}`);
+  /** The templates the document's report offers, and what it asks when printing (quiet: printing works without them). */
+  options(doc: PrintTarget['doc']): Observable<PrintOptions> {
+    return this.http.get<PrintOptions>(`${BASE}/${doc}/options`, quietErrors());
   }
 
-  pdf(t: PrintTarget): Observable<Blob> {
-    return this.http.get(`${BASE}/${t.doc}/${t.id}/pdf`, { responseType: 'blob' });
+  document(t: PrintTarget, c: PrintChoices): Observable<PrintedDocument> {
+    const [url, body] = request(t, c);
+    return this.http.post<PrintedDocument>(url, body);
+  }
+
+  pdf(t: PrintTarget, c: PrintChoices): Observable<Blob> {
+    const [url, body] = request(t, c);
+    return this.http.post(`${url}/pdf`, body, { responseType: 'blob' });
   }
 
   /** Opens the print window now; call {@link fill} with the document when it arrives. Null = the browser blocked it. */
@@ -54,10 +91,11 @@ export class PrintService {
     await settle(win);
     const width = ROLL_WIDTH_MM[doc.paper];
     if (width) {
-      const copies = Array.from(win.document.querySelectorAll<HTMLElement>('.copy'));
-      const height = Math.max(1, ...copies.map((c) => c.getBoundingClientRect().height));
-      const rule = win.document.getElementById('page-size');
-      if (rule) rule.textContent = rollRule(width, toMm(height));
+      const papers = Array.from(win.document.querySelectorAll<HTMLElement>('.paper'));
+      const height = Math.max(1, ...papers.map((c) => c.getBoundingClientRect().height));
+      const style = win.document.createElement('style');
+      style.textContent = rollRule(width, toMm(height));
+      win.document.head.appendChild(style);
     }
     win.addEventListener('afterprint', () => win.close());
     win.focus();
@@ -65,11 +103,11 @@ export class PrintService {
   }
 
   /** Print in one step: open, fetch, fill. Errors close the window and are thrown to the caller. */
-  async print(t: PrintTarget): Promise<'printed' | 'blocked'> {
+  async print(t: PrintTarget, c: PrintChoices): Promise<'printed' | 'blocked'> {
     const win = this.open();
     if (!win) return 'blocked';
     try {
-      await this.fill(win, await firstValueFrom(this.document(t)));
+      await this.fill(win, await firstValueFrom(this.document(t, c)));
       return 'printed';
     } catch (error) {
       win.close();
@@ -78,9 +116,16 @@ export class PrintService {
   }
 
   /** Saves the PDF the server draws. */
-  async download(t: PrintTarget, fileName: string): Promise<void> {
-    saveBlob(await firstValueFrom(this.pdf(t)), fileName.endsWith('.pdf') ? fileName : `${fileName}.pdf`);
+  async download(t: PrintTarget, c: PrintChoices, fileName: string): Promise<void> {
+    saveBlob(await firstValueFrom(this.pdf(t, c)), fileName.endsWith('.pdf') ? fileName : `${fileName}.pdf`);
   }
+}
+
+function request(t: PrintTarget, c: PrintChoices): [string, object] {
+  const choice = { templateId: c.templateId, values: c.values };
+  return t.doc === 'ledger'
+    ? [`${BASE}/ledger`, { accountId: t.accountId, from: t.from, to: t.to, ...choice }]
+    : [`${BASE}/${t.doc}/${t.id}`, choice];
 }
 
 /** The @page rule for a roll: its width, as long as the content (plus a little to tear off). */

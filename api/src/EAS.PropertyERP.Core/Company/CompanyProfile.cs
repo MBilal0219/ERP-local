@@ -28,6 +28,8 @@ public class CompanyProfile : ITenantOwned
     public string? Strn { get; set; }
     /// <summary>Bank name, account title, account no, IBAN: printed in a box on documents that turn it on.</summary>
     public string? BankDetails { get; set; }
+    /// <summary>The letterhead as designed in the report designer (header, footer, watermark), as JSON; null = the ready one.</summary>
+    public string? LetterheadDesign { get; set; }
     public DateTimeOffset? LetterheadUpdatedAt { get; set; }
     public Guid? UpdatedByUserId { get; set; }
 }

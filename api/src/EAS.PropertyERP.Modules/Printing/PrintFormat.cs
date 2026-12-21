@@ -24,6 +24,9 @@ public static class PrintFormat
 
     public static string Date(DateOnly d) => $"{d.Day:00}-{Months[d.Month - 1]}-{d.Year}";
 
+    /// <summary>The moment in Pakistan time.</summary>
+    public static DateTime Local(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, Pakistan).DateTime;
+
     public static string Date(DateTimeOffset at, bool withTime = false)
     {
         var local = TimeZoneInfo.ConvertTime(at, Pakistan);
