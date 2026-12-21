@@ -41,7 +41,7 @@ public sealed class UniversalTenantTests(ApiFactory factory)
         Assert.DoesNotContain(ErpModules.Property, ErpModules.ToSwitchOn(rows, onlyUndecided: true));
         Assert.Contains(ErpModules.Property, ErpModules.ToSwitchOn(rows, onlyUndecided: false));
         Assert.DoesNotContain(ErpModules.Accounts, ErpModules.ToSwitchOn(rows, onlyUndecided: false));   // already on
-        Assert.DoesNotContain(ErpModules.Sales, ErpModules.ToSwitchOn(rows, onlyUndecided: false));      // not available yet
+        Assert.DoesNotContain(ErpModules.Production, ErpModules.ToSwitchOn(rows, onlyUndecided: false)); // not available yet
     }
 
     [Fact(DisplayName = "Super admin turns 'receives new modules' on: every module now, a hand-made off sticks on sync; other tenant and tenant tokens untouched")]
