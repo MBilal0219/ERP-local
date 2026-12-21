@@ -86,6 +86,9 @@ public static partial class LiveChangeMap
             case AccountMapping m:
                 set.Tenant(m.TenantId, LiveTopics.AccountsChanged);
                 break;
+            case TaxSettings or TaxRate:
+                set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.AccountsChanged);
+                break;
             case Party p:
                 set.Tenant(p.TenantId, LiveTopics.PartiesChanged, p.Id);
                 break;

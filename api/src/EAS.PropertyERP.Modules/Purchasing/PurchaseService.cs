@@ -9,6 +9,7 @@ using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
 using EAS.PropertyERP.Modules.Accounts.Fiscal;
 using EAS.PropertyERP.Modules.Accounts.Mappings;
+using EAS.PropertyERP.Modules.Accounts.Tax;
 using EAS.PropertyERP.Modules.Accounts.Posting;
 using EAS.PropertyERP.Modules.Accounts;
 using EAS.PropertyERP.Modules.Company.Series;
@@ -34,7 +35,7 @@ namespace EAS.PropertyERP.Modules.Purchasing;
 public sealed class PurchaseService(
     AppDbContext db, ITenantContext tenant, IBranchScope branches, StoreService stores, StockLedgerWriter ledger, ProductService products,
     SeriesService series, FiscalService fiscal, IPostingService posting, AccountMappingService mappings, PayablesService payables,
-    IAuditLogger audit, IClock clock)
+    TaxService tax, IAuditLogger audit, IClock clock)
 {
     public const int MaxLines = 300;
 
@@ -106,17 +107,25 @@ public sealed class PurchaseService(
             var v = variants[l.VariantId];
             return new PurchaseLineItem(l.Id, l.LineNo, l.ProductId, pr.Sku, pr.Name, pr.Type, l.ProductUnitId, unitCodes.GetValueOrDefault(l.ProductUnitId, "?"),
                 l.Qty, l.Factor, l.BaseQty, pr.BaseCode, l.Rate, l.DiscountPercent, l.DiscountAmount, l.Amount, l.LandedShare, l.UnitCost, l.BatchNo, l.BatchId,
-                l.WeightSlipNo, l.Notes, v.Id, v.Sku, v.Name);
+                l.WeightSlipNo, l.Notes, v.Id, v.Sku, v.Name, l.TaxPercent, l.TaxAmount);
         }).ToList();
 
         return new PurchaseDetail(p.Id, p.Status, p.PurchaseNo, p.Date, p.VendorPartyId, vendor.Name, vendor.LedgerAccountId, p.VendorBillNo, p.DueDate,
             p.BiltyNo, p.VehicleNo, p.Notes, p.BranchId, branchName, p.StoreId, storeName, p.Subtotal, p.Discount, p.Freight, p.OtherCharges, p.LandedBasis,
             p.Total, p.PaidAmount, p.PaidFromAccountId, paidFrom, outstanding, p.JournalEntryId,
             p.JournalEntryId is { } je ? voucherNos.GetValueOrDefault(je) : null, p.PaymentEntryId,
-            p.PaymentEntryId is { } pe ? voucherNos.GetValueOrDefault(pe) : null, p.PostedAt, p.CancelDate, p.CancelReason, canCancel, p.CreatedAt, lines);
+            p.PaymentEntryId is { } pe ? voucherNos.GetValueOrDefault(pe) : null, p.PostedAt, p.CancelDate, p.CancelReason, canCancel, p.CreatedAt, lines, p.TaxTotal);
     }
 
     // ------------------------------------------------------------------ drafts
+
+    /// <summary>The bill's sales tax and total as saving would work them out (the rate of its date, each product's own). Writes nothing.</summary>
+    public async Task<PurchasePreview> PreviewAsync(SavePurchaseCommand c, CancellationToken ct = default)
+    {
+        var draft = new Purchase { Id = Guid.Empty };
+        await FillAsync(draft, c with { PaidAmount = 0, PaidFromAccountId = null }, ct);
+        return new PurchasePreview(draft.TaxTotal, draft.Total);
+    }
 
     public Task<Guid> CreateAsync(SavePurchaseCommand c, CancellationToken ct = default) => db.InTransactionAsync(async () =>
     {
@@ -188,6 +197,7 @@ public sealed class PurchaseService(
             var post = new List<PostLine>();
             foreach (var g in await ByAccountAsync(values, ct))
                 post.Add(PostLine.Dr(g.AccountId, g.Value, "Stock received"));
+            if (p.TaxTotal > 0) post.Add(PostLine.Dr((await mappings.ResolveAsync(AccountMappingKeys.InputTax, ct)).Id, p.TaxTotal, "Sales tax paid"));
             post.Add(PostLine.Cr(vendor.LedgerAccountId, p.Total, p.VendorBillNo is { } bill ? $"Bill {bill}" : "Purchase"));
             var narration = $"Purchase {p.PurchaseNo} from {vendor.Name}" + (p.VendorBillNo is { } b ? $", bill {b}" : "");
             p.JournalEntryId = await posting.PostAsync(new PostVoucherCommand(VoucherTypes.Purchase, store.BranchId, p.Date, narration, post,
@@ -263,6 +273,7 @@ public sealed class PurchaseService(
         p.DueDate = c.DueDate ?? (vendor.CreditDays is > 0 ? c.Date.AddDays(vendor.CreditDays.Value) : null);
         (p.Discount, p.Freight, p.OtherCharges, p.LandedBasis) = (Money(c.Discount), Money(c.Freight), Money(c.OtherCharges), c.LandedBasis);
 
+        var taxRate = await tax.RateOnAsync(c.Date, ct);
         var no = 0;
         foreach (var l in lines)
         {
@@ -276,11 +287,15 @@ public sealed class PurchaseService(
                 ProductUnitId = l.Unit.Id, Qty = l.Input.Qty,
                 Factor = l.Factor, BaseQty = l.BaseQty, Rate = l.Input.Rate, DiscountPercent = percent, DiscountAmount = discount,
                 Amount = gross - discount, BatchNo = Clean(l.Input.BatchNo), WeightSlipNo = Clean(l.Input.WeightSlipNo), Notes = Clean(l.Input.Notes),
+                TaxPercent = TaxService.PercentFor(taxRate, l.Product.TaxPercent),
             });
         }
         p.Subtotal = p.Lines.Sum(l => l.Amount);
         if (p.Discount > p.Subtotal) throw Invalid("The bill discount cannot be more than the lines' total.");
-        p.Total = p.Subtotal - p.Discount + p.Freight + p.OtherCharges;
+        var taxes = TaxService.LineTaxes(p.Lines.Select(l => (l.Amount, l.TaxPercent)).ToList(), p.Discount);
+        for (var i = 0; i < p.Lines.Count; i++) p.Lines[i].TaxAmount = taxes[i];
+        p.TaxTotal = taxes.Sum();
+        p.Total = p.Subtotal - p.Discount + p.Freight + p.OtherCharges + p.TaxTotal;
         Spread(p);
 
         p.PaidAmount = Money(c.PaidAmount);

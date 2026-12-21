@@ -52,7 +52,9 @@ public class Purchase : ITenantOwned
     public decimal Freight { get; set; }
     public decimal OtherCharges { get; set; }
     public LandedCostBasis LandedBasis { get; set; } = LandedCostBasis.Value;
-    /// <summary>What the vendor is owed: subtotal − discount + freight + other charges.</summary>
+    /// <summary>Sales tax paid on the lines (input tax): claimed back, so it is not part of the batch cost.</summary>
+    public decimal TaxTotal { get; set; }
+    /// <summary>What the vendor is owed: subtotal − discount + freight + other charges + tax.</summary>
     public decimal Total { get; set; }
 
     /// <summary>Paid when bought, from a cash or bank account; posted as its own payment voucher.</summary>
@@ -93,6 +95,9 @@ public class PurchaseLine : ITenantOwned
     public decimal DiscountAmount { get; set; }
     /// <summary>qty × rate − discount.</summary>
     public decimal Amount { get; set; }
+    /// <summary>The sales tax rate when the line was saved, kept for the record (see SaleLine.TaxPercent).</summary>
+    public decimal TaxPercent { get; set; }
+    public decimal TaxAmount { get; set; }
     /// <summary>This line's share of freight + other charges − bill discount.</summary>
     public decimal LandedShare { get; set; }
     /// <summary>Posted: cost per base unit of its batch, (amount + landed share) / base qty.</summary>

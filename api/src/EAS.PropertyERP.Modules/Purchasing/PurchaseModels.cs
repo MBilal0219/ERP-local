@@ -24,7 +24,7 @@ public sealed record PurchaseLineItem(
     Guid Id, int LineNo, Guid ProductId, string Sku, string ProductName, ProductType ProductType, Guid ProductUnitId, string UnitCode,
     decimal Qty, decimal Factor, decimal BaseQty, string BaseUnitCode, decimal Rate, decimal DiscountPercent, decimal DiscountAmount, decimal Amount,
     decimal LandedShare, decimal? UnitCost, string? BatchNo, Guid? BatchId, string? WeightSlipNo, string? Notes, Guid VariantId, string VariantSku,
-    string? VariantName);
+    string? VariantName, decimal TaxPercent = 0, decimal TaxAmount = 0);
 
 /// <param name="CanCancel">Posted and none of its stock has been used yet.</param>
 public sealed record PurchaseDetail(
@@ -33,7 +33,7 @@ public sealed record PurchaseDetail(
     string StoreName, decimal Subtotal, decimal Discount, decimal Freight, decimal OtherCharges, LandedCostBasis LandedBasis, decimal Total,
     decimal PaidAmount, Guid? PaidFromAccountId, string? PaidFromName, decimal? Outstanding, Guid? JournalEntryId, string? VoucherNo,
     Guid? PaymentEntryId, string? PaymentVoucherNo, DateTimeOffset? PostedAt, DateOnly? CancelDate, string? CancelReason, bool CanCancel,
-    DateTimeOffset CreatedAt, IReadOnlyList<PurchaseLineItem> Lines);
+    DateTimeOffset CreatedAt, IReadOnlyList<PurchaseLineItem> Lines, decimal TaxTotal = 0);
 
 /// <summary>One vendor bill (or opening / journal credit) still owed, oldest first.</summary>
 public sealed record PayableBill(
@@ -46,3 +46,6 @@ public sealed record PayablesRow(
     decimal Days31To60, decimal Days61To90, decimal Over90, DateOnly? OldestDue);
 
 public sealed record PayablesReport(DateOnly AsOf, IReadOnlyList<PayablesRow> Rows, decimal Total, decimal Advances);
+
+/// <summary>What saving the bill would make its sales tax and total.</summary>
+public sealed record PurchasePreview(decimal TaxTotal, decimal Total);

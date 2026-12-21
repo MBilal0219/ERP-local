@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
@@ -118,10 +118,35 @@ export class PurchaseFormPage {
     const discount = this.discount() ?? 0;
     const extra = round((this.freight() ?? 0) + (this.otherCharges() ?? 0) - discount, 2);
     const shares = spread(rows, extra, this.landedBasis());
-    const total = round(subtotal + extra, 2);
+    const tax = this.taxTotal() ?? 0;   // the server knows the rate of the date and each product's own
+    const total = round(subtotal + extra + tax, 2);
     const paid = this.paidAmount() ?? 0;
-    return { rows, shares, subtotal, extra, total, paid, balance: round(total - paid, 2) };
+    return { rows, shares, subtotal, extra, tax, total, paid, balance: round(total - paid, 2) };
   });
+
+  /** The body the server would get, or null while the header or a line is not complete. Not from sums(): they wait on the tax preview. */
+  private readonly body = computed<SavePurchase | null>(() => {
+    if (!this.vendorId() || !this.storeId() || !this.date()) return null;
+    const lines = this.lines();
+    if (lines.some((l) => this.lineProblem(l) !== null)) return null;
+    const paid = this.paidAmount() ?? 0;
+    return {
+      vendorPartyId: this.vendorId(), storeId: this.storeId(), date: this.date(), dueDate: this.dueDate() || null,
+      vendorBillNo: this.vendorBillNo().trim() || null, biltyNo: this.biltyNo().trim() || null, vehicleNo: this.vehicleNo().trim() || null,
+      notes: this.notes().trim() || null, discount: this.discount() ?? 0, freight: this.freight() ?? 0, otherCharges: this.otherCharges() ?? 0,
+      landedBasis: this.landedBasis(), paidAmount: paid, paidFromAccountId: paid > 0 ? this.paidFromId() : null,
+      lines: lines.map((l) => ({
+        productId: l.productId, variantId: l.variantId || null, productUnitId: l.productUnitId, qty: l.qty!, rate: l.rate!,
+        discountPercent: l.discountIsAmount ? null : l.discount, discountAmount: l.discountIsAmount ? (l.discount ?? 0) : null,
+        batchNo: l.batchNo.trim() || null, weightSlipNo: l.weightSlipNo.trim() || null, notes: l.notes.trim() || null,
+      })),
+    };
+  });
+
+  /** Sales tax of the bill from the server's preview; null until it answers. */
+  protected readonly taxTotal = signal<number | null>(null);
+  private previewTimer: ReturnType<typeof setTimeout> | undefined;
+  private previewSeq = 0;
 
   protected readonly fmt = (v: number) => formatQty(round(v, 3));
   protected readonly storeLabel = (s: Store) => (this.multiBranch() ? `${s.name} · ${s.branchName}` : s.name);
@@ -136,6 +161,15 @@ export class PurchaseFormPage {
       this.storeId();
       untracked(() => void this.loadNextNo());
     });
+    // Ask the server for the bill's tax a moment after the typing stops.
+    effect(() => {
+      const body = this.body();
+      clearTimeout(this.previewTimer);
+      const seq = ++this.previewSeq;
+      if (!body) return this.taxTotal.set(null);
+      this.previewTimer = setTimeout(() => void this.runPreview(body, seq), 400);
+    });
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.previewTimer));
     liveRefresh([LiveTopics.parties], () => this.loadVendors());
     liveRefresh([LiveTopics.stores], () => this.loadStores());
     liveRefresh([LiveTopics.accounts], () => this.loadCashBank());
@@ -291,6 +325,15 @@ export class PurchaseFormPage {
 
   // ------------------------------------------------------------------ save
 
+  private async runPreview(body: SavePurchase, seq: number): Promise<void> {
+    try {
+      const result = await firstValueFrom(this.api.preview(body));
+      if (seq === this.previewSeq) this.taxTotal.set(result.taxTotal);
+    } catch {
+      if (seq === this.previewSeq) this.taxTotal.set(null);   // save shows the real reason
+    }
+  }
+
   protected async save(post: boolean): Promise<void> {
     if (this.pending()) return;
     this.submitted.set(true);
@@ -304,17 +347,8 @@ export class PurchaseFormPage {
     if (s.paid > s.total) return this.error.set('Paid now cannot be more than the bill total.');
     if (s.paid > 0 && !this.paidFromId()) return this.error.set('Choose the cash or bank account it was paid from.');
 
-    const body: SavePurchase = {
-      vendorPartyId: this.vendorId(), storeId: this.storeId(), date: this.date(), dueDate: this.dueDate() || null,
-      vendorBillNo: this.vendorBillNo().trim() || null, biltyNo: this.biltyNo().trim() || null, vehicleNo: this.vehicleNo().trim() || null,
-      notes: this.notes().trim() || null, discount: this.discount() ?? 0, freight: this.freight() ?? 0, otherCharges: this.otherCharges() ?? 0,
-      landedBasis: this.landedBasis(), paidAmount: s.paid, paidFromAccountId: s.paid > 0 ? this.paidFromId() : null,
-      lines: lines.map((l) => ({
-        productId: l.productId, variantId: l.variantId || null, productUnitId: l.productUnitId, qty: l.qty!, rate: l.rate!,
-        discountPercent: l.discountIsAmount ? null : l.discount, discountAmount: l.discountIsAmount ? (l.discount ?? 0) : null,
-        batchNo: l.batchNo.trim() || null, weightSlipNo: l.weightSlipNo.trim() || null, notes: l.notes.trim() || null,
-      })),
-    };
+    const body = this.body();
+    if (!body) return;
     this.pending.set(post ? 'post' : 'draft');
     try {
       const id = this.id();

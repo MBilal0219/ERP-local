@@ -9,6 +9,7 @@ using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
 using EAS.PropertyERP.Modules.Accounts.Fiscal;
 using EAS.PropertyERP.Modules.Accounts.Mappings;
+using EAS.PropertyERP.Modules.Accounts.Tax;
 using EAS.PropertyERP.Modules.Accounts.Posting;
 using EAS.PropertyERP.Modules.Accounts;
 using EAS.PropertyERP.Modules.Company.Series;
@@ -37,7 +38,7 @@ namespace EAS.PropertyERP.Modules.Sales;
 public sealed class SaleService(
     AppDbContext db, ITenantContext tenant, IBranchScope branches, StoreService stores, StockLedgerWriter ledger, ProductService products,
     SeriesService series, FiscalService fiscal, IPostingService posting, AccountMappingService mappings, ReceivablesService receivables,
-    SalesSettingsService settings, IAuditLogger audit, IClock clock)
+    SalesSettingsService settings, TaxService tax, IAuditLogger audit, IClock clock)
 {
     public const int MaxLines = 300;
     public const string WalkInLabel = "Walk-in customer";
@@ -85,7 +86,7 @@ public sealed class SaleService(
 
         var customer = s.CustomerPartyId is { } cid
             ? await db.Parties.AsNoTracking().Where(x => x.Id == cid)
-                .Select(x => new { x.Name, x.NameUr, x.LedgerAccountId, x.Phone, x.Address, x.City, x.CreditLimit }).FirstAsync(ct)
+                .Select(x => new { x.Name, x.NameUr, x.LedgerAccountId, x.Phone, x.Address, x.City, x.CreditLimit, x.Ntn, x.Strn }).FirstAsync(ct)
             : null;
         var storeName = await db.Stores.Where(x => x.Id == s.StoreId).Select(x => x.Name).FirstAsync(ct);
         var branchName = await db.Branches.Where(b => b.Id == s.BranchId).Select(b => b.Name).FirstAsync(ct);
@@ -129,7 +130,7 @@ public sealed class SaleService(
                 l.Qty, l.Factor, l.BaseQty, pr.BaseCode, l.Rate, l.DiscountPercent, l.DiscountAmount, l.Amount, l.BatchId,
                 l.BatchId is { } bid ? batchNos.GetValueOrDefault(bid) : null, l.CostAmount, l.CostAmount is { } c ? l.Amount - c : null, l.Notes,
                 l.Batches.Select(b => new SaleLineBatchItem(b.BatchId, batchNos.GetValueOrDefault(b.BatchId, "?"), b.BaseQty, b.UnitCost, b.Value)).ToList(),
-                v.Id, v.Sku, v.Name);
+                v.Id, v.Sku, v.Name, l.TaxPercent, l.TaxAmount);
         }).ToList();
 
         return new SaleDetail(s.Id, s.Status, s.InvoiceNo, s.Date, s.CustomerPartyId, customer?.Name ?? s.WalkInName ?? WalkInLabel, customer?.NameUr,
@@ -137,7 +138,7 @@ public sealed class SaleService(
             s.WalkInName, s.WalkInPhone, s.PriceList, s.DueDate, s.CustomerRef, s.BiltyNo, s.VehicleNo, s.Notes, s.BranchId, branchName, s.StoreId, storeName,
             s.Subtotal, s.Discount, s.Freight, s.Total, s.ReceivedAmount, s.ReceivedAccountId, receivedName, s.CostTotal, Profit(s), outstanding, balance,
             customer?.CreditLimit, s.JournalEntryId, s.JournalEntryId is { } je ? voucherNos.GetValueOrDefault(je) : null, s.ReceiptEntryId,
-            s.ReceiptEntryId is { } re ? voucherNos.GetValueOrDefault(re) : null, s.PostedAt, s.CancelDate, s.CancelReason, s.CreatedAt, lines);
+            s.ReceiptEntryId is { } re ? voucherNos.GetValueOrDefault(re) : null, s.PostedAt, s.CancelDate, s.CancelReason, s.CreatedAt, lines, s.TaxTotal, customer?.Ntn, customer?.Strn);
     }
 
     /// <summary>
@@ -206,7 +207,7 @@ public sealed class SaleService(
             }
         }
         return new SalePreview(draft.Subtotal, draft.Total, totalCost, totalCost is { } tc ? draft.Subtotal - draft.Discount - tc : null,
-            balance, newBalance, limit, lines, warnings, blocked);
+            balance, newBalance, limit, lines, warnings, blocked, draft.TaxTotal);
     }
 
     // ------------------------------------------------------------------ drafts
@@ -311,6 +312,7 @@ public sealed class SaleService(
             if (gross > 0) post.Add(PostLine.Cr((await mappings.ResolveAsync(g.Key ? AccountMappingKeys.ScrapSales : AccountMappingKeys.SalesIncome, ct)).Id, gross, "Sale"));
         }
         if (s.Freight > 0) post.Add(PostLine.Cr((await mappings.ResolveAsync(AccountMappingKeys.FreightOut, ct)).Id, s.Freight, "Freight charged"));
+        if (s.TaxTotal > 0) post.Add(PostLine.Cr((await mappings.ResolveAsync(AccountMappingKeys.OutputTax, ct)).Id, s.TaxTotal, "Sales tax"));
         foreach (var g in costs.GroupBy(c => c.Type == ProductType.Scrap))
         {
             var sum = g.Sum(c => c.Value);
@@ -400,6 +402,7 @@ public sealed class SaleService(
         s.DueDate = customer is null ? null : c.DueDate ?? (customer.CreditDays is > 0 ? c.Date.AddDays(customer.CreditDays.Value) : null);
         (s.Discount, s.Freight) = (Money(c.Discount), Money(c.Freight));
 
+        var taxRate = await tax.RateOnAsync(c.Date, ct);
         var no = 0;
         foreach (var l in lines)
         {
@@ -413,18 +416,19 @@ public sealed class SaleService(
                 ProductUnitId = l.Unit.Id, Qty = l.Input.Qty,
                 Factor = l.Factor, BaseQty = l.BaseQty, Rate = l.Input.Rate, DiscountPercent = percent, DiscountAmount = discount,
                 Amount = gross - discount, BatchId = l.Input.BatchId, Notes = Clean(l.Input.Notes),
+                TaxPercent = TaxService.PercentFor(taxRate, l.Product.TaxPercent),
             });
         }
         s.Subtotal = s.Lines.Sum(l => l.Amount);
         if (s.Discount > s.Subtotal) throw Invalid("The bill discount cannot be more than the lines' total.");
-        s.Total = s.Subtotal - s.Discount + s.Freight;
+        var taxes = TaxService.LineTaxes(s.Lines.Select(l => (l.Amount, l.TaxPercent)).ToList(), s.Discount);
+        for (var i = 0; i < s.Lines.Count; i++) s.Lines[i].TaxAmount = taxes[i];
+        s.TaxTotal = taxes.Sum();
+        s.Total = s.Subtotal - s.Discount + s.Freight + s.TaxTotal;
 
-        s.ReceivedAmount = Money(c.ReceivedAmount);
-        if (customer is null)
-        {
-            if (s.ReceivedAmount != s.Total) throw Invalid("A walk-in customer pays the whole bill. Choose a customer to sell on credit.");
-        }
-        else if (s.ReceivedAmount > s.Total)
+        // A walk-in customer pays the whole bill; the server's total wins, as the screen cannot know the tax for sure.
+        s.ReceivedAmount = customer is null ? s.Total : Money(c.ReceivedAmount);
+        if (customer is not null && s.ReceivedAmount > s.Total)
         {
             throw Invalid("Received now cannot be more than the bill total. Take an advance from Cash & bank.");
         }

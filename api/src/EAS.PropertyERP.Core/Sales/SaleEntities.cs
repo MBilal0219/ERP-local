@@ -49,7 +49,9 @@ public class SaleInvoice : ITenantOwned
     public decimal Discount { get; set; }
     /// <summary>Freight charged to the customer.</summary>
     public decimal Freight { get; set; }
-    /// <summary>What the customer owes: subtotal − discount + freight.</summary>
+    /// <summary>Sales tax of all lines (each line keeps its own rate).</summary>
+    public decimal TaxTotal { get; set; }
+    /// <summary>What the customer owes: subtotal − discount + freight + tax.</summary>
     public decimal Total { get; set; }
 
     /// <summary>Received when sold, into a cash or bank account. Walk-in: always the total.</summary>
@@ -94,6 +96,10 @@ public class SaleLine : ITenantOwned
     public decimal DiscountAmount { get; set; }
     /// <summary>qty × rate − discount.</summary>
     public decimal Amount { get; set; }
+    /// <summary>The sales tax rate when the line was saved: the product's own, else the company's rate on the invoice date. Kept for the record.</summary>
+    public decimal TaxPercent { get; set; }
+    /// <summary>Tax on the line amount less its share of the bill discount.</summary>
+    public decimal TaxAmount { get; set; }
     /// <summary>Take only this batch; null = FIFO (oldest first).</summary>
     public Guid? BatchId { get; set; }
     /// <summary>Posted: the batch cost of the line (one or more batches).</summary>

@@ -25,7 +25,7 @@ internal sealed class SaleInvoiceConfiguration : IEntityTypeConfiguration<SaleIn
         b.Property(x => x.Notes).HasMaxLength(500);
         b.Property(x => x.CancelReason).HasMaxLength(300);
         foreach (var p in new[] { nameof(SaleInvoice.Subtotal), nameof(SaleInvoice.Discount), nameof(SaleInvoice.Freight), nameof(SaleInvoice.Total),
-                     nameof(SaleInvoice.ReceivedAmount), nameof(SaleInvoice.CostTotal) })
+                     nameof(SaleInvoice.ReceivedAmount), nameof(SaleInvoice.CostTotal), nameof(SaleInvoice.TaxTotal) })
             b.Property(p).HasPrecision(18, 2);
         b.HasIndex(x => new { x.TenantId, x.InvoiceNo }, "UX_SaleInvoices_No").IsUnique().HasFilter("[InvoiceNo] IS NOT NULL");
         b.HasIndex(x => new { x.TenantId, x.CustomerPartyId, x.Date });
@@ -52,6 +52,8 @@ internal sealed class SaleLineConfiguration : IEntityTypeConfiguration<SaleLine>
         b.Property(x => x.DiscountPercent).HasPrecision(5, 2);
         b.Property(x => x.DiscountAmount).HasPrecision(18, 2);
         b.Property(x => x.Amount).HasPrecision(18, 2);
+        b.Property(x => x.TaxPercent).HasPrecision(9, 4);
+        b.Property(x => x.TaxAmount).HasPrecision(18, 2);
         b.Property(x => x.CostAmount).HasPrecision(18, 2);
         b.Property(x => x.Notes).HasMaxLength(300);
         b.HasIndex(x => new { x.TenantId, x.SaleInvoiceId, x.LineNo }).IsUnique();

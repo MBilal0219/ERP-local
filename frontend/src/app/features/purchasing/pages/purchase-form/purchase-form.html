@@ -233,6 +233,9 @@
           @if (sums().extra !== 0) {
             <dt class="text-muted-foreground">Charges less discount</dt><dd class="text-end">{{ sums().extra | money }}</dd>
           }
+          @if (sums().tax) {
+            <dt class="text-muted-foreground">Sales tax</dt><dd class="text-end" data-testid="purchase-tax">{{ sums().tax | money }}</dd>
+          }
           <dt class="font-medium">Bill total</dt><dd class="text-end font-medium" data-testid="purchase-total">{{ sums().total | money }}</dd>
           @if (sums().paid > 0) {
             <dt class="text-muted-foreground">Paid now</dt><dd class="text-end">{{ sums().paid | money }}</dd>

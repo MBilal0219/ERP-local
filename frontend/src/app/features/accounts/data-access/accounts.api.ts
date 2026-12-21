@@ -5,7 +5,7 @@ import {
   AccountControl, AccountDetails, BouncedByParty, CashBook, Cheque, ChequeAction, ChequeActionBody, ChequeFilter, ChequeRegister, SaveCheque, AccountMaster, CashBankOverview, AccountMasterKind, AuditCheck, ChangeHistoryItem, DashboardBalanceType, MigrationPreview,
   MigrationTarget, SaveAccountControl, SaveAccountMaster, StructureSummary,
   AccountHeadOption, AccountMapping, AccountOption, AccountsDashboard, AccountsSummary, AccountType, BalanceSheet, ChartNode, FiscalYear, Ledger, Party, PartyProfile, PartyType,
-  PostVoucher, ProfitAndLoss, TrialBalance, Voucher, VoucherFilter, VoucherRow,
+  PostVoucher, ProfitAndLoss, TaxSettings, TrialBalance, Voucher, VoucherFilter, VoucherRow,
 } from './accounts.models';
 
 interface Paged<T> {
@@ -163,6 +163,23 @@ export class AccountsApi {
 
   setMapping(key: string, accountId: string): Observable<AccountMapping[]> {
     return this.http.put<AccountMapping[]>(`${BASE}/mappings/${key}`, { accountId });
+  }
+
+  // sales tax
+  tax(): Observable<TaxSettings> {
+    return this.http.get<TaxSettings>(`${BASE}/tax`);
+  }
+
+  setTaxEnabled(enabled: boolean): Observable<TaxSettings> {
+    return this.http.put<TaxSettings>(`${BASE}/tax`, { enabled });
+  }
+
+  addTaxRate(body: { percent: number; effectiveFrom: string; notes: string | null }): Observable<TaxSettings> {
+    return this.http.post<TaxSettings>(`${BASE}/tax/rates`, body);
+  }
+
+  deleteTaxRate(id: string): Observable<TaxSettings> {
+    return this.http.delete<TaxSettings>(`${BASE}/tax/rates/${id}`);
   }
 
   // financial years

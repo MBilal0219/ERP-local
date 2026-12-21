@@ -95,6 +95,9 @@ export interface PurchaseLine {
   batchId: string | null;
   weightSlipNo: string | null;
   notes: string | null;
+  /** Sales tax copied on the line when it was saved. */
+  taxPercent: number;
+  taxAmount: number;
 }
 
 export interface Purchase {
@@ -135,6 +138,7 @@ export interface Purchase {
   canCancel: boolean;
   createdAt: string;
   lines: PurchaseLine[];
+  taxTotal: number;
 }
 
 export interface PayableBill {
@@ -206,6 +210,11 @@ export class PurchasingApi {
 
   purchase(id: string): Observable<Purchase> {
     return this.http.get<Purchase>(`${BASE}/purchases/${id}`);
+  }
+
+  /** The bill's sales tax and total as saving would work them out; writes nothing. */
+  preview(body: SavePurchase): Observable<{ taxTotal: number; total: number }> {
+    return this.http.post<{ taxTotal: number; total: number }>(`${BASE}/purchases/preview`, body);
   }
 
   /** A new draft; `post` also posts it. */

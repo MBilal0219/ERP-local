@@ -128,10 +128,11 @@ export class SaleFormPage {
     const subtotal = round(rows.reduce((s, r) => s + r.amount, 0), 2);
     const discount = this.discount() ?? 0;
     const freight = this.freight() ?? 0;
-    const total = round(subtotal - discount + freight, 2);
+    const tax = this.preview()?.taxTotal ?? 0;   // the server knows the rate of the date and each product's own
+    const total = round(subtotal - discount + freight + tax, 2);
     const received = this.walkIn() ? total : (this.receivedAmount() ?? 0);
     const before = this.walkIn() ? null : (this.customer()?.balance ?? null);
-    return { rows, subtotal, discount, freight, total, received, before, after: before === null ? null : round(before + total - received, 2) };
+    return { rows, subtotal, discount, freight, tax, total, received, before, after: before === null ? null : round(before + total - received, 2) };
   });
 
   protected readonly overLimit = computed(() => {
@@ -149,7 +150,8 @@ export class SaleFormPage {
     if ((!walkIn && !this.customerId()) || !this.storeId() || !this.date()) return null;
     const lines = this.lines();
     if (lines.some((l) => this.lineProblem(l) !== null)) return null;
-    const s = this.sums();
+    // Not from sums(): they wait on the preview, which waits on this body. A walk-in pays the server's total.
+    const received = walkIn ? 0 : (this.receivedAmount() ?? 0);
     return {
       customerPartyId: walkIn ? null : this.customerId(),
       walkInName: walkIn ? this.walkInName().trim() || null : null,
@@ -157,8 +159,8 @@ export class SaleFormPage {
       storeId: this.storeId(), date: this.date(), priceList: this.priceList(),
       dueDate: walkIn ? null : this.dueDate() || null,
       customerRef: this.customerRef().trim() || null, biltyNo: this.biltyNo().trim() || null, vehicleNo: this.vehicleNo().trim() || null,
-      notes: this.notes().trim() || null, discount: s.discount, freight: s.freight,
-      receivedAmount: s.received, receivedAccountId: walkIn || s.received > 0 ? this.receivedId() || null : null,
+      notes: this.notes().trim() || null, discount: this.discount() ?? 0, freight: this.freight() ?? 0,
+      receivedAmount: received, receivedAccountId: walkIn || received > 0 ? this.receivedId() || null : null,
       lines: lines.map((l) => ({
         productId: l.productId, variantId: l.variantId || null, productUnitId: l.productUnitId, qty: l.qty!, rate: l.rate!,
         discountPercent: l.discountIsAmount ? null : l.discount, discountAmount: l.discountIsAmount ? (l.discount ?? 0) : null,

@@ -29,7 +29,7 @@ public sealed record SaleLineItem(
     Guid Id, int LineNo, Guid ProductId, string Sku, string ProductName, string? ProductNameUr, ProductType ProductType, Guid ProductUnitId,
     string UnitCode, decimal Qty, decimal Factor, decimal BaseQty, string BaseUnitCode, decimal Rate, decimal DiscountPercent, decimal DiscountAmount,
     decimal Amount, Guid? BatchId, string? BatchNo, decimal? CostAmount, decimal? Profit, string? Notes, IReadOnlyList<SaleLineBatchItem> Batches,
-    Guid VariantId, string VariantSku, string? VariantName);
+    Guid VariantId, string VariantSku, string? VariantName, decimal TaxPercent = 0, decimal TaxAmount = 0);
 
 /// <param name="PreviousBalance">Customer's balance before this invoice (posted: as it was just before; draft: now).</param>
 public sealed record SaleDetail(
@@ -39,7 +39,8 @@ public sealed record SaleDetail(
     string StoreName, decimal Subtotal, decimal Discount, decimal Freight, decimal Total, decimal ReceivedAmount, Guid? ReceivedAccountId,
     string? ReceivedAccountName, decimal? CostTotal, decimal? Profit, decimal? Outstanding, decimal? CustomerBalance, decimal? CreditLimit,
     Guid? JournalEntryId, string? VoucherNo, Guid? ReceiptEntryId, string? ReceiptVoucherNo, DateTimeOffset? PostedAt, DateOnly? CancelDate,
-    string? CancelReason, DateTimeOffset CreatedAt, IReadOnlyList<SaleLineItem> Lines);
+    string? CancelReason, DateTimeOffset CreatedAt, IReadOnlyList<SaleLineItem> Lines, decimal TaxTotal = 0,
+    string? CustomerNtn = null, string? CustomerStrn = null);
 
 /// <summary>What posting would do, without writing: the cost each line would take (FIFO) and what to warn about.</summary>
 /// <param name="Short">Not enough stock for the line; <paramref name="Available"/> is what the store has.</param>
@@ -48,7 +49,7 @@ public sealed record SalePreviewLine(int LineNo, decimal BaseQty, decimal? Cost,
 /// <param name="Warnings">Plain sentences; <paramref name="Blocked"/> = posting would be refused (a stop rule, or not enough stock).</param>
 public sealed record SalePreview(
     decimal Subtotal, decimal Total, decimal? Cost, decimal? Profit, decimal? CustomerBalance, decimal? NewBalance, decimal? CreditLimit,
-    IReadOnlyList<SalePreviewLine> Lines, IReadOnlyList<string> Warnings, bool Blocked);
+    IReadOnlyList<SalePreviewLine> Lines, IReadOnlyList<string> Warnings, bool Blocked, decimal TaxTotal = 0);
 
 /// <summary>One customer bill (or opening / journal debit) still to be received, oldest first.</summary>
 public sealed record ReceivableBill(

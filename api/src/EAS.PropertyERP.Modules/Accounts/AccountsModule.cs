@@ -27,6 +27,7 @@ public static class AccountsModule
         services.AddScoped<AccountControlService>();
         services.AddScoped<AccountMastersService>();
         services.AddScoped<AccountMappingService>();
+        services.AddScoped<Tax.TaxService>();
         services.AddScoped<FiscalService>();
         services.AddScoped<IPostingService, PostingService>();
         services.AddScoped<VoucherService>();

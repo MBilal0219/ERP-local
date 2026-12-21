@@ -35,6 +35,7 @@ customer_receipts   id, tenant_id, customer_party_id, date, amount, method, acco
 | Discount allowed | discount | |
 | Sales income | | gross amount |
 | Freight recovered / income | | freight |
+| Output sales tax (`OUTPUT_TAX`) | | tax total |
 | Cost of goods sold | batch cost total | |
 | Inventory – finished goods | | batch cost total |
 
@@ -46,6 +47,7 @@ Stock ledger: SALE out per batch at batch cost.
 - Price below cost: warning.
 - Posted invoices are reversed, not edited (or rebuilt only while no receipt is allocated).
 - Old stock at new price: price from today's list, cost from the old batch, profit shown per line.
+- Sales tax (Accounts → Sales tax, off by default): each line copies the rate of the invoice date (or the product's own Tax %; 0 = exempt) when saved, so a later rate change never touches it. Tax is on the line amount after its share of the bill discount. A walk-in pays the server's total, tax included. Purchases do the same and Dr input tax (`INPUT_TAX`); input tax is not part of the batch cost.
 
 ## Build steps
 1. Invoice screen with unit conversion and price lookup.

@@ -169,7 +169,7 @@ public sealed class SalesTests(ApiFactory factory)
         Assert.True(shortPreview.GetProperty("blocked").GetBoolean());
         Assert.Equal(409, (await owner.PostAsync("/api/sales/invoices?post=true", Body(customer, qty: 1m, received: 2000m, into: cash))).Status);
 
-        // Walk-in: must pay it all; posted straight into cash.
+        // Walk-in: pays it all (the server takes the total), so a cash or bank account is a must; posted straight into cash.
         Assert.Equal("sale_invalid", (await owner.PostAsync("/api/sales/invoices", Body(null, qty: 0.1m, rate: 2000m, walkIn: "Counter", discount: 0m))).Code);
         var walkIn = await owner.PostAsync("/api/sales/invoices?post=true", new
         {

@@ -3,6 +3,8 @@ namespace EAS.PropertyERP.Modules.Accounts;
 public static class AccountsErrors
 {
     public const string AccountNotFound = "account_not_found";
+    public const string TaxInvalid = "tax_invalid";
+    public const string TaxRateNotFound = "tax_rate_not_found";
     public const string AccountNameTaken = "account_name_taken";
     public const string AccountParentInvalid = "account_parent_invalid";
     public const string AccountTooDeep = "account_too_deep";

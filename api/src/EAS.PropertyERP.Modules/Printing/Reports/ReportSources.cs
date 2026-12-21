@@ -67,6 +67,7 @@ public static class ReportSources
                 F("doc.freight", "Freight", FieldType.Money), F("doc.total", "Grand total", FieldType.Money), F("doc.received", "Received", FieldType.Money),
                 F("doc.balance", "Balance", FieldType.Money), F("doc.previousBalance", "Previous balance", FieldType.Money),
                 F("doc.totalDue", "Total due", FieldType.Money), F("doc.qty", "Total quantity", FieldType.Qty), F("doc.notes", "Notes"),
+                F("doc.tax", "Sales tax", FieldType.Money), F("customer.ntn", "Customer NTN"), F("customer.strn", "Customer STRN"),
             ],
             [
                 new("items", "Items",
@@ -74,6 +75,7 @@ public static class ReportSources
                     F("no", "Sr. no.", FieldType.Number), F("sku", "Item code"), F("name", "Item name"), F("nameUr", "Item name (Urdu)"),
                     F("variant", "Variant"), F("qty", "Quantity", FieldType.Qty), F("unit", "Unit"), F("rate", "Rate", FieldType.Money),
                     F("discount", "Discount", FieldType.Money), F("amount", "Amount", FieldType.Money),
+                    F("taxPercent", "Tax %", FieldType.Number), F("tax", "Tax", FieldType.Money),
                 ]),
             ]),
         new(Voucher, "Voucher", ErpModules.Accounts, "Accounts",
@@ -134,7 +136,7 @@ public static class ReportSources
         var lines = s.Lines.OrderBy(l => l.LineNo).ToList();
         d.Lists["items"] = lines.Select((l, i) => ReportData.Row(("no", (decimal)(i + 1)), ("sku", l.VariantSku is { Length: > 0 } ? l.VariantSku : l.Sku),
             ("name", l.ProductName), ("nameUr", l.ProductNameUr), ("variant", l.VariantName), ("qty", l.Qty), ("unit", l.UnitCode), ("rate", l.Rate),
-            ("discount", l.DiscountAmount), ("amount", l.Amount))).ToList();
+            ("discount", l.DiscountAmount), ("amount", l.Amount), ("taxPercent", l.TaxPercent), ("tax", l.TaxAmount))).ToList();
         var balance = s.Total - s.ReceivedAmount;
         decimal? previous = walkIn ? null : s.CustomerBalance;
         return d.Set("doc.title", "Sales invoice").Set("doc.number", s.InvoiceNo ?? "Draft").Set("doc.date", s.Date).Set("doc.dueDate", s.DueDate)
@@ -145,6 +147,7 @@ public static class ReportSources
             .Set("customer.name", walkIn ? (s.WalkInName is { Length: > 0 } ? s.WalkInName : "Walk-in customer") : s.CustomerName)
             .Set("customer.nameUr", walkIn ? null : s.CustomerNameUr).Set("customer.address", walkIn ? null : s.CustomerAddress)
             .Set("customer.phone", walkIn ? s.WalkInPhone : s.CustomerPhone)
+            .Set("customer.ntn", s.CustomerNtn).Set("customer.strn", s.CustomerStrn).Set("doc.tax", s.TaxTotal)
             .Set("doc.subtotal", s.Subtotal).Set("doc.discount", s.Discount).Set("doc.freight", s.Freight).Set("doc.total", s.Total)
             .Set("doc.received", s.ReceivedAmount).Set("doc.balance", balance).Set("doc.previousBalance", previous)
             .Set("doc.totalDue", previous is { } p ? p + balance : balance).Set("doc.qty", lines.Sum(l => l.Qty)).Set("doc.notes", s.Notes);
@@ -206,7 +209,7 @@ public static class ReportSources
             {
                 var count = many ? 40 : 4;
                 var rows = new List<Dictionary<string, object?>>();
-                decimal subtotal = 0, discounts = 0, qtyTotal = 0;
+                decimal subtotal = 0, discounts = 0, qtyTotal = 0, tax = 0;
                 for (var i = 0; i < count; i++)
                 {
                     var p = Products[i % Products.Length];
@@ -215,11 +218,14 @@ public static class ReportSources
                     subtotal += qty * p.Rate;
                     discounts += discount;
                     qtyTotal += qty;
+                    var lineTax = Math.Round((qty * p.Rate - discount) * 0.18m, 2);
+                    tax += lineTax;
                     rows.Add(ReportData.Row(("no", (decimal)(i + 1)), ("sku", p.Sku), ("name", p.Name), ("nameUr", p.Ur), ("variant", i % 2 == 0 ? "Antique" : "Gold"),
-                        ("qty", qty), ("unit", p.Unit), ("rate", p.Rate), ("discount", discount), ("amount", qty * p.Rate - discount)));
+                        ("qty", qty), ("unit", p.Unit), ("rate", p.Rate), ("discount", discount), ("amount", qty * p.Rate - discount),
+                        ("taxPercent", 18m), ("tax", lineTax)));
                 }
                 d.Lists["items"] = rows;
-                var total = subtotal - discounts + 500;
+                var total = subtotal - discounts + 500 + tax;
                 var received = Math.Round(total * 0.3m / 100, 0) * 100;
                 return d.Set("doc.title", "Sales invoice").Set("doc.number", "SI-1024").Set("doc.date", today).Set("doc.dueDate", today.AddDays(30))
                     .Set("doc.payment", "Credit").Set("doc.store", "Main store").Set("doc.reference", "PO-778").Set("doc.bilty", "B-4521")
@@ -227,7 +233,8 @@ public static class ReportSources
                     .Set("customer.address", "Shop 12, Main Bazar, Lahore").Set("customer.phone", "0300-1234567")
                     .Set("doc.subtotal", subtotal).Set("doc.discount", discounts).Set("doc.freight", 500m).Set("doc.total", total).Set("doc.received", received)
                     .Set("doc.balance", total - received).Set("doc.previousBalance", 15_250m).Set("doc.totalDue", 15_250m + total - received)
-                    .Set("doc.qty", qtyTotal).Set("doc.notes", "Deliver to the back gate.");
+                    .Set("doc.qty", qtyTotal).Set("doc.notes", "Deliver to the back gate.").Set("doc.tax", tax)
+                    .Set("customer.ntn", "4567890-1").Set("customer.strn", "32-77-8761-234-56");
             }
             case Voucher:
             {

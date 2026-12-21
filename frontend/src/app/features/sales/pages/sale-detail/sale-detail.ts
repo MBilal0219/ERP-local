@@ -84,6 +84,8 @@ import { Sale, SaleLine, SalesApi, saleStatus } from '../../data-access/sales.ap
             @if (s.biltyNo) { · bilty {{ s.biltyNo }} }
             @if (s.vehicleNo) { · vehicle {{ s.vehicleNo }} }
             @if (s.dueDate) { · due {{ s.dueDate | appDate }} }
+            @if (s.customerNtn) { · NTN {{ s.customerNtn }} }
+            @if (s.customerStrn) { · STRN {{ s.customerStrn }} }
           </p>
           <div class="flex flex-wrap gap-x-6 gap-y-1 text-sm">
             @if (s.customerAccountId) {
@@ -114,6 +116,7 @@ import { Sale, SaleLine, SalesApi, saleStatus } from '../../data-access/sales.ap
                   <th hlmTh class="text-end">Rate</th>
                   <th hlmTh class="text-end">Discount</th>
                   <th hlmTh class="text-end">Amount</th>
+                  @if (s.taxTotal) { <th hlmTh class="text-end">Tax</th> }
                   <th hlmTh class="text-end">Cost</th>
                   <th hlmTh class="text-end">Profit</th>
                   <th hlmTh>Batches</th>
@@ -138,6 +141,9 @@ import { Sale, SaleLine, SalesApi, saleStatus } from '../../data-access/sales.ap
                       } @else { — }
                     </td>
                     <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.amount | money: '' : false }}</td>
+                    @if (s.taxTotal) {
+                      <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.taxAmount | money: '' : false }}{{ l.taxAmount ? ' (' + l.taxPercent + '%)' : '' }}</td>
+                    }
                     <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.costAmount === null ? '—' : (l.costAmount | money: '' : false) }}</td>
                     <td hlmTd class="bidi-ltr text-end tabular-nums" [class.text-destructive]="(l.profit ?? 0) < 0">
                       {{ l.profit === null ? '—' : (l.profit | money: '' : false) }}
@@ -161,6 +167,9 @@ import { Sale, SaleLine, SalesApi, saleStatus } from '../../data-access/sales.ap
             }
             @if (s.freight) {
               <dt class="text-muted-foreground">Freight</dt><dd class="text-end">{{ s.freight | money }}</dd>
+            }
+            @if (s.taxTotal) {
+              <dt class="text-muted-foreground">Sales tax</dt><dd class="text-end">{{ s.taxTotal | money }}</dd>
             }
             <dt class="font-medium">Invoice total</dt><dd class="text-end font-medium">{{ s.total | money }}</dd>
             @if (s.receivedAmount) {

@@ -108,6 +108,27 @@ internal sealed class AccountMappingConfiguration : IEntityTypeConfiguration<Acc
     }
 }
 
+internal sealed class TaxSettingsConfiguration : IEntityTypeConfiguration<TaxSettings>
+{
+    public void Configure(EntityTypeBuilder<TaxSettings> b)
+    {
+        b.ToTable("TaxSettings");
+        b.HasKey(x => x.TenantId);
+    }
+}
+
+internal sealed class TaxRateConfiguration : IEntityTypeConfiguration<TaxRate>
+{
+    public void Configure(EntityTypeBuilder<TaxRate> b)
+    {
+        b.ToTable("TaxRates");
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => new { x.TenantId, x.EffectiveFrom }).IsUnique();
+        b.Property(x => x.Percent).HasPrecision(9, 4);
+        b.Property(x => x.Notes).HasMaxLength(300);
+    }
+}
+
 internal sealed class PartyConfiguration : IEntityTypeConfiguration<Party>
 {
     public void Configure(EntityTypeBuilder<Party> b)

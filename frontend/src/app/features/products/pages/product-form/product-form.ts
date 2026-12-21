@@ -139,6 +139,7 @@ export class ProductFormPage {
     weightPerPieceG: new FormControl<number | null>(null, { validators: [Validators.min(0.0001)] }),
     reorderLevel: new FormControl<number | null>(null, { validators: [Validators.min(0)] }),
     costRate: new FormControl<number | null>(null, { validators: [Validators.min(0)] }),
+    taxPercent: new FormControl<number | null>(null, { validators: [Validators.min(0), Validators.max(100)] }),
     isBatchTracked: new FormControl(false, { nonNullable: true }),
     notes: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(1000)] }),
     isActive: new FormControl(true, { nonNullable: true }),
@@ -375,7 +376,8 @@ export class ProductFormPage {
       sku: v.sku.trim(), name: v.name.trim(), nameUr: clean(v.nameUr), type: v.type, categoryId: v.categoryId || null, familyId: v.familyId || null,
       baseUnitId: v.baseUnitId, weightPerPieceG: this.wpp(), isBatchTracked: v.isBatchTracked,
       reorderLevel: v.reorderLevel === null || `${v.reorderLevel}` === '' ? null : Number(v.reorderLevel),
-      costRate: v.costRate === null || `${v.costRate}` === '' ? null : Number(v.costRate), notes: clean(v.notes), isActive: v.isActive,
+      costRate: v.costRate === null || `${v.costRate}` === '' ? null : Number(v.costRate),
+      taxPercent: v.taxPercent === null || `${v.taxPercent}` === '' ? null : Number(v.taxPercent), notes: clean(v.notes), isActive: v.isActive,
       attributes: this.attributes().filter((a) => a.name.trim() || a.value.trim()).map((a) => ({ name: a.name.trim(), value: a.value.trim() })),
       branchIds: [...this.branchIds()], units,
     };
@@ -453,7 +455,7 @@ export class ProductFormPage {
     this.product.set(p);
     this.form.reset({
       sku: p.sku, name: p.name, nameUr: p.nameUr ?? '', type: p.type, familyId: p.familyId ?? '', categoryId: p.categoryId ?? '', baseUnitId: p.baseUnitId,
-      weightPerPieceG: p.weightPerPieceG, reorderLevel: p.reorderLevel, costRate: p.costRate, isBatchTracked: p.isBatchTracked, notes: p.notes ?? '', isActive: p.isActive,
+      weightPerPieceG: p.weightPerPieceG, reorderLevel: p.reorderLevel, costRate: p.costRate, taxPercent: p.taxPercent ?? null, isBatchTracked: p.isBatchTracked, notes: p.notes ?? '', isActive: p.isActive,
     });
     this.applyFamily(p.familyId ?? '');
     this.attributes.set(p.attributes.map((a) => ({ key: nextKey++, name: a.name, value: a.value })));

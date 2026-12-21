@@ -114,6 +114,9 @@ export interface SaleLine {
   profit: number | null;
   notes: string | null;
   batches: SaleLineBatch[];
+  /** Sales tax copied on the line when it was saved: the rate of the invoice date (or the product's own). */
+  taxPercent: number;
+  taxAmount: number;
 }
 
 export interface Sale {
@@ -161,6 +164,9 @@ export interface Sale {
   cancelReason: string | null;
   createdAt: string;
   lines: SaleLine[];
+  taxTotal: number;
+  customerNtn: string | null;
+  customerStrn: string | null;
 }
 
 export interface SalePreviewLine {
@@ -185,6 +191,7 @@ export interface SalePreview {
   lines: SalePreviewLine[];
   warnings: string[];
   blocked: boolean;
+  taxTotal: number;
 }
 
 /** Balance < 0 = an advance received from the customer. */

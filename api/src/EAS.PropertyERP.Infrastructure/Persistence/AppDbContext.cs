@@ -47,6 +47,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<UserBranch> UserBranches => Set<UserBranch>();
     public DbSet<AccountNode> AccountNodes => Set<AccountNode>();
     public DbSet<AccountMapping> AccountMappings => Set<AccountMapping>();
+    public DbSet<TaxSettings> TaxSettings => Set<TaxSettings>();
+    public DbSet<TaxRate> TaxRates => Set<TaxRate>();
     public DbSet<AccountControlSettings> AccountControlSettings => Set<AccountControlSettings>();
     public DbSet<AccountClass> AccountClasses => Set<AccountClass>();
     public DbSet<Country> Countries => Set<Country>();
