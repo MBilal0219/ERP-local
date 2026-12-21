@@ -8,7 +8,6 @@ export const Permissions = {
   Vouchers: { View: 'Vouchers.View', Create: 'Vouchers.Create', Reverse: 'Vouchers.Reverse' },
   AccountReports: { View: 'AccountReports.View' },
   Periods: { Manage: 'Periods.Manage', PostToLocked: 'Periods.PostToLocked' },
-  Plazas: { View: 'Plazas.View', Manage: 'Plazas.Manage' },
   Products: { View: 'Products.View', Manage: 'Products.Manage' },
   Barcodes: { View: 'Barcodes.View', Print: 'Barcodes.Print', Manage: 'Barcodes.Manage' },
   Stock: { View: 'Stock.View', Manage: 'Stock.Manage', Post: 'Stock.Post' },

@@ -133,7 +133,7 @@ public sealed class UserManagementService(
     }
 
     /// <summary>
-    /// Removes the user from THIS tenant: membership, roles, plaza access and pending invites. The login itself stays
+    /// Removes the user from THIS tenant: membership, roles, branches and pending invites. The login itself stays
     /// (it may belong to other tenants) and audit rows keep pointing at it. The user can be invited again later.
     /// </summary>
     public async Task RemoveAsync(Guid userId, CancellationToken ct = default)
@@ -150,7 +150,6 @@ public sealed class UserManagementService(
             await db.UserPermissionOverrides.Where(o => o.UserId == userId).ExecuteDeleteAsync(ct);
             await db.UserMenuSettings.Where(s => s.UserId == userId).ExecuteDeleteAsync(ct);
             await db.UserBranches.Where(x => x.UserId == userId).ExecuteDeleteAsync(ct);
-            await db.UserPlazaAccess.Where(a => a.UserId == userId).ExecuteDeleteAsync(ct);
             await db.UserInvites.Where(i => i.TenantId == TenantId && i.UserId == userId && i.AcceptedAt == null && i.RevokedAt == null)
                 .ExecuteUpdateAsync(s => s.SetProperty(i => i.RevokedAt, clock.UtcNow), ct);
             db.TenantMemberships.Remove(membership);

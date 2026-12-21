@@ -53,13 +53,6 @@ export const routes: Routes = [
         data: { breadcrumb: 'Sales' },
         loadChildren: () => import('./features/sales/sales.routes').then((m) => m.SALES_ROUTES),
       },
-      // Reachable only with the PROPERTY module on (its permissions do not exist otherwise).
-      {
-        path: 'plazas',
-        canActivate: [permissionGuard(Permissions.Plazas.View)],
-        data: { breadcrumb: 'Plazas' },
-        loadChildren: () => import('./features/plazas/plazas.routes').then((m) => m.PLAZAS_ROUTES),
-      },
       {
         path: 'account',
         data: { breadcrumb: 'My account' },

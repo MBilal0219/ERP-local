@@ -4,9 +4,9 @@ using FluentValidation;
 
 namespace EAS.PropertyERP.Api.Controllers.Platform;
 
-public sealed record TenantLimitsRequest(int? MaxPlazas, int? MaxUnits, int? MaxUsers, DateOnly? SupportExpiresOn, string? PlanCode)
+public sealed record TenantLimitsRequest(int? MaxUsers, DateOnly? SupportExpiresOn, string? PlanCode)
 {
-    public TenantLimits ToLimits() => new(MaxPlazas, MaxUnits, MaxUsers, SupportExpiresOn, PlanCode);
+    public TenantLimits ToLimits() => new(MaxUsers, SupportExpiresOn, PlanCode);
 }
 
 public sealed record CreateTenantRequest(Guid OrganizationId, string Name, string Code, string OwnerEmail, string? OwnerFullName, TenantLimitsRequest? Limits,
@@ -49,8 +49,6 @@ public sealed class TenantLimitsRequestValidator : AbstractValidator<TenantLimit
 {
     public TenantLimitsRequestValidator()
     {
-        RuleFor(x => x.MaxPlazas).GreaterThan(0).When(x => x.MaxPlazas.HasValue);
-        RuleFor(x => x.MaxUnits).GreaterThan(0).When(x => x.MaxUnits.HasValue);
         RuleFor(x => x.MaxUsers).GreaterThan(0).When(x => x.MaxUsers.HasValue);
         RuleFor(x => x.PlanCode).MaximumLength(64);
     }

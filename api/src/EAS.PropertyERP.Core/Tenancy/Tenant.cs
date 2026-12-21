@@ -11,8 +11,6 @@ public class Tenant
     public string Name { get; set; } = default!;
     public string Code { get; set; } = default!;
     public TenantStatus Status { get; set; }
-    public int? MaxPlazas { get; set; }
-    public int? MaxUnits { get; set; }
     public int? MaxUsers { get; set; }
     public DateOnly? SupportExpiresOn { get; set; }
     public string? PlanCode { get; set; }

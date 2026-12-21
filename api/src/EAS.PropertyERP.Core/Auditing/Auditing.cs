@@ -124,14 +124,6 @@ public static class AuditActions
     public const string FiscalPeriodLocked = "fiscal.period.locked";
     public const string FiscalPeriodUnlocked = "fiscal.period.unlocked";
 
-    // M04 — plazas & units (tenant AuditLog)
-    public const string PlazaCreated = "plaza.created";
-    public const string PlazaUpdated = "plaza.updated";
-    public const string PlazaDeleted = "plaza.deleted";
-    public const string UnitCreated = "unit.created";
-    public const string UnitUpdated = "unit.updated";
-    public const string UnitDeleted = "unit.deleted";
-
     // M01 — platform (PlatformAuditLog)
     public const string TenantCreated = "tenant.created";
     public const string TenantUpdated = "tenant.updated";

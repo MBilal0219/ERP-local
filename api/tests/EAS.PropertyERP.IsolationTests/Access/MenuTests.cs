@@ -117,12 +117,12 @@ public sealed class MeMenuTests(ApiFactory factory)
     public async Task Me_CarriesTheFilteredMenu()
     {
         var t = await data.TwoTenantsAsync();
-        await data.EnableModuleAsync(t.A.Id, ErpModules.Property);
+        await data.EnableModuleAsync(t.A.Id, ErpModules.Products);
 
         var owner = new AuthClient(factory.CreateApiClient());
         await owner.LoginAsync(t.OwnerA.Email!);
         var ownerKeys = Keys((await owner.GetAsync("/api/auth/me")).Body);
-        Assert.Contains("property.plazas", ownerKeys);
+        Assert.Contains("products.items", ownerKeys);
         Assert.Contains("admin.audit", ownerKeys);
         Assert.DoesNotContain("sales.invoices", ownerKeys);   // SALES is off
 
@@ -135,7 +135,9 @@ public sealed class MeMenuTests(ApiFactory factory)
         await client.LoginAsync(member.Email!);
         Assert.Equal(["dashboard", "admin.audit"], Keys((await client.GetAsync("/api/auth/me")).Body));
 
-        await owner.PutAsync($"/api/roles/{roleId}", new { name = "Auditor", permissions = new[] { Permissions.Plazas.View } });
-        Assert.Equal(["dashboard", "property.plazas"], Keys((await client.GetAsync("/api/auth/me")).Body));
+        await owner.PutAsync($"/api/roles/{roleId}", new { name = "Auditor", permissions = new[] { Permissions.Products.View } });
+        var keys = Keys((await client.GetAsync("/api/auth/me")).Body);
+        Assert.Contains("products.items", keys);
+        Assert.DoesNotContain("admin.audit", keys);
     }
 }

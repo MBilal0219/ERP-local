@@ -4,7 +4,6 @@ using EAS.PropertyERP.Modules.Accounts;
 using EAS.PropertyERP.Modules.Company;
 using EAS.PropertyERP.Modules.Platform;
 using EAS.PropertyERP.Modules.Products;
-using EAS.PropertyERP.Modules.Properties;
 using EAS.PropertyERP.Modules.Purchasing;
 using EAS.PropertyERP.Modules.Sales;
 using EAS.PropertyERP.Modules.Stock;
@@ -29,7 +28,6 @@ public static class ModulesServiceCollection
         services.AddScoped<ProvisioningService>();
         services.AddScoped<TenantAdminService>();
         services.AddScoped<OrganizationService>();
-        services.AddScoped<PropertyService>();
         services.AddCompanyModule();
         services.AddAccountsModule();
         services.AddProductsModule();

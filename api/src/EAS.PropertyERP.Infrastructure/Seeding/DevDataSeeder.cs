@@ -91,7 +91,6 @@ public sealed class DevDataSeeder(IServiceScopeFactory scopes, IConfiguration co
         await db.SaveChangesAsync(ct);
         await EnsureRolesAsync(demo.Id, demoOwner.Id, demoManager.Id, SystemRoles.Admin, ct);
         await EnsureRolesAsync(demo.Id, demoOwner.Id, demoViewer.Id, SystemRoles.Viewer, ct);
-        // Property features are parked (2026-11-28): no sample plazas/shops are seeded any more.
         foreach (var tenantId in new[] { tenantA.Id, tenantB.Id, demo.Id }) await EnsureCompanyAsync(tenantId, admin.Id, ct);
 
         var invitee = await users.FindByEmailAsync(o.InviteeEmail);

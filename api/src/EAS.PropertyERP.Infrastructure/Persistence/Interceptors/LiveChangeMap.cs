@@ -6,7 +6,6 @@ using EAS.PropertyERP.Core.Company;
 using EAS.PropertyERP.Core.Live;
 using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Products;
-using EAS.PropertyERP.Core.Properties;
 using EAS.PropertyERP.Core.Purchasing;
 using EAS.PropertyERP.Core.Sales;
 using EAS.PropertyERP.Core.Stock;
@@ -67,16 +66,6 @@ public static partial class LiveChangeMap
                 break;
             case UserInvite i:
                 set.Tenant(i.TenantId, LiveTopics.UsersChanged, i.UserId);
-                break;
-            case UserPlazaAccess a:
-                set.Tenant(a.TenantId, LiveTopics.PlazasChanged);
-                set.User(a.UserId, LiveTopics.MeChanged);
-                break;
-            case Plaza p:
-                set.Tenant(p.TenantId, LiveTopics.PlazasChanged, p.Id);
-                break;
-            case Unit u:
-                set.Tenant(u.TenantId, LiveTopics.PlazasChanged, u.PlazaId);
                 break;
             case Branch b:
                 set.Tenant(b.TenantId, LiveTopics.BranchesChanged, b.Id);

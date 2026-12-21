@@ -84,8 +84,6 @@ public static class MenuCatalog
         P("accounts.mappings", "Account mappings", "lucideWaypoints", "/app/accounts/setup/mappings", Permissions.Accounts.View,
             Permissions.Accounts.Manage),
 
-        P("property.plazas", "Plazas & shops", "lucideBuilding2", "/app/plazas", Permissions.Plazas.View, Permissions.Plazas.Manage),
-
         P("admin.users", "Users", "lucideUsers", "/app/settings/users", Permissions.Users.View, Permissions.Users.Manage),
         P("admin.roles", "Roles", "lucideShieldCheck", "/app/settings/roles", Permissions.Roles.View, Permissions.Roles.Manage),
         P("admin.branches", "Branches", "lucideMapPinned", "/app/settings/branches", Permissions.Branches.View,
@@ -137,7 +135,6 @@ public static class MenuCatalog
                 "accounts.financial-years", "accounts.types-currencies", "accounts.levels", "accounts.designer",
                 "accounts.control", "accounts.mappings"),
         ]),
-        new("property", "Property", [Page("property.plazas")]),
         new("administration", "Administration",
             [
                 Page("admin.users"), Page("admin.roles"),

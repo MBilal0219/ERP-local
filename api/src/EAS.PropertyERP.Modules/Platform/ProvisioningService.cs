@@ -53,7 +53,7 @@ public sealed partial class ProvisioningService(IServiceScopeFactory scopes, IHt
             db.Tenants.Add(new Tenant
             {
                 Id = tenantId, OrganizationId = command.OrganizationId, Name = command.Name.Trim(), Code = code, Status = TenantStatus.Active,
-                MaxPlazas = command.Limits.MaxPlazas, MaxUnits = command.Limits.MaxUnits, MaxUsers = command.Limits.MaxUsers,
+                MaxUsers = command.Limits.MaxUsers,
                 SupportExpiresOn = command.Limits.SupportExpiresOn, PlanCode = command.Limits.PlanCode?.Trim(),
                 CreatedAt = now, CreatedByUserId = platformUserId,
             });

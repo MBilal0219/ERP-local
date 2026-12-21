@@ -66,12 +66,6 @@ public static class Permissions
         public const string PostToLocked = "Periods.PostToLocked";
     }
 
-    public static class Plazas
-    {
-        public const string View = "Plazas.View";
-        public const string Manage = "Plazas.Manage";
-    }
-
     public static class Products
     {
         public const string View = "Products.View";
@@ -148,8 +142,6 @@ public static class Permissions
         new(AccountReports.View, "AccountReports", "See ledgers, trial balance, profit and loss and balance sheet", ErpModules.Accounts),
         new(Periods.Manage, "Periods", "Add financial years, lock months and close years", ErpModules.Accounts),
         new(Periods.PostToLocked, "Periods", "Post into a locked month", ErpModules.Accounts),
-        new(Plazas.View, "Plazas", "See plazas and their shops / units", ErpModules.Property),
-        new(Plazas.Manage, "Plazas", "Create, edit and delete plazas and their shops / units", ErpModules.Property),
         new(Products.View, "Products", "See products, units of measure and packings", ErpModules.Products),
         new(Products.Manage, "Products", "Create and edit products, units of measure and packings", ErpModules.Products),
         new(Barcodes.View, "Barcodes", "See the codes of products and what a scanned code is", ErpModules.Products),

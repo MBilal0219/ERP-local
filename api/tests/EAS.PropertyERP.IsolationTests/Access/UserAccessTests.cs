@@ -63,7 +63,7 @@ public sealed class UserAccessTests(ApiFactory factory)
     public async Task GrantAndDeny()
     {
         var t = await data.TwoTenantsAsync();
-        await data.EnableModuleAsync(t.A.Id, ErpModules.Property);
+        await data.EnableModuleAsync(t.A.Id, ErpModules.Products);
         var owner = await LoginAsync(t.OwnerA.Email!);
         var role = await owner.PostAsync("/api/roles", new { name = "Cashier", permissions = new[] { Permissions.Audit.View } });
         var roleId = role.Body.GetProperty("id").GetGuid();
@@ -74,18 +74,20 @@ public sealed class UserAccessTests(ApiFactory factory)
             Assert.Equal(204, (await owner.PutAsync($"/api/users/{u.Id}/roles", new { roleIds = new[] { roleId } })).Status);
         var aliClient = await LoginAsync(ali.Email!);
         var bilalClient = await LoginAsync(bilal.Email!);
-        Assert.Equal(403, (await aliClient.GetAsync("/api/plazas")).Status);
+        Assert.Equal(403, (await aliClient.GetAsync("/api/products")).Status);
 
-        var set = await owner.PutAsync($"/api/users/{ali.Id}/access", new { grant = new[] { Permissions.Plazas.View }, deny = new[] { Permissions.Audit.View } });
+        var set = await owner.PutAsync($"/api/users/{ali.Id}/access", new { grant = new[] { Permissions.Products.View }, deny = new[] { Permissions.Audit.View } });
         Assert.Equal(200, set.Status);
         Assert.Equal([Permissions.Audit.View], Strings(set.Body, "fromRoles"));
-        Assert.Equal([Permissions.Plazas.View], Strings(set.Body, "effective"));
+        Assert.Equal([Permissions.Products.View], Strings(set.Body, "effective"));
 
-        Assert.Equal(200, (await aliClient.GetAsync("/api/plazas")).Status);
+        Assert.Equal(200, (await aliClient.GetAsync("/api/products")).Status);
         Assert.Equal(403, (await aliClient.GetAsync("/api/audit")).Status);
-        Assert.Equal(["dashboard", "property.plazas"], MenuKeys((await aliClient.GetAsync("/api/auth/me")).Body));
+        var menu = MenuKeys((await aliClient.GetAsync("/api/auth/me")).Body);
+        Assert.Contains("products.items", menu);
+        Assert.DoesNotContain("admin.audit", menu);
 
-        Assert.Equal(403, (await bilalClient.GetAsync("/api/plazas")).Status);   // same role, no grant
+        Assert.Equal(403, (await bilalClient.GetAsync("/api/products")).Status);   // same role, no grant
         Assert.Equal(200, (await bilalClient.GetAsync("/api/audit")).Status);
 
         // A Deny beats a role that gives the permission later on, too.
@@ -96,23 +98,23 @@ public sealed class UserAccessTests(ApiFactory factory)
         // Clearing both lists gives the role back.
         Assert.Equal(200, (await owner.PutAsync($"/api/users/{ali.Id}/access", new { grant = Array.Empty<string>(), deny = Array.Empty<string>() })).Status);
         Assert.Equal(200, (await aliClient.GetAsync("/api/audit")).Status);
-        Assert.Equal(403, (await aliClient.GetAsync("/api/plazas")).Status);
+        Assert.Equal(403, (await aliClient.GetAsync("/api/products")).Status);
     }
 
     [Fact(DisplayName = "A module that is off beats a Grant; the owner's access cannot be changed; bad codes are refused")]
     public async Task Rules()
     {
         var t = await data.TwoTenantsAsync();
-        await data.EnableModuleAsync(t.A.Id, ErpModules.Property);
+        await data.EnableModuleAsync(t.A.Id, ErpModules.Products);
         var owner = await LoginAsync(t.OwnerA.Email!);
         var member = await data.MemberWithRoleAsync(t.A.Id, "Viewer", "member");
         var path = $"/api/users/{member.Id}/access";
 
-        Assert.Equal(200, (await owner.PutAsync(path, new { grant = new[] { Permissions.Plazas.Manage }, deny = Array.Empty<string>() })).Status);
-        await data.EnableModuleAsync(t.A.Id, ErpModules.Property, enabled: false);
+        Assert.Equal(200, (await owner.PutAsync(path, new { grant = new[] { Permissions.Products.Manage }, deny = Array.Empty<string>() })).Status);
+        await data.EnableModuleAsync(t.A.Id, ErpModules.Products, enabled: false);
         var access = await owner.GetAsync(path);
-        Assert.Equal([Permissions.Plazas.Manage], Strings(access.Body, "grant"));        // kept for when the module comes back
-        Assert.DoesNotContain(Permissions.Plazas.Manage, Strings(access.Body, "effective"));
+        Assert.Equal([Permissions.Products.Manage], Strings(access.Body, "grant"));        // kept for when the module comes back
+        Assert.DoesNotContain(Permissions.Products.Manage, Strings(access.Body, "effective"));
 
         Assert.Equal("permission_unknown", (await owner.PutAsync(path, new { grant = new[] { "Nope.View" } })).Code);
         Assert.Equal("permission_unknown", (await owner.PutAsync(path, new { grant = new[] { Permissions.Audit.View }, deny = new[] { Permissions.Audit.View } })).Code);
@@ -128,14 +130,13 @@ public sealed class UserAccessTests(ApiFactory factory)
     public async Task CatalogEndpoint()
     {
         var t = await data.TwoTenantsAsync();
-        await data.EnableModuleAsync(t.A.Id, ErpModules.Property);
+        await data.EnableModuleAsync(t.A.Id, ErpModules.Products);
         var owner = await LoginAsync(t.OwnerA.Email!);
 
         var body = (await owner.GetAsync("/api/access/catalog")).Body;
-        Assert.Equal(["Property", "Administration"], body.EnumerateArray().Select(m => m.GetProperty("name").GetString()));
-        var plazas = body[0].GetProperty("pages")[0];
-        Assert.Equal("property.plazas", plazas.GetProperty("key").GetString());
-        Assert.Equal([Permissions.Plazas.View, Permissions.Plazas.Manage],
-            plazas.GetProperty("permissions").EnumerateArray().Select(p => p.GetProperty("code").GetString()));
+        Assert.Equal(["Products and units", "Administration"], body.EnumerateArray().Select(m => m.GetProperty("name").GetString()));
+        var items = body[0].GetProperty("pages").EnumerateArray().Single(p => p.GetProperty("key").GetString() == "products.items");
+        Assert.Equal([Permissions.Products.View, Permissions.Products.Manage],
+            items.GetProperty("permissions").EnumerateArray().Select(p => p.GetProperty("code").GetString()));
     }
 }

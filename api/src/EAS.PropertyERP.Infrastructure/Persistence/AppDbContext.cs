@@ -4,7 +4,6 @@ using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Company;
 using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Products;
-using EAS.PropertyERP.Core.Properties;
 using EAS.PropertyERP.Core.Stock;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Identity;
@@ -98,9 +97,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<Core.Sales.SalesSettings> SalesSettings => Set<Core.Sales.SalesSettings>();
     public DbSet<Cheque> Cheques => Set<Cheque>();
     public DbSet<ChequeEvent> ChequeEvents => Set<ChequeEvent>();
-    public DbSet<UserPlazaAccess> UserPlazaAccess => Set<UserPlazaAccess>();
-    public DbSet<Plaza> Plazas => Set<Plaza>();
-    public DbSet<Unit> Units => Set<Unit>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
