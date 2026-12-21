@@ -1,4 +1,4 @@
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { formatAppDate } from '../../../../shared/pipes/app-date.pipe';
 import { ActionsCell } from '../../../../shared/components/data-grid/cells/actions-cell';
 import { BadgeCell, BadgeCellValue } from '../../../../shared/components/data-grid/cells/badge-cell';
@@ -30,7 +30,7 @@ export function userColumns(withActions: boolean): ColDef<UserRow>[] {
     { headerName: 'Last login', colId: 'lastLoginAt', maxWidth: 190, cellClass: 'bidi-ltr', valueGetter: ({ data }) => formatAppDate(data?.lastLoginAt, true) },
   ];
   if (withActions) {
-    columns.push({ headerName: '', colId: 'actions', maxWidth: 70, sortable: false, resizable: false, cellRenderer: ActionsCell });
+    columns.push({ headerName: '', colId: 'actions', maxWidth: 70, sortable: false, cellRenderer: ActionsCell });
   }
   return columns;
 }

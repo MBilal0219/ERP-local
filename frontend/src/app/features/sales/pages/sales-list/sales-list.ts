@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { liveRefresh } from '../../../../core/live/live-refresh';
@@ -41,7 +41,7 @@ const amount = ({ value }: { value: number | null | undefined }) => (value === n
       <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search customer, number…" aria-label="Search sales"
         [value]="search()" (input)="search.set($any($event.target).value)" />
     </div>
-    <app-data-grid [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId"
+    <app-data-grid columnsMenu [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId"
       emptyTitle="No sales yet" emptyDescription="Make an invoice: the goods leave stock at their cost and the customer's account shows what they owe."
       (retry)="reload()" (rowClicked)="open($event)" />
   `,
@@ -69,7 +69,7 @@ export class SalesListPage {
   protected readonly columns: ColDef<SaleListItem>[] = [
     { headerName: 'Number', field: 'invoiceNo', minWidth: 140, maxWidth: 180, cellClass: 'bidi-ltr font-medium', valueFormatter: ({ value }) => value ?? 'Draft' },
     { headerName: 'Date', field: 'date', minWidth: 110, maxWidth: 140, valueFormatter: ({ value }) => (value ? formatAppDate(value) : '') },
-    { headerName: 'Customer', field: 'customerName', minWidth: 180, flex: 1.4 },
+    { headerName: 'Customer', field: 'customerName', minWidth: 180 },
     {
       headerName: 'Status', colId: 'status', minWidth: 110, maxWidth: 140, cellRenderer: BadgeCell, sortable: false,
       valueGetter: ({ data }) => {
@@ -79,14 +79,14 @@ export class SalesListPage {
         return [overdue ? { text: 'Overdue', variant: 'danger' } : { text: s.label, variant: s.variant }];
       },
     },
-    { headerName: 'Store', field: 'storeName', minWidth: 130, flex: 1 },
-    { headerName: 'Total', field: 'total', type: 'rightAligned', minWidth: 120, cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums', valueFormatter: amount },
+    { headerName: 'Store', field: 'storeName', minWidth: 130 },
+    { headerName: 'Total', field: 'total', type: 'rightAligned', minWidth: 120, cellClass: 'text-end bidi-ltr tabular-nums', valueFormatter: amount },
     {
       headerName: 'Profit', field: 'profit', type: 'rightAligned', minWidth: 110, valueFormatter: amount,
-      cellClass: ({ value }) => `ag-right-aligned-cell bidi-ltr tabular-nums${(value ?? 0) < 0 ? ' text-destructive' : ''}`,
+      cellClass: ({ value }) => `text-end bidi-ltr tabular-nums${(value ?? 0) < 0 ? ' text-destructive' : ''}`,
     },
     {
-      headerName: 'To receive', field: 'outstanding', type: 'rightAligned', minWidth: 120, cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums',
+      headerName: 'To receive', field: 'outstanding', type: 'rightAligned', minWidth: 120, cellClass: 'text-end bidi-ltr tabular-nums',
       valueFormatter: (p) => (p.data && !p.data.customerPartyId ? '—' : amount(p)),   // a walk-in pays on the spot
     },
     { headerName: 'Due', field: 'dueDate', minWidth: 110, maxWidth: 140, valueFormatter: ({ value }) => (value ? formatAppDate(value) : '—') },

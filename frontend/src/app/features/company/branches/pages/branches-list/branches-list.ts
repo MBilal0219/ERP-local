@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../../shared/components/data-grid/grid-column';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { liveRefresh } from '../../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../../core/live/live.models';
@@ -57,7 +57,7 @@ export class BranchesListPage implements OnInit {
       ],
     },
     { headerName: 'Users', field: 'users', maxWidth: 110, type: 'numericColumn' },
-    { headerName: '', colId: 'actions', maxWidth: 70, sortable: false, resizable: false, cellRenderer: ActionsCell },
+    { headerName: '', colId: 'actions', maxWidth: 70, sortable: false, cellRenderer: ActionsCell },
   ];
 
   ngOnInit(): void {

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCircleAlert, lucideFileSpreadsheet } from '@ng-icons/lucide';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmAlertImports } from '@spartan-ng/helm/alert';
@@ -157,22 +157,22 @@ export class ProductImportPage {
 
   protected readonly rowId = ({ data }: { data: ImportRow }) => String(data.row);
   protected readonly columns: ColDef<ImportRow>[] = [
-    { headerName: 'Row', field: 'row', minWidth: 64, maxWidth: 76, type: 'rightAligned', cellClass: 'ag-right-aligned-cell tabular-nums' },
+    { headerName: 'Row', field: 'row', minWidth: 64, maxWidth: 76, type: 'rightAligned', cellClass: 'text-end tabular-nums' },
     { headerName: 'Status', colId: 'status', minWidth: 120, maxWidth: 140, cellRenderer: BadgeCell, valueGetter: ({ data }) => (data ? STATUS[data.status] : null),
       comparator: (a: BadgeCellValue, b: BadgeCellValue) => a.text.localeCompare(b.text) },
     { headerName: 'SKU', field: 'sku', minWidth: 100, maxWidth: 150, cellClass: 'bidi-ltr font-medium' },
-    { headerName: 'Name', field: 'name', minWidth: 160, flex: 1.4, tooltipField: 'name' },
+    { headerName: 'Name', field: 'name', minWidth: 160, tooltipField: 'name' },
     { headerName: 'Type', field: 'type', minWidth: 100, maxWidth: 130 },
-    { headerName: 'Category', field: 'category', minWidth: 140, flex: 1, tooltipField: 'category' },
-    { headerName: 'Family', field: 'family', minWidth: 110, flex: 0.8, tooltipField: 'family' },
-    { headerName: 'Units', field: 'units', minWidth: 140, flex: 1, tooltipField: 'units', cellClass: 'bidi-ltr' },
+    { headerName: 'Category', field: 'category', minWidth: 140, tooltipField: 'category' },
+    { headerName: 'Family', field: 'family', minWidth: 110, tooltipField: 'family' },
+    { headerName: 'Units', field: 'units', minWidth: 140, tooltipField: 'units', cellClass: 'bidi-ltr' },
     {
-      headerName: 'Retail', field: 'retailPrice', type: 'rightAligned', minWidth: 100, maxWidth: 130, cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums',
+      headerName: 'Retail', field: 'retailPrice', type: 'rightAligned', minWidth: 100, maxWidth: 130, cellClass: 'text-end bidi-ltr tabular-nums',
       valueFormatter: ({ value, data }) => (value === null || value === undefined ? '' : `${formatQty(value)} / ${data?.baseUnit}`),
     },
     {
       // One line here; the alert above the table spells every problem out.
-      headerName: 'Problems', colId: 'errors', minWidth: 200, flex: 1.4, sortable: false, cellClass: 'text-destructive', tooltipValueGetter: ({ value }) => value,
+      headerName: 'Problems', colId: 'errors', minWidth: 200, sortable: false, cellClass: 'text-destructive', tooltipValueGetter: ({ value }) => value,
       valueGetter: ({ data }) => data?.errors.join(' · ') ?? '',
     },
   ];

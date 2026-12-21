@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { liveRefresh } from '../../../../core/live/live-refresh';
@@ -68,16 +68,15 @@ export class StockDocumentsPage {
       valueGetter: ({ data }) => (data ? [{ text: stockDocumentLabel(data.kind), variant: data.kind === 'Adjustment' ? 'warning' : 'info' }] : []),
     },
     {
-      headerName: 'Store', colId: 'store', minWidth: 200, flex: 1.4,
-      valueGetter: ({ data }) => (data ? (data.toStoreName ? `${data.storeName} → ${data.toStoreName}${data.toBranchName ? ` (${data.toBranchName})` : ''}` : data.storeName) : ''),
+      headerName: 'Store', colId: 'store', minWidth: 200, valueGetter: ({ data }) => (data ? (data.toStoreName ? `${data.storeName} → ${data.toStoreName}${data.toBranchName ? ` (${data.toBranchName})` : ''}` : data.storeName) : ''),
     },
-    { headerName: 'Lines', field: 'lines', type: 'rightAligned', minWidth: 80, maxWidth: 100, cellClass: 'ag-right-aligned-cell tabular-nums' },
+    { headerName: 'Lines', field: 'lines', type: 'rightAligned', minWidth: 80, maxWidth: 100, cellClass: 'text-end tabular-nums' },
     {
-      headerName: 'Value', field: 'value', type: 'rightAligned', minWidth: 130, cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums',
+      headerName: 'Value', field: 'value', type: 'rightAligned', minWidth: 130, cellClass: 'text-end bidi-ltr tabular-nums',
       valueFormatter: ({ value }) => formatMoney(value, '', false),
     },
     { headerName: 'Voucher', field: 'voucherNo', minWidth: 130, maxWidth: 170, cellClass: 'bidi-ltr', valueFormatter: ({ value }) => value ?? '—' },
-    { headerName: 'Notes', field: 'notes', minWidth: 140, flex: 1, tooltipField: 'notes' },
+    { headerName: 'Notes', field: 'notes', minWidth: 140, tooltipField: 'notes' },
   ];
 
   constructor() {

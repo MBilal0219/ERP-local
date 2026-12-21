@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -114,13 +114,13 @@ export class UnitsSetupPage {
     { headerName: 'Group', field: 'group', minWidth: 90, maxWidth: 110 },
     { headerName: 'Name', field: 'name', minWidth: 120, tooltipField: 'name' },
     { headerName: 'Short', field: 'code', minWidth: 80, maxWidth: 100, cellClass: 'font-medium' },
-    { headerName: 'Definition', field: 'definition', minWidth: 210, flex: 1.6, tooltipField: 'definition', cellClass: 'bidi-ltr tabular-nums' },
+    { headerName: 'Definition', field: 'definition', minWidth: 210, tooltipField: 'definition', cellClass: 'bidi-ltr tabular-nums' },
     {
       headerName: 'In smallest unit',
       colId: 'base',
       minWidth: 150,
       type: 'rightAligned',
-      cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums',
+      cellClass: 'text-end bidi-ltr tabular-nums',
       valueGetter: ({ data }) => (data ? `${formatQty(data.baseFactor)} ${data.baseCode}` : ''),
     },
     {
@@ -131,7 +131,7 @@ export class UnitsSetupPage {
       cellRenderer: BadgeCell,
       valueGetter: ({ data }) => [data?.isActive ? { text: 'Active', variant: 'success' } : { text: 'Off', variant: 'neutral' }],
     },
-    { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, resizable: false, cellRenderer: ActionsCell },
+    { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, cellRenderer: ActionsCell },
   ];
 
   constructor() {

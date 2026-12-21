@@ -1,10 +1,9 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideEllipsis } from '@ng-icons/lucide';
-import { ICellRendererAngularComp } from 'ag-grid-angular';
-import { ICellRendererParams } from 'ag-grid-community';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
+import { CellParams } from '../grid-column';
 
 export interface RowAction {
   label: string;
@@ -24,15 +23,10 @@ export interface RowActionsContext<T> {
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './actions-cell.html',
 })
-export class ActionsCell<T> implements ICellRendererAngularComp {
-  protected readonly actions = signal<RowAction[]>([]);
-
-  agInit(params: ICellRendererParams<T, unknown, RowActionsContext<T>>): void {
-    this.actions.set(params.data ? params.context.actionsFor(params.data) : []);
-  }
-
-  refresh(params: ICellRendererParams<T, unknown, RowActionsContext<T>>): boolean {
-    this.agInit(params);
-    return true;
-  }
+export class ActionsCell<T> {
+  readonly params = input.required<CellParams<T>>();
+  protected readonly actions = computed(() => {
+    const { data, context } = this.params();
+    return data ? (context as RowActionsContext<T>).actionsFor(data) : [];
+  });
 }

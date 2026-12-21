@@ -1,7 +1,7 @@
 # M00 — App Shell & Theme (~~Teal~~ RealTec, Light/Dark)
 
 **Status:** 🟦 Spec ready  **Phase:** 1 — Foundation
-**UI kit:** spartan/ui (helm + brain) + Tailwind CSS · Grids: AG Grid · Charts: ngx-echarts
+**UI kit:** spartan/ui (helm + brain) + Tailwind CSS · Grids: spartan data table (TanStack Table) · Charts: ngx-echarts
 **AI note:** spartan/ui skills are installed in the editor — follow them for component usage; this file defines **our** tokens and rules on top.
 
 ---
@@ -15,7 +15,7 @@ One consistent, dynamic look across the whole ERP: teal brand, light/dark/system
 1. **Never hardcode colors** in components (`#0f766e`, `bg-teal-700`, inline styles). Use semantic tokens only: `bg-primary`, `text-muted-foreground`, `border-border`, `bg-card`, `text-destructive`, `bg-success/10` …
 2. Every screen must look correct in **light and dark** before it's "done".
 3. Status meaning is carried by **text/icon + color**, never color alone (accessibility).
-4. AG Grid and ECharts read colors from the same CSS variables — no separate palettes.
+4. The list table and ECharts read colors from the same CSS variables — no separate palettes.
 5. Money: right-aligned, `tabular-nums`, PKR format `1,250,000.00`; negatives in `text-destructive` with minus sign.
 6. Default density: compact (ERP). Base font 14px, tables 13px.
 7. Components come from `src/app/ui` (spartan helm). Do not add Angular Material / PrimeNG / other kits.
@@ -49,8 +49,8 @@ Contrast decisions: light-mode primary = **teal-700** (white text passes WCAG AA
 > (`--background`, `--primary`, `--sidebar`, `--chart-1..6` …). RealTec extras are exposed to Tailwind in `@theme inline`:
 > `--primary-hover`, `--primary-text`, `--surface-2`, `--text-body`, `--success-soft`, `--warning-soft`, `--warning-text`,
 > `--destructive-soft`, `--info-soft`, `--shadow-card`, `--shadow-primary` → use `bg-surface-2`, `bg-success-soft`,
-> `text-warning-text`, `text-primary-text` … never hex. The AG Grid theme (`shared/components/data-grid/grid-theme.ts`)
-> reads the same variables. `styles.css` stays the only file with raw colours. The teal block below is history only.
+> `text-warning-text`, `text-primary-text` … never hex. The list table (spartan helm table)
+> uses the same tokens. `styles.css` stays the only file with raw colours. The teal block below is history only.
 > Audit 2026-11-27: no hex, `rgb()`, `teal-*`, `slate-*` or other raw palette classes in `src/app` (incl. `ui/`).
 
 > If spartan/ui's generated theme uses different variable names, keep spartan's names and map these values onto them. Do not create a second token system.
@@ -237,9 +237,9 @@ Theme toggle (Light / Dark / System) lives in the top-bar user menu. (Later: sav
 - `core/theme/direction.service.ts` sets `dir` (+ optional `lang`) on `<html>`; `theme-init.js` restores it before boot. Default `ltr`; no UI switch yet (planned with an Urdu locale). Changing direction reloads the page so CDK overlays pick up the new `Directionality`.
 - **Rule:** use logical utilities only — `ms-/me-`, `ps-/pe-`, `start-/end-`, `text-start/end`, `border-s/e`, `rounded-s/e`. Never `ml-/mr-/pl-/pr-/left-/right-/text-left/right`. Directional icons (arrows) get `rtl:rotate-180`. spartan helm components already use logical classes.
 
-## 6. AG Grid & ECharts theming
+## 6. List table & ECharts theming
 
-- **AG Grid** (Theming API): one shared theme built from `themeQuartz.withParams({...})` using CSS variables, e.g. `backgroundColor: 'var(--card)'`, `foregroundColor: 'var(--foreground)'`, `accentColor: 'var(--primary)'`, `borderColor: 'var(--border)'`, `headerBackgroundColor: 'var(--muted)'`, `fontSize: 13`, `rowHeight: 36`, `headerHeight: 38`. Exported from `shared/grid/grid-theme.ts`; every grid uses it. Verify the variables resolve on theme switch; if not, rebuild the theme on `isDark()` change.
+- **List table** (`app-data-grid`, replaced AG Grid on 2026-12-21): spartan helm table + TanStack Table v9. Columns are a small `ColDef` (`shared/components/data-grid/grid-column.ts`: field / valueGetter / valueFormatter / cellRenderer with a `params` input / cellClass / type `rightAligned` / widths / tooltip / hide). Every column sorts (ascending first); lists longer than `pageSize` (50) get Previous / Next; `search`, `columnsMenu` and `selectable` switch on a search box, a Columns menu and row checkboxes (`selectionChange`). Colours come from the theme tokens, so there is no separate grid theme.
 - **ECharts**: `shared/charts/chart-theme.ts` reads `getComputedStyle(document.documentElement)` for `--chart-1..6`, `--foreground`, `--muted-foreground`, `--border` and registers `eas-light` / `eas-dark`. Charts re-init when `ThemeService.isDark()` changes.
 
 ## 7. App shell layout
@@ -269,7 +269,7 @@ Theme toggle (Light / Dark / System) lives in the top-bar user menu. (Later: sav
 - [x] `money` pipe (PKR default, currency param), `date` pipe (dd-MMM-yyyy, Asia/Karachi) — money + appDate pipes (fixed 3-letter months)
 - [x] `confirm-dialog` service (destructive variant) — ConfirmService over spartan HlmDialogService
 - [x] `form-field` wrapper (label, hint, error from reactive form control) — spartan `hlmField` used directly (label/description/error) — no extra wrapper needed
-- [x] `data-grid` wrapper around AG Grid (theme, server-side datasource, empty/loading overlays) — shared theme, RTL, loading/empty/error states; large lists page server-side via `app-pager` (AG Grid server-side row model is Enterprise-only)
+- [x] `data-grid` list table — spartan helm table + TanStack Table (AG Grid until 2026-12-21): sorting, client pages, search, Columns menu, row selection, RTL, loading/empty/error states; large lists page server-side via `app-pager`
 - [x] `empty-state` — spartan `empty`
 - [x] `table-skeleton` — loading state of every list: a table with the real column headers and skeleton cells (used by `data-grid` and `activity-list`)
 - [x] `entity-select` — searchable dropdown for master records (spartan popover + command); `creatable` adds `Create "name"` inside the list
@@ -293,7 +293,7 @@ Theme toggle (Light / Dark / System) lives in the top-bar user menu. (Later: sav
 - [x] Shell layouts (Auth / App / Platform) — Auth layout done; App + Platform shells pending
 - [x] Permission-filtered sidebar
 - [x] Shared building blocks (§8)
-- [ ] AG Grid theme + ECharts themes — AG Grid theme done (`shared/components/data-grid/grid-theme.ts`); ECharts themes deferred until the first chart (Phase 2 dashboard)
+- [ ] List table + ECharts themes — the list table uses the tokens directly; ECharts themes deferred until the first chart (Phase 2 dashboard)
 - [x] Inter font loaded; `tabular-nums` utility for numbers — Inter self-hosted; tabular-nums is a Tailwind core utility
 
 ## 10. Definition of Done

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { DataGrid } from '../../../../shared/components/data-grid/data-grid';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { Pager } from '../../../../shared/components/pager/pager';

@@ -9,18 +9,105 @@
     <ng-content select="[empty]" />
   </app-empty-state>
 } @else {
-  <ag-grid-angular
-    class="w-full"
-    [theme]="theme"
-    [rowData]="rows()"
-    [columnDefs]="columns()"
-    [defaultColDef]="defaultColDef"
-    [getRowId]="rowId()"
-    [context]="context()"
-    [enableRtl]="rtl()"
-    [loading]="loading()"
-    domLayout="autoHeight"
-    [suppressCellFocus]="true"
-    (rowClicked)="onRowClicked($event)"
-  />
+  <div class="flex flex-col gap-3">
+    @if (search() || columnsMenu()) {
+      <div class="flex flex-wrap items-center gap-2">
+        @if (search()) {
+          <div class="relative w-full max-w-xs">
+            <ng-icon name="lucideSearch" class="text-muted-foreground pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2" />
+            <input hlmInput type="search" class="w-full ps-8" placeholder="Search this list…" aria-label="Search this list" autocomplete="off"
+              [value]="filter()" (input)="searchFor($any($event.target).value)" />
+          </div>
+        }
+        @if (columnsMenu()) {
+          <button hlmBtn variant="outline" size="sm" type="button" class="ms-auto" [hlmDropdownMenuTrigger]="columnsList" align="end">
+            <ng-icon name="lucideColumns3" /> Columns
+          </button>
+          <ng-template #columnsList>
+            <hlm-dropdown-menu class="w-52">
+              @for (column of table.getAllLeafColumns(); track column.id) {
+                @if (column.getCanHide()) {
+                  <button hlmDropdownMenuCheckbox [checked]="column.getIsVisible()" (triggered)="column.toggleVisibility()">
+                    <hlm-dropdown-menu-checkbox-indicator />
+                    {{ colOf(column).headerName }}
+                  </button>
+                }
+              }
+            </hlm-dropdown-menu>
+          </ng-template>
+        }
+      </div>
+    }
+
+    <ng-scrollbar hlm orientation="horizontal" class="border-border bg-card overflow-hidden rounded-lg border transition-opacity" [class.opacity-60]="loading()"
+      [attr.aria-busy]="loading() || null">
+      <table hlmTable>
+        <thead hlmTHead class="bg-muted/50">
+          @for (group of table.getHeaderGroups(); track group.id) {
+            <tr hlmTr>
+              @if (selectable()) {
+                <th hlmTh class="w-10 px-4">
+                  <hlm-checkbox aria-label="Choose every row on this page" [checked]="table.getIsAllPageRowsSelected()"
+                    [indeterminate]="table.getIsSomePageRowsSelected()" (checkedChange)="table.toggleAllPageRowsSelected($event)" />
+                </th>
+              }
+              @for (header of group.headers; track header.id) {
+                @let col = colOf(header.column);
+                @let sorted = header.column.getIsSorted();
+                <th hlmTh class="px-4" [style.min-width.px]="col.minWidth" [style.max-width.px]="col.maxWidth"
+                  [style.width.px]="col.width" [attr.title]="col.headerTooltip ?? null"
+                  [attr.aria-sort]="sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : null">
+                  <div class="flex" [class.justify-end]="end(col)">
+                  @if (header.column.getCanSort()) {
+                    <button type="button" class="hover:text-foreground -mx-1 inline-flex items-center gap-1 rounded px-1 focus-visible:ring-ring/50 outline-none focus-visible:ring-3"
+                      (click)="header.column.toggleSorting()">
+                      {{ col.headerName }}
+                      <ng-icon [name]="sorted === 'asc' ? 'lucideArrowUp' : sorted === 'desc' ? 'lucideArrowDown' : 'lucideChevronsUpDown'" size="14"
+                        [class.opacity-40]="!sorted" />
+                    </button>
+                  } @else {
+                    {{ col.headerName }}
+                  }
+                  </div>
+                </th>
+              }
+            </tr>
+          }
+        </thead>
+        <tbody hlmTBody>
+          @for (row of table.getRowModel().rows; track row.id) {
+            <tr hlmTr [attr.data-state]="row.getIsSelected() ? 'selected' : null" (click)="rowClicked.emit(row.original)">
+              @if (selectable()) {
+                <td hlmTd class="px-4" (click)="$event.stopPropagation()">
+                  <hlm-checkbox aria-label="Choose this row" [checked]="row.getIsSelected()" (checkedChange)="row.toggleSelected($event)" />
+                </td>
+              }
+              @for (cell of row.getVisibleCells(); track cell.id) {
+                @let col = colOf(cell.column);
+                @let p = params(col, row.original, cell.getValue());
+                <td hlmTd class="px-4 py-2" [style.max-width.px]="col.maxWidth" [attr.title]="tooltip(col, p)">
+                  @if (col.cellRenderer) {
+                    <ng-container *ngComponentOutlet="col.cellRenderer; inputs: { params: p }" />
+                  } @else {
+                    <div [class]="cellClass(col, p)">{{ text(col, p) }}</div>
+                  }
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr hlmTr>
+              <td hlmTd class="text-muted-foreground px-4 py-6 text-center" [attr.colspan]="table.getVisibleLeafColumns().length + (selectable() ? 1 : 0)">
+                No rows match.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </ng-scrollbar>
+
+    @if (table.getPageCount() > 1) {
+      <app-pager [page]="pagination().pageIndex + 1" [pageSize]="pageSize()" [total]="table.getFilteredRowModel().rows.length"
+        (pageChange)="table.setPageIndex($event - 1)" />
+    }
+  </div>
 }

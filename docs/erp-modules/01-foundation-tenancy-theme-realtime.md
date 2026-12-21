@@ -21,8 +21,8 @@ Source: `/mnt/project-files/theme/realtec-color-tokens.css` (also at `eas-proper
   `--text-body`, `--success-soft`, `--warning-soft`, `--warning-text`, `--destructive-soft`, `--info-soft`,
   shadows. Expose them to Tailwind in `@theme inline` (e.g. `--color-surface-2`, `--color-success-soft`)
   so components use `bg-surface-2`, `bg-success-soft`, never hex.
-- AG Grid theme (`shared/components/data-grid/grid-theme.ts`) and the future ECharts `eas-light` /
-  `eas-dark` themes read the same CSS variables, so grids and charts switch with the theme.
+- The list table (spartan helm table, `shared/components/data-grid`) uses the theme tokens directly; the future ECharts
+  `eas-light` / `eas-dark` themes read the same CSS variables, so lists and charts switch with the theme.
 - `ThemeService` (light / dark / system) and `public/theme-init.js` stay as they are.
 - Update `docs/modules/00-app-shell-theme.md` §4 to say RealTec replaced teal, and log the decision in
   `PROJECT_STATUS.md`.

@@ -1,21 +1,61 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { AgGridAngular } from 'ag-grid-angular';
-import { AllCommunityModule, ColDef, GetRowIdFunc, ModuleRegistry, RowClickedEvent } from 'ag-grid-community';
+import { NgComponentOutlet } from '@angular/common';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input, output, signal, WritableSignal } from '@angular/core';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideArrowDown, lucideArrowUp, lucideChevronsUpDown, lucideColumns3, lucideSearch } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { DirectionService } from '../../../core/theme/direction.service';
+import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import {
+  Column, columnFilteringFeature, ColumnDef, columnVisibilityFeature, ColumnVisibilityState, createFilteredRowModel,
+  createPaginatedRowModel, createSortedRowModel, globalFilteringFeature, injectTable, PaginationState, Row, rowPaginationFeature,
+  rowSelectionFeature, RowSelectionState, rowSortingFeature, sortFn_alphanumeric, sortFn_basic, sortFn_datetime, sortFn_text, SortingState,
+  tableFeatures, Updater,
+} from '@tanstack/angular-table';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { EmptyState } from '../empty-state/empty-state';
+import { Pager } from '../pager/pager';
 import { TableSkeleton } from '../table-skeleton/table-skeleton';
-import { easGridTheme } from './grid-theme';
+import { CellParams, ColDef } from './grid-column';
 
-ModuleRegistry.registerModules([AllCommunityModule]);
+const features = tableFeatures({
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns: { alphanumeric: sortFn_alphanumeric, text: sortFn_text, basic: sortFn_basic, datetime: sortFn_datetime },
+  columnFilteringFeature,
+  globalFilteringFeature,
+  filteredRowModel: createFilteredRowModel(),
+  rowPaginationFeature,
+  paginatedRowModel: createPaginatedRowModel(),
+  columnVisibilityFeature,
+  rowSelectionFeature,
+});
+type Features = typeof features;
+
+/** A value as the cell shows it: formatted, or the text of its badges. */
+export function cellText<T>(col: ColDef<T>, params: CellParams<T>): string {
+  if (col.valueFormatter) return col.valueFormatter(params) ?? '';
+  const v = params.value;
+  if (v === null || v === undefined) return '';
+  if (Array.isArray(v)) return v.map((b) => (typeof b === 'object' ? b?.text : b)).join(' ');
+  return typeof v === 'object' ? String(v.text ?? '') : String(v);
+}
+
+const set = <S>(target: WritableSignal<S>) => (next: Updater<S>) =>
+  typeof next === 'function' ? target.update(next as (old: S) => S) : target.set(next);
 
 /**
- * AG Grid wrapper (M00 §8): shared theme, RTL, and the three required list states —
- * loading (table-shaped skeleton with the real column headers), empty (projected `[empty]` actions) and error (retry).
+ * The one list table (M00 §8): spartan table + TanStack Table. Sorting on every column, pages when the list is long,
+ * and on request a search box, a Columns menu and row checkboxes. Keeps the three list states: loading (table-shaped
+ * skeleton with the real headers), empty (projected `[empty]` actions) and error (retry).
  */
 @Component({
   selector: 'app-data-grid',
-  imports: [AgGridAngular, HlmButtonImports, EmptyState, TableSkeleton],
+  imports: [NgComponentOutlet, NgIcon, NgScrollbar, HlmScrollAreaImports, HlmButtonImports, HlmCheckboxImports, HlmDropdownMenuImports,
+    HlmInputImports, HlmTableImports, EmptyState, Pager, TableSkeleton],
+  providers: [provideIcons({ lucideArrowDown, lucideArrowUp, lucideChevronsUpDown, lucideColumns3, lucideSearch })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './data-grid.html',
 })
@@ -26,19 +66,105 @@ export class DataGrid<T extends object> {
   readonly error = input<string | null>(null);
   readonly emptyTitle = input('Nothing here yet');
   readonly emptyDescription = input<string | null>(null);
-  readonly rowId = input<GetRowIdFunc<T> | undefined>(undefined);
-  /** Passed to cell renderers as `params.context` (e.g. row actions). */
+  readonly rowId = input<((params: { data: T }) => string) | undefined>(undefined);
+  /** Passed to getters, formatters and cell components as `params.context` (e.g. row actions). */
   readonly context = input<unknown>(null);
+  /** Rows per page; a longer list gets Previous / Next. */
+  readonly pageSize = input(50);
+  /** A search box over every column's shown text. */
+  readonly search = input(false, { transform: booleanAttribute });
+  /** A Columns menu to hide and show columns. */
+  readonly columnsMenu = input(false, { transform: booleanAttribute });
+  /** Row checkboxes; the chosen rows come out of selectionChange. */
+  readonly selectable = input(false, { transform: booleanAttribute });
   readonly retry = output<void>();
   readonly rowClicked = output<T>();
+  readonly selectionChange = output<T[]>();
 
-  protected readonly theme = easGridTheme;
-  private readonly direction = inject(DirectionService);
-  protected readonly rtl = computed(() => this.direction.dir() === 'rtl');
   protected readonly headers = computed(() => this.columns().map((c) => c.headerName ?? ''));
-  protected readonly defaultColDef: ColDef = { sortable: true, resizable: true, suppressMovable: true, flex: 1, minWidth: 110 };
 
-  protected onRowClicked(event: RowClickedEvent<T>): void {
-    if (event.data) this.rowClicked.emit(event.data);
+  private readonly sorting = signal<SortingState>([]);
+  protected readonly filter = signal('');
+  protected readonly pagination = signal<PaginationState>({ pageIndex: 0, pageSize: 50 });
+  private readonly selection = signal<RowSelectionState>({});
+  private readonly hidden = signal<ColumnVisibilityState | null>(null);   // null: as the columns say
+
+  private readonly tableColumns = computed(() =>
+    this.columns().map((c, i): ColumnDef<Features, T, unknown> => ({
+      id: c.colId ?? c.field ?? `col${i}`,
+      accessorFn: (row: T) => (c.valueGetter ? c.valueGetter({ data: row }) : c.field ? row[c.field] : undefined),
+      header: c.headerName ?? '',
+      enableSorting: c.sortable !== false && !!(c.field || c.valueGetter),
+      sortFn: c.comparator ? (a, b, id) => c.comparator!(a.getValue(id), b.getValue(id)) : 'auto',
+      enableHiding: !!c.headerName,
+      enableGlobalFilter: !c.cellRenderer || !!(c.field || c.valueGetter),
+      meta: c,
+    } as ColumnDef<Features, T, unknown>)));
+
+  private readonly visibility = computed<ColumnVisibilityState>(() =>
+    this.hidden() ?? Object.fromEntries(this.columns().map((c, i) => [c.colId ?? c.field ?? `col${i}`, !c.hide])));
+
+  protected readonly table = injectTable(() => ({
+    features,
+    columns: this.tableColumns(),
+    data: this.rows() ?? [],
+    getRowId: this.rowId() ? (row: T) => this.rowId()!({ data: row }) : undefined,
+    state: {
+      sorting: this.sorting(),
+      globalFilter: this.filter(),
+      pagination: { ...this.pagination(), pageSize: this.pageSize() },
+      rowSelection: this.selection(),
+      columnVisibility: this.visibility(),
+    },
+    onSortingChange: set(this.sorting),
+    onGlobalFilterChange: (next: Updater<string>) => this.filter.set(typeof next === 'function' ? next(this.filter()) : (next ?? '')),
+    onPaginationChange: set(this.pagination),
+    onRowSelectionChange: (next: Updater<RowSelectionState>) => {
+      set(this.selection)(next);
+      const chosen = this.selection();
+      this.selectionChange.emit(Object.keys(chosen).filter((id) => chosen[id]).map((id) => this.table.getRow(id, true).original));
+    },
+    onColumnVisibilityChange: (next: Updater<ColumnVisibilityState>) =>
+      this.hidden.set(typeof next === 'function' ? next(this.visibility()) : next),
+    sortDescFirst: false,   // every column sorts up first, numbers too
+    enableRowSelection: this.selectable(),
+    globalFilterFn: (row: Row<Features, T>, columnId: string, value: string) => {
+      const col = this.colOf(row.getAllCells().find((c) => c.column.id === columnId)!.column);
+      return cellText(col, this.params(col, row.original, row.getValue(columnId))).toLowerCase().includes(String(value).toLowerCase());
+    },
+  }));
+
+  protected colOf(column: Column<Features, T, unknown>): ColDef<T> {
+    return column.columnDef.meta as ColDef<T>;
+  }
+
+  protected params(col: ColDef<T>, data: T, value: unknown): CellParams<T> {
+    return { data, value, context: this.context() };
+  }
+
+  protected text(col: ColDef<T>, params: CellParams<T>): string {
+    return cellText(col, params);
+  }
+
+  protected cellClass(col: ColDef<T>, params: CellParams<T>): string {
+    const own = typeof col.cellClass === 'function' ? col.cellClass(params) : (col.cellClass ?? '');
+    // Long text stops at a readable width (the whole of it in the tooltip), so the number columns stay on screen.
+    return `${this.end(col) ? 'text-end ' : ''}${col.maxWidth ? 'truncate ' : 'max-w-md truncate '}${own}`;
+  }
+
+  protected end(col: ColDef<T>): boolean {
+    return col.type === 'rightAligned' || col.type === 'numericColumn';
+  }
+
+  protected tooltip(col: ColDef<T>, params: CellParams<T>): string | null {
+    const v = col.tooltipValueGetter ? col.tooltipValueGetter(params)
+      : col.tooltipField ? params.data?.[col.tooltipField]
+      : col.cellRenderer ? null : cellText(col, params).length > 50 ? cellText(col, params) : null;
+    return v === null || v === undefined || v === '' ? null : String(v);
+  }
+
+  protected searchFor(value: string): void {
+    this.table.setGlobalFilter(value);
+    this.table.setPageIndex(0);
   }
 }

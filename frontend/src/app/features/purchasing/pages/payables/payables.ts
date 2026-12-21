@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { liveRefresh } from '../../../../core/live/live-refresh';
@@ -19,7 +19,7 @@ import { PayablesReport, PayablesRow, PurchasingApi } from '../../data-access/pu
 const money = ({ value }: { value: number | null | undefined }) => (value ? formatMoney(value, '', false) : '—');
 const amountCol = (headerName: string, field: keyof PayablesRow, danger = false): ColDef<PayablesRow> => ({
   headerName, field, type: 'rightAligned', minWidth: 110, maxWidth: 160, valueFormatter: money,
-  cellClass: `ag-right-aligned-cell bidi-ltr tabular-nums${danger ? ' text-destructive' : ''}`,
+  cellClass: `text-end bidi-ltr tabular-nums${danger ? ' text-destructive' : ''}`,
 });
 
 /** /app/purchasing/payables — what is owed to each vendor, aged by when each bill fell due (oldest bill paid first). */
@@ -69,11 +69,11 @@ export class PayablesPage {
   protected readonly money = (v: number | null) => (v === null ? null : formatMoney(v));
   protected readonly updatedAt = liveRefresh([LiveTopics.purchases, LiveTopics.vouchers, LiveTopics.parties], () => this.report.refresh(this.query()));
   protected readonly columns: ColDef<PayablesRow>[] = [
-    { headerName: 'Vendor', field: 'name', minWidth: 200, flex: 1.5, cellClass: 'font-medium' },
+    { headerName: 'Vendor', field: 'name', minWidth: 200, cellClass: 'font-medium' },
     { headerName: 'Code', field: 'code', minWidth: 90, maxWidth: 120, cellClass: 'bidi-ltr' },
-    { headerName: 'Credit', field: 'creditDays', minWidth: 80, maxWidth: 100, type: 'rightAligned', cellClass: 'ag-right-aligned-cell tabular-nums', valueFormatter: ({ value }) => (value ? `${value} d` : '—') },
+    { headerName: 'Credit', field: 'creditDays', minWidth: 80, maxWidth: 100, type: 'rightAligned', cellClass: 'text-end tabular-nums', valueFormatter: ({ value }) => (value ? `${value} d` : '—') },
     {
-      headerName: 'Balance', field: 'balance', type: 'rightAligned', minWidth: 130, maxWidth: 170, cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums font-medium',
+      headerName: 'Balance', field: 'balance', type: 'rightAligned', minWidth: 130, maxWidth: 170, cellClass: 'text-end bidi-ltr tabular-nums font-medium',
       valueFormatter: ({ value }) => (value < 0 ? `${formatMoney(-value, '', false)} adv` : formatMoney(value ?? 0, '', false)),
     },
     amountCol('Not due', 'notDue'),

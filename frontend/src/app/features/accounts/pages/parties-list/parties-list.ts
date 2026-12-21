@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { BranchStore } from '../../../../core/company/branch.store';
@@ -80,7 +80,7 @@ export class PartiesListPage {
     { headerName: 'Phone', field: 'phone', cellClass: 'bidi-ltr' },
     { headerName: 'City', field: 'city' },
     { headerName: 'Balance', field: 'balance', type: 'numericColumn', minWidth: 150, cellClass: 'tabular-nums', valueFormatter: ({ value }) => formatSide(value) },
-    { headerName: '', colId: 'actions', maxWidth: 70, sortable: false, resizable: false, cellRenderer: ActionsCell },
+    { headerName: '', colId: 'actions', maxWidth: 70, sortable: false, cellRenderer: ActionsCell },
   ];
 
   constructor() {

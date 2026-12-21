@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { liveRefresh } from '../../../../core/live/live-refresh';
@@ -85,7 +85,7 @@ export class StockOnHandPage {
 
   protected readonly columns = computed<ColDef<StockBalanceRow>[]>(() => [
     { headerName: 'SKU', field: 'sku', minWidth: 110, maxWidth: 150, cellClass: 'bidi-ltr font-medium' },
-    { headerName: 'Product', field: 'name', minWidth: 200, flex: 1.6, tooltipField: 'name' },
+    { headerName: 'Product', field: 'name', minWidth: 200, tooltipField: 'name' },
     {
       headerName: 'Type', colId: 'type', minWidth: 130, maxWidth: 190, cellRenderer: BadgeCell, sortable: false,
       valueGetter: ({ data }) => (data ? [
@@ -95,30 +95,30 @@ export class StockOnHandPage {
     },
     ...(this.byStore()
       ? [
-          { headerName: 'Store', field: 'storeName', minWidth: 140, flex: 1 } as ColDef<StockBalanceRow>,
-          ...(this.multiBranch() ? [{ headerName: 'Branch', field: 'branchName', minWidth: 130, flex: 0.8 } as ColDef<StockBalanceRow>] : []),
+          { headerName: 'Store', field: 'storeName', minWidth: 140 } as ColDef<StockBalanceRow>,
+          ...(this.multiBranch() ? [{ headerName: 'Branch', field: 'branchName', minWidth: 130 } as ColDef<StockBalanceRow>] : []),
         ]
       : []),
     {
-      headerName: 'Quantity', colId: 'qty', type: 'rightAligned', minWidth: 130, cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums',
+      headerName: 'Quantity', colId: 'qty', type: 'rightAligned', minWidth: 130, cellClass: 'text-end bidi-ltr tabular-nums',
       valueGetter: ({ data }) => data?.qty ?? null,
       valueFormatter: ({ value, data }) => (value === null || value === undefined ? '' : `${formatQty(value)} ${data?.baseUnitCode ?? ''}`),
     },
     {
-      headerName: 'Colours & sizes', colId: 'variants', minWidth: 200, flex: 1.4, sortable: false,
+      headerName: 'Colours & sizes', colId: 'variants', minWidth: 200, sortable: false,
       valueGetter: ({ data }) => (data?.variants ?? []).map((v) => `${v.name ?? 'No colour / size'} ${formatQty(v.qty)}`).join(' · '),
       tooltipValueGetter: ({ value }) => value,
     },
     {
-      headerName: 'Avg cost', colId: 'avgCost', type: 'rightAligned', minWidth: 120, cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums',
+      headerName: 'Avg cost', colId: 'avgCost', type: 'rightAligned', minWidth: 120, cellClass: 'text-end bidi-ltr tabular-nums',
       valueGetter: ({ data }) => data?.avgCost ?? null,
       valueFormatter: ({ value, data }) => (value === null || value === undefined ? '—' : `${formatMoney(value, '', false)} / ${data?.baseUnitCode}`),
     },
     {
-      headerName: 'Value', field: 'value', type: 'rightAligned', minWidth: 130, cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums',
+      headerName: 'Value', field: 'value', type: 'rightAligned', minWidth: 130, cellClass: 'text-end bidi-ltr tabular-nums',
       valueFormatter: ({ value }) => formatMoney(value, '', false),
     },
-    { headerName: 'Batches', field: 'batches', type: 'rightAligned', minWidth: 90, maxWidth: 110, cellClass: 'ag-right-aligned-cell tabular-nums' },
+    { headerName: 'Batches', field: 'batches', type: 'rightAligned', minWidth: 90, maxWidth: 110, cellClass: 'text-end tabular-nums' },
   ]);
 
   private readonly multiBranch = computed(() => new Set((this.stores.data() ?? []).map((s) => s.branchId)).size > 1);

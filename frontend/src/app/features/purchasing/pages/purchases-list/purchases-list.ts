@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { liveRefresh } from '../../../../core/live/live-refresh';
@@ -38,7 +38,7 @@ import { PURCHASE_STATUSES, PurchaseListItem, purchaseStatus, PurchaseStatus, Pu
       <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search vendor, number, bill…" aria-label="Search purchases"
         [value]="search()" (input)="search.set($any($event.target).value)" />
     </div>
-    <app-data-grid [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId"
+    <app-data-grid columnsMenu [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId"
       emptyTitle="No purchases yet" emptyDescription="Enter what you bought: it goes into stock as a batch at its cost, and the vendor's account shows what you owe."
       (retry)="reload()" (rowClicked)="open($event)" />
   `,
@@ -65,7 +65,7 @@ export class PurchasesListPage {
   protected readonly columns: ColDef<PurchaseListItem>[] = [
     { headerName: 'Number', field: 'purchaseNo', minWidth: 140, maxWidth: 180, cellClass: 'bidi-ltr font-medium', valueFormatter: ({ value }) => value ?? 'Draft' },
     { headerName: 'Date', field: 'date', minWidth: 110, maxWidth: 140, valueFormatter: ({ value }) => (value ? formatAppDate(value) : '') },
-    { headerName: 'Vendor', field: 'vendorName', minWidth: 180, flex: 1.4 },
+    { headerName: 'Vendor', field: 'vendorName', minWidth: 180 },
     { headerName: 'Bill no', field: 'vendorBillNo', minWidth: 100, maxWidth: 150, cellClass: 'bidi-ltr', valueFormatter: ({ value }) => value ?? '—' },
     {
       headerName: 'Status', colId: 'status', minWidth: 110, maxWidth: 140, cellRenderer: BadgeCell, sortable: false,
@@ -76,13 +76,13 @@ export class PurchasesListPage {
         return [overdue ? { text: 'Overdue', variant: 'danger' } : { text: s.label, variant: s.variant }];
       },
     },
-    { headerName: 'Store', field: 'storeName', minWidth: 130, flex: 1 },
+    { headerName: 'Store', field: 'storeName', minWidth: 130 },
     {
-      headerName: 'Total', field: 'total', type: 'rightAligned', minWidth: 130, cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums',
+      headerName: 'Total', field: 'total', type: 'rightAligned', minWidth: 130, cellClass: 'text-end bidi-ltr tabular-nums',
       valueFormatter: ({ value }) => formatMoney(value, '', false),
     },
     {
-      headerName: 'Owed', field: 'outstanding', type: 'rightAligned', minWidth: 120, cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums',
+      headerName: 'Owed', field: 'outstanding', type: 'rightAligned', minWidth: 120, cellClass: 'text-end bidi-ltr tabular-nums',
       valueFormatter: ({ value }) => (value === null || value === undefined ? '—' : formatMoney(value, '', false)),
     },
     { headerName: 'Due', field: 'dueDate', minWidth: 110, maxWidth: 140, valueFormatter: ({ value }) => (value ? formatAppDate(value) : '—') },
