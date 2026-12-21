@@ -256,6 +256,8 @@ public sealed class SaleService(
 
         if (customer is not null)
         {
+            // Two invoices for one customer at once must not both pass the limit on the old balance.
+            if (rules.CreditLimit == SaleRuleMode.Block) await AccountsLock.AcquireAsync(db, TenantId, $"party:{customer.Id:N}", ct);
             var newBalance = await BalanceAsync(customer.LedgerAccountId, ct) + s.Total - s.ReceivedAmount;
             if (rules.CreditLimit == SaleRuleMode.Block && OverLimit(customer.CreditLimit, newBalance))
                 throw new ProblemException(409, SalesErrors.OverCreditLimit,
@@ -278,6 +280,7 @@ public sealed class SaleService(
         var types = await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id, p => new { p.Type, p.Name }, ct);
         var costs = new List<(ProductType Type, decimal Value)>();
+        await ledger.LockProductsAsync(productIds, ct);
         foreach (var line in s.Lines.OrderBy(l => l.LineNo))
         {
             var parts = await ledger.IssueAsync(new StockIssue(store.Id, line.ProductId, line.BaseQty, s.Date, StockDocTypes.Sale, s.Id, line.Id, s.InvoiceNo,
@@ -354,6 +357,7 @@ public sealed class SaleService(
     public Task CancelAsync(Guid id, DateOnly date, string reason, CancellationToken ct = default) => db.InTransactionAsync(async () =>
     {
         if (string.IsNullOrWhiteSpace(reason)) throw Invalid("Say why it is cancelled.");
+        await AccountsLock.AcquireAsync(db, TenantId, $"sale:{id:N}", ct);
         var s = await db.SaleInvoices.Include(x => x.Lines).ThenInclude(l => l.Batches).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw NotFound();
         await branches.EnsureAllowedAsync(s.BranchId, ct);
         if (s.Status != SaleStatus.Posted) throw Invalid("Only a posted invoice can be cancelled.");
@@ -362,9 +366,9 @@ public sealed class SaleService(
 
         var batchIds = s.Lines.SelectMany(l => l.Batches).Select(b => b.BatchId).Distinct().ToList();
         var batches = await db.StockBatches.AsNoTracking().Where(b => batchIds.Contains(b.Id)).ToDictionaryAsync(b => b.Id, ct);
+        await ledger.LockProductsAsync(s.Lines.Select(l => l.ProductId), ct);
         foreach (var line in s.Lines.OrderBy(l => l.LineNo))
         {
-            await AccountsLock.AcquireAsync(db, TenantId, $"stock:{line.ProductId:N}", ct);
             var parts = line.Batches.Select(b => new StockPart(b.BatchId, batches[b.BatchId].BatchNo, batches[b.BatchId].ReceivedDate, b.BaseQty, b.UnitCost, b.Value)).ToList();
             await ledger.MoveInAsync(s.StoreId, line.ProductId, parts, date, StockDocTypes.SaleCancel, s.Id, line.Id, s.InvoiceNo, ct);
         }
@@ -482,6 +486,7 @@ public sealed class SaleService(
 
     private async Task<SaleInvoice> DraftForWriteAsync(Guid id, CancellationToken ct)
     {
+        await AccountsLock.AcquireAsync(db, TenantId, $"sale:{id:N}", ct);   // two clicks must not post it twice
         var s = await db.SaleInvoices.Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw NotFound();
         await branches.EnsureAllowedAsync(s.BranchId, ct);
         if (s.Status != SaleStatus.Draft) throw Invalid("A posted invoice cannot be changed. Cancel it and enter it again.");

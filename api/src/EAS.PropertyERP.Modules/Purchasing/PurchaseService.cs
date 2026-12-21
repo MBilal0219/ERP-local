@@ -172,6 +172,7 @@ public sealed class PurchaseService(
         }
 
         var values = new List<(ProductType Type, decimal Value)>();
+        await ledger.LockProductsAsync(p.Lines.Select(l => l.ProductId), ct);
         foreach (var (line, r) in p.Lines.OrderBy(l => l.LineNo).Zip(resolved))
         {
             var value = line.Amount + line.LandedShare;
@@ -221,14 +222,14 @@ public sealed class PurchaseService(
     public Task CancelAsync(Guid id, DateOnly date, string reason, CancellationToken ct = default) => db.InTransactionAsync(async () =>
     {
         if (string.IsNullOrWhiteSpace(reason)) throw Invalid("Say why it is cancelled.");
+        await AccountsLock.AcquireAsync(db, TenantId, $"purchase:{id:N}", ct);
         var p = await db.Purchases.Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw NotFound();
         await branches.EnsureAllowedAsync(p.BranchId, ct);
         if (p.Status != PurchaseStatus.Posted) throw Invalid("Only a posted purchase can be cancelled.");
         if (date < p.Date) throw Invalid("The cancel date cannot be before the purchase date.");
         await fiscal.EnsureOpenAsync(date, ct);
 
-        foreach (var line in p.Lines.OrderBy(l => l.LineNo))
-            await AccountsLock.AcquireAsync(db, TenantId, $"stock:{line.ProductId:N}", ct);
+        await ledger.LockProductsAsync(p.Lines.Select(l => l.ProductId), ct);
         if (!await UntouchedAsync(p, ct))
             throw new ProblemException(409, PurchasingErrors.InUse,
                 "Some of this purchase's stock has already been used or moved, so it cannot be cancelled. Enter a purchase return instead.");
@@ -363,6 +364,7 @@ public sealed class PurchaseService(
 
     private async Task<Purchase> DraftForWriteAsync(Guid id, CancellationToken ct)
     {
+        await AccountsLock.AcquireAsync(db, TenantId, $"purchase:{id:N}", ct);   // two clicks must not post it twice
         var p = await db.Purchases.Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw NotFound();
         await branches.EnsureAllowedAsync(p.BranchId, ct);
         if (p.Status != PurchaseStatus.Draft) throw Invalid("A posted purchase cannot be changed. Cancel it and enter it again.");

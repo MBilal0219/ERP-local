@@ -21,6 +21,61 @@ public sealed class SalesTests(ApiFactory factory)
         return client;
     }
 
+    [Fact(DisplayName = "Sales at the same moment: one draft posted or cancelled twice counts once, crossed lines do not deadlock, the credit limit holds")]
+    public async Task SameMoment()
+    {
+        var t = await data.TwoTenantsAsync();
+        await data.EnableModuleAsync(t.A.Id, ErpModules.Sales);
+        var owner = await LoginAsync(t.OwnerA.Email!);
+        var fg = Id((await owner.GetAsync("/api/stock/stores")).Body.EnumerateArray().Single(s => s.GetProperty("name").GetString() == "Finished store"));
+        var pcsUnit = (await owner.GetAsync("/api/products/units")).Body.EnumerateArray().Single(u => u.GetProperty("code").GetString() == "Pcs");
+        async Task<(Guid Product, Guid Unit)> ProductAsync(string sku)
+        {
+            var p = await owner.PostAsync("/api/products", new { sku, name = sku, type = "Finished", baseUnitId = Id(pcsUnit) });
+            Assert.True(p.Status == 201, p.Body.ToString());
+            return (Id(p.Body), Id(p.Body.GetProperty("units")[0]));
+        }
+        var (a, b) = (await ProductAsync("RACE-A"), await ProductAsync("RACE-B"));
+        Assert.Equal(201, (await owner.PostAsync("/api/stock/documents/opening", new
+        {
+            storeId = fg, date = Today,
+            lines = new[] { new { productId = a.Product, productUnitId = a.Unit, qty = 100m, rate = 10m }, new { productId = b.Product, productUnitId = b.Unit, qty = 100m, rate = 10m } },
+        })).Status);
+        var customer = Id((await owner.PostAsync("/api/accounts/parties", new { type = "Customer", profile = new { name = "Race Traders", creditLimit = 1000m } })).Body);
+        object Body(params (Guid Product, Guid Unit)[] items) => new
+        {
+            customerPartyId = customer, storeId = fg, date = Today, priceList = "Wholesale", discount = 0m, freight = 0m, receivedAmount = 0m,
+            lines = items.Select(i => new { productId = i.Product, productUnitId = i.Unit, qty = 1m, rate = 300m }).ToArray(),
+        };
+        async Task<Guid> DraftAsync(params (Guid, Guid)[] items) => Id((await owner.PostAsync("/api/sales/invoices", Body(items))).Body);
+        async Task<decimal> QtyAsync(Guid product) => (await owner.GetAsync($"/api/stock/products/{product}/batches")).Body.EnumerateArray().Sum(x => Dec(x, "qty"));
+
+        // Posted twice at once: one wins, the other is told it is no longer a draft; stock goes out once.
+        var one = await DraftAsync(a, b);
+        var twice = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => owner.PostAsync($"/api/sales/invoices/{one}/post", new { })));
+        Assert.Single(twice, r => r.Status == 200);
+        Assert.Equal((99m, 99m), (await QtyAsync(a.Product), await QtyAsync(b.Product)));
+
+        // Cancelled twice at once: stock comes back once.
+        var cancels = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => owner.PostAsync($"/api/sales/invoices/{one}/cancel", new { date = Today, reason = "Twice" })));
+        Assert.Single(cancels, r => r.Status == 200);
+        Assert.Equal((100m, 100m), (await QtyAsync(a.Product), await QtyAsync(b.Product)));
+
+        // A then B against B then A, at once: both post (no deadlock, no "busy").
+        var (ab, ba) = (await DraftAsync(a, b), await DraftAsync(b, a));
+        var crossed = await Task.WhenAll(new[] { ab, ba }.Select(id => owner.PostAsync($"/api/sales/invoices/{id}/post", new { })));
+        Assert.All(crossed, r => Assert.True(r.Status == 200, r.Body.ToString()));
+
+        // Back to a balance of 0 against a limit of 1,000. With the rule on Block, two invoices of 600 at once cannot both get through.
+        foreach (var id in new[] { ab, ba })
+            Assert.Equal(200, (await owner.PostAsync($"/api/sales/invoices/{id}/cancel", new { date = Today, reason = "Make room" })).Status);
+        Assert.Equal(200, (await owner.PutAsync("/api/sales/settings", new { creditLimit = "Block", belowCost = "Warn", defaultPriceList = "Wholesale" })).Status);
+        var (x1, x2) = (await DraftAsync(a, b), await DraftAsync(a, b));
+        var limited = await Task.WhenAll(new[] { x1, x2 }.Select(id => owner.PostAsync($"/api/sales/invoices/{id}/post", new { })));
+        Assert.Single(limited, r => r.Status == 200);
+        Assert.Single(limited, r => r.Code == "sale_over_credit_limit");
+    }
+
     [Fact(DisplayName = "Sales: 3 GROSS on credit lowers stock by 432 pcs FIFO, raises the customer's balance by the total, profit = sale − batch cost; rules, walk-in, cancel, ageing")]
     public async Task SellOnCreditThenRulesWalkInCancelAndAgeing()
     {
