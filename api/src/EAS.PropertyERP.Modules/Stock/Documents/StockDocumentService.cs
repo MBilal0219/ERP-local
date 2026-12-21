@@ -124,6 +124,7 @@ public sealed class StockDocumentService(
         var doc = await NewDocumentAsync(StockDocumentKind.Opening, DocumentTypes.StockOpening, store, null, c.Date, c.Notes, lines, ct);
 
         var values = new List<(ProductType Type, decimal Value)>();
+        await ledger.LockProductsAsync(lines.Select(l => l.Product.Id), ct);
         foreach (var (l, row) in lines.Zip(doc.Lines))
         {
             var value = Money(l.Input.Qty * l.Input.Rate!.Value);
@@ -157,6 +158,7 @@ public sealed class StockDocumentService(
         var doc = await NewDocumentAsync(StockDocumentKind.Transfer, DocumentTypes.StockTransfer, from, to, c.Date, c.Notes, lines, ct);
 
         var values = new List<(ProductType Type, decimal Value)>();
+        await ledger.LockProductsAsync(lines.Select(l => l.Product.Id), ct);
         foreach (var (l, row) in lines.Zip(doc.Lines))
         {
             var parts = await ledger.IssueAsync(new StockIssue(from.Id, l.Product.Id, row.BaseQty, c.Date, StockDocTypes.TransferOut, doc.Id, row.Id, doc.DocNo,
@@ -190,9 +192,9 @@ public sealed class StockDocumentService(
 
         var gains = new List<(ProductType Type, decimal Value)>();
         var losses = new List<(ProductType Type, decimal Value)>();
+        await ledger.LockProductsAsync(lines.Select(l => l.Product.Id), ct);
         foreach (var (l, row) in lines.Zip(doc.Lines))
         {
-            await AccountsLock.AcquireAsync(db, TenantId, $"stock:{l.Product.Id:N}", ct);
             var book = (await ledger.BalancesAsync(store.Id, l.Product.Id, row.VariantId, ct)).Sum(b => b.Qty);
             row.BookQty = book;
             var diff = row.BaseQty - book;

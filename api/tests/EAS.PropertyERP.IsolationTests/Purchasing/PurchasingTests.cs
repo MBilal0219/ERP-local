@@ -21,6 +21,35 @@ public sealed class PurchasingTests(ApiFactory factory)
         return client;
     }
 
+    [Fact(DisplayName = "Purchasing at the same moment: one draft posted or cancelled twice counts once")]
+    public async Task SameMoment()
+    {
+        var t = await data.TwoTenantsAsync();
+        await data.EnableModuleAsync(t.A.Id, ErpModules.Purchasing);
+        var owner = await LoginAsync(t.OwnerA.Email!);
+        var raw = Id((await owner.GetAsync("/api/stock/stores")).Body.EnumerateArray().Single(s => s.GetProperty("name").GetString() == "Raw store"));
+        var kg = Id((await owner.GetAsync("/api/products/units")).Body.EnumerateArray().Single(u => u.GetProperty("code").GetString() == "KG"));
+        var product = await owner.PostAsync("/api/products", new { sku = "RACE-ROD", name = "Race rod", type = "Raw", baseUnitId = kg, units = Array.Empty<object>() });
+        var (rod, rodKg) = (Id(product.Body), Id(product.Body.GetProperty("units")[0]));
+        var vendor = Id((await owner.PostAsync("/api/accounts/parties", new { type = "Vendor", profile = new { name = "Race Metals" } })).Body);
+        var draft = await owner.PostAsync("/api/purchasing/purchases", new
+        {
+            vendorPartyId = vendor, storeId = raw, date = Today, discount = 0m, freight = 0m, otherCharges = 0m, landedBasis = "Quantity", paidAmount = 0m,
+            lines = new[] { new { productId = rod, productUnitId = rodKg, qty = 50m, rate = 1000m } },
+        });
+        Assert.True(draft.Status == 201, draft.Body.ToString());
+        var id = Id(draft.Body);
+        async Task<decimal> QtyAsync() => (await owner.GetAsync($"/api/stock/products/{rod}/batches")).Body.EnumerateArray().Sum(x => Dec(x, "qty"));
+
+        var posts = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => owner.PostAsync($"/api/purchasing/purchases/{id}/post", new { })));
+        Assert.Single(posts, r => r.Status == 200);
+        Assert.Equal(50m, await QtyAsync());
+
+        var cancels = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => owner.PostAsync($"/api/purchasing/purchases/{id}/cancel", new { date = Today, reason = "Twice" })));
+        Assert.Single(cancels, r => r.Status == 200);
+        Assert.Equal(0m, await QtyAsync());
+    }
+
     [Fact(DisplayName = "Purchasing: 500 kg on credit makes a batch at landed cost, raises the vendor's balance, trial balance holds; paid-now, cancel and ageing")]
     public async Task PurchaseOnCreditThenPaidCancelAndAgeing()
     {

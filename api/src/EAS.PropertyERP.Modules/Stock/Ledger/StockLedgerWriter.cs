@@ -133,6 +133,15 @@ public sealed class StockLedgerWriter(AppDbContext db, ITenantContext tenant, IC
         await db.Stores.AsNoTracking().FirstOrDefaultAsync(s => s.Id == storeId, ct)
         ?? throw ProblemException.NotFound(StockErrors.StoreNotFound, "Store not found.");
 
+    /// <summary>
+    /// Locks all products of a document up front, always in the same order, so two documents with the same products
+    /// in a different line order never wait on each other. The per-line locks after this are taken again for free.
+    /// </summary>
+    public async Task LockProductsAsync(IEnumerable<Guid> productIds, CancellationToken ct = default)
+    {
+        foreach (var id in productIds.Distinct().Order()) await LockAsync(id, ct);
+    }
+
     /// <summary>One writer per product at a time: two issues must not take the same batch.</summary>
     private Task LockAsync(Guid productId, CancellationToken ct) => AccountsLock.AcquireAsync(db, TenantId, $"stock:{productId:N}", ct);
 
