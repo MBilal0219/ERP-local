@@ -16,6 +16,8 @@ import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
+import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { BranchStore } from '../../../../core/company/branch.store';
 import { problemMessage } from '../../../../core/http/problem';
 import { PermissionService } from '../../../../core/permissions/permission.service';
@@ -96,9 +98,9 @@ type SectionId = 'sec-basics' | 'sec-status' | 'sec-details' | 'sec-stock' | 'se
   | 'sec-media' | 'sec-opening';
 /** The form controls each card holds; a card with a required field is "done" once they are all valid. */
 const SECTION_CONTROLS: Partial<Record<SectionId, { controls: string[]; required: boolean }>> = {
-  'sec-basics': { controls: ['name', 'sku', 'type', 'brand', 'familyId', 'categoryId'], required: true },
+  'sec-basics': { controls: ['name', 'nameUr', 'sku', 'type', 'brand', 'familyId', 'categoryId'], required: true },
   'sec-status': { controls: ['isActive', 'multiVendorBatch', 'isBatchTracked', 'scanRequired'], required: false },
-  'sec-details': { controls: ['nameUr', 'notes'], required: false },
+  'sec-details': { controls: ['notes'], required: false },
   'sec-stock': { controls: ['baseUnitId', 'minimumLevel', 'reorderLevel', 'weightPerPieceG'], required: true },
   'sec-cost': { controls: ['costRate', 'taxPercent', 'hsCode'], required: false },
   'sec-media': { controls: ['externalQr'], required: false },
@@ -119,7 +121,7 @@ const PRICE_LISTS = [
   selector: 'app-product-form-page',
   imports: [NgTemplateOutlet, RouterLink, AnimateIcon, ProductVariants, ProductBarcodes, NgScrollbar, HlmScrollAreaImports, AppDatePicker, EntitySelect, Barcode,
     ReactiveFormsModule, NgIcon, HlmButtonImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSkeletonImports,
-    HlmSpinnerImports, HlmTableImports, HlmTextareaImports, FormErrorAlert, FormSection, PageHeader,
+    HlmSpinnerImports, HlmTableImports, HlmTextareaImports, HlmBadgeImports, HlmSwitchImports, FormErrorAlert, FormSection, PageHeader,
   ],
   providers: [provideIcons({ lucideCircleAlert, lucideCircleCheck, lucideImagePlus, lucidePackagePlus, lucidePlus, lucidePrinter, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -167,6 +169,8 @@ export class ProductFormPage {
   protected readonly stores = signal<Store[]>([]);
   protected readonly openingDate = signal(today());
   protected readonly openingExpiry = signal<string | null>(null);
+  /** Opening stock is opt-in: off, nothing is posted whatever its fields hold. */
+  protected readonly openingOn = signal(false);
   /** The picture: saved (data URL), or picked for a new product and sent after it is created. */
   protected readonly image = signal<string | null>(null);
   private pickedImage: File | null = null;
@@ -214,15 +218,15 @@ export class ProductFormPage {
 
   protected readonly sections = computed<{ id: SectionId; label: string }[]>(() => [
     { id: 'sec-basics', label: 'Basics' },
-    { id: 'sec-status', label: 'Status & reach' },
-    { id: 'sec-specs', label: 'Specifications' },
-    { id: 'sec-stock', label: 'Stock' },
+    { id: 'sec-stock', label: 'Stock unit' },
+    { id: 'sec-units', label: 'Units and prices' },
+    ...(this.isNew() ? [{ id: 'sec-opening' as const, label: 'Opening stock' }] : []),
+    { id: 'sec-status', label: 'Vendor & tracking' },
     { id: 'sec-cost', label: 'Cost & tax' },
     { id: 'sec-media', label: 'Picture & QR' },
-    ...(this.isNew() ? [{ id: 'sec-opening' as const, label: 'Opening stock' }] : []),
-    { id: 'sec-details', label: 'More details' },
-    { id: 'sec-units', label: 'Units and prices' },
     ...(this.product() ? [{ id: 'sec-variants' as const, label: 'Colours & sizes' }, { id: 'sec-barcodes' as const, label: 'Barcodes' }] : []),
+    { id: 'sec-specs', label: 'Specifications' },
+    { id: 'sec-details', label: 'Notes' },
   ]);
   /** The card in view (scroll spy). */
   protected readonly active = signal<SectionId>('sec-basics');
@@ -259,6 +263,18 @@ export class ProductFormPage {
     const qty = numOrNull(v.openingQty ?? null);
     const rate = numOrNull(v.openingRate ?? null) ?? numOrNull(v.costRate ?? null);
     return qty && rate ? Math.round(qty * rate * 100) / 100 : null;
+  });
+
+  /** Tax % 0 is exempt; empty or any other rate is taxable. */
+  protected readonly taxable = computed(() => {
+    const t = this.value().taxPercent;
+    return t === null || t === undefined || `${t}` === '' || Number(t) !== 0;
+  });
+  /** The tracking rules in force, for the card's chip. */
+  protected readonly trackingChip = computed(() => {
+    this.value();
+    const v = this.form.getRawValue(); // raw: multi-vendor disables the batch and scan boxes, which value() leaves out
+    return [v.multiVendorBatch && 'Multi-vendor', v.isBatchTracked && 'Batch', v.scanRequired && 'Scan'].filter(Boolean).join(' · ') || null;
   });
 
   /** The minimum level is the floor below the reorder level. */
@@ -588,7 +604,7 @@ export class ProductFormPage {
     }
     const qty = numOrNull(v.openingQty);
     const base = saved.units.find((u) => u.isBase);
-    if (!qty || !v.openingStoreId || !base) return;
+    if (!this.openingOn() || !qty || !v.openingStoreId || !base) return;
     try {
       const doc = await firstValueFrom(this.stockApi.postOpening({
         storeId: v.openingStoreId, date: this.openingDate(), notes: null,
@@ -601,6 +617,13 @@ export class ProductFormPage {
     } catch (error) {
       toast.error('The product is saved, but its opening stock was not', { description: `${problemMessage(error)} Post it from Stock › Opening stock.` });
     }
+  }
+
+  /** Off sets the rate to 0 (exempt); on clears it back to the company's rate. */
+  protected setTaxable(on: boolean): void {
+    const tax = this.form.controls.taxPercent;
+    tax.setValue(on ? null : 0);
+    tax.markAsDirty();
   }
 
   protected async pickImage(event: Event): Promise<void> {
