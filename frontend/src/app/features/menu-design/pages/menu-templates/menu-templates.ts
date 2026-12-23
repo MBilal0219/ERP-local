@@ -4,7 +4,7 @@ import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { firstValueFrom } from 'rxjs';
 import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
 import { ActionsCell, RowAction } from '../../../../shared/components/data-grid/cells/actions-cell';
@@ -40,7 +40,7 @@ export class MenuTemplatesPage implements OnInit {
     { headerName: 'Template', field: 'name', minWidth: 220 },
     { headerName: 'Used by', colId: 'usedBy', maxWidth: 160, type: 'numericColumn', valueGetter: ({ data }) => (data ? `${data.usedBy} compan${data.usedBy === 1 ? 'y' : 'ies'}` : '') },
     { headerName: 'Last edited', colId: 'updatedAt', maxWidth: 200, valueGetter: ({ data }) => formatAppDate(data?.updatedAt, true) },
-    { headerName: '', colId: 'actions', maxWidth: 70, sortable: false, resizable: false, cellRenderer: ActionsCell },
+    { headerName: '', colId: 'actions', maxWidth: 70, sortable: false, cellRenderer: ActionsCell },
   ];
 
   ngOnInit(): void {

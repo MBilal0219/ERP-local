@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { BranchStore } from '../../../../core/company/branch.store';
@@ -12,6 +12,7 @@ import { Permissions } from '../../../../core/permissions/permissions';
 import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
 import { ActionsCell, RowAction } from '../../../../shared/components/data-grid/cells/actions-cell';
 import { BadgeCell } from '../../../../shared/components/data-grid/cells/badge-cell';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { DataGrid } from '../../../../shared/components/data-grid/data-grid';
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
@@ -23,24 +24,27 @@ import { formatSide, PARTY_TYPES, partyLabel } from '../../util/accounts.util';
 /** /app/accounts/chart/parties — customers, vendors, employees … with their live balance. */
 @Component({
   selector: 'app-parties-list-page',
-  imports: [RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
+  imports: [SelectImports, RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Parties" description="Customers, vendors, employees and everyone else you owe or who owes you. Dr = they owe you.">
       <app-live-pulse [at]="updatedAt()" />
       <a hlmBtn routerLink="/app/accounts/chart/parties/new" [queryParams]="role() ? { type: role() } : {}" *hasPermission="Permissions.Parties.Manage">New party</a>
     </app-page-header>
-    <div class="flex flex-wrap items-center gap-2">
-      <button hlmBtn size="sm" type="button" [variant]="role() ? 'outline' : 'default'" (click)="role.set(null)">All</button>
-      @for (t of types; track t.type) {
-        <button hlmBtn size="sm" type="button" [variant]="role() === t.type ? 'default' : 'outline'" (click)="role.set(t.type)">{{ t.label }}</button>
-      }
-      <input hlmInput type="search" class="ms-auto w-full sm:w-64" placeholder="Search name, phone, city…" aria-label="Search parties"
-        [value]="search()" (input)="search.set($any($event.target).value)" />
-    </div>
-    <app-data-grid [rows]="rows()" [columns]="columns" [loading]="parties.loading()" [error]="parties.error()" [context]="gridContext"
+    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="parties.loading()" [error]="parties.error()" [context]="gridContext"
       [rowId]="rowId" emptyTitle="No parties" emptyDescription="Add a customer or vendor; its ledger account is created with it."
-      (retry)="reload()" (rowClicked)="open($event)" />
+      (retry)="reload()" (rowClicked)="open($event)">
+      <div gridFilters class="contents">
+        <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search name, phone, city…" aria-label="Search parties"
+          [value]="search()" (input)="search.set($any($event.target).value)" />
+        <app-select selectId="parties-role" class="w-full sm:w-44" aria-label="Type" [value]="role() ?? ''" (valueChange)="role.set($any($event) || null)">
+          <app-option value="">All parties</app-option>
+          @for (x of types; track x.type) {
+            <app-option [value]="x.type">{{ x.label }}</app-option>
+          }
+        </app-select>
+      </div>
+    </app-data-grid>
   `,
 })
 export class PartiesListPage {
@@ -80,7 +84,7 @@ export class PartiesListPage {
     { headerName: 'Phone', field: 'phone', cellClass: 'bidi-ltr' },
     { headerName: 'City', field: 'city' },
     { headerName: 'Balance', field: 'balance', type: 'numericColumn', minWidth: 150, cellClass: 'tabular-nums', valueFormatter: ({ value }) => formatSide(value) },
-    { headerName: '', colId: 'actions', maxWidth: 70, sortable: false, resizable: false, cellRenderer: ActionsCell },
+    { headerName: '', colId: 'actions', maxWidth: 70, sortable: false, cellRenderer: ActionsCell },
   ];
 
   constructor() {

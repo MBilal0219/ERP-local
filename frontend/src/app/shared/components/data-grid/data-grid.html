@@ -1,3 +1,29 @@
+<!-- Toolbar sits outside the states: a filter that finds nothing must stay on screen to be cleared. -->
+<div class="flex flex-col gap-2 pb-4 empty:hidden sm:flex-row sm:flex-wrap sm:items-end">
+  @if (search() && hasRows()) {
+    <input hlmInput type="search" class="w-full md:w-80" placeholder="Filter…" aria-label="Filter this list" autocomplete="off"
+      [value]="filter()" (input)="searchFor($any($event.target).value)" />
+  }
+  <ng-content select="[gridFilters]" />
+  @if (columnsMenu() && hasRows()) {
+    <button hlmBtn variant="outline" type="button" class="sm:ms-auto" [hlmDropdownMenuTrigger]="columnsList" align="end">
+      Columns <ng-icon name="lucideChevronDown" />
+    </button>
+    <ng-template #columnsList>
+      <hlm-dropdown-menu class="w-52">
+        @for (column of table.getAllLeafColumns(); track column.id) {
+          @if (column.getCanHide()) {
+            <button hlmDropdownMenuCheckbox [checked]="column.getIsVisible()" (triggered)="column.toggleVisibility()">
+              <hlm-dropdown-menu-checkbox-indicator />
+              {{ colOf(column).headerName }}
+            </button>
+          }
+        }
+      </hlm-dropdown-menu>
+    </ng-template>
+  }
+</div>
+
 @if (error(); as message) {
   <app-empty-state icon="lucideCircleAlert" title="Could not load data" [description]="message">
     <button hlmBtn variant="outline" type="button" (click)="retry.emit()">Try again</button>
@@ -9,18 +35,87 @@
     <ng-content select="[empty]" />
   </app-empty-state>
 } @else {
-  <ag-grid-angular
-    class="w-full"
-    [theme]="theme"
-    [rowData]="rows()"
-    [columnDefs]="columns()"
-    [defaultColDef]="defaultColDef"
-    [getRowId]="rowId()"
-    [context]="context()"
-    [enableRtl]="rtl()"
-    [loading]="loading()"
-    domLayout="autoHeight"
-    [suppressCellFocus]="true"
-    (rowClicked)="onRowClicked($event)"
-  />
+  <div class="flex flex-col">
+    <ng-scrollbar hlm orientation="horizontal" class="border-border bg-card overflow-hidden rounded-md border transition-opacity" [class.opacity-60]="loading()"
+      [attr.aria-busy]="loading() || null">
+      <table hlmTable>
+        <thead hlmTHead>
+          @for (group of table.getHeaderGroups(); track group.id) {
+            <tr hlmTr>
+              @if (selectable()) {
+                <th hlmTh class="w-10 px-4">
+                  <hlm-checkbox aria-label="Choose every row on this page" [checked]="table.getIsAllPageRowsSelected()"
+                    [indeterminate]="table.getIsSomePageRowsSelected()" (checkedChange)="table.toggleAllPageRowsSelected($event)" />
+                </th>
+              }
+              @for (header of group.headers; track header.id) {
+                @let col = colOf(header.column);
+                @let sorted = header.column.getIsSorted();
+                <th hlmTh class="px-4" [style.min-width.px]="col.minWidth" [style.max-width.px]="col.maxWidth"
+                  [style.width.px]="col.width" [attr.title]="col.headerTooltip ?? null"
+                  [attr.aria-sort]="sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : null">
+                  <div class="flex" [class.justify-end]="end(col)">
+                  @if (header.column.getCanSort()) {
+                    <button type="button" class="hover:text-foreground -mx-1 inline-flex items-center gap-1 rounded px-1 focus-visible:ring-ring/50 outline-none focus-visible:ring-3"
+                      (click)="header.column.toggleSorting()">
+                      {{ col.headerName }}
+                      <ng-icon [name]="sorted === 'asc' ? 'lucideArrowUp' : sorted === 'desc' ? 'lucideArrowDown' : 'lucideChevronsUpDown'" size="14"
+                        [class.opacity-40]="!sorted" />
+                    </button>
+                  } @else {
+                    {{ col.headerName }}
+                  }
+                  </div>
+                </th>
+              }
+            </tr>
+          }
+        </thead>
+        <tbody hlmTBody>
+          @for (row of table.getRowModel().rows; track row.id) {
+            <tr hlmTr [attr.data-state]="row.getIsSelected() ? 'selected' : null" (click)="rowClicked.emit(row.original)">
+              @if (selectable()) {
+                <td hlmTd class="px-4" (click)="$event.stopPropagation()">
+                  <hlm-checkbox aria-label="Choose this row" [checked]="row.getIsSelected()" (checkedChange)="row.toggleSelected($event)" />
+                </td>
+              }
+              @for (cell of row.getVisibleCells(); track cell.id) {
+                @let col = colOf(cell.column);
+                @let p = params(col, row.original, cell.getValue());
+                <td hlmTd class="px-4 py-2" [style.max-width.px]="col.maxWidth" [attr.title]="tooltip(col, p)">
+                  @if (col.cellRenderer) {
+                    <ng-container *ngComponentOutlet="col.cellRenderer; inputs: { params: p }" />
+                  } @else {
+                    <div [class]="cellClass(col, p)">{{ text(col, p) }}</div>
+                  }
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr hlmTr>
+              <td hlmTd class="text-muted-foreground h-24 px-4 text-center" [attr.colspan]="table.getVisibleLeafColumns().length + (selectable() ? 1 : 0)">
+                No results.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </ng-scrollbar>
+
+    <div class="flex flex-col justify-between gap-2 py-4 sm:flex-row sm:items-center">
+      <div class="text-muted-foreground text-sm tabular-nums">
+        @if (selectable()) {
+          {{ table.getSelectedRowModel().rows.length }} of {{ table.getFilteredRowModel().rows.length }} row(s) selected
+        } @else {
+          {{ table.getFilteredRowModel().rows.length }} row(s)
+        }
+      </div>
+      @if (!serverPaged()) {
+        <div class="flex gap-2">
+          <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!table.getCanPreviousPage()" (click)="table.previousPage()">Previous</button>
+          <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!table.getCanNextPage()" (click)="table.nextPage()">Next</button>
+        </div>
+      }
+    </div>
+  </div>
 }

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -145,9 +145,9 @@ export class StoresSetupPage {
   protected readonly rowId = ({ data }: { data: Store }) => data.id;
   protected readonly gridContext = { actionsFor: (s: Store) => this.actionsFor(s) };
   protected readonly columns = computed<ColDef<Store>[]>(() => [
-    { headerName: 'Store', field: 'name', minWidth: 180, flex: 1.4 },
-    ...(this.branches().length > 1 ? [{ headerName: 'Branch', field: 'branchName', minWidth: 150, flex: 1 } as ColDef<Store>] : []),
-    { headerName: 'Holds', colId: 'kind', minWidth: 140, flex: 1, valueGetter: ({ data }) => (data ? storeKindLabel(data.kind) : '') },
+    { headerName: 'Store', field: 'name', minWidth: 180 },
+    ...(this.branches().length > 1 ? [{ headerName: 'Branch', field: 'branchName', minWidth: 150 } as ColDef<Store>] : []),
+    { headerName: 'Holds', colId: 'kind', minWidth: 140, valueGetter: ({ data }) => (data ? storeKindLabel(data.kind) : '') },
     {
       headerName: 'Status', colId: 'status', minWidth: 130, maxWidth: 170, cellRenderer: BadgeCell, sortable: false,
       valueGetter: ({ data }) => (data ? [
@@ -155,7 +155,7 @@ export class StoresSetupPage {
         ...(data.inUse ? [{ text: 'Has stock', variant: 'info' }] : []),
       ] : []),
     },
-    { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, resizable: false, cellRenderer: ActionsCell },
+    { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, cellRenderer: ActionsCell },
   ]);
 
   constructor() {

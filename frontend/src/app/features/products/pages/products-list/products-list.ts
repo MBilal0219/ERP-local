@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { SelectImports } from '../../../../shared/components/select/select';
@@ -30,25 +30,26 @@ import { formatQty } from '../../data-access/units.api';
       <a hlmBtn variant="outline" routerLink="/app/products/items/import" *hasPermission="Permissions.Products.Manage">Import from Excel</a>
       <a hlmBtn routerLink="/app/products/items/new" *hasPermission="Permissions.Products.Manage">New product</a>
     </app-page-header>
-    <div class="flex flex-wrap items-center gap-2">
-      <button hlmBtn size="sm" type="button" [variant]="type() ? 'outline' : 'default'" (click)="type.set(null)">All</button>
-      @for (t of types; track t.value) {
-        <button hlmBtn size="sm" type="button" [variant]="type() === t.value ? 'default' : 'outline'" (click)="type.set(t.value)">{{ t.label }}</button>
-      }
-      <div class="ms-auto flex w-full flex-wrap gap-2 sm:w-auto">
+    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="products.loading()" [error]="products.error()" [context]="gridContext"
+      [rowId]="rowId" emptyTitle="No products" emptyDescription="Add a product; give it a base unit, its packings and prices."
+      (retry)="reload()" (rowClicked)="open($event)">
+      <div gridFilters class="contents">
+        <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search SKU, name…" aria-label="Search products"
+          [value]="search()" (input)="search.set($any($event.target).value)" />
+        <app-select selectId="products-type" class="w-full sm:w-44" aria-label="Type" [value]="type() ?? ''" (valueChange)="type.set($any($event) || null)">
+          <app-option value="">All types</app-option>
+          @for (x of types; track x.value) {
+            <app-option [value]="x.value">{{ x.label }}</app-option>
+          }
+        </app-select>
         <app-select selectId="products-category" class="w-full sm:w-56" aria-label="Category" [value]="category()" (valueChange)="category.set($event ?? '')">
           <app-option value="">All categories</app-option>
           @for (c of categories.data() ?? []; track c.id) {
             <app-option [value]="c.id">{{ c.path }}</app-option>
           }
         </app-select>
-        <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search SKU, name…" aria-label="Search products"
-          [value]="search()" (input)="search.set($any($event.target).value)" />
       </div>
-    </div>
-    <app-data-grid [rows]="rows()" [columns]="columns" [loading]="products.loading()" [error]="products.error()" [context]="gridContext"
-      [rowId]="rowId" emptyTitle="No products" emptyDescription="Add a product; give it a base unit, its packings and prices."
-      (retry)="reload()" (rowClicked)="open($event)" />
+    </app-data-grid>
   `,
 })
 export class ProductsListPage {
@@ -81,7 +82,7 @@ export class ProductsListPage {
   protected readonly gridContext = { actionsFor: (p: ProductListItem) => this.actionsFor(p) };
   protected readonly columns: ColDef<ProductListItem>[] = [
     { headerName: 'SKU', field: 'sku', minWidth: 110, maxWidth: 150, cellClass: 'bidi-ltr font-medium' },
-    { headerName: 'Name', field: 'name', minWidth: 200, flex: 1.6, tooltipField: 'name' },
+    { headerName: 'Name', field: 'name', minWidth: 200, tooltipField: 'name' },
     {
       headerName: 'Type', colId: 'type', minWidth: 130, maxWidth: 170, cellRenderer: BadgeCell, sortable: false,
       valueGetter: ({ data }) => (data ? [
@@ -89,19 +90,19 @@ export class ProductsListPage {
         ...(data.isActive ? [] : [{ text: 'Off', variant: 'neutral' }]),
       ] : []),
     },
-    { headerName: 'Category', field: 'categoryPath', minWidth: 150, flex: 1, tooltipField: 'categoryPath' },
-    { headerName: 'Family', field: 'familyName', minWidth: 140, flex: 1 },
+    { headerName: 'Category', field: 'categoryPath', minWidth: 150, tooltipField: 'categoryPath' },
+    { headerName: 'Family', field: 'familyName', minWidth: 140 },
     {
-      headerName: 'Variants', field: 'variantCount', type: 'rightAligned', minWidth: 100, maxWidth: 120, cellClass: 'ag-right-aligned-cell tabular-nums',
+      headerName: 'Variants', field: 'variantCount', type: 'rightAligned', minWidth: 100, maxWidth: 120, cellClass: 'text-end tabular-nums',
       valueFormatter: ({ value }) => (value ? String(value) : ''), headerTooltip: 'Active colours and sizes',
     },
-    { headerName: 'Units', field: 'unitsText', minWidth: 160, flex: 1.2, tooltipField: 'unitsText', cellClass: 'bidi-ltr' },
+    { headerName: 'Units', field: 'unitsText', minWidth: 160, tooltipField: 'unitsText', cellClass: 'bidi-ltr' },
     {
-      headerName: 'Retail', colId: 'retail', type: 'rightAligned', minWidth: 120, cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums',
+      headerName: 'Retail', colId: 'retail', type: 'rightAligned', minWidth: 120, cellClass: 'text-end bidi-ltr tabular-nums',
       valueGetter: ({ data }) => data?.retailPrice ?? null,
       valueFormatter: ({ value, data }) => (value === null || value === undefined ? '' : `${formatQty(value)} / ${data?.baseUnitCode}`),
     },
-    { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, resizable: false, cellRenderer: ActionsCell },
+    { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, cellRenderer: ActionsCell },
   ];
 
   constructor() {

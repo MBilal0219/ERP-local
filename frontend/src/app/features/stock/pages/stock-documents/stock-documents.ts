@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { liveRefresh } from '../../../../core/live/live-refresh';
@@ -8,6 +8,7 @@ import { LiveTopics } from '../../../../core/live/live.models';
 import { HasPermissionDirective } from '../../../../core/permissions/has-permission.directive';
 import { Permissions } from '../../../../core/permissions/permissions';
 import { BadgeCell } from '../../../../shared/components/data-grid/cells/badge-cell';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { DataGrid } from '../../../../shared/components/data-grid/data-grid';
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
@@ -19,7 +20,7 @@ import { STOCK_DOCUMENT_KINDS, StockApi, StockDocumentKind, StockDocumentListIte
 /** /app/stock/documents — opening stock, transfers and stock counts. Posted when saved; never edited. */
 @Component({
   selector: 'app-stock-documents-page',
-  imports: [RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
+  imports: [SelectImports, RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Stock documents" description="Opening stock, transfers between stores and branches, and stock counts.">
@@ -29,17 +30,20 @@ import { STOCK_DOCUMENT_KINDS, StockApi, StockDocumentKind, StockDocumentListIte
           *hasPermission="Permissions.Stock.Post">{{ k.label }}</a>
       }
     </app-page-header>
-    <div class="flex flex-wrap items-center gap-2">
-      <button hlmBtn size="sm" type="button" [variant]="kind() ? 'outline' : 'default'" (click)="kind.set(null)">All</button>
-      @for (k of kinds; track k.slug) {
-        <button hlmBtn size="sm" type="button" [variant]="kind() === k.kind ? 'default' : 'outline'" (click)="kind.set(k.kind)">{{ k.label }}</button>
-      }
-      <input hlmInput type="search" class="ms-auto w-full sm:w-64" placeholder="Search number, store…" aria-label="Search documents"
-        [value]="search()" (input)="search.set($any($event.target).value)" />
-    </div>
-    <app-data-grid [rows]="rows()" [columns]="columns" [loading]="docs.loading()" [error]="docs.error()" [rowId]="rowId"
+    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="docs.loading()" [error]="docs.error()" [rowId]="rowId"
       emptyTitle="No stock documents" emptyDescription="Start with opening stock: what you have in each store today, at its cost."
-      (retry)="reload()" (rowClicked)="open($event)" />
+      (retry)="reload()" (rowClicked)="open($event)">
+      <div gridFilters class="contents">
+        <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search number, store…" aria-label="Search documents"
+          [value]="search()" (input)="search.set($any($event.target).value)" />
+        <app-select selectId="stock-doc-kind" class="w-full sm:w-44" aria-label="Kind" [value]="kind() ?? ''" (valueChange)="kind.set($any($event) || null)">
+          <app-option value="">All documents</app-option>
+          @for (x of kinds; track x.kind) {
+            <app-option [value]="x.kind">{{ x.label }}</app-option>
+          }
+        </app-select>
+      </div>
+    </app-data-grid>
   `,
 })
 export class StockDocumentsPage {
@@ -68,16 +72,15 @@ export class StockDocumentsPage {
       valueGetter: ({ data }) => (data ? [{ text: stockDocumentLabel(data.kind), variant: data.kind === 'Adjustment' ? 'warning' : 'info' }] : []),
     },
     {
-      headerName: 'Store', colId: 'store', minWidth: 200, flex: 1.4,
-      valueGetter: ({ data }) => (data ? (data.toStoreName ? `${data.storeName} → ${data.toStoreName}${data.toBranchName ? ` (${data.toBranchName})` : ''}` : data.storeName) : ''),
+      headerName: 'Store', colId: 'store', minWidth: 200, valueGetter: ({ data }) => (data ? (data.toStoreName ? `${data.storeName} → ${data.toStoreName}${data.toBranchName ? ` (${data.toBranchName})` : ''}` : data.storeName) : ''),
     },
-    { headerName: 'Lines', field: 'lines', type: 'rightAligned', minWidth: 80, maxWidth: 100, cellClass: 'ag-right-aligned-cell tabular-nums' },
+    { headerName: 'Lines', field: 'lines', type: 'rightAligned', minWidth: 80, maxWidth: 100, cellClass: 'text-end tabular-nums' },
     {
-      headerName: 'Value', field: 'value', type: 'rightAligned', minWidth: 130, cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums',
+      headerName: 'Value', field: 'value', type: 'rightAligned', minWidth: 130, cellClass: 'text-end bidi-ltr tabular-nums',
       valueFormatter: ({ value }) => formatMoney(value, '', false),
     },
     { headerName: 'Voucher', field: 'voucherNo', minWidth: 130, maxWidth: 170, cellClass: 'bidi-ltr', valueFormatter: ({ value }) => value ?? '—' },
-    { headerName: 'Notes', field: 'notes', minWidth: 140, flex: 1, tooltipField: 'notes' },
+    { headerName: 'Notes', field: 'notes', minWidth: 140, tooltipField: 'notes' },
   ];
 
   constructor() {

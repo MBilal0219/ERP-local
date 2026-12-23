@@ -31,7 +31,7 @@ Progress per module, and what comes next, is tracked in [docs/PROJECT_STATUS.md]
 
 - **API:** ASP.NET Core on .NET 10, EF Core 10 (Dapper for reports), SQL Server with Row-Level Security, Hangfire for
   background jobs, QuestPDF for prints.
-- **Web:** Angular 22 (standalone components, signals), spartan/ui (helm + brain) with Tailwind CSS 4, AG Grid,
+- **Web:** Angular 22 (standalone components, signals), spartan/ui (helm + brain) with Tailwind CSS 4, TanStack Table (spartan data table),
   ngx-echarts. Light and dark themes.
 - **Hosting:** one IIS site. The Angular build is served from the API's `wwwroot`, and the API lives under `/api`.
 

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
 import { ActionsCell, RowAction } from '../../../../shared/components/data-grid/cells/actions-cell';
@@ -43,7 +43,7 @@ export class TenantsListPage implements OnInit {
     { headerName: 'Users', field: 'activeUsers', maxWidth: 100, type: 'numericColumn' },
     { headerName: 'Invited', field: 'invitedUsers', maxWidth: 100, type: 'numericColumn' },
     { headerName: 'Support until', colId: 'support', maxWidth: 160, cellClass: 'bidi-ltr', valueGetter: ({ data }) => formatAppDate(data?.supportExpiresOn) },
-    { headerName: '', colId: 'actions', maxWidth: 70, sortable: false, resizable: false, cellRenderer: ActionsCell },
+    { headerName: '', colId: 'actions', maxWidth: 70, sortable: false, cellRenderer: ActionsCell },
   ];
 
   ngOnInit(): void {

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { liveRefresh } from '../../../../core/live/live-refresh';
@@ -8,6 +8,7 @@ import { LiveTopics } from '../../../../core/live/live.models';
 import { HasPermissionDirective } from '../../../../core/permissions/has-permission.directive';
 import { Permissions } from '../../../../core/permissions/permissions';
 import { BadgeCell } from '../../../../shared/components/data-grid/cells/badge-cell';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { DataGrid } from '../../../../shared/components/data-grid/data-grid';
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
@@ -22,28 +23,31 @@ const amount = ({ value }: { value: number | null | undefined }) => (value === n
 /** /app/sales/invoices — every sale invoice: drafts to finish, posted ones with profit and what is still to come in, cancelled ones. */
 @Component({
   selector: 'app-sales-list-page',
-  imports: [RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, MoneyPipe, PageHeader],
+  imports: [SelectImports, RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, MoneyPipe, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Sales invoices" description="Goods sold out of stock, the profit on each invoice, and what customers still owe on it.">
       <app-live-pulse [at]="updatedAt()" />
       <a hlmBtn routerLink="/app/sales/invoices/new" *hasPermission="Permissions.Sales.Manage">New sale</a>
     </app-page-header>
-    <div class="flex flex-wrap items-center gap-2">
-      <button hlmBtn size="sm" type="button" [variant]="status() ? 'outline' : 'default'" (click)="status.set(null)">All</button>
-      @for (s of statuses; track s.value) {
-        <button hlmBtn size="sm" type="button" [variant]="status() === s.value ? 'default' : 'outline'" (click)="status.set(s.value)">{{ s.label }}</button>
-      }
-      <span class="text-muted-foreground ms-auto flex gap-4 text-sm tabular-nums" aria-live="polite">
-        <span>Profit <b class="text-foreground">{{ profit() | money }}</b></span>
-        <span>To receive <b class="text-foreground">{{ owed() | money }}</b></span>
-      </span>
-      <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search customer, number…" aria-label="Search sales"
-        [value]="search()" (input)="search.set($any($event.target).value)" />
-    </div>
-    <app-data-grid [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId"
+    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId"
       emptyTitle="No sales yet" emptyDescription="Make an invoice: the goods leave stock at their cost and the customer's account shows what they owe."
-      (retry)="reload()" (rowClicked)="open($event)" />
+      (retry)="reload()" (rowClicked)="open($event)">
+      <div gridFilters class="contents">
+        <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search customer, number…" aria-label="Search sales"
+          [value]="search()" (input)="search.set($any($event.target).value)" />
+        <app-select selectId="sales-status" class="w-full sm:w-44" aria-label="Status" [value]="status() ?? ''" (valueChange)="status.set($any($event) || null)">
+          <app-option value="">All statuses</app-option>
+          @for (x of statuses; track x.value) {
+            <app-option [value]="x.value">{{ x.label }}</app-option>
+          }
+        </app-select>
+        <span class="text-muted-foreground flex h-9 items-center gap-4 text-sm tabular-nums" aria-live="polite">
+          <span>Profit <b class="text-foreground">{{ profit() | money }}</b></span>
+          <span>To receive <b class="text-foreground">{{ owed() | money }}</b></span>
+        </span>
+      </div>
+    </app-data-grid>
   `,
 })
 export class SalesListPage {
@@ -69,7 +73,7 @@ export class SalesListPage {
   protected readonly columns: ColDef<SaleListItem>[] = [
     { headerName: 'Number', field: 'invoiceNo', minWidth: 140, maxWidth: 180, cellClass: 'bidi-ltr font-medium', valueFormatter: ({ value }) => value ?? 'Draft' },
     { headerName: 'Date', field: 'date', minWidth: 110, maxWidth: 140, valueFormatter: ({ value }) => (value ? formatAppDate(value) : '') },
-    { headerName: 'Customer', field: 'customerName', minWidth: 180, flex: 1.4 },
+    { headerName: 'Customer', field: 'customerName', minWidth: 180 },
     {
       headerName: 'Status', colId: 'status', minWidth: 110, maxWidth: 140, cellRenderer: BadgeCell, sortable: false,
       valueGetter: ({ data }) => {
@@ -79,14 +83,14 @@ export class SalesListPage {
         return [overdue ? { text: 'Overdue', variant: 'danger' } : { text: s.label, variant: s.variant }];
       },
     },
-    { headerName: 'Store', field: 'storeName', minWidth: 130, flex: 1 },
-    { headerName: 'Total', field: 'total', type: 'rightAligned', minWidth: 120, cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums', valueFormatter: amount },
+    { headerName: 'Store', field: 'storeName', minWidth: 130 },
+    { headerName: 'Total', field: 'total', type: 'rightAligned', minWidth: 120, cellClass: 'text-end bidi-ltr tabular-nums', valueFormatter: amount },
     {
       headerName: 'Profit', field: 'profit', type: 'rightAligned', minWidth: 110, valueFormatter: amount,
-      cellClass: ({ value }) => `ag-right-aligned-cell bidi-ltr tabular-nums${(value ?? 0) < 0 ? ' text-destructive' : ''}`,
+      cellClass: ({ value }) => `text-end bidi-ltr tabular-nums${(value ?? 0) < 0 ? ' text-destructive' : ''}`,
     },
     {
-      headerName: 'To receive', field: 'outstanding', type: 'rightAligned', minWidth: 120, cellClass: 'ag-right-aligned-cell bidi-ltr tabular-nums',
+      headerName: 'To receive', field: 'outstanding', type: 'rightAligned', minWidth: 120, cellClass: 'text-end bidi-ltr tabular-nums',
       valueFormatter: (p) => (p.data && !p.data.customerPartyId ? '—' : amount(p)),   // a walk-in pays on the spot
     },
     { headerName: 'Due', field: 'dueDate', minWidth: 110, maxWidth: 140, valueFormatter: ({ value }) => (value ? formatAppDate(value) : '—') },

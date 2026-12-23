@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -92,21 +92,21 @@ export class CatalogSetupPage {
 
   protected readonly categoryColumns: ColDef<ProductCategory>[] = [
     {
-      headerName: 'Category', field: 'name', minWidth: 220, flex: 2, tooltipField: 'path',
+      headerName: 'Category', field: 'name', minWidth: 220, tooltipField: 'path',
       // The tree shows by indent; the path is in the tooltip.
       valueFormatter: ({ data }) => (data ? `${'\u00a0'.repeat(data.depth * 4)}${data.depth ? '› ' : ''}${data.name}` : ''),
     },
-    { headerName: 'Products', field: 'productCount', type: 'rightAligned', minWidth: 100, maxWidth: 120, cellClass: 'ag-right-aligned-cell tabular-nums' },
+    { headerName: 'Products', field: 'productCount', type: 'rightAligned', minWidth: 100, maxWidth: 120, cellClass: 'text-end tabular-nums' },
     { headerName: 'Status', colId: 'status', minWidth: 95, maxWidth: 110, cellRenderer: BadgeCell, valueGetter: ({ data }) => status(data?.isActive) },
-    { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, resizable: false, cellRenderer: ActionsCell },
+    { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, cellRenderer: ActionsCell },
   ];
 
   protected readonly familyColumns: ColDef<ProductFamily>[] = [
-    { headerName: 'Family', field: 'name', minWidth: 180, flex: 1.4, tooltipField: 'description' },
-    { headerName: 'Category', field: 'categoryPath', minWidth: 180, flex: 1.4, tooltipField: 'categoryPath' },
-    { headerName: 'Variants', field: 'productCount', type: 'rightAligned', minWidth: 100, maxWidth: 120, cellClass: 'ag-right-aligned-cell tabular-nums' },
+    { headerName: 'Family', field: 'name', minWidth: 180, tooltipField: 'description' },
+    { headerName: 'Category', field: 'categoryPath', minWidth: 180, tooltipField: 'categoryPath' },
+    { headerName: 'Variants', field: 'productCount', type: 'rightAligned', minWidth: 100, maxWidth: 120, cellClass: 'text-end tabular-nums' },
     { headerName: 'Status', colId: 'status', minWidth: 95, maxWidth: 110, cellRenderer: BadgeCell, valueGetter: ({ data }) => status(data?.isActive) },
-    { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, resizable: false, cellRenderer: ActionsCell },
+    { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, cellRenderer: ActionsCell },
   ];
 
   constructor() {

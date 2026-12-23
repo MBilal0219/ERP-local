@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -83,15 +83,14 @@ export class VariantAttributesPage {
   protected readonly rowId = ({ data }: { data: VariantAttribute }) => data.id;
   protected readonly context = { actionsFor: (a: VariantAttribute) => this.actions(a) };
   protected readonly columns: ColDef<VariantAttribute>[] = [
-    { headerName: 'Attribute', field: 'name', minWidth: 140, flex: 1 },
+    { headerName: 'Attribute', field: 'name', minWidth: 140 },
     {
-      headerName: 'Values', colId: 'values', minWidth: 220, flex: 2.4,
-      valueGetter: ({ data }) => data?.values.filter((v) => v.isActive).map((v) => v.value).join(', ') ?? '',
+      headerName: 'Values', colId: 'values', minWidth: 220, valueGetter: ({ data }) => data?.values.filter((v) => v.isActive).map((v) => v.value).join(', ') ?? '',
       tooltipValueGetter: ({ data }) => data?.values.map((v) => `${v.value} (${v.code})`).join(', ') ?? '',
     },
-    { headerName: 'Products', field: 'productCount', type: 'rightAligned', minWidth: 100, maxWidth: 120, cellClass: 'ag-right-aligned-cell tabular-nums' },
+    { headerName: 'Products', field: 'productCount', type: 'rightAligned', minWidth: 100, maxWidth: 120, cellClass: 'text-end tabular-nums' },
     { headerName: 'Status', colId: 'status', minWidth: 95, maxWidth: 110, cellRenderer: BadgeCell, valueGetter: ({ data }) => status(data?.isActive) },
-    { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, resizable: false, cellRenderer: ActionsCell },
+    { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, cellRenderer: ActionsCell },
   ];
 
   constructor() {

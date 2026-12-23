@@ -24,7 +24,7 @@ A multitenant ERP sold by EAS to plaza owners / property investors. Each custome
 | Files | Cloudflare R2 `tenants/{tenantId}/...` (fallback local disk per tenant) |
 | Frontend | Angular (latest, standalone, signals, zoneless-ready), reactive forms |
 | UI | spartan/ui (helm + brain) + Tailwind CSS, teal theme, light/dark |
-| Grids | AG Grid (server-side row model for large lists) |
+| Grids | spartan data table: helm table + TanStack Table (`shared/components/data-grid`); large lists page on the server with `app-pager` |
 | Charts | ngx-echarts |
 | Maps | SVG + d3-zoom (viewer), Fabric.js (designer) |
 | Hosting | Windows Plesk / IIS, single site; Angular in `wwwroot`, API under `/api` |

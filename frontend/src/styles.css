@@ -329,7 +329,7 @@
   body {
     @apply bg-canvas text-foreground font-sans antialiased;
   }
-  /* Scrolling is the spartan scroll-area (ng-scrollbar hlm) in our pages. Native scrollbars that remain (ag-grid, and the
+  /* Scrolling is the spartan scroll-area (ng-scrollbar hlm) in our pages. Native scrollbars that remain (the
      sidebar, dialogs and lists inside src/app/ui) get the same thin, rounded look with the border colour. */
   * {
     scrollbar-width: thin;
@@ -349,7 +349,6 @@
 
 /* RTL: dates/codes/emails are LTR values — isolate them so the bidi algorithm doesn't reorder "29-Sep-2026 17:13". */
 @layer utilities {
-  .ag-rtl .bidi-ltr,
   [dir='rtl'] .bidi-ltr {
     direction: ltr;
     unicode-bidi: isolate;

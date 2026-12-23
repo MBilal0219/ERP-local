@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked }
 import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideChevronDown } from '@ng-icons/lucide';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -57,19 +57,20 @@ const PAGE_SIZE = 50;
         </ng-template>
       </ng-container>
     </app-page-header>
-    <div class="flex flex-wrap items-end gap-2">
-      <app-date-range [(span)]="span" />
-      <app-select selectId="voucher-type" [value]="type()" (valueChange)="type.set($any($event) ?? '')">
-        <app-option value="">All types</app-option>
-        @for (k of types; track k.type) {
-          <app-option [value]="k.type">{{ k.label }}</app-option>
-        }
-      </app-select>
-      <input hlmInput type="search" class="w-full sm:w-56" placeholder="Voucher no, narration…" aria-label="Search vouchers" [value]="search()"
-        (change)="search.set($any($event.target).value)" />
-    </div>
-    <app-data-grid [rows]="vouchers.data()?.items ?? null" [columns]="columns" [loading]="vouchers.loading()" [error]="vouchers.error()"
-      [rowId]="rowId" emptyTitle="No vouchers in this period" (retry)="load()" (rowClicked)="open($event)" />
+    <app-data-grid serverPaged [search]="false" [rows]="vouchers.data()?.items ?? null" [columns]="columns" [loading]="vouchers.loading()" [error]="vouchers.error()"
+      [rowId]="rowId" emptyTitle="No vouchers in this period" (retry)="load()" (rowClicked)="open($event)">
+      <div gridFilters class="contents">
+        <input hlmInput type="search" class="w-full sm:w-64" placeholder="Voucher no, narration…" aria-label="Search vouchers"
+          [value]="search()" (change)="search.set($any($event.target).value)" />
+        <app-select selectId="voucher-type" class="w-full sm:w-44" aria-label="Type" [value]="type()" (valueChange)="type.set($any($event) ?? '')">
+          <app-option value="">All types</app-option>
+          @for (k of types; track k.type) {
+            <app-option [value]="k.type">{{ k.label }}</app-option>
+          }
+        </app-select>
+        <app-date-range [(span)]="span" />
+      </div>
+    </app-data-grid>
     @if (vouchers.data(); as d) {
       <app-pager [page]="page()" [pageSize]="pageSize" [total]="d.total" (pageChange)="page.set($event)" />
     }

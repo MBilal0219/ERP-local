@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import { ColDef } from 'ag-grid-community';
+import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
 import { ActionsCell, RowAction } from '../../../../shared/components/data-grid/cells/actions-cell';
@@ -38,7 +38,7 @@ export class OrganizationsListPage implements OnInit {
     { headerName: 'Phone', colId: 'phone', maxWidth: 170, cellClass: 'bidi-ltr', valueGetter: ({ data }) => data?.phone ?? '—' },
     { headerName: 'City', colId: 'city', maxWidth: 160, valueGetter: ({ data }) => data?.city ?? '—' },
     { headerName: 'Tenants', field: 'tenants', maxWidth: 110, type: 'numericColumn' },
-    { headerName: '', colId: 'actions', maxWidth: 70, sortable: false, resizable: false, cellRenderer: ActionsCell },
+    { headerName: '', colId: 'actions', maxWidth: 70, sortable: false, cellRenderer: ActionsCell },
   ];
 
   ngOnInit(): void {
