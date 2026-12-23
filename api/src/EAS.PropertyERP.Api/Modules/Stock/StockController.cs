@@ -14,9 +14,9 @@ namespace EAS.PropertyERP.Api.Modules.Stock;
 
 public sealed record StockLineRequest(
     Guid ProductId, Guid ProductUnitId, decimal Qty, decimal? Rate = null, Guid? BatchId = null, string? BatchNo = null, string? Notes = null,
-    Guid? VariantId = null)
+    Guid? VariantId = null, DateOnly? Expiry = null)
 {
-    public StockLineInput ToInput() => new(ProductId, ProductUnitId, Qty, Rate, BatchId, BatchNo, Notes, VariantId);
+    public StockLineInput ToInput() => new(ProductId, ProductUnitId, Qty, Rate, BatchId, BatchNo, Notes, VariantId, Expiry);
 }
 
 public sealed record PostOpeningRequest(Guid StoreId, DateOnly Date, string? Notes, IReadOnlyList<StockLineRequest> Lines)

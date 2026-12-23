@@ -4,6 +4,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePlus, lucidePrinter, lucideQrCode, lucideTrash2 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -50,6 +51,8 @@ export interface PrintLine {
   data: LabelData | null;
   /** Came from a purchase, stock document or batch: item, pack and batch are fixed. */
   locked: boolean;
+  /** Ticked lines print; the others stay in the list for later. */
+  checked: boolean;
 }
 
 /** Quick code: a label whose code, name and SKU are the typed text (a bag sticker in seconds). */
@@ -86,7 +89,7 @@ export function pickPrinter(printers: PrinterProfile[], template: LabelTemplate 
   selector: 'app-print-labels-page',
   imports: [
     NgIcon, RouterLink, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
-    SelectImports, CodeScan, EmptyState, EntitySelect, LabelSheet, PageHeader,
+    SelectImports, HlmCheckboxImports, CodeScan, EmptyState, EntitySelect, LabelSheet, PageHeader,
   ],
   providers: [provideIcons({ lucidePlus, lucidePrinter, lucideQrCode, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -130,8 +133,11 @@ export class PrintLabelsPage implements OnInit {
   protected readonly activePrinters = computed(() => this.printers().filter((p) => p.isActive));
   protected readonly productOptions = computed<EntityOption[]>(() =>
     this.products().filter((p) => p.isActive).map((p) => ({ id: p.id, label: p.name, hint: p.sku })));
-  protected readonly labels = computed(() => expand(this.lines()));
-  protected readonly total = computed(() => this.lines().reduce((s, l) => s + (l.copies > 0 ? l.copies : 0), 0));
+  /** The ticked lines: only they print. */
+  protected readonly chosen = computed(() => this.lines().filter((l) => l.checked));
+  protected readonly allChecked = computed(() => this.lines().length > 0 && this.chosen().length === this.lines().length);
+  protected readonly labels = computed(() => expand(this.chosen()));
+  protected readonly total = computed(() => this.chosen().reduce((s, l) => s + (l.copies > 0 ? l.copies : 0), 0));
   protected readonly loadingData = computed(() => this.lines().some((l) => !l.data && (l.variantId || l.quick)));
   protected readonly pages = computed(() => (this.template() ? pageCount(this.template()!.design, this.total()) : 0));
   protected readonly job = computed(() => {
@@ -156,7 +162,8 @@ export class PrintLabelsPage implements OnInit {
   protected readonly problem = computed(() => {
     if (!this.template()) return 'Choose a template.';
     if (this.lines().length === 0) return 'Add something to print.';
-    if (this.lines().some((l) => !l.variantId && !l.quick)) return 'Choose the colour / size on every line.';
+    if (this.chosen().length === 0) return 'Tick the lines to print.';
+    if (this.chosen().some((l) => !l.variantId && !l.quick)) return 'Choose the colour / size on every ticked line.';
     if (this.total() === 0) return 'Set how many labels to print.';
     if (this.total() > MAX_LABELS) return `Print at most ${MAX_LABELS.toLocaleString()} labels at a time.`;
     return null;
@@ -218,7 +225,7 @@ export class PrintLabelsPage implements OnInit {
   private line(p: Partial<PrintLine>): PrintLine {
     return {
       key: this.nextKey++, productId: null, variantId: null, productUnitId: null, batchId: null, quick: null, copies: 1, data: null,
-      locked: false, ...p,
+      locked: false, checked: true, ...p,
     };
   }
 
@@ -310,8 +317,12 @@ export class PrintLabelsPage implements OnInit {
     this.patch(key, { copies: n });
   }
 
-  protected remove(key: number): void {
-    this.lines.update((list) => list.filter((l) => l.key !== key));
+  protected check(key: number, checked: boolean): void {
+    this.patch(key, { checked });
+  }
+
+  protected checkAll(checked: boolean): void {
+    this.lines.update((list) => list.map((l) => ({ ...l, checked })));
   }
 
   protected clear(): void {
@@ -345,7 +356,7 @@ export class PrintLabelsPage implements OnInit {
     }
     this.busy.set(true);
     try {
-      const lines = this.lines();
+      const lines = this.chosen();
       const allQuick = lines.every((l) => l.quick);
       await this.printing.print({
         widthMm: template.widthMm, heightMm: template.heightMm, design: template.design, labels: this.labels(),

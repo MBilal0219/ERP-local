@@ -179,6 +179,8 @@ export interface StockLineInput {
   batchId?: string | null;
   batchNo?: string | null;
   notes?: string | null;
+  /** Opening stock: the new batch's expiry (yyyy-mm-dd). */
+  expiry?: string | null;
 }
 
 export interface StockDocumentListItem {

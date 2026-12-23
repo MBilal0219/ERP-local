@@ -120,7 +120,7 @@ export class LabelPrintService {
 /** Exact paper, no browser margins; on screen the labels stay out of sight, in print only they show. */
 function pageCss(widthMm: number, heightMm: number): string {
   return `
-@page { size: ${widthMm}mm ${heightMm}mm; margin: 0; }
+@page { size: ${widthMm}mm ${heightMm}mm; margin: 0; @top-center { content: ''; } @bottom-center { content: ''; } }
 @media screen { #${ROOT_ID} { position: fixed; left: -100000px; top: 0; pointer-events: none; } }
 @media print {
   html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; height: auto !important; overflow: visible !important; }

@@ -289,6 +289,8 @@ export interface Product {
   /** A QR printed by the maker or vendor. */
   externalQr: string | null;
   hasImage: boolean;
+  /** Vendor mode: bought from many vendors, each lot its own batch (batches and scanning on). */
+  multiVendorBatch: boolean;
 }
 
 /** A product picture as a data URL. */
@@ -338,6 +340,7 @@ export interface SaveProduct {
   preferredVendorId: string | null;
   scanRequired: boolean;
   externalQr: string | null;
+  multiVendorBatch: boolean;
 }
 
 /** Semi-finished and finished products are made, so they have a bill of materials. */

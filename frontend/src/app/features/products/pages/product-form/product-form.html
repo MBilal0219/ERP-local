@@ -130,6 +130,15 @@
               </div>
             </div>
           }
+          <div hlmField>
+            <label hlmFieldLabel for="product-vendor-mode">Vendor mode</label>
+            <app-select selectId="product-vendor-mode" [value]="value().multiVendorBatch ? 'multi' : 'single'"
+              (valueChange)="form.controls.multiVendorBatch.setValue($event === 'multi'); form.controls.multiVendorBatch.markAsDirty()" [disabled]="!canManage()">
+              <app-option value="single">Single vendor</app-option>
+              <app-option value="multi">Multi-vendor batch</app-option>
+            </app-select>
+            <p hlmFieldDescription>Multi-vendor: each vendor's lot is its own batch, scanned in and out.</p>
+          </div>
           <div hlmField orientation="horizontal">
             <hlm-checkbox inputId="product-batch" formControlName="isBatchTracked" />
             <div hlmFieldContent>
@@ -348,6 +357,10 @@
             <label hlmFieldLabel for="opening-batch">Batch no. <span class="text-muted-foreground font-normal">(optional)</span></label>
             <input hlmInput id="opening-batch" class="bidi-ltr" formControlName="openingBatch" autocomplete="off" />
           </div>
+          <div hlmField>
+            <label hlmFieldLabel for="opening-expiry">Expiry <span class="text-muted-foreground font-normal">(optional)</span></label>
+            <app-date-picker inputId="opening-expiry" [value]="openingExpiry()" (valueChange)="openingExpiry.set($event || null)" />
+          </div>
           @if (openingValue(); as v) {
             <div hlmField>
               <span hlmFieldLabel>Value</span>
@@ -488,6 +501,10 @@
             <div class="flex flex-wrap gap-2">
               <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!baseUnit()" (click)="addUnit('Standard')"><ng-icon animate name="lucidePlus" /> Add unit</button>
               <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!baseUnit()" (click)="addUnit('Pack')"><ng-icon name="lucidePackagePlus" /> Add packing</button>
+              @if (hasDual() && !hasSuit()) {
+                <button hlmBtn variant="outline" size="sm" type="button" (click)="addSuit()" title="Also sold as suits: 1 Suit = so many {{ baseUnit()?.code }}"
+                  data-testid="product-add-suit"><ng-icon name="lucidePlus" /> Suit (pieces) bhi</button>
+              }
             </div>
           }
           <div class="flex flex-wrap gap-3">

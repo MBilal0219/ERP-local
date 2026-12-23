@@ -9,7 +9,8 @@ namespace EAS.PropertyERP.Modules.Stock.Documents;
 /// <param name="BatchNo">Opening: the lot number on the bag or bundle; empty = the document number and line.</param>
 /// <param name="VariantId">The colour or size; needed when the product has variants.</param>
 public sealed record StockLineInput(
-    Guid ProductId, Guid ProductUnitId, decimal Qty, decimal? Rate, Guid? BatchId, string? BatchNo, string? Notes, Guid? VariantId = null);
+    Guid ProductId, Guid ProductUnitId, decimal Qty, decimal? Rate, Guid? BatchId, string? BatchNo, string? Notes, Guid? VariantId = null,
+    DateOnly? Expiry = null);
 
 public sealed record PostOpeningCommand(Guid StoreId, DateOnly Date, string? Notes, IReadOnlyList<StockLineInput> Lines);
 

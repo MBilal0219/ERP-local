@@ -6,6 +6,8 @@ using EAS.PropertyERP.Modules.Accounts.Reports;
 using EAS.PropertyERP.Modules.Accounts.Vouchers;
 using EAS.PropertyERP.Modules.Printing.Reports;
 using EAS.PropertyERP.Modules.Products.Barcodes;
+using EAS.PropertyERP.Modules.Products.Items;
+using System.Text.Json;
 using EAS.PropertyERP.Modules.Sales;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,7 +19,7 @@ namespace EAS.PropertyERP.Modules.Printing;
 /// </summary>
 public sealed class PrintService(
     AppDbContext db, ITenantContext tenant, PrintSettingsService settings, CompanyLogoService logos, VoucherService vouchers, SaleService sales,
-    LedgerService ledger, IPdfRenderer pdf, IClock clock)
+    LedgerService ledger, ProductService products, BarcodeService barcodes, IPdfRenderer pdf, IClock clock)
 {
     /// <summary>Where the browser loads the Urdu font from (the app's own wwwroot).</summary>
     public const string BrowserAssetBase = "/";
@@ -107,6 +109,51 @@ public sealed class PrintService(
         data.Lists["rows"] = r.Rows.Select(row => row.Select((v, i) => ($"c{i}", (object?)v)).ToArray()).Select(ReportData.Row).ToList();
         var html = ReportRenderer.Render(t, source, data, letterhead.Design, IPdfRenderer.AssetBase, r.Title);
         return new PrintedDocument(html, t.Paper, ListExport.FileName(r.Title, PrintFormat.Local(clock.UtcNow))) { Template = t };
+    }
+
+    /// <summary>A product's profile on the company's letterhead (item master "Product info print"), on the paper chosen for lists.</summary>
+    public async Task<PrintedDocument> ProductAsync(Guid id, CancellationToken ct = default)
+    {
+        var p = await products.GetAsync(id, ct);
+        var picture = p.HasImage ? (await products.GetImageAsync(id, ct))?.DataUrl : null;
+        var def = p.Variants.First(v => v.IsDefault).Id;
+        var code = (await barcodes.ListAsync(id, ct)).FirstOrDefault(c => c.IsActive && c.IsPrimary && c.VariantId == def && c.ProductUnitId is null)?.Code ?? p.Sku;
+        string Qty(decimal? v) => v is { } q ? $"{q:0.###} {p.BaseUnitCode}" : "—";
+        var facts = new (string Label, string? Value)[]
+        {
+            ("Type", p.Type switch
+            {
+                Core.Products.ProductType.Raw => "Raw material", Core.Products.ProductType.SemiFinished => "Semi-finished",
+                Core.Products.ProductType.Finished => "Finished good", Core.Products.ProductType.Scrap => "Scrap",
+                Core.Products.ProductType.Consumable => "Consumable", _ => "Trading",
+            }), ("Category", p.CategoryPath), ("Family", p.FamilyName), ("Brand", p.Brand),
+            ("Base unit", p.BaseUnitCode), ("Weight / piece", p.WeightPerPieceG is { } w ? $"{w:0.###} g" : null),
+            ("Minimum level", Qty(p.MinimumLevel)), ("Reorder level", Qty(p.ReorderLevel)),
+            ("Cost rate", p.CostRate is { } c ? PrintFormat.Money(c) : null), ("Tax %", p.TaxPercent is { } tax ? $"{tax:0.##}%" : "Company rate"),
+            ("H.S. code", p.HsCode), ("Preferred vendor", p.PreferredVendorName),
+            ("Batches", p.IsBatchTracked ? "Tracked" : "Not tracked"), ("Scan required", p.ScanRequired ? "Yes" : "No"),
+            ("Status", p.IsActive ? "Active" : "Off"), ("External QR", p.ExternalQr),
+            ("Colours / sizes", p.Variants.Count(v => !v.IsDefault && v.IsActive) is var n and > 0 ? n.ToString() : null), ("Notes", p.Notes),
+        };
+        var letterhead = await settings.GetLetterheadAsync(ct);
+        var t = ReportStarters.ProductProfile(letterhead.ListPaper, facts.Select(f => f.Label).ToList(), picture, letterhead: true);
+        var data = await StartAsync(null, ct);
+        data.Set("p.name", p.Name).Set("p.sku", p.Sku).Set("p.nameUr", p.NameUr).Set("p.barcode", code)
+            .Set("p.qr", JsonSerializer.Serialize(new { itemId = p.Id, itemCode = p.Sku, barcode = code, itemName = p.Name }));
+        for (var i = 0; i < facts.Length; i++) data.Set($"p.f{i}", string.IsNullOrWhiteSpace(facts[i].Value) ? "—" : facts[i].Value);
+        data.Lists["units"] = p.Units.Where(u => u.IsActive).Select(u => ReportData.Row(
+            ("unit", u.IsBase ? $"{u.Code} (base)" : u.Code), ("holds", u.Definition), ("retail", u.Retail), ("wholesale", u.Wholesale), ("dealer", u.Dealer))).ToList();
+        var fields = new List<ReportField>
+        {
+            new("p.name", "Name", FieldType.Text), new("p.sku", "SKU", FieldType.Text), new("p.nameUr", "Urdu name", FieldType.Text),
+            new("p.barcode", "Barcode", FieldType.Text), new("p.qr", "QR", FieldType.Text),
+        };
+        fields.AddRange(facts.Select((f, i) => new ReportField($"p.f{i}", f.Label, FieldType.Text)));
+        var source = new ReportSource("product", "Product", "products", "Products", [.. ReportSources.Company, .. fields],
+            [new ReportList("units", "Units", [new("unit", "Unit", FieldType.Text), new("holds", "One holds", FieldType.Text),
+                new("retail", "Retail", FieldType.Money), new("wholesale", "Wholesale", FieldType.Money), new("dealer", "Dealer", FieldType.Money)])]);
+        var html = ReportRenderer.Render(t, source, data, letterhead.Design, BrowserAssetBase, $"{p.Name} ({p.Sku})");
+        return new PrintedDocument(html, t.Paper, SafeName(p.Sku)) { Template = t };
     }
 
     public DateTime LocalNow() => PrintFormat.Local(clock.UtcNow);

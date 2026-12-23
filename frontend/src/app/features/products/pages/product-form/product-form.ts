@@ -97,7 +97,7 @@ type SectionId = 'sec-basics' | 'sec-status' | 'sec-details' | 'sec-stock' | 'se
 /** The form controls each card holds; a card with a required field is "done" once they are all valid. */
 const SECTION_CONTROLS: Partial<Record<SectionId, { controls: string[]; required: boolean }>> = {
   'sec-basics': { controls: ['name', 'sku', 'type', 'brand', 'familyId', 'categoryId'], required: true },
-  'sec-status': { controls: ['isActive', 'isBatchTracked', 'scanRequired'], required: false },
+  'sec-status': { controls: ['isActive', 'multiVendorBatch', 'isBatchTracked', 'scanRequired'], required: false },
   'sec-details': { controls: ['nameUr', 'notes'], required: false },
   'sec-stock': { controls: ['baseUnitId', 'minimumLevel', 'reorderLevel', 'weightPerPieceG'], required: true },
   'sec-cost': { controls: ['costRate', 'taxPercent', 'hsCode'], required: false },
@@ -166,6 +166,7 @@ export class ProductFormPage {
   protected readonly nextSku = signal<string | null>(null);
   protected readonly stores = signal<Store[]>([]);
   protected readonly openingDate = signal(today());
+  protected readonly openingExpiry = signal<string | null>(null);
   /** The picture: saved (data URL), or picked for a new product and sent after it is created. */
   protected readonly image = signal<string | null>(null);
   private pickedImage: File | null = null;
@@ -196,6 +197,7 @@ export class ProductFormPage {
     minimumLevel: new FormControl<number | null>(null, { validators: [Validators.min(0)] }),
     preferredVendorId: new FormControl('', { nonNullable: true }),
     scanRequired: new FormControl(false, { nonNullable: true }),
+    multiVendorBatch: new FormControl(false, { nonNullable: true }),
     externalQr: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(500)] }),
     // Opening stock, new products only: posted as an opening stock document right after the product is created.
     openingStoreId: new FormControl('', { nonNullable: true }),
@@ -404,7 +406,35 @@ export class ProductFormPage {
       if (!this.isNew() || this.form.controls.baseUnitId.dirty) return;
       this.setBaseByCode(PRODUCT_TYPES.find((t) => t.value === type)?.baseCode);
     });
+    // Multi-vendor batch: each vendor's lot is its own batch and is scanned (eas-accounts vendor mode).
+    this.form.controls.multiVendorBatch.valueChanges.subscribe((multi) => this.applyVendorMode(multi));
     if (!this.canManage()) this.form.disable();
+  }
+
+  private applyVendorMode(multi: boolean): void {
+    const { isBatchTracked, scanRequired } = this.form.controls;
+    if (multi) {
+      isBatchTracked.setValue(true);
+      scanRequired.setValue(true);
+      isBatchTracked.disable({ emitEvent: false });
+      scanRequired.disable({ emitEvent: false });
+    } else if (this.canManage()) {
+      isBatchTracked.enable({ emitEvent: false });
+      scanRequired.enable({ emitEvent: false });
+    }
+  }
+
+  /** A dual (than + gaz) product kept as suits too: a "Suit" packing of so many base units, on the same product (no extra variants). */
+  protected readonly hasDual = computed(() => this.rows().some((r) => r.kind === 'Pack' && r.allowLineOverride && r.isActive));
+  protected readonly hasSuit = computed(() => this.rows().some((r) => r.kind === 'Pack' && r.packName.trim().toLowerCase() === 'suit'));
+
+  protected addSuit(): void {
+    const base = this.baseUnit();
+    if (!base) return;
+    this.rows.update((rows) => [...rows, {
+      key: nextKey++, kind: 'Pack', unitId: '', packName: 'Suit', defQty: null, defRef: `U:${base.id}`,
+      allowLineOverride: false, isActive: true, retail: null, wholesale: null, dealer: null,
+    }]);
   }
 
   // ------------------------------------------------------------------ grid editing
@@ -527,7 +557,7 @@ export class ProductFormPage {
       attributes: this.attributes().filter((a) => a.name.trim() || a.value.trim()).map((a) => ({ name: a.name.trim(), value: a.value.trim() })),
       branchIds: [...this.branchIds()], units,
       brand: clean(v.brand), hsCode: clean(v.hsCode), minimumLevel: numOrNull(v.minimumLevel), preferredVendorId: v.preferredVendorId || null,
-      scanRequired: v.scanRequired, externalQr: clean(v.externalQr),
+      scanRequired: v.scanRequired, externalQr: clean(v.externalQr), multiVendorBatch: v.multiVendorBatch,
     };
     this.pending.set(true);
     this.error.set(null);
@@ -562,7 +592,10 @@ export class ProductFormPage {
     try {
       const doc = await firstValueFrom(this.stockApi.postOpening({
         storeId: v.openingStoreId, date: this.openingDate(), notes: null,
-        lines: [{ productId: saved.id, productUnitId: base.id, qty, rate: numOrNull(v.openingRate), batchNo: v.openingBatch.trim() || null }],
+        lines: [{
+          productId: saved.id, productUnitId: base.id, qty, rate: numOrNull(v.openingRate) ?? numOrNull(v.costRate) ?? 0,
+          batchNo: v.openingBatch.trim() || null, expiry: this.openingExpiry() || null,
+        }],
       }));
       toast.success(`Opening stock ${formatQty(qty)} ${base.code} posted`, { description: doc.docNo });
     } catch (error) {
@@ -612,11 +645,11 @@ export class ProductFormPage {
   }
 
   protected printInfo(): Promise<void> {
-    return this.prints.print(this.id()!);
+    return this.prints.printProfile(this.id()!);
   }
 
   protected printQr(): Promise<void> {
-    return this.prints.print(this.id()!, true);
+    return this.prints.printQr(this.id()!);
   }
 
   protected async remove(): Promise<void> {
@@ -712,8 +745,9 @@ export class ProductFormPage {
       sku: p.sku, name: p.name, nameUr: p.nameUr ?? '', type: p.type, familyId: p.familyId ?? '', categoryId: p.categoryId ?? '', baseUnitId: p.baseUnitId,
       weightPerPieceG: p.weightPerPieceG, reorderLevel: p.reorderLevel, costRate: p.costRate, taxPercent: p.taxPercent ?? null, isBatchTracked: p.isBatchTracked, notes: p.notes ?? '', isActive: p.isActive,
       brand: p.brand ?? '', hsCode: p.hsCode ?? '', minimumLevel: p.minimumLevel ?? null, preferredVendorId: p.preferredVendorId ?? '',
-      scanRequired: p.scanRequired, externalQr: p.externalQr ?? '',
+      scanRequired: p.scanRequired, externalQr: p.externalQr ?? '', multiVendorBatch: p.multiVendorBatch,
     });
+    this.applyVendorMode(p.multiVendorBatch);
     this.applyFamily(p.familyId ?? '');
     this.attributes.set(p.attributes.map((a) => ({ key: nextKey++, name: a.name, value: a.value })));
     this.branchIds.set(new Set(p.branchIds));

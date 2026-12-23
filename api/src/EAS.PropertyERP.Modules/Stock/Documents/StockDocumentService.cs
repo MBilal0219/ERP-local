@@ -129,7 +129,8 @@ public sealed class StockDocumentService(
         {
             var value = Money(l.Input.Qty * l.Input.Rate!.Value);
             var part = await ledger.ReceiveAsync(new StockReceipt(store.Id, l.Product.Id, row.BaseQty, l.Input.Rate.Value / row.Factor, c.Date,
-                StockDocTypes.Opening, doc.Id, row.Id, doc.DocNo, l.Input.BatchNo, Notes: l.Input.Notes, Value: value, VariantId: row.VariantId), ct);
+                StockDocTypes.Opening, doc.Id, row.Id, doc.DocNo, l.Input.BatchNo, Expiry: l.Input.Expiry, Notes: l.Input.Notes, Value: value,
+                VariantId: row.VariantId), ct);
             (row.UnitCost, row.Value, row.BatchId, row.BatchNo) = (part.UnitCost, part.Value, part.BatchId, part.BatchNo);
             values.Add((l.Product.Type, part.Value));
         }

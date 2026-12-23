@@ -128,7 +128,8 @@ public sealed class ProductService(
         }).ToList();
         return new ProductDetail(p.Id, p.Sku, p.Name, p.NameUr, p.Type, p.CategoryId, categoryPath, p.FamilyId, familyName, p.BaseUnitId, baseUnit.Code,
             baseUnit.Group, p.WeightPerPieceG, p.IsBatchTracked, p.ReorderLevel, p.CostRate, p.Notes, p.IsActive, attributes, branchIds, Project(p, rows, master, prices),
-            variantItems, p.TaxPercent, p.Brand, p.HsCode, p.MinimumLevel, p.PreferredVendorId, vendorName, p.ScanRequired, p.ExternalQr, hasImage);
+            variantItems, p.TaxPercent, p.Brand, p.HsCode, p.MinimumLevel, p.PreferredVendorId, vendorName, p.ScanRequired, p.ExternalQr, hasImage,
+            p.MultiVendorBatch);
     }
 
     /// <summary>
@@ -334,7 +335,10 @@ public sealed class ProductService(
         product.Notes = string.IsNullOrWhiteSpace(c.Notes) ? null : c.Notes.Trim();
         product.TaxPercent = c.TaxPercent is { } tp ? Math.Round(tp, 4) : null;
         (product.Brand, product.HsCode, product.ExternalQr) = (Clean(c.Brand), Clean(c.HsCode), Clean(c.ExternalQr));
-        (product.MinimumLevel, product.PreferredVendorId, product.ScanRequired) = (c.MinimumLevel, c.PreferredVendorId, c.ScanRequired);
+        // Multi-vendor batch (eas-accounts vendor mode): each vendor's lot is its own batch, so batches and scanning are on.
+        product.MultiVendorBatch = c.MultiVendorBatch;
+        (product.MinimumLevel, product.PreferredVendorId) = (c.MinimumLevel, c.PreferredVendorId);
+        (product.IsBatchTracked, product.ScanRequired) = (c.IsBatchTracked || c.MultiVendorBatch, c.ScanRequired || c.MultiVendorBatch);
         return new Plan(attributes, branchIds, units);
     }
 
@@ -344,6 +348,9 @@ public sealed class ProductService(
         if (!input.Any(u => u.Kind == ProductUnitKind.Standard && u.UnitId == baseUnit.Id))
             input.Insert(0, new SaveProductUnit(ProductUnitKind.Standard, baseUnit.Id, null, null, null, false, true, false, false, null, null, null));
         if (input.Any(u => !Enum.IsDefined(u.Kind))) throw UnitInvalid("A unit row is a standard unit or a packing.");
+        // One dual measurement (than + gaz: each line types the than's length): two would leave a line's size ambiguous.
+        if (input.Count(u => u.Kind == ProductUnitKind.Pack && u.AllowLineOverride && u.IsActive) > 1)
+            throw UnitInvalid("A product has at most one dual packing (than + gaz). Untick Dual on the others.");
         if (input.Any(u => u.Retail is < 0 || u.Wholesale is < 0 || u.Dealer is < 0)) throw UnitInvalid("Prices cannot be below 0.");
 
         var wpp = c.WeightPerPieceG;

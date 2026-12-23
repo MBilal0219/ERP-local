@@ -18,9 +18,9 @@
       <h2 hlmCardTitle>What to print</h2>
       <p hlmCardDescription>
         @if (source().label; as label) {
-          From {{ source().source }} <b class="text-foreground">{{ label }}</b>: one label per pack. Change the numbers as you need.
+          From {{ source().source }} <b class="text-foreground">{{ label }}</b>: one label per pack. Untick what you do not want; change the numbers as you need.
         } @else {
-          Pick items, scan their codes, or type a quick code.
+          Pick items, scan their codes, or type a quick code. Only ticked lines print.
         }
       </p>
     </div>
@@ -60,16 +60,23 @@
           <table hlmTable data-testid="pl-lines">
             <thead hlmTHead>
               <tr hlmTr>
+                <th hlmTh class="w-10">
+                  <hlm-checkbox [checked]="allChecked()" [indeterminate]="!allChecked() && chosen().length > 0" aria-label="Print every line"
+                    (checkedChange)="checkAll($event === true)" data-testid="pl-check-all" />
+                </th>
                 <th hlmTh>Item</th>
                 <th hlmTh class="w-48">Colour / size</th>
                 <th hlmTh class="w-32">Pack</th>
                 <th hlmTh class="w-28 text-end">Labels</th>
-                <th hlmTh class="w-12"><span class="sr-only">Remove</span></th>
               </tr>
             </thead>
             <tbody hlmTBody>
               @for (line of lines(); track line.key) {
-                <tr hlmTr [attr.data-line]="line.key">
+                <tr hlmTr [attr.data-line]="line.key" [attr.data-state]="line.checked ? 'selected' : null" [class.text-muted-foreground]="!line.checked">
+                  <td hlmTd>
+                    <hlm-checkbox [checked]="line.checked" [attr.aria-label]="'Print ' + (line.data?.title ?? 'this line')"
+                      (checkedChange)="check(line.key, $event === true)" data-testid="pl-check" />
+                  </td>
                   <td hlmTd class="min-w-0">
                     @if (line.data; as d) {
                       <div class="font-medium">{{ line.quick ? 'Quick code' : d.title }}</div>
@@ -109,11 +116,6 @@
                     <input hlmInput type="number" min="0" max="1000" class="w-20 text-end tabular-nums" [value]="line.copies"
                       [attr.aria-label]="'Labels of ' + (line.data?.title ?? 'this line')" (change)="setCopies(line.key, $any($event.target).value)"
                       data-testid="pl-copies" />
-                  </td>
-                  <td hlmTd>
-                    <button hlmBtn variant="ghost" size="icon-sm" type="button" (click)="remove(line.key)" [attr.aria-label]="'Remove ' + (line.data?.title ?? 'line')">
-                      <ng-icon name="lucideTrash2" />
-                    </button>
                   </td>
                 </tr>
               }

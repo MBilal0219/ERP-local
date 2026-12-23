@@ -179,6 +179,17 @@ public sealed class ProductsTests(ApiFactory factory)
         Assert.Equal(400, (await owner.PostAsync(Url, new { name = "Min above reorder", type = "Raw", baseUnitId = u["KG"], minimumLevel = 9m, reorderLevel = 2m })).Status);
         Assert.Equal(400, (await owner.PutAsync($"{Url}/{Id(p)}", new { sku = "", name = "Brass rod 12 mm", type = "Raw", baseUnitId = u["KG"] })).Status);
 
+        // Multi-vendor batch turns batches and scanning on; one dual packing (than + gaz) per product.
+        var multi = await owner.PostAsync(Url, new { name = "Falcon cloth", type = "Trading", baseUnitId = u["KG"], multiVendorBatch = true });
+        Assert.Equal((true, true, true), (multi.Body.GetProperty("multiVendorBatch").GetBoolean(), multi.Body.GetProperty("isBatchTracked").GetBoolean(),
+            multi.Body.GetProperty("scanRequired").GetBoolean()));
+        var twoDuals = new object[]
+        {
+            new { kind = "Pack", packName = "Than", defQty = 50m, defRef = $"U:{u["KG"]}", allowLineOverride = true, isActive = true },
+            new { kind = "Pack", packName = "Bale", defQty = 90m, defRef = $"U:{u["KG"]}", allowLineOverride = true, isActive = true },
+        };
+        Assert.Equal(400, (await owner.PostAsync(Url, new { name = "Two duals", type = "Trading", baseUnitId = u["KG"], units = twoDuals })).Status);
+
         var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
         Assert.Equal(204, (await owner.GetAsync($"{Url}/{Id(p)}/image")).Status);
         var img = await owner.PostFileAsync($"{Url}/{Id(p)}/image", png, "rod.png");
@@ -189,6 +200,16 @@ public sealed class ProductsTests(ApiFactory factory)
 
         var row = (await owner.GetAsync(Url)).Body.EnumerateArray().Single(r => Id(r) == Id(p));
         Assert.Equal(("Race Metals", true), (row.GetProperty("preferredVendorName").GetString(), row.GetProperty("scanRequired").GetBoolean()));
+
+        // Product info print: on the letterhead, with its fields, units and the picture.
+        var profile = await owner.PostAsync($"/api/print/products/{Id(p)}", new { });
+        Assert.True(profile.Status == 200, profile.Body.ToString());
+        var html = profile.Body.GetProperty("html").GetString()!;
+        Assert.Contains("Brass rod 12 mm", html);
+        Assert.Contains("Race Metals", html);
+        Assert.Contains("Units and prices", html);
+        Assert.Contains("data:image/png;base64,", html);
+        Assert.Contains("@top-left { content: \"\"; }", html);   // no browser header / footer (address, date) on the paper
 
         var ownerB = await OwnerAsync(t, b: true);
         Assert.Equal(404, (await ownerB.GetAsync($"{Url}/{Id(p)}/image")).Status);

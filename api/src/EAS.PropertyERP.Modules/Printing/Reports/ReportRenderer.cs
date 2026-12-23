@@ -366,7 +366,7 @@ public static class ReportRenderer
         var m = Mm(t.Margin);
         var pageRule = t.Thermal
             ? "@page { margin: 0; }" // a roll: the renderer cuts it as long as the content, a CSS size would shrink it onto a sheet
-            : $"@page {{ size: {Mm(w)} {Mm(h)}; margin: {m};{PageNumberBox(t)} }}";
+            : $"@page {{ size: {Mm(w)} {Mm(h)}; margin: {m};{PageNumberBox(t)}{NoBrowserHeaders(t)} }}";
         var baseSize = t.Theme == ReportTheme.Compact ? "8pt" : "9pt";
         return $$"""
         @font-face { font-family: 'Noto Nastaliq Urdu'; src: url('{{assetBase}}fonts/NotoNastaliqUrdu.ttf') format('truetype'); font-display: block; }
@@ -427,6 +427,17 @@ public static class ReportRenderer
             else { parts.Add("counter(page)"); i = next + 6; }
         }
         return $" @bottom-{side} {{ content: {string.Join(" ", parts)}; font-family: {FontStack(e.Font, t.Theme)}; font-size: {Pt(e.Size ?? 8)}; color: {e.Color ?? "#6B7280"}; }}";
+    }
+
+    /// <summary>
+    /// The browser prints its own header and footer (title, date, the page's address, page x/y) in the page margin unless the
+    /// page fills its margin boxes itself: empty ones keep the paper clean. The page number's box keeps its content.
+    /// </summary>
+    private static string NoBrowserHeaders(ReportTemplate t)
+    {
+        var used = PageNumberBox(t) is { Length: > 0 } box ? box.Trim().Split(' ')[0] : "";
+        return string.Concat(new[] { "@top-left", "@top-center", "@top-right", "@bottom-left", "@bottom-center", "@bottom-right" }
+            .Where(b => b != used).Select(b => $" {b} {{ content: \"\"; }}"));
     }
 
     private static string Quote(string s) => "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";

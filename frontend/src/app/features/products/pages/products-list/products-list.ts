@@ -166,8 +166,8 @@ export class ProductsListPage {
     const actions: RowAction[] = [{ label: this.canManage() ? 'Edit' : 'View', run: () => this.open(product) }];
     if (this.canPrintLabels())
       actions.push({ label: 'Print barcode', run: () => void this.router.navigate(['/app/products/print-labels'], { queryParams: { source: 'product', id: product.id } }) });
-    actions.push({ label: 'Print QR', run: () => void this.prints.print(product.id, true) });
-    actions.push({ label: 'Product info print', run: () => void this.prints.print(product.id) });
+    actions.push({ label: 'Print QR', run: () => void this.prints.printQr(product.id) });
+    actions.push({ label: 'Product info print', run: () => void this.prints.printProfile(product.id) });
     if (this.canSeeStock()) actions.push({ label: 'Product ledger', run: () => void this.router.navigate(['/app/stock/on-hand', product.id]) });
     if (this.canManage()) actions.push({ label: 'Delete', destructive: true, run: () => void this.remove(product) });
     return actions;

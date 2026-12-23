@@ -99,6 +99,8 @@ public class Product : ITenantOwned
     public Guid? PreferredVendorId { get; set; }
     /// <summary>Document lines take this product only by scanning its barcode (eas-accounts ScanRequired).</summary>
     public bool ScanRequired { get; set; }
+    /// <summary>Vendor mode "multi-vendor batch": bought from many vendors, each lot its own batch; turns on batches and scanning.</summary>
+    public bool MultiVendorBatch { get; set; }
     /// <summary>A QR printed by the maker or vendor, as read from it.</summary>
     public string? ExternalQr { get; set; }
     public bool IsActive { get; set; } = true;
