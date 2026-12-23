@@ -71,6 +71,7 @@ public static class DocumentTypes
         new(StockCount, "Stock count", ErpModules.Stock, "SCN-{FY}-", SeriesReset.FiscalYear),
         new(Purchase, "Purchase", ErpModules.Purchasing, "PUR-{FY}-", SeriesReset.FiscalYear),
         new(SaleInvoice, "Sales invoice", ErpModules.Sales, "INV-{FY}-", SeriesReset.FiscalYear),
+        new(Production, "Production order", ErpModules.Production, "PRD-{FY}-", SeriesReset.FiscalYear),
     ];
 
     public const string StockOpening = "OST";
@@ -78,6 +79,7 @@ public static class DocumentTypes
     public const string StockCount = "SCN";
     public const string Purchase = "PUR";
     public const string SaleInvoice = "SIN";
+    public const string Production = "PRD";
 
     private static readonly Dictionary<string, DocumentTypeInfo> ByCode = All.ToDictionary(t => t.Code);
 

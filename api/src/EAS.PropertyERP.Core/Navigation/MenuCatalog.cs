@@ -48,6 +48,8 @@ public static class MenuCatalog
         P("products.units", "Units of measure", "lucideRuler", "/app/products/units", Permissions.Products.View, Permissions.Products.Manage),
         P("stock.stores", "Stores", "lucideWarehouse", "/app/stock/stores", Permissions.Stock.View, Permissions.Stock.Manage),
 
+        P("production.orders", "Production orders", "lucideFactory", "/app/production/orders", Permissions.Production.View,
+            Permissions.Production.Manage, Permissions.Production.Post),
         P("sales.invoices", "Sales invoices", "lucideReceipt", "/app/sales/invoices", Permissions.Sales.View,
             Permissions.Sales.Manage, Permissions.Sales.Post),
         P("sales.receivables", "Receivables", "lucideCoins", "/app/sales/receivables", Permissions.Sales.View),
@@ -123,6 +125,7 @@ public static class MenuCatalog
                 "products.units", "products.catalog", "products.variants", "products.barcodes"),
             Page("stock.stores"),
         ]),
+        new("production", "Production", [Page("production.orders")]),
         new("sales", "Sales", [Page("sales.invoices"), Page("sales.receivables"), Page("sales.settings")]),
         new("accounts", "Accounts",
         [

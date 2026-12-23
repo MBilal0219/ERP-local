@@ -69,6 +69,8 @@ public static class VoucherSources
     public const string Purchase = "PURCHASE";
     /// <summary>A sales invoice (module 10): its sale voucher and the receipt taken with it; SourceId is the invoice.</summary>
     public const string Sale = "SALE";
+    /// <summary>A production order (module 09): its material issues and its finish; SourceId is the order.</summary>
+    public const string Production = "PRODUCTION";
 }
 
 /// <summary>

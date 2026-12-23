@@ -33,6 +33,7 @@ public static class ModulesServiceCollection
         services.AddProductsModule();
         services.AddStockModule();
         services.AddPurchasingModule();
+        Production.ProductionModule.AddProductionModule(services);
         services.AddSalesModule();
         services.AddPrintingModule();
         return services;

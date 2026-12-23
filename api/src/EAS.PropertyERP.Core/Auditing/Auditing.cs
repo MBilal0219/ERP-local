@@ -116,6 +116,11 @@ public static class AuditActions
     public const string PurchaseDeleted = "purchase.deleted";
     public const string PurchasePosted = "purchase.posted";
     public const string PurchaseCancelled = "purchase.cancelled";
+    public const string ProductionPlanned = "production.planned";
+    public const string ProductionDeleted = "production.deleted";
+    public const string ProductionIssued = "production.issued";
+    public const string ProductionCompleted = "production.completed";
+    public const string ProductionCancelled = "production.cancelled";
     public const string SaleSaved = "sale.saved";
     public const string SaleDeleted = "sale.deleted";
     public const string SalePosted = "sale.posted";

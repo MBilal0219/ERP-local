@@ -148,6 +148,12 @@ public static partial class LiveChangeMap
             case SaleInvoice si:
                 set.Tenant(si.TenantId, LiveTopics.SalesChanged, si.Id);
                 break;
+            case Core.Production.ProductionOrder po:
+                set.Tenant(po.TenantId, LiveTopics.ProductionChanged, po.Id);
+                break;
+            case Core.Production.ProductionMaterial or Core.Production.ProductionIssue or Core.Production.ProductionScrap:
+                set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.ProductionChanged);
+                break;
             case SaleLine sl:
                 set.Tenant(sl.TenantId, LiveTopics.SalesChanged, sl.SaleInvoiceId);
                 break;

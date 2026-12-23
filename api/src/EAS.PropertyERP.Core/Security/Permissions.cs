@@ -98,6 +98,15 @@ public static class Permissions
         public const string Post = "Purchases.Post";
     }
 
+    public static class Production
+    {
+        public const string View = "Production.View";
+        /// <summary>Plan production orders, and edit or delete them before material is issued.</summary>
+        public const string Manage = "Production.Manage";
+        /// <summary>Issue material, finish an order (goods in at actual cost) and cancel one.</summary>
+        public const string Post = "Production.Post";
+    }
+
     public static class Sales
     {
         public const string View = "Sales.View";
@@ -153,6 +162,9 @@ public static class Permissions
         new(Purchases.View, "Purchasing", "See purchases, vendor bills and payables", ErpModules.Purchasing),
         new(Purchases.Manage, "Purchasing", "Enter and edit draft purchases", ErpModules.Purchasing),
         new(Purchases.Post, "Purchasing", "Post purchases into stock and cancel posted ones", ErpModules.Purchasing),
+        new(Production.View, "Production", "See production orders, materials used and cost per piece", ErpModules.Production),
+        new(Production.Manage, "Production", "Plan production orders and change them before material is issued", ErpModules.Production),
+        new(Production.Post, "Production", "Issue material, receive finished goods and cancel orders", ErpModules.Production),
         new(Sales.View, "Sales", "See sales invoices, customers' bills and receivables", ErpModules.Sales),
         new(Sales.Manage, "Sales", "Enter and edit draft sales invoices", ErpModules.Sales),
         new(Sales.Post, "Sales", "Post sales invoices out of stock and cancel posted ones", ErpModules.Sales),

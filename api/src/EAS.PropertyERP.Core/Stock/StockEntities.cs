@@ -153,6 +153,8 @@ public static class StockDocTypes
     public const string ProductionIssue = "PROD_ISSUE";
     public const string ProductionOutput = "PROD_OUTPUT";
     public const string ScrapRecovery = "SCRAP_RECOVERY";
+    /// <summary>A cancelled production order: issued material back into its store, and its untouched goods and scrap out.</summary>
+    public const string ProductionCancel = "PROD_CANCEL";
     public const string Sale = "SALE";
     /// <summary>A cancelled sales invoice bringing its batches back into the store, at their own cost.</summary>
     public const string SaleCancel = "SALE_CANCEL";
