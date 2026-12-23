@@ -4,7 +4,13 @@ import { Permissions } from '../../core/permissions/permissions';
 
 /** /app/settings/* — every route is permission-guarded for UX; the API re-checks every call. Forms are routed pages (no drawers). */
 export const SETTINGS_ROUTES: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'users' },
+  {
+    path: '',
+    pathMatch: 'full',
+    data: { breadcrumb: 'Settings' },
+    title: 'Settings · EAS ERP',
+    loadComponent: () => import('./pages/settings-center/settings-center').then((m) => m.SettingsCenterPage),
+  },
   {
     path: 'users',
     canActivate: [permissionGuard(Permissions.Users.View)],

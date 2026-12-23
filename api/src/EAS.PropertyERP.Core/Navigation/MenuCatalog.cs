@@ -85,6 +85,8 @@ public static class MenuCatalog
             Permissions.Accounts.Manage),
         P("accounts.tax", "Sales tax", "lucidePercent", "/app/accounts/setup/tax", Permissions.Accounts.View, Permissions.Accounts.Manage),
 
+        // Every signed-in user: the page lists only the settings their permissions open (and their own ones).
+        new("admin.settings", "Settings", "lucideSettings", "/app/settings", null, [], Exact: true),
         P("admin.users", "Users", "lucideUsers", "/app/settings/users", Permissions.Users.View, Permissions.Users.Manage),
         P("admin.roles", "Roles", "lucideShieldCheck", "/app/settings/roles", Permissions.Roles.View, Permissions.Roles.Manage),
         P("admin.branches", "Branches", "lucideMapPinned", "/app/settings/branches", Permissions.Branches.View,
@@ -139,7 +141,7 @@ public static class MenuCatalog
         ]),
         new("administration", "Administration",
             [
-                Page("admin.users"), Page("admin.roles"),
+                Page("admin.settings"), Page("admin.users"), Page("admin.roles"),
                 // How the company itself is set up: its branches, document numbers and prints.
                 Folder("admin-setup", "Company setup", "lucideServerCog", "admin.branches", "admin.numbering", "admin.print"),
                 Page("admin.audit"), Page("admin.sidebar"),
