@@ -19,6 +19,7 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { HlmTabsImports } from '@spartan-ng/helm/tabs';
+import { HlmEmptyImports } from '@spartan-ng/helm/empty';
 import { BranchStore } from '../../../../core/company/branch.store';
 import { problemMessage } from '../../../../core/http/problem';
 import { PermissionService } from '../../../../core/permissions/permission.service';
@@ -137,7 +138,7 @@ const PRICE_LISTS = [
   selector: 'app-product-form-page',
   imports: [NgTemplateOutlet, RouterLink, AnimateIcon, ProductVariants, ProductBarcodes, NgScrollbar, HlmScrollAreaImports, AppDatePicker, EntitySelect, Barcode,
     ReactiveFormsModule, NgIcon, HlmButtonImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSkeletonImports,
-    HlmSpinnerImports, HlmTableImports, HlmTextareaImports, HlmBadgeImports, HlmSwitchImports, HlmTabsImports, FormErrorAlert, FormSection, PageHeader,
+    HlmSpinnerImports, HlmTableImports, HlmTextareaImports, HlmBadgeImports, HlmSwitchImports, HlmTabsImports, HlmEmptyImports, FormErrorAlert, FormSection, PageHeader,
   ],
   providers: [provideIcons({ lucideCircleAlert, lucideCircleCheck, lucideImagePlus, lucidePackagePlus, lucidePlus, lucidePrinter, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
