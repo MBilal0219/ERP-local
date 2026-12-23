@@ -1,14 +1,17 @@
 <section hlmCard class="from-primary/5 to-card @container/card bg-gradient-to-t" [class.border-warning]="alert()">
   <div hlmCardHeader>
-    <p hlmCardDescription class="flex items-center gap-2">
-      <ng-icon [name]="icon()" [class]="alert() ? 'text-warning' : 'text-primary'" />
+    <p hlmCardDescription class="flex items-center gap-2.5 font-medium">
+      <span class="grid size-8 shrink-0 place-items-center rounded-lg" [class]="alert() ? 'bg-warning-soft text-warning' : 'bg-accent text-primary'" aria-hidden="true">
+        <ng-icon [name]="icon()" />
+      </span>
       {{ label() }}
     </p>
     @if (loading()) {
       <div hlmSkeleton class="h-8 w-24"></div>
     } @else {
-      <h3 hlmCardTitle class="w-fit text-2xl font-semibold whitespace-nowrap tabular-nums @[250px]/card:text-3xl"
-        [hlmTooltip]="exact() ?? ''" [tooltipDisabled]="!exact()">{{ value() ?? '—' }}</h3>
+      <!-- Not hlmCardTitle: the app's compact cards (size sm) shrink titles to text-sm, and this is the headline number. -->
+      <p class="text-foreground w-fit text-2xl leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums @[250px]/card:text-[1.75rem]"
+        [hlmTooltip]="exact() ?? ''" [tooltipDisabled]="!exact()">{{ value() ?? '—' }}</p>
     }
     @if (delta(); as d) {
       <div hlmCardAction>
