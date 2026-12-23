@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowDownLeft, lucideArrowUpRight, lucideCalendarClock, lucideCircleAlert, lucideListChecks, lucideTriangleAlert } from '@ng-icons/lucide';
 import { ColDef } from '../../../../shared/components/data-grid/grid-column';
@@ -17,6 +17,7 @@ import { HasPermissionDirective } from '../../../../core/permissions/has-permiss
 import { Permissions } from '../../../../core/permissions/permissions';
 import { BadgeCell, BadgeCellValue } from '../../../../shared/components/data-grid/cells/badge-cell';
 import { DataGrid } from '../../../../shared/components/data-grid/data-grid';
+import { allPages } from '../../../../shared/components/data-grid/list-export';
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { Pager } from '../../../../shared/components/pager/pager';
@@ -106,7 +107,7 @@ type Card = 'inHand' | 'due' | 'overdue' | 'issued' | 'bounced';
       </section>
     }
 
-    <app-data-grid serverPaged [search]="false" [rows]="register.data()?.page?.items ?? null" [columns]="columns" [loading]="register.loading()" [error]="register.error()"
+    <app-data-grid serverPaged [search]="false" [exportRows]="allRows" [rows]="register.data()?.page?.items ?? null" [columns]="columns" [loading]="register.loading()" [error]="register.error()"
       [rowId]="rowId" emptyTitle="No cheques here" (retry)="load()" (rowClicked)="open($event)">
       <div gridFilters class="contents">
         <input hlmInput type="search" class="w-full sm:w-64" placeholder="Cheque no, bank, party…" aria-label="Search cheques"
@@ -274,10 +275,13 @@ export class ChequesListPage {
     return c.direction === 'Received' ? [{ text: `${-days} ${days === -1 ? 'day' : 'days'} late`, variant: 'danger' }] : [];
   }
 
-  private request() {
+  /** Export: every cheque of these filters, not only this page. */
+  protected readonly allRows = () => allPages((page, pageSize) => this.request(page, pageSize).pipe(map((r) => r.page)));
+
+  private request(page = this.page(), pageSize = PAGE_SIZE) {
     return this.api.cheques({
       direction: this.direction(), status: this.status(), pending: this.pending(), dueFrom: this.dueFrom(), dueTo: this.dueTo(),
-      search: this.search().trim(), page: this.page(), pageSize: PAGE_SIZE,
+      search: this.search().trim(), page, pageSize,
     });
   }
 }

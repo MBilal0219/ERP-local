@@ -42,11 +42,11 @@ const amount = ({ value }: { value: number | null | undefined }) => (value === n
             <app-option [value]="x.value">{{ x.label }}</app-option>
           }
         </app-select>
-        <span class="text-muted-foreground flex h-9 items-center gap-4 text-sm tabular-nums" aria-live="polite">
-          <span>Profit <b class="text-foreground">{{ profit() | money }}</b></span>
-          <span>To receive <b class="text-foreground">{{ owed() | money }}</b></span>
-        </span>
       </div>
+      <span gridSummary class="flex gap-4">
+        <span>Profit <b class="text-foreground">{{ profit() | money }}</b></span>
+        <span>To receive <b class="text-foreground">{{ owed() | money }}</b></span>
+      </span>
     </app-data-grid>
   `,
 })

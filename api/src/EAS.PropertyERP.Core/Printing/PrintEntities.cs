@@ -10,13 +10,14 @@ public enum PrintDocumentKind
     PartyLedger = 3,
 }
 
-/// <summary>A4 / A5 sheets, or a thermal receipt roll (80 or 58 mm wide, as long as the document).</summary>
+/// <summary>A4 / A5 / B5 sheets, or a thermal receipt roll (80 or 58 mm wide, as long as the document).</summary>
 public enum PaperSize
 {
     A4 = 1,
     A5 = 2,
     Thermal80 = 3,
     Thermal58 = 4,
+    B5 = 5,
 }
 
 /// <summary>Which report a document prints with, chosen in its module's settings (module 01d). Missing = the default report.</summary>

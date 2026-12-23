@@ -11,7 +11,7 @@ import { toastError } from '../../../core/http/error-toast.interceptor';
 import { PrintChoice, PrintOptions, PrintService, PrintTarget } from '../../../core/print/print.service';
 import { PrintPromptsContext, PrintPromptsDialog } from './print-prompts-dialog';
 
-const PAPER: Record<PrintChoice['paper'], string> = { A4: 'A4', A5: 'A5', Thermal80: '80 mm', Thermal58: '58 mm' };
+const PAPER: Record<PrintChoice['paper'], string> = { A4: 'A4', A5: 'A5', B5: 'B5', Thermal80: '80 mm', Thermal58: '58 mm' };
 
 /**
  * Print and PDF buttons for a document (module 01d). A plain click prints the report's default template; the arrow lists

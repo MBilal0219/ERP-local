@@ -239,7 +239,7 @@ Theme toggle (Light / Dark / System) lives in the top-bar user menu. (Later: sav
 
 ## 6. List table & ECharts theming
 
-- **List table** (`app-data-grid`, replaced AG Grid on 2026-12-21): spartan helm table + TanStack Table v9. Columns are a small `ColDef` (`shared/components/data-grid/grid-column.ts`: field / valueGetter / valueFormatter / cellRenderer with a `params` input / cellClass / type `rightAligned` / widths / tooltip / hide). Every column sorts (ascending first); lists longer than `pageSize` (50) get Previous / Next; `search`, `columnsMenu` and `selectable` switch on a search box, a Columns menu and row checkboxes (`selectionChange`). Colours come from the theme tokens, so there is no separate grid theme.
+- **List table** (`app-data-grid`, replaced AG Grid on 2026-12-21): spartan helm table + TanStack Table v9. Columns are a small `ColDef` (`shared/components/data-grid/grid-column.ts`: field / valueGetter / valueFormatter / cellRenderer with a `params` input / cellClass / type `rightAligned` / widths / tooltip / hide). Every column sorts (ascending first). Toolbar: Filter box (`search`), the page's own filters (`[gridFilters]`, one row like the spartan example), Export (`exportable`: Excel or PDF on the letterhead of the rows as shown, all pages; server-paged lists pass `exportRows`) and View (`columnsMenu`: row height, columns). Row checkboxes (`selectable`, `selectionChange`, Shift+click ranges) open a bar with the count, select all, export, clear and the page's `[gridBulk]` actions. Footer: "Showing 1–10 of 23", rows per page (10/25/50/100), page n of m. Row height, rows per page and hidden columns are kept per page in localStorage. Colours come from the theme tokens, so there is no separate grid theme.
 - **ECharts**: `shared/charts/chart-theme.ts` reads `getComputedStyle(document.documentElement)` for `--chart-1..6`, `--foreground`, `--muted-foreground`, `--border` and registers `eas-light` / `eas-dark`. Charts re-init when `ThemeService.isDark()` changes.
 
 ## 7. App shell layout
@@ -269,7 +269,7 @@ Theme toggle (Light / Dark / System) lives in the top-bar user menu. (Later: sav
 - [x] `money` pipe (PKR default, currency param), `date` pipe (dd-MMM-yyyy, Asia/Karachi) — money + appDate pipes (fixed 3-letter months)
 - [x] `confirm-dialog` service (destructive variant) — ConfirmService over spartan HlmDialogService
 - [x] `form-field` wrapper (label, hint, error from reactive form control) — spartan `hlmField` used directly (label/description/error) — no extra wrapper needed
-- [x] `data-grid` list table — spartan helm table + TanStack Table (AG Grid until 2026-12-21): sorting, client pages, search, Columns menu, row selection, RTL, loading/empty/error states; large lists page server-side via `app-pager`
+- [x] `data-grid` list table — spartan helm table + TanStack Table (AG Grid until 2026-12-21): sorting, client pages, search, page filters in the toolbar, Export (Excel/PDF), View (row height, columns), row selection with bulk bar, RTL, loading/empty/error states; large lists page server-side via `app-pager`
 - [x] `empty-state` — spartan `empty`
 - [x] `table-skeleton` — loading state of every list: a table with the real column headers and skeleton cells (used by `data-grid` and `activity-list`)
 - [x] `entity-select` — searchable dropdown for master records (spartan popover + command); `creatable` adds `Create "name"` inside the list

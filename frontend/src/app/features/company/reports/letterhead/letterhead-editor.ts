@@ -88,7 +88,7 @@ export class LetterheadEditor {
   protected readonly part = signal<Part | null>(null);
   protected readonly elementId = signal<string | null>(null);
   protected readonly mode = signal<'edit' | 'preview'>('edit');
-  protected readonly paper = signal<'A4' | 'A5'>('A4');
+  protected readonly paper = signal<'A4' | 'A5' | 'B5'>('A4');
   protected readonly zoom = signal(3.4);
   protected readonly error = signal<string | null>(null);
   protected readonly saving = signal(false);
@@ -307,7 +307,7 @@ export class LetterheadEditor {
   }
 
   protected async setPaper(value: unknown): Promise<void> {
-    if (value !== 'A4' && value !== 'A5') return;
+    if (value !== 'A4' && value !== 'A5' && value !== 'B5') return;
     this.paper.set(value);
     if (this.mode() === 'preview') await this.drawPreview();
   }

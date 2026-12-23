@@ -32,12 +32,12 @@ public sealed class PrintSettingsService(AppDbContext db, ITenantContext tenant,
     {
         var company = await CompanyNameAsync(ct);
         var p = await db.CompanyProfiles.AsNoTracking()
-            .Select(x => new { x.PrintName, x.NameUr, x.Tagline, x.Address, x.Phone, x.Email, x.Website, x.Ntn, x.Strn, x.BankDetails, HasLogo = x.Logo != null, x.LetterheadDesign })
+            .Select(x => new { x.PrintName, x.NameUr, x.Tagline, x.Address, x.Phone, x.Email, x.Website, x.Ntn, x.Strn, x.BankDetails, HasLogo = x.Logo != null, x.LetterheadDesign, x.ListPaper })
             .FirstOrDefaultAsync(ct);
         return p is null
             ? new LetterheadItem(company, null, null, null, null, null, null, null, null, null, false, null, ReportStarters.Letterhead())
             : new LetterheadItem(company, p.PrintName, p.NameUr, p.Tagline, p.Address, p.Phone, p.Email, p.Website, p.Ntn, p.Strn, p.HasLogo,
-                p.BankDetails, ReportRules.ReadLetterhead(p.LetterheadDesign));
+                p.BankDetails, ReportRules.ReadLetterhead(p.LetterheadDesign), p.ListPaper);
     }
 
     public Task SaveLetterheadAsync(SaveLetterheadCommand c, CancellationToken ct = default) => db.InTransactionAsync(async () =>
@@ -57,6 +57,22 @@ public sealed class PrintSettingsService(AppDbContext db, ITenantContext tenant,
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.LetterheadSaved, TenantId, UserId, "CompanyProfile", TenantId,
             new { v.PrintName, v.NameUr, v.Ntn, Design = design is not null, Watermark = design?.Watermark.Kind.ToString() }), ct);
+    }, ct);
+
+    /// <summary>The sheet list exports print on (Reports &amp; print). A4, A5 or B5 only: a receipt roll is no page for a table.</summary>
+    public Task SaveListPaperAsync(SaveListPaperCommand c, CancellationToken ct = default) => db.InTransactionAsync(async () =>
+    {
+        if (c.Paper is not (PaperSize.A4 or PaperSize.A5 or PaperSize.B5)) throw ReportRules.Invalid("Lists export on A4, A5 or B5.");
+        var p = await db.CompanyProfiles.FirstOrDefaultAsync(ct);
+        if (p is null)
+        {
+            p = new CompanyProfile { TenantId = TenantId };
+            db.CompanyProfiles.Add(p);
+        }
+        if (p.ListPaper == c.Paper) return;
+        (p.ListPaper, p.UpdatedByUserId) = (c.Paper, tenant.UserId);
+        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync(new AuditEntry(AuditActions.LetterheadSaved, TenantId, UserId, "CompanyProfile", TenantId, new { ListPaper = c.Paper.ToString() }), ct);
     }, ct);
 
     /// <summary>Checks a letterhead's details (before saving, and the preview's unsaved ones): trimmed, empty = none.</summary>

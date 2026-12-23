@@ -104,6 +104,7 @@ internal sealed class CompanyProfileConfiguration : IEntityTypeConfiguration<Com
         b.Property(x => x.Website).HasMaxLength(120);
         b.Property(x => x.Ntn).HasMaxLength(30);
         b.Property(x => x.Strn).HasMaxLength(30);
+        b.Property(x => x.ListPaper).HasDefaultValue(EAS.PropertyERP.Core.Printing.PaperSize.A4).HasSentinel((EAS.PropertyERP.Core.Printing.PaperSize)0);   // old rows: A4
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }

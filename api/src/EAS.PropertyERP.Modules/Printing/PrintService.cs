@@ -91,6 +91,26 @@ public sealed class PrintService(
         }
     }
 
+    /// <summary>A list as the user sees it (list export), on A4 with the company's letterhead.</summary>
+    public async Task<PrintedDocument> ListAsync(ListExportRequest r, CancellationToken ct = default)
+    {
+        ListExport.Validate(r, ListExportFormat.Pdf);
+        var subtitle = string.IsNullOrWhiteSpace(r.Subtitle) ? null : r.Subtitle.Trim();
+        var letterhead = await settings.GetLetterheadAsync(ct);
+        var t = ReportStarters.ListTable(letterhead.ListPaper, r.Columns.Select(c => (c.Header, c.Number)).ToList(), ListExport.Weights(r), subtitle is not null, letterhead: true);
+        var fields = r.Columns.Select((c, i) => new ReportField($"c{i}", c.Header, FieldType.Text)).ToList();
+        var source = new ReportSource("list", "List", "core", "Lists",
+            [.. ReportSources.Company, new ReportField("list.title", "Title", FieldType.Text), new ReportField("list.subtitle", "Filters", FieldType.Text)],
+            [new ReportList("rows", "Rows", fields)]);
+        var data = await StartAsync(null, ct);
+        data.Set("list.title", r.Title.Trim()).Set("list.subtitle", subtitle);
+        data.Lists["rows"] = r.Rows.Select(row => row.Select((v, i) => ($"c{i}", (object?)v)).ToArray()).Select(ReportData.Row).ToList();
+        var html = ReportRenderer.Render(t, source, data, letterhead.Design, IPdfRenderer.AssetBase, r.Title);
+        return new PrintedDocument(html, t.Paper, ListExport.FileName(r.Title, PrintFormat.Local(clock.UtcNow))) { Template = t };
+    }
+
+    public DateTime LocalNow() => PrintFormat.Local(clock.UtcNow);
+
     public async Task<byte[]> PdfAsync(PrintedDocument d, CancellationToken ct = default)
     {
         var t = d.Template!;
@@ -133,7 +153,7 @@ public sealed class PrintService(
                 .Set("company.tagline", v.Tagline).Set("company.address", v.Address).Set("company.phone", v.Phone).Set("company.email", v.Email)
                 .Set("company.website", v.Website).Set("company.ntn", v.Ntn).Set("company.strn", v.Strn).Set("company.bank", v.BankDetails);
         }
-        var paper = r.Paper == PaperSize.A5 ? PaperSize.A5 : PaperSize.A4;
+        var paper = r.Paper is PaperSize.A5 or PaperSize.B5 ? r.Paper : PaperSize.A4;
         var blank = ReportStarters.Blank(ReportSources.SaleInvoice, paper, PageOrientation.Portrait) with
         {
             Top = ReportBand.Empty(), Sections = [], Bottom = ReportBand.Empty(), Footer = ReportBand.Empty(), Letterhead = true,

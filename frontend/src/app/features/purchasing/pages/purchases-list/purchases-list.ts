@@ -40,10 +40,10 @@ import { PURCHASE_STATUSES, PurchaseListItem, purchaseStatus, PurchaseStatus, Pu
             <app-option [value]="x.value">{{ x.label }}</app-option>
           }
         </app-select>
-        <span class="text-muted-foreground flex h-9 items-center text-sm tabular-nums" aria-live="polite">
-          <span>Owed on these <b class="text-foreground">{{ owed() | money }}</b></span>
-        </span>
       </div>
+      <span gridSummary class="flex gap-4">
+        <span>Owed on these <b class="text-foreground">{{ owed() | money }}</b></span>
+      </span>
     </app-data-grid>
   `,
 })

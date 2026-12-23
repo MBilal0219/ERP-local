@@ -14,6 +14,7 @@ import { HasPermissionDirective } from '../../../../core/permissions/has-permiss
 import { Permissions } from '../../../../core/permissions/permissions';
 import { BadgeCell } from '../../../../shared/components/data-grid/cells/badge-cell';
 import { DataGrid } from '../../../../shared/components/data-grid/data-grid';
+import { allPages } from '../../../../shared/components/data-grid/list-export';
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { Pager } from '../../../../shared/components/pager/pager';
@@ -57,7 +58,7 @@ const PAGE_SIZE = 50;
         </ng-template>
       </ng-container>
     </app-page-header>
-    <app-data-grid serverPaged [search]="false" [rows]="vouchers.data()?.items ?? null" [columns]="columns" [loading]="vouchers.loading()" [error]="vouchers.error()"
+    <app-data-grid serverPaged [search]="false" [exportRows]="allRows" [rows]="vouchers.data()?.items ?? null" [columns]="columns" [loading]="vouchers.loading()" [error]="vouchers.error()"
       [rowId]="rowId" emptyTitle="No vouchers in this period" (retry)="load()" (rowClicked)="open($event)">
       <div gridFilters class="contents">
         <input hlmInput type="search" class="w-full sm:w-64" placeholder="Voucher no, narration…" aria-label="Search vouchers"
@@ -136,7 +137,10 @@ export class VouchersListPage {
     void this.router.navigate(['/app/accounts/transactions/vouchers', v.id]);
   }
 
-  private request() {
-    return this.api.vouchers({ ...this.span(), type: this.type(), search: this.search().trim(), page: this.page(), pageSize: PAGE_SIZE });
+  /** Export: every voucher of these filters, not only this page. */
+  protected readonly allRows = () => allPages((page, pageSize) => this.request(page, pageSize));
+
+  private request(page = this.page(), pageSize = PAGE_SIZE) {
+    return this.api.vouchers({ ...this.span(), type: this.type(), search: this.search().trim(), page, pageSize });
   }
 }

@@ -30,6 +30,8 @@ public class CompanyProfile : ITenantOwned
     public string? BankDetails { get; set; }
     /// <summary>The letterhead as designed in the report designer (header, footer, watermark), as JSON; null = the ready one.</summary>
     public string? LetterheadDesign { get; set; }
+    /// <summary>The sheet every list export prints on (A4 / A5 / B5, portrait, so the table stays inside the letterhead).</summary>
+    public Printing.PaperSize ListPaper { get; set; } = Printing.PaperSize.A4;
     public DateTimeOffset? LetterheadUpdatedAt { get; set; }
     public Guid? UpdatedByUserId { get; set; }
 }

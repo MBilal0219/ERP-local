@@ -3,7 +3,7 @@
   <a hlmBtn routerLink="/platform/organizations/new">New organization</a>
 </app-page-header>
 
-<app-data-grid
+<app-data-grid [exportable]="false"
   [rows]="organizations.data()"
   [columns]="columns"
   [loading]="organizations.loading()"

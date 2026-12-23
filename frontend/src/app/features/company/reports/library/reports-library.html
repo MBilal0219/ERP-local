@@ -17,12 +17,14 @@
     <section hlmCard>
       <div hlmCardHeader>
         <h3 hlmCardTitle>Documents print with</h3>
-        <p hlmCardDescription>Each document prints with one report; its active templates are offered when printing. Module settings show the same choice.</p>
+        <p hlmCardDescription>Each document prints with one report; its active templates are offered when printing. Module settings show the same choice.
+          List exports print on the paper chosen here.</p>
       </div>
-      <div hlmCardContent class="grid gap-4 md:grid-cols-3">
+      <div hlmCardContent class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <app-report-picker kind="SaleInvoice" label="Sale invoices" />
         <app-report-picker kind="Voucher" label="Vouchers" />
         <app-report-picker kind="PartyLedger" label="Party ledger" />
+        <app-list-paper-picker />
       </div>
     </section>
 

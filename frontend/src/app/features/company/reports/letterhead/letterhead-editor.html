@@ -9,6 +9,7 @@
     <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Paper" [value]="paper()" (valueChange)="setPaper($event)">
       <button hlmToggleGroupItem type="button" value="A4">A4</button>
       <button hlmToggleGroupItem type="button" value="A5">A5</button>
+      <button hlmToggleGroupItem type="button" value="B5">B5</button>
     </hlm-toggle-group>
     <button hlmBtn variant="outline" size="sm" type="button" [disabled]="downloading()" (click)="download()" data-testid="lh-pdf">
       @if (downloading()) {

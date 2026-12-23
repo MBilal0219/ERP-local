@@ -1250,6 +1250,11 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("LetterheadUpdatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<int>("ListPaper")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<byte[]>("Logo")
                         .HasColumnType("varbinary(max)");
 
