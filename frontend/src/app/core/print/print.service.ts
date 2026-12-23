@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom, Observable } from 'rxjs';
 import { quietErrors } from '../http/error-toast.interceptor';
 
-export type PaperSize = 'A4' | 'A5' | 'Thermal80' | 'Thermal58';
+export type PaperSize = 'A4' | 'A5' | 'B5' | 'Thermal80' | 'Thermal58';
 export type PrintDocumentKind = 'Voucher' | 'SaleInvoice' | 'PartyLedger';
 
 /** A document drawn by the print engine (module 01d): its HTML and the paper it is laid out for. */

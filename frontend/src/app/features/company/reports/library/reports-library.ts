@@ -25,6 +25,7 @@ import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { SelectImports } from '../../../../shared/components/select/select';
 import { LetterheadEditor } from '../letterhead/letterhead-editor';
+import { ListPaperPicker } from '../list-paper-picker';
 import { ReportPicker } from '../report-picker';
 import { ReportListItem, ReportsApi } from '../reports.api';
 import { PAPERS, paperLabel } from '../reports.model';
@@ -40,7 +41,7 @@ type Tab = 'reports' | 'letterhead';
   selector: 'app-reports-library-page',
   imports: [
     DatePipe, NgIcon, RouterLink, HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmDropdownMenuImports, HlmInputImports, HlmSkeletonImports,
-    HlmTableImports, HlmTabsImports, EmptyState, FormErrorAlert, LivePulse, PageHeader, SelectImports, LetterheadEditor, ReportPicker,
+    HlmTableImports, HlmTabsImports, EmptyState, FormErrorAlert, LivePulse, PageHeader, SelectImports, LetterheadEditor, ListPaperPicker, ReportPicker,
   ],
   providers: [provideIcons({ lucideCopy, lucideEllipsis, lucidePencil, lucidePlus, lucideStar, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,

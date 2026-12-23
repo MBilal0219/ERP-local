@@ -16,12 +16,12 @@ public static class ReportStarters
 
     public static decimal DefaultMargin(PaperSize paper) => paper switch
     {
-        PaperSize.A5 => 8, PaperSize.Thermal80 => 3, PaperSize.Thermal58 => 2, _ => 10,
+        PaperSize.A5 => 8, PaperSize.B5 => 9, PaperSize.Thermal80 => 3, PaperSize.Thermal58 => 2, _ => 10,
     };
 
     private static string Label(PaperSize p) => p switch
     {
-        PaperSize.A5 => "A5", PaperSize.Thermal80 => "80 mm receipt", PaperSize.Thermal58 => "58 mm receipt", _ => "A4",
+        PaperSize.A5 => "A5", PaperSize.B5 => "B5", PaperSize.Thermal80 => "80 mm receipt", PaperSize.Thermal58 => "58 mm receipt", _ => "A4",
     };
 
     /// <summary>A source's default report, with all its templates.</summary>
@@ -83,27 +83,29 @@ public static class ReportStarters
     }
 
     /// <summary>
-    /// A list as the screen shows it (list export, PDF): its title and filter line, one column per visible column (width by
-    /// <paramref name="weights"/>), rows from the <c>rows</c> list (<c>rows.c0</c>, <c>rows.c1</c>…), page numbers. More than six
-    /// columns print landscape.
+    /// A list as the screen shows it (list export, PDF), always portrait so the table is exactly as wide as the letterhead's
+    /// body: its title and filter line, one column per visible column (width by <paramref name="weights"/>), rows from the
+    /// <c>rows</c> list (<c>rows.c0</c>, <c>rows.c1</c>…). More columns or a smaller sheet = smaller text; long
+    /// values wrap inside their column.
     /// </summary>
-    public static ReportTemplate ListTable(IReadOnlyList<(string Heading, bool Right)> cols, IReadOnlyList<decimal> weights, bool subtitle, bool letterhead)
+    public static ReportTemplate ListTable(PaperSize paper, IReadOnlyList<(string Heading, bool Right)> cols, IReadOnlyList<decimal> weights, bool subtitle,
+        bool letterhead)
     {
         var b = new B();
-        var orientation = cols.Count > 6 ? PageOrientation.Landscape : PageOrientation.Portrait;
-        var margin = DefaultMargin(PaperSize.A4);
-        var width = ReportRules.Sheet(PaperSize.A4, orientation).W - 2 * margin;
+        var margin = DefaultMargin(paper);
+        var width = ReportRules.Sheet(paper, PageOrientation.Portrait).W - 2 * margin;
+        var size = Math.Max(6m, (paper == PaperSize.A4 ? 8m : 7m) - (cols.Count > 8 ? 1m : cols.Count > 6 ? 0.5m : 0m));
         var total = weights.Sum();
         var (head, row, _) = Columns(b,
             cols.Select((c, i) => new Col(c.Heading, $"rows.c{i}", Math.Round(width * weights[i] / total, 2), c.Right ? TextAlign.Right : TextAlign.Left)),
-            8, 6.5m, 8);
+            size, Math.Round(size * 0.8m, 1), size);
         // Title and filter line are fields, not text: typed text would fill {{placeholders}}.
-        var top = new List<ReportElement> { b.Field(0, 1, width, 8, "list.title", 15, true) };
-        if (subtitle) top.Add(b.Field(0, 10, width, 4.5m, "list.subtitle", 8.5m, color: "#6B7280"));
-        var footer = new ReportBand(6,
-            [b.Field(0, 1, width / 2, 4, "printed", 7.5m, prefix: "Printed ", color: "#6B7280", dateFormat: "dd-MMM-yyyy HH:mm"), b.PageNumber(width / 2, 1, width / 2, TextAlign.Right)]);
-        return new ReportTemplate(NewId(), "List", true, false, PaperSize.A4, orientation, margin, ReportTheme.Minimal, "#0F4C4C", letterhead,
-            new ReportBand(subtitle ? 17 : 12, top), [new ReportSection("s1", "rows", head, row, [])], ReportBand.Empty(), footer);
+        var title = paper == PaperSize.A4 ? 15m : 12m;
+        var top = new List<ReportElement> { b.Field(0, 1, width, title * 0.53m, "list.title", title, true) };
+        if (subtitle) top.Add(b.Field(0, 2 + title * 0.6m, width, 4.5m, "list.subtitle", size + 0.5m, color: "#6B7280"));
+        // No page footer: the owner wants nothing outside the letterhead's body (printed time and page numbers sat in the margin).
+        return new ReportTemplate(NewId(), "List", true, false, paper, PageOrientation.Portrait, margin, ReportTheme.Minimal, "#0F4C4C", letterhead,
+            new ReportBand(title * 0.6m + (subtitle ? 8 : 3), top), [new ReportSection("s1", "rows", head, row, [])], ReportBand.Empty(), ReportBand.Empty());
     }
 
     public static string NewId() => "t" + Guid.NewGuid().ToString("N")[..10];

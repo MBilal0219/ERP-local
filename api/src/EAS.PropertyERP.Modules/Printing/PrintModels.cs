@@ -22,12 +22,15 @@ public sealed record PrintLetterhead(
 /// <summary>The company's letterhead: its details (<paramref name="CompanyName"/> is the company's own name) and its design.</summary>
 public sealed record LetterheadItem(
     string CompanyName, string? PrintName, string? NameUr, string? Tagline, string? Address, string? Phone, string? Email, string? Website,
-    string? Ntn, string? Strn, bool HasLogo, string? BankDetails, LetterheadDesign Design);
+    string? Ntn, string? Strn, bool HasLogo, string? BankDetails, LetterheadDesign Design, PaperSize ListPaper = PaperSize.A4);
 
 /// <param name="Design">Null = keep the saved design.</param>
 public sealed record SaveLetterheadCommand(
     string? PrintName, string? NameUr, string? Tagline, string? Address, string? Phone, string? Email, string? Website, string? Ntn, string? Strn,
     string? BankDetails = null, LetterheadDesign? Design = null);
+
+/// <summary>The sheet every list export prints on: A4, A5 or B5 (always portrait).</summary>
+public sealed record SaveListPaperCommand(PaperSize Paper);
 
 /// <summary>One template of a report as the library lists it.</summary>
 public sealed record ReportTemplateSummary(string Id, string Name, PaperSize Paper, PageOrientation Orientation, ReportTheme Theme, bool Active, bool IsDefault, bool IsEmpty);

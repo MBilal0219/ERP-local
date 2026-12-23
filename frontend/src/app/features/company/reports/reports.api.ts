@@ -20,9 +20,11 @@ export interface Letterhead {
   bankDetails: string | null;
   hasLogo: boolean;
   design: LetterheadDesign;
+  /** The sheet list exports print on (portrait). */
+  listPaper: 'A4' | 'A5' | 'B5';
 }
 
-export type LetterheadDetails = Omit<Letterhead, 'companyName' | 'hasLogo' | 'design'>;
+export type LetterheadDetails = Omit<Letterhead, 'companyName' | 'hasLogo' | 'design' | 'listPaper'>;
 
 export interface SaveLetterhead extends LetterheadDetails {
   design: LetterheadDesign | null;
@@ -93,6 +95,10 @@ export class ReportsApi {
     return this.http.get<Letterhead>(`${BASE}/letterhead`);
   }
 
+  saveListPaper(paper: Letterhead['listPaper']): Observable<Letterhead> {
+    return this.http.put<Letterhead>(`${BASE}/list-paper`, { paper });
+  }
+
   saveLetterhead(body: SaveLetterhead): Observable<Letterhead> {
     return this.http.put<Letterhead>(`${BASE}/letterhead`, body);
   }
@@ -148,6 +154,6 @@ export class ReportsApi {
 }
 
 export function letterheadDetails(l: Letterhead): LetterheadDetails {
-  const { companyName: _n, hasLogo: _l, design: _d, ...details } = l;
+  const { companyName: _n, hasLogo: _l, design: _d, listPaper: _p, ...details } = l;
   return details;
 }

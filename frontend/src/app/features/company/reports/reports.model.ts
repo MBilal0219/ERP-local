@@ -157,12 +157,13 @@ export interface ReportMeta {
   defaultDateFormat: string;
 }
 
-/** The letterhead is designed at this width (A4's content) and scaled down on A5. */
+/** The letterhead is designed at this width (A4's content) and scaled down on A5 / B5. */
 export const LETTERHEAD_WIDTH = 190;
 
 export const PAPERS: { value: PaperSize; label: string; hint: string }[] = [
   { value: 'A4', label: 'A4', hint: 'Office printers' },
   { value: 'A5', label: 'A5', hint: 'Half an A4 sheet' },
+  { value: 'B5', label: 'B5', hint: 'Between A4 and A5 (176 × 250 mm)' },
   { value: 'Thermal80', label: '80 mm roll', hint: 'Counter receipt printers' },
   { value: 'Thermal58', label: '58 mm roll', hint: 'Small receipt printers' },
 ];
@@ -234,18 +235,18 @@ export const DRAG_TYPE = 'application/x-eas-report';
 export const isThermal = (paper: PaperSize): boolean => paper === 'Thermal80' || paper === 'Thermal58';
 
 export function sheet(paper: PaperSize, orientation: PageOrientation): { w: number; h: number } {
-  const [w, h] = paper === 'A5' ? [148, 210] : paper === 'Thermal80' ? [80, 297] : paper === 'Thermal58' ? [58, 297] : [210, 297];
+  const [w, h] = paper === 'A5' ? [148, 210] : paper === 'B5' ? [176, 250] : paper === 'Thermal80' ? [80, 297] : paper === 'Thermal58' ? [58, 297] : [210, 297];
   return orientation === 'Landscape' && !isThermal(paper) ? { w: h, h: w } : { w, h };
 }
 
 export const contentWidth = (t: Pick<ReportTemplate, 'paper' | 'orientation' | 'margin'>): number => sheet(t.paper, t.orientation).w - 2 * t.margin;
 
 export function defaultMargin(paper: PaperSize): number {
-  return paper === 'A5' ? 8 : paper === 'Thermal80' ? 3 : paper === 'Thermal58' ? 2 : 10;
+  return paper === 'A5' ? 8 : paper === 'B5' ? 9 : paper === 'Thermal80' ? 3 : paper === 'Thermal58' ? 2 : 10;
 }
 
 export function paperLabel(paper: PaperSize): string {
-  return paper === 'A5' ? 'A5' : paper === 'Thermal80' ? '80 mm receipt' : paper === 'Thermal58' ? '58 mm receipt' : 'A4';
+  return paper === 'A5' ? 'A5' : paper === 'B5' ? 'B5' : paper === 'Thermal80' ? '80 mm receipt' : paper === 'Thermal58' ? '58 mm receipt' : 'A4';
 }
 
 export const round = (v: number, places = 2): number => Math.round(v * 10 ** places) / 10 ** places;

@@ -170,6 +170,14 @@ public sealed class PrintController(PrintSettingsService settings, PrintService 
     [HasPermission(Permissions.AccountReports.View)]
     public async Task<IActionResult> LedgerPdf(LedgerPrintRequest body, CancellationToken ct) => await PdfFile(await print.LedgerAsync(body, true, ct), ct);
 
+    [HttpPut("list-paper")]
+    [HasPermission(Permissions.Settings.Manage)]
+    public async Task<LetterheadItem> SaveListPaper(SaveListPaperCommand body, CancellationToken ct)
+    {
+        await settings.SaveListPaperAsync(body, ct);
+        return await settings.GetLetterheadAsync(ct);
+    }
+
     // ---- List export (any list's table, as the user sees it) ----
     // No permission of its own: the rows come from the user's own screen, so the file shows nothing they cannot already see.
 

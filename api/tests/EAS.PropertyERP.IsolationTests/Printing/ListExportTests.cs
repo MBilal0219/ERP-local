@@ -1,6 +1,8 @@
 using ClosedXML.Excel;
 using EAS.PropertyERP.Core.Common;
+using EAS.PropertyERP.Core.Printing;
 using EAS.PropertyERP.Modules.Printing;
+using EAS.PropertyERP.Modules.Printing.Reports;
 
 namespace EAS.PropertyERP.IsolationTests.Printing;
 
@@ -41,5 +43,25 @@ public class ListExportTests
         var refused = Assert.Throws<ProblemException>(() => ListExport.Validate(big, ListExportFormat.Pdf));
         Assert.Contains("Save it as Excel", refused.Message);
         Assert.Equal("Sales-invoices-2026-12-23", ListExport.FileName("Sales invoices", new DateTime(2026, 12, 23)));
+    }
+
+    [Fact]
+    public void The_pdf_table_is_always_upright_as_wide_as_the_letterhead_body_with_smaller_text_for_more_columns()
+    {
+        var cols = Enumerable.Range(0, 10).Select(i => ($"Col {i}", i % 2 == 0)).ToList();
+        var weights = cols.Select(_ => 1m).ToList();
+        foreach (var paper in new[] { PaperSize.A4, PaperSize.B5, PaperSize.A5 })
+        {
+            var t = ReportStarters.ListTable(paper, cols, weights, subtitle: true, letterhead: true);
+            Assert.Equal(PageOrientation.Portrait, t.Orientation);
+            Assert.Equal(paper, t.Paper);
+            var width = ReportRules.ContentWidth(t);
+            Assert.True(t.Sections[0].Row.Elements.Max(e => e.X + e.W) <= width);   // nothing past the body's right edge
+            Assert.Empty(t.Footer.Elements);                                         // no printed time / page number in the margin
+        }
+        Assert.Equal(190m, ReportRules.ContentWidth(ReportStarters.ListTable(PaperSize.A4, cols, weights, false, true)));   // the letterhead's own width
+        var few = ReportStarters.ListTable(PaperSize.A4, cols.Take(4).ToList(), weights.Take(4).ToList(), false, true).Sections[0].Row.Elements[0].Size;
+        var many = ReportStarters.ListTable(PaperSize.A4, cols, weights, false, true).Sections[0].Row.Elements[0].Size;
+        Assert.True(many < few);
     }
 }

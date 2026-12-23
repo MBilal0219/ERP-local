@@ -59,11 +59,12 @@ public static partial class ReportRules
         var (w, h) = paper switch
         {
             PaperSize.A5 => (148m, 210m),
+            PaperSize.B5 => (176m, 250m),
             PaperSize.Thermal80 => (80m, 297m),
             PaperSize.Thermal58 => (58m, 297m),
             _ => (210m, 297m),
         };
-        return o == PageOrientation.Landscape && paper is PaperSize.A4 or PaperSize.A5 ? (h, w) : (w, h);
+        return o == PageOrientation.Landscape && paper is not (PaperSize.Thermal80 or PaperSize.Thermal58) ? (h, w) : (w, h);
     }
 
     public static decimal ContentWidth(ReportTemplate t) => Sheet(t.Paper, t.Orientation).W - 2 * t.Margin;
