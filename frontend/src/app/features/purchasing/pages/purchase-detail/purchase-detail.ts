@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -246,6 +246,13 @@ export class PurchaseDetailPage {
     effect(() => {
       const id = this.id();
       untracked(() => void this.doc.load(this.api.purchase(id)));
+    });
+    // The list's "Cancel…" lands here with #cancel: put the cursor in the reason, once.
+    let focusCancel = inject(ActivatedRoute).snapshot.fragment === 'cancel';
+    effect(() => {
+      if (!focusCancel || this.doc.data()?.status !== 'Posted') return;
+      focusCancel = false;
+      setTimeout(() => document.getElementById('cancel-reason')?.focus());
     });
   }
 

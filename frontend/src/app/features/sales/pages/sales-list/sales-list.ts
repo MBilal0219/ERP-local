@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { toast } from '@spartan-ng/brain/sonner';
+import { firstValueFrom } from 'rxjs';
 import { ColDef } from '../../../../shared/components/data-grid/grid-column';
+import { ActionsCell, RowAction } from '../../../../shared/components/data-grid/cells/actions-cell';
+import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
+import { PermissionService } from '../../../../core/permissions/permission.service';
+import { toastError } from '../../../../core/http/error-toast.interceptor';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { liveRefresh } from '../../../../core/live/live-refresh';
@@ -30,9 +36,9 @@ const amount = ({ value }: { value: number | null | undefined }) => (value === n
       <app-live-pulse [at]="updatedAt()" />
       <a hlmBtn routerLink="/app/sales/invoices/new" *hasPermission="Permissions.Sales.Manage">New sale</a>
     </app-page-header>
-    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId"
+    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
       emptyTitle="No sales yet" emptyDescription="Make an invoice: the goods leave stock at their cost and the customer's account shows what they owe."
-      (retry)="reload()" (rowClicked)="open($event)">
+      (retry)="reload()" (rowClicked)="open($event)" (selectionChange)="chosen.set($event)">
       <div gridFilters class="contents">
         <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search customer, number…" aria-label="Search sales"
           [value]="search()" (input)="search.set($any($event.target).value)" />
@@ -43,6 +49,9 @@ const amount = ({ value }: { value: number | null | undefined }) => (value === n
           }
         </app-select>
       </div>
+      @if (canManage() && chosenDrafts().length) {
+        <button gridBulk hlmBtn variant="destructive" size="sm" type="button" (click)="removeDrafts()">Delete {{ chosenDrafts().length }} draft{{ chosenDrafts().length === 1 ? '' : 's' }}</button>
+      }
       <span gridSummary class="flex gap-4">
         <span>Profit <b class="text-foreground">{{ profit() | money }}</b></span>
         <span>To receive <b class="text-foreground">{{ owed() | money }}</b></span>
@@ -53,6 +62,13 @@ const amount = ({ value }: { value: number | null | undefined }) => (value === n
 export class SalesListPage {
   private readonly api = inject(SalesApi);
   private readonly router = inject(Router);
+  private readonly confirm = inject(ConfirmService);
+  private readonly permissions = inject(PermissionService);
+  protected readonly canManage = this.permissions.can(Permissions.Sales.Manage);
+  private readonly canPost = this.permissions.can(Permissions.Sales.Post);
+  protected readonly chosen = signal<SaleListItem[]>([]);
+  protected readonly chosenDrafts = computed(() => this.chosen().filter((x) => x.status === 'Draft'));
+  protected readonly gridContext = { actionsFor: (x: SaleListItem) => this.actionsFor(x) };
 
   protected readonly Permissions = Permissions;
   protected readonly statuses = SALE_STATUSES;
@@ -94,6 +110,7 @@ export class SalesListPage {
       valueFormatter: (p) => (p.data && !p.data.customerPartyId ? '—' : amount(p)),   // a walk-in pays on the spot
     },
     { headerName: 'Due', field: 'dueDate', minWidth: 110, maxWidth: 140, valueFormatter: ({ value }) => (value ? formatAppDate(value) : '—') },
+    { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, cellRenderer: ActionsCell },
   ];
 
   constructor() {
@@ -109,6 +126,50 @@ export class SalesListPage {
 
   protected open(s: SaleListItem): void {
     void this.router.navigate(['/app/sales/invoices', s.id]);
+  }
+
+  /** A draft is edited or deleted; a posted sale is cancelled on its page (stock and vouchers go back), never changed in place. */
+  private actionsFor(x: SaleListItem): RowAction[] {
+    const actions: RowAction[] = [{ label: 'View', run: () => this.open(x) }];
+    if (x.status === 'Draft' && this.canManage()) {
+      actions.push({ label: 'Edit', run: () => void this.router.navigate(['/app/sales/invoices', x.id, 'edit']) });
+      actions.push({ label: 'Delete', destructive: true, run: () => void this.remove(x) });
+    }
+    if (x.status === 'Posted' && this.canPost()) {
+      actions.push({ label: 'Cancel…', destructive: true, run: () => void this.router.navigate(['/app/sales/invoices', x.id], { fragment: 'cancel' }) });
+    }
+    return actions;
+  }
+
+  private async remove(x: SaleListItem): Promise<void> {
+    const deleted = await this.confirm.remove({
+      what: `the draft for ${x.customerName}`,
+      request: () => this.api.remove(x.id),
+      success: 'Draft deleted',
+    });
+    if (deleted) void this.reload();
+  }
+
+  /** One confirm, then each draft in turn; a draft that fails (posted meanwhile) is reported and the rest still go. */
+  protected async removeDrafts(): Promise<void> {
+    const drafts = this.chosenDrafts();
+    const ok = await this.confirm.ask({
+      title: `Delete ${drafts.length} draft${drafts.length === 1 ? '' : 's'}?`,
+      description: 'Only drafts are deleted; posted rows you chose stay. This cannot be undone.',
+      confirmLabel: 'Delete', destructive: true,
+    });
+    if (!ok) return;
+    let done = 0;
+    for (const d of drafts) {
+      try {
+        await firstValueFrom(this.api.remove(d.id));
+        done++;
+      } catch (error) {
+        toastError(error);
+      }
+    }
+    if (done) toast.success(`${done} draft${done === 1 ? '' : 's'} deleted`);
+    void this.reload();
   }
 
   private query() {

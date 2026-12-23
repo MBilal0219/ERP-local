@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { toast } from '@spartan-ng/brain/sonner';
+import { firstValueFrom } from 'rxjs';
 import { ColDef } from '../../../../shared/components/data-grid/grid-column';
+import { ActionsCell, RowAction } from '../../../../shared/components/data-grid/cells/actions-cell';
+import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
+import { PermissionService } from '../../../../core/permissions/permission.service';
+import { toastError } from '../../../../core/http/error-toast.interceptor';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { liveRefresh } from '../../../../core/live/live-refresh';
@@ -28,9 +34,9 @@ import { PURCHASE_STATUSES, PurchaseListItem, purchaseStatus, PurchaseStatus, Pu
       <app-live-pulse [at]="updatedAt()" />
       <a hlmBtn routerLink="/app/purchasing/purchases/new" *hasPermission="Permissions.Purchases.Manage">New purchase</a>
     </app-page-header>
-    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId"
+    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
       emptyTitle="No purchases yet" emptyDescription="Enter what you bought: it goes into stock as a batch at its cost, and the vendor's account shows what you owe."
-      (retry)="reload()" (rowClicked)="open($event)">
+      (retry)="reload()" (rowClicked)="open($event)" (selectionChange)="chosen.set($event)">
       <div gridFilters class="contents">
         <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search vendor, number, bill…" aria-label="Search purchases"
           [value]="search()" (input)="search.set($any($event.target).value)" />
@@ -41,6 +47,9 @@ import { PURCHASE_STATUSES, PurchaseListItem, purchaseStatus, PurchaseStatus, Pu
           }
         </app-select>
       </div>
+      @if (canManage() && chosenDrafts().length) {
+        <button gridBulk hlmBtn variant="destructive" size="sm" type="button" (click)="removeDrafts()">Delete {{ chosenDrafts().length }} draft{{ chosenDrafts().length === 1 ? '' : 's' }}</button>
+      }
       <span gridSummary class="flex gap-4">
         <span>Owed on these <b class="text-foreground">{{ owed() | money }}</b></span>
       </span>
@@ -50,6 +59,13 @@ import { PURCHASE_STATUSES, PurchaseListItem, purchaseStatus, PurchaseStatus, Pu
 export class PurchasesListPage {
   private readonly api = inject(PurchasingApi);
   private readonly router = inject(Router);
+  private readonly confirm = inject(ConfirmService);
+  private readonly permissions = inject(PermissionService);
+  protected readonly canManage = this.permissions.can(Permissions.Purchases.Manage);
+  private readonly canPost = this.permissions.can(Permissions.Purchases.Post);
+  protected readonly chosen = signal<PurchaseListItem[]>([]);
+  protected readonly chosenDrafts = computed(() => this.chosen().filter((x) => x.status === 'Draft'));
+  protected readonly gridContext = { actionsFor: (x: PurchaseListItem) => this.actionsFor(x) };
 
   protected readonly Permissions = Permissions;
   protected readonly statuses = PURCHASE_STATUSES;
@@ -90,6 +106,7 @@ export class PurchasesListPage {
       valueFormatter: ({ value }) => (value === null || value === undefined ? '—' : formatMoney(value, '', false)),
     },
     { headerName: 'Due', field: 'dueDate', minWidth: 110, maxWidth: 140, valueFormatter: ({ value }) => (value ? formatAppDate(value) : '—') },
+    { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, cellRenderer: ActionsCell },
   ];
 
   constructor() {
@@ -105,6 +122,50 @@ export class PurchasesListPage {
 
   protected open(p: PurchaseListItem): void {
     void this.router.navigate(['/app/purchasing/purchases', p.id]);
+  }
+
+  /** A draft is edited or deleted; a posted purchase is cancelled on its page (stock and vouchers go back), never changed in place. */
+  private actionsFor(x: PurchaseListItem): RowAction[] {
+    const actions: RowAction[] = [{ label: 'View', run: () => this.open(x) }];
+    if (x.status === 'Draft' && this.canManage()) {
+      actions.push({ label: 'Edit', run: () => void this.router.navigate(['/app/purchasing/purchases', x.id, 'edit']) });
+      actions.push({ label: 'Delete', destructive: true, run: () => void this.remove(x) });
+    }
+    if (x.status === 'Posted' && this.canPost()) {
+      actions.push({ label: 'Cancel…', destructive: true, run: () => void this.router.navigate(['/app/purchasing/purchases', x.id], { fragment: 'cancel' }) });
+    }
+    return actions;
+  }
+
+  private async remove(x: PurchaseListItem): Promise<void> {
+    const deleted = await this.confirm.remove({
+      what: `the draft for ${x.vendorName}`,
+      request: () => this.api.remove(x.id),
+      success: 'Draft deleted',
+    });
+    if (deleted) void this.reload();
+  }
+
+  /** One confirm, then each draft in turn; a draft that fails (posted meanwhile) is reported and the rest still go. */
+  protected async removeDrafts(): Promise<void> {
+    const drafts = this.chosenDrafts();
+    const ok = await this.confirm.ask({
+      title: `Delete ${drafts.length} draft${drafts.length === 1 ? '' : 's'}?`,
+      description: 'Only drafts are deleted; posted rows you chose stay. This cannot be undone.',
+      confirmLabel: 'Delete', destructive: true,
+    });
+    if (!ok) return;
+    let done = 0;
+    for (const d of drafts) {
+      try {
+        await firstValueFrom(this.api.remove(d.id));
+        done++;
+      } catch (error) {
+        toastError(error);
+      }
+    }
+    if (done) toast.success(`${done} draft${done === 1 ? '' : 's'} deleted`);
+    void this.reload();
   }
 
   private query() {

@@ -80,6 +80,18 @@ describe('DataGrid', () => {
     expect(fixture.componentInstance.chosen().map((r) => r.id)).toEqual(['b']);
   });
 
+  it('drops a deleted row from the choice when the rows reload', async () => {
+    const { fixture, root } = await render();
+    const boxes = root.querySelectorAll('tbody hlm-checkbox button');
+    (boxes[0] as HTMLButtonElement).click();
+    (boxes[1] as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.componentInstance.rows.update((rows) => rows.filter((r) => r.id !== 'a'));
+    await fixture.whenStable();
+    expect(fixture.componentInstance.chosen().map((r) => r.id)).toEqual(['b']);
+    expect(root.textContent).toContain('1 selected');
+  });
+
   it('chooses a range with Shift+click and exports the chosen rows as shown', async () => {
     const download = vi.fn<(format: string, body: ListExportBody) => Promise<void>>().mockResolvedValue();
     TestBed.configureTestingModule({ providers: [{ provide: ListExportService, useValue: { download } }] });
