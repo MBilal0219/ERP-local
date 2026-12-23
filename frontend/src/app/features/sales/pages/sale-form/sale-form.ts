@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucidePlus, lucideTrash2, lucideTriangleAlert } from '@ng-icons/lucide';
+import { lucideChevronDown, lucideChevronUp, lucidePlus, lucideTrash2, lucideTriangleAlert } from '@ng-icons/lucide';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmAlertImports } from '@spartan-ng/helm/alert';
@@ -52,7 +52,7 @@ type SaleKind = 'credit' | 'walkin';
     RouterLink, NgIcon, AnimateIcon, HlmAlertImports, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports,
     HlmToggleGroupImports, SelectImports, AppDatePicker, CodeScan, EmptyState, EntitySelect, FormErrorAlert, FormSection, MoneyPipe, PageHeader,
   ],
-  providers: [provideIcons({ lucidePlus, lucideTrash2, lucideTriangleAlert })],
+  providers: [provideIcons({ lucideChevronDown, lucideChevronUp, lucidePlus, lucideTrash2, lucideTriangleAlert })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sale-form.html',
 })
@@ -92,6 +92,10 @@ export class SaleFormPage {
   protected readonly biltyNo = signal('');
   protected readonly vehicleNo = signal('');
   protected readonly notes = signal('');
+  /** Ref, transport and notes stay folded until asked for, or while any of them is filled (an edited invoice). */
+  protected readonly more = signal(false);
+  protected readonly detailsFilled = computed(() => !!(this.customerRef() || this.biltyNo() || this.vehicleNo() || this.notes()));
+  protected readonly moreShown = computed(() => this.more() || this.detailsFilled());
   protected readonly discount = signal<number | null>(null);
   protected readonly freight = signal<number | null>(null);
   protected readonly receivedAmount = signal<number | null>(null);

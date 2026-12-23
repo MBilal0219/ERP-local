@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
+import { lucideChevronDown, lucideChevronUp, lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -49,7 +49,7 @@ import { DraftPurchaseLine, lineAmounts, newPurchaseLine, round, spread } from '
     RouterLink, NgIcon, AnimateIcon, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, SelectImports,
     AppDatePicker, EmptyState, EntitySelect, FormErrorAlert, FormSection, MoneyPipe, PageHeader,
   ],
-  providers: [provideIcons({ lucidePlus, lucideTrash2 })],
+  providers: [provideIcons({ lucideChevronDown, lucideChevronUp, lucidePlus, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './purchase-form.html',
 })
@@ -82,6 +82,10 @@ export class PurchaseFormPage {
   protected readonly biltyNo = signal('');
   protected readonly vehicleNo = signal('');
   protected readonly notes = signal('');
+  /** Transport and notes stay folded until asked for, or while any of them is filled (an edited purchase). */
+  protected readonly more = signal(false);
+  protected readonly detailsFilled = computed(() => !!(this.biltyNo() || this.vehicleNo() || this.notes()));
+  protected readonly moreShown = computed(() => this.more() || this.detailsFilled());
   protected readonly discount = signal<number | null>(null);
   protected readonly freight = signal<number | null>(null);
   protected readonly otherCharges = signal<number | null>(null);
