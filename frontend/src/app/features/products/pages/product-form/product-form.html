@@ -111,10 +111,10 @@
           </app-select>
         </div>
         <div hlmField>
-          <label hlmFieldLabel for="product-category">Category</label>
-          <app-select selectId="product-category" [value]="rootCategoryId()" [disabled]="form.controls.categoryId.disabled" (valueChange)="setCategory($event ?? '')">
+          <label hlmFieldLabel for="product-department">Department</label>
+          <app-select selectId="product-department" [value]="departmentId()" [disabled]="form.controls.categoryId.disabled" (valueChange)="setCategoryLevel(0, $event ?? '')">
             <app-option value="">— None —</app-option>
-            @for (c of topCategories(); track c.id) {
+            @for (c of departments(); track c.id) {
               <app-option [value]="c.id">{{ c.name }}</app-option>
             }
           </app-select>
@@ -123,9 +123,19 @@
           }
         </div>
         <div hlmField>
+          <label hlmFieldLabel for="product-category">Category <span class="text-muted-foreground font-normal">(optional)</span></label>
+          <app-select selectId="product-category" [value]="midCategoryId()"
+            [disabled]="form.controls.categoryId.disabled || !midCategories().length" (valueChange)="setCategoryLevel(1, $event ?? '')">
+            <app-option value="">— None —</app-option>
+            @for (c of midCategories(); track c.id) {
+              <app-option [value]="c.id">{{ c.name }}</app-option>
+            }
+          </app-select>
+        </div>
+        <div hlmField>
           <label hlmFieldLabel for="product-subcategory">Sub category <span class="text-muted-foreground font-normal">(optional)</span></label>
-          <app-select selectId="product-subcategory" [value]="form.controls.categoryId.value === rootCategoryId() ? '' : form.controls.categoryId.value"
-            [disabled]="form.controls.categoryId.disabled || !subCategories().length" (valueChange)="setSubCategory($event ?? '')">
+          <app-select selectId="product-subcategory" [value]="subCategoryId()"
+            [disabled]="form.controls.categoryId.disabled || !subCategories().length" (valueChange)="setCategoryLevel(2, $event ?? '')">
             <app-option value="">— None —</app-option>
             @for (c of subCategories(); track c.id) {
               <app-option [value]="c.id">{{ c.label }}</app-option>

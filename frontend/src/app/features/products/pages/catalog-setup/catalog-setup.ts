@@ -1,3 +1,4 @@
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ColDef } from '../../../../shared/components/data-grid/grid-column';
@@ -24,7 +25,7 @@ import { FormErrorAlert } from '../../../../shared/components/form-error-alert/f
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { ResourceState } from '../../../../shared/util/resource-state';
-import { ProductCategory, ProductFamily, ProductsApi } from '../../data-access/products.api';
+import { categoryLevel, ProductCategory, ProductFamily, ProductsApi } from '../../data-access/products.api';
 
 type Mode = 'categories' | 'families';
 
@@ -72,6 +73,13 @@ export class CatalogSetupPage {
     isActive: new FormControl(true, { nonNullable: true }),
   });
 
+  /** The level the edited category lands on, by what it is under: the top level is the department. */
+  private readonly parentId = toSignal(this.categoryForm.controls.parentId.valueChanges, { initialValue: '' });
+  protected readonly levelName = computed(() => {
+    const parent = (this.categories.data() ?? []).find((c) => c.id === this.parentId());
+    return categoryLevel(parent ? parent.depth + 1 : 0);
+  });
+
   /** Categories the edited one may go under: not itself, not one of its own sub-categories. */
   protected readonly parentOptions = computed(() => {
     const all = this.categories.data() ?? [];
@@ -96,6 +104,7 @@ export class CatalogSetupPage {
       // The tree shows by indent; the path is in the tooltip.
       valueFormatter: ({ data }) => (data ? `${'\u00a0'.repeat(data.depth * 4)}${data.depth ? '› ' : ''}${data.name}` : ''),
     },
+    { headerName: 'Level', colId: 'level', minWidth: 120, maxWidth: 140, valueGetter: ({ data }) => (data ? categoryLevel(data.depth) : '') },
     { headerName: 'Products', field: 'productCount', type: 'rightAligned', minWidth: 100, maxWidth: 120, cellClass: 'text-end tabular-nums' },
     { headerName: 'Status', colId: 'status', minWidth: 95, maxWidth: 110, cellRenderer: BadgeCell, valueGetter: ({ data }) => status(data?.isActive) },
     { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, cellRenderer: ActionsCell },

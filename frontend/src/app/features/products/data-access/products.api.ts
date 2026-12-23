@@ -57,6 +57,11 @@ export interface ImportResult {
 }
 
 /** api: Modules/Products/Catalog/CatalogModels.cs. Path: "Finished goods › Mora mechanisms". */
+/** The category tree's levels by depth: the top level is the department; everything deeper than a category is a sub category. */
+export function categoryLevel(depth: number): 'Department' | 'Category' | 'Sub category' {
+  return depth <= 0 ? 'Department' : depth === 1 ? 'Category' : 'Sub category';
+}
+
 export interface ProductCategory {
   id: string;
   parentId: string | null;

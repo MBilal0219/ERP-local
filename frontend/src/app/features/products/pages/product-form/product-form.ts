@@ -314,15 +314,30 @@ export class ProductFormPage {
   protected readonly templateOptions = computed(() => this.templates().filter((t) => t.isActive || t.id === this.templateId()));
   protected readonly modeHint = computed(() => MEASURE_MODES.find((m) => m.id === this.mode())!.hint);
 
-  /** Category and sub-category: the top-level category, then any category under it; the product keeps the deepest one picked. */
-  protected readonly topCategories = computed(() => this.categories().filter((c) => !c.parentId));
-  protected readonly rootCategoryId = computed(() => {
+  /**
+   * Department, category and sub category: the category tree's top level, the level under it, then anything deeper.
+   * The product keeps the deepest one picked.
+   */
+  private readonly categoryPath = computed(() => {
     this.value();
-    return this.rootOf(this.form.controls.categoryId.value);
+    const byId = new Map(this.categories().map((c) => [c.id, c]));
+    const path: string[] = [];
+    for (let c = byId.get(this.form.controls.categoryId.value); c; c = c.parentId ? byId.get(c.parentId) : undefined) path.unshift(c.id);
+    return path;
   });
+  protected readonly departmentId = computed(() => this.categoryPath()[0] ?? '');
+  protected readonly midCategoryId = computed(() => this.categoryPath()[1] ?? '');
+  protected readonly subCategoryId = computed(() => (this.categoryPath().length > 2 ? this.form.controls.categoryId.value : ''));
+  protected readonly departments = computed(() => this.categories().filter((c) => !c.parentId));
+  protected readonly midCategories = computed(() => this.categories().filter((c) => c.parentId && c.parentId === this.departmentId()));
   protected readonly subCategories = computed(() => {
-    const root = this.rootCategoryId();
-    return root ? this.categories().filter((c) => c.id !== root && this.rootOf(c.id) === root).map((c) => ({ id: c.id, label: this.labelUnder(c.id) })) : [];
+    const mid = this.midCategoryId();
+    if (!mid) return [];
+    const under = (id: string): boolean => {
+      const c = this.categories().find((x) => x.id === id);
+      return !!c?.parentId && (c.parentId === mid || under(c.parentId));
+    };
+    return this.categories().filter((c) => under(c.id)).map((c) => ({ id: c.id, label: this.labelUnder(c.id, mid) }));
   });
 
   /** The minimum level is the floor below the reorder level. */
@@ -555,28 +570,18 @@ export class ProductFormPage {
     this.mode.set(t.mode === 'Single' ? 'single' : t.mode === 'Dual' ? 'dual' : 'structured');
   }
 
-  private rootOf(id: string): string {
-    const byId = new Map(this.categories().map((c) => [c.id, c]));
-    let c = byId.get(id);
-    while (c?.parentId && byId.has(c.parentId)) c = byId.get(c.parentId);
-    return c?.id ?? '';
-  }
-
-  /** A sub-category's name under its top-level category: "Mechanisms › Heavy". */
-  private labelUnder(id: string): string {
+  /** A sub category's name under its category: "Heavy › Brass". */
+  private labelUnder(id: string, top: string): string {
     const byId = new Map(this.categories().map((c) => [c.id, c]));
     const names: string[] = [];
-    for (let c = byId.get(id); c?.parentId; c = byId.get(c.parentId)) names.unshift(c.name);
+    for (let c = byId.get(id); c && c.id !== top; c = c.parentId ? byId.get(c.parentId) : undefined) names.unshift(c.name);
     return names.join(' › ');
   }
 
-  protected setCategory(rootId: string): void {
-    this.form.controls.categoryId.setValue(rootId);
-    this.form.controls.categoryId.markAsDirty();
-  }
-
-  protected setSubCategory(subId: string): void {
-    this.form.controls.categoryId.setValue(subId || this.rootCategoryId());
+  /** Each level falls back to the one above when cleared. */
+  protected setCategoryLevel(level: 0 | 1 | 2, id: string): void {
+    const fallback = level === 0 ? '' : level === 1 ? this.departmentId() : this.midCategoryId();
+    this.form.controls.categoryId.setValue(id || fallback);
     this.form.controls.categoryId.markAsDirty();
   }
 
