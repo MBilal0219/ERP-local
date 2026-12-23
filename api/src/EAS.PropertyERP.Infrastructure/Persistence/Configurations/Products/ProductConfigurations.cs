@@ -51,6 +51,18 @@ internal sealed class InventorySettingsConfiguration : IEntityTypeConfiguration<
     }
 }
 
+internal sealed class FormFieldSettingConfiguration : IEntityTypeConfiguration<Core.Company.FormFieldSetting>
+{
+    public void Configure(EntityTypeBuilder<Core.Company.FormFieldSetting> b)
+    {
+        b.ToTable("FormFieldSettings");
+        b.HasKey(x => new { x.TenantId, x.FormKey, x.FieldKey });
+        b.Property(x => x.FormKey).HasMaxLength(Core.Company.FormFieldSetting.MaxKey);
+        b.Property(x => x.FieldKey).HasMaxLength(Core.Company.FormFieldSetting.MaxKey);
+        b.Property(x => x.Caption).HasMaxLength(60);
+    }
+}
+
 internal sealed class MeasureCombinationLevelConfiguration : IEntityTypeConfiguration<MeasureCombinationLevel>
 {
     public void Configure(EntityTypeBuilder<MeasureCombinationLevel> b)

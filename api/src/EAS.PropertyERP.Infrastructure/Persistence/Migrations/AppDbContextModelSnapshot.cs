@@ -1395,6 +1395,42 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.ToTable("DocumentSeriesCounters", (string)null);
                 });
 
+            modelBuilder.Entity("EAS.PropertyERP.Core.Company.FormFieldSetting", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("FormKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("FieldKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Caption")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<bool>("IsReadOnly")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsVisible")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("TenantId", "FormKey", "FieldKey");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("FormFieldSettings", (string)null);
+                });
+
             modelBuilder.Entity("EAS.PropertyERP.Core.Company.UserBranch", b =>
                 {
                     b.Property<Guid>("TenantId")

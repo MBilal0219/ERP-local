@@ -82,6 +82,12 @@ export const PRODUCTS_ROUTES: Routes = [
     ],
   },
   {
+    path: 'form-designer',
+    data: { breadcrumb: 'Form designer' },
+    title: 'Form designer · EAS ERP',
+    loadComponent: () => import('./pages/form-designer/form-designer').then((m) => m.FormDesignerPage),
+  },
+  {
     path: 'settings',
     data: { breadcrumb: 'Inventory control' },
     title: 'Inventory control · EAS ERP',

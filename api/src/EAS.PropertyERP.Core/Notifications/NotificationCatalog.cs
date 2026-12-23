@@ -30,6 +30,7 @@ public static class NotificationCatalog
         ["MeasureUnit"] = new("unit of measure", Permissions.Products.View, _ => "/app/products/units"),
         ["MeasureCombination"] = new("measurement combination", Permissions.Products.View, id => $"/app/products/measurements/{id}"),
         ["InventorySettings"] = new("inventory control", Permissions.Products.View, _ => "/app/products/settings"),
+        ["FormDesign"] = new("form design", Permissions.Settings.Manage, _ => "/app/products/form-designer"),
         ["Barcode"] = new("barcode", Permissions.Products.View, null),
         ["BarcodeSettings"] = new("barcode settings", Permissions.Products.View, _ => "/app/products/barcodes"),
         ["LabelTemplate"] = new("label template", Permissions.Products.View, id => $"/app/products/barcodes/templates/{id}"),

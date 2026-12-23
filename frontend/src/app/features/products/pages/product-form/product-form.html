@@ -70,16 +70,16 @@
       <!-- First screen: what it is (wide) and the unit it is counted in (side): the two things every product needs. -->
       <app-form-section id="sec-basics" tabindex="-1" class="scroll-mt-28 outline-none @3xl/bento:col-span-2 @4xl/bento:col-span-8 xl:scroll-mt-24" title="Basics"
         description="A variant is a product of a family: Mora mechanism heavy 1/2&quot;, 3/4&quot;…" [cols]="2">
-        <div hlmField class="md:col-span-2">
+        <div hlmField appFormField="name" class="md:col-span-2">
           <label hlmFieldLabel for="product-name">Name</label>
           <input hlmInput id="product-name" formControlName="name" autocomplete="off" placeholder="Mora mechanism heavy 1/2&quot;" />
           <hlm-field-error validator="required">Enter the product name.</hlm-field-error>
         </div>
-        <div hlmField>
+        <div hlmField appFormField="nameUr">
           <label hlmFieldLabel for="product-name-ur">Name in Urdu <span class="text-muted-foreground font-normal">(optional)</span></label>
           <input hlmInput id="product-name-ur" dir="rtl" lang="ur" formControlName="nameUr" autocomplete="off" />
         </div>
-        <div hlmField>
+        <div hlmField appFormField="sku">
           <label hlmFieldLabel for="product-sku">SKU @if (isNew()) {<span class="text-muted-foreground font-normal">(optional)</span>}</label>
           <input hlmInput id="product-sku" class="bidi-ltr" formControlName="sku" autocomplete="off" [placeholder]="isNew() ? (nextSku() ?? 'Next number') : ''"
             [required]="!isNew()" data-testid="product-sku" />
@@ -88,7 +88,7 @@
           }
           <hlm-field-error validator="required">Enter the SKU.</hlm-field-error>
         </div>
-        <div hlmField>
+        <div hlmField appFormField="type">
           <label hlmFieldLabel for="product-type">Type</label>
           <app-select selectId="product-type" formControlName="type">
             @for (t of types; track t.value) {
@@ -97,11 +97,11 @@
           </app-select>
           <p hlmFieldDescription>{{ typeHint() }}</p>
         </div>
-        <div hlmField>
+        <div hlmField appFormField="brand">
           <label hlmFieldLabel for="product-brand">Brand <span class="text-muted-foreground font-normal">(optional)</span></label>
           <input hlmInput id="product-brand" formControlName="brand" autocomplete="off" placeholder="Race" />
         </div>
-        <div hlmField>
+        <div hlmField appFormField="familyId">
           <label hlmFieldLabel for="product-family">Family <span class="text-muted-foreground font-normal">(optional)</span></label>
           <app-select selectId="product-family" formControlName="familyId">
             <app-option value="">— None —</app-option>
@@ -110,7 +110,7 @@
             }
           </app-select>
         </div>
-        <div hlmField>
+        <div hlmField appFormField="categoryId">
           <label hlmFieldLabel for="product-department">Department</label>
           <app-select selectId="product-department" [value]="departmentId()" [disabled]="form.controls.categoryId.disabled" (valueChange)="setCategoryLevel(0, $event ?? '')">
             <app-option value="">— None —</app-option>
@@ -122,7 +122,7 @@
             <p hlmFieldDescription>From its family.</p>
           }
         </div>
-        <div hlmField>
+        <div hlmField appFormField="categoryId">
           <label hlmFieldLabel for="product-category">Category <span class="text-muted-foreground font-normal">(optional)</span></label>
           <app-select selectId="product-category" [value]="midCategoryId()"
             [disabled]="form.controls.categoryId.disabled || !midCategories().length" (valueChange)="setCategoryLevel(1, $event ?? '')">
@@ -132,7 +132,7 @@
             }
           </app-select>
         </div>
-        <div hlmField>
+        <div hlmField appFormField="categoryId">
           <label hlmFieldLabel for="product-subcategory">Sub category <span class="text-muted-foreground font-normal">(optional)</span></label>
           <app-select selectId="product-subcategory" [value]="subCategoryId()"
             [disabled]="form.controls.categoryId.disabled || !subCategories().length" (valueChange)="setCategoryLevel(2, $event ?? '')">
@@ -163,11 +163,11 @@
           }
         </div>
         <div class="grid grid-cols-2 gap-3">
-          <div hlmField [attr.data-invalid]="minAboveReorder() || null">
+          <div hlmField appFormField="minimumLevel" [attr.data-invalid]="minAboveReorder() || null">
             <label hlmFieldLabel for="product-min">Minimum <span class="text-muted-foreground font-normal">({{ baseUnit()?.code ?? 'base' }})</span></label>
             <input hlmInput id="product-min" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="minimumLevel" />
           </div>
-          <div hlmField [attr.data-invalid]="minAboveReorder() || null">
+          <div hlmField appFormField="reorderLevel" [attr.data-invalid]="minAboveReorder() || null">
             <label hlmFieldLabel for="product-reorder">Reorder <span class="text-muted-foreground font-normal">({{ baseUnit()?.code ?? 'base' }})</span></label>
             <input hlmInput id="product-reorder" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="reorderLevel" />
           </div>
@@ -175,7 +175,7 @@
             {{ minAboveReorder() ? 'The minimum cannot be above the reorder level.' : 'Below the minimum the stock is short; at the reorder level it is time to buy.' }}
           </p>
         </div>
-        <div hlmField>
+        <div hlmField appFormField="weightPerPieceG">
           <label hlmFieldLabel for="product-weight">Weight per piece (g) <span class="text-muted-foreground font-normal">(optional)</span></label>
           <input hlmInput id="product-weight" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="weightPerPieceG" placeholder="38" />
           <p hlmFieldDescription>Lets a piece item be bought or sold by weight (and a KG item by the piece).</p>
@@ -469,7 +469,7 @@
           </app-select>
           <p hlmFieldDescription>Multi-vendor: each vendor's lot is its own batch, scanned in and out.</p>
         </div>
-        <div hlmField>
+        <div hlmField appFormField="preferredVendorId">
           <label hlmFieldLabel for="product-vendor">Preferred vendor <span class="text-muted-foreground font-normal">(optional)</span></label>
           <app-entity-select inputId="product-vendor" noun="vendor" placeholder="None" searchPlaceholder="Search vendors…" [options]="vendorOptions()"
             [value]="value().preferredVendorId || null"
@@ -507,7 +507,7 @@
 
       <app-form-section id="sec-cost" tabindex="-1" class="scroll-mt-28 outline-none @4xl/bento:col-span-4 xl:scroll-mt-24" title="Cost & tax" [cols]="1">
         <span sectionAction hlmBadge [variant]="taxable() ? 'secondary' : 'outline'" data-testid="product-tax-chip">{{ taxable() ? 'Taxable' : 'Exempt' }}</span>
-        <div hlmField>
+        <div hlmField appFormField="costRate">
           <label hlmFieldLabel for="product-cost">Cost rate <span class="text-muted-foreground font-normal">(per {{ baseUnit()?.code ?? 'base unit' }})</span></label>
           <input hlmInput id="product-cost" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="costRate" />
           <p hlmFieldDescription>{{ showBom() ? 'Used only while it has no BOM.' : 'Used to cost the BOMs it is a material of, until purchases keep it.' }}</p>
@@ -526,7 +526,7 @@
             <p hlmFieldDescription>Empty takes the company's sales tax rate.</p>
           </div>
         }
-        <div hlmField>
+        <div hlmField appFormField="hsCode">
           <label hlmFieldLabel for="product-hs">H.S. code <span class="text-muted-foreground font-normal">(optional)</span></label>
           <input hlmInput id="product-hs" class="bidi-ltr" formControlName="hsCode" autocomplete="off" placeholder="7407.2100" />
         </div>
@@ -594,7 +594,7 @@
         } @else {
           <p class="text-muted-foreground text-sm">The system QR is made once the product is saved.</p>
         }
-        <div hlmField>
+        <div hlmField appFormField="externalQr">
           <label hlmFieldLabel for="product-ext-qr">External QR <span class="text-muted-foreground font-normal">(optional)</span></label>
           <input hlmInput id="product-ext-qr" class="bidi-ltr" formControlName="externalQr" autocomplete="off" placeholder="The maker's or vendor's QR, as read" />
         </div>
@@ -636,7 +636,7 @@
       </app-form-section>
 
       <app-form-section id="sec-details" tabindex="-1" class="scroll-mt-28 outline-none @3xl/bento:col-span-2 @4xl/bento:col-span-6 xl:scroll-mt-24" title="Notes" [cols]="1">
-        <div hlmField>
+        <div hlmField appFormField="notes">
           <label hlmFieldLabel for="product-notes">Notes <span class="text-muted-foreground font-normal">(optional)</span></label>
           <textarea hlmTextarea id="product-notes" rows="4" formControlName="notes"></textarea>
         </div>

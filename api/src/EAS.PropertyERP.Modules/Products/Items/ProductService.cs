@@ -26,8 +26,12 @@ namespace EAS.PropertyERP.Modules.Products.Items;
 /// </list>
 /// </summary>
 public sealed class ProductService(
-    AppDbContext db, ITenantContext tenant, IBranchScope branches, CatalogService catalog, SeriesService series, IAuditLogger audit, IClock clock)
+    AppDbContext db, ITenantContext tenant, IBranchScope branches, CatalogService catalog, SeriesService series, IAuditLogger audit, IClock clock,
+    Company.FormDesign.FormDesignService formDesign)
 {
+    /// <summary>The item master's key in the Form Designer.</summary>
+    public const string ProductFormKey = "product";
+
     /// <summary>Base quantities keep 3 decimals (module 05), so KG works.</summary>
     public const int BaseQtyDecimals = 3;
 
@@ -269,6 +273,30 @@ public sealed class ProductService(
 
     private sealed record Plan(IReadOnlyList<ProductAttributeItem> Attributes, IReadOnlyList<Guid> BranchIds, IReadOnlyList<PlannedUnit> Units);
 
+    /// <summary>The fields the Form Designer made required on the item master, checked here as well as on the screen.</summary>
+    private async Task CheckRequiredAsync(SaveProductCommand c, Guid? categoryId, CancellationToken ct)
+    {
+        var required = await formDesign.RequiredAsync(ProductFormKey, ct);
+        if (required.Count == 0) return;
+        var filled = new Dictionary<string, (bool Has, string Label)>
+        {
+            ["nameUr"] = (!string.IsNullOrWhiteSpace(c.NameUr), "Name in Urdu"),
+            ["brand"] = (!string.IsNullOrWhiteSpace(c.Brand), "Brand"),
+            ["familyId"] = (c.FamilyId is not null, "Family"),
+            ["categoryId"] = (categoryId is not null, "Department"),
+            ["hsCode"] = (!string.IsNullOrWhiteSpace(c.HsCode), "H.S. code"),
+            ["costRate"] = (c.CostRate is not null, "Cost rate"),
+            ["minimumLevel"] = (c.MinimumLevel is not null, "Minimum level"),
+            ["reorderLevel"] = (c.ReorderLevel is not null, "Reorder level"),
+            ["weightPerPieceG"] = (c.WeightPerPieceG is not null, "Weight per piece"),
+            ["preferredVendorId"] = (c.PreferredVendorId is not null, "Preferred vendor"),
+            ["externalQr"] = (!string.IsNullOrWhiteSpace(c.ExternalQr), "External QR"),
+            ["notes"] = (!string.IsNullOrWhiteSpace(c.Notes), "Notes"),
+        };
+        var missing = required.Where(r => filled.TryGetValue(r.Key, out var f) && !f.Has).Select(r => r.Value ?? filled[r.Key].Label).ToList();
+        if (missing.Count > 0) throw Invalid($"Enter {string.Join(", ", missing)}.");
+    }
+
     /// <summary>Checks the command and applies the product's own fields; returns the attribute, branch and unit rows to save.</summary>
     private async Task<Plan> PlanAsync(Product product, SaveProductCommand c, CancellationToken ct)
     {
@@ -292,6 +320,7 @@ public sealed class ProductService(
             categoryId = family.CategoryId ?? categoryId;   // the family's category is its products' category
         }
         if (categoryId is { } cid && !await db.ProductCategories.AnyAsync(x => x.Id == cid, ct)) throw Invalid("Choose a category of this company.");
+        await CheckRequiredAsync(c, categoryId, ct);
         if (c.WeightPerPieceG is <= 0) throw Invalid("The weight per piece must be above 0 grams (or left empty).");
         if (c.ReorderLevel is < 0) throw Invalid("The reorder level cannot be below 0.");
         if (c.CostRate is < 0) throw Invalid("The cost rate cannot be below 0.");

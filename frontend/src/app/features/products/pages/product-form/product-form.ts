@@ -49,6 +49,8 @@ import { SeriesApi } from '../../../company/series/data-access/series.api';
 import { StockApi, Store } from '../../../stock/data-access/stock.api';
 import { systemQr } from '../../data-access/product-qr';
 import { MeasureCombination, MeasurementsApi, planFromTemplate } from '../../data-access/measurements.api';
+import { FormDesign, FormFieldDirective } from '../../../../shared/form-design/form-design';
+import { PRODUCT_FORM } from '../../data-access/product-form-fields';
 import { DEFAULT_INVENTORY_SETTINGS, InventorySettings, InventorySettingsApi } from '../../data-access/inventory-settings.api';
 import { ProductPrintService } from '../../data-access/product-print.service';
 
@@ -138,11 +140,11 @@ const PRICE_LISTS = [
  */
 @Component({
   selector: 'app-product-form-page',
-  imports: [NgTemplateOutlet, RouterLink, AnimateIcon, ProductVariants, ProductBarcodes, NgScrollbar, HlmScrollAreaImports, AppDatePicker, EntitySelect, Barcode,
+  imports: [FormFieldDirective, NgTemplateOutlet, RouterLink, AnimateIcon, ProductVariants, ProductBarcodes, NgScrollbar, HlmScrollAreaImports, AppDatePicker, EntitySelect, Barcode,
     ReactiveFormsModule, NgIcon, HlmButtonImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSkeletonImports,
     HlmSpinnerImports, HlmTableImports, HlmTextareaImports, HlmBadgeImports, HlmSwitchImports, HlmTabsImports, HlmEmptyImports, FormErrorAlert, FormSection, PageHeader,
   ],
-  providers: [provideIcons({ lucideCircleAlert, lucideCircleCheck, lucideImagePlus, lucidePackagePlus, lucidePlus, lucidePrinter, lucideTrash2 })],
+  providers: [FormDesign, provideIcons({ lucideCircleAlert, lucideCircleCheck, lucideImagePlus, lucidePackagePlus, lucidePlus, lucidePrinter, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './product-form.html',
 })
@@ -157,6 +159,7 @@ export class ProductFormPage {
   private readonly prints = inject(ProductPrintService);
   private readonly measurementsApi = inject(MeasurementsApi);
   private readonly inventoryApi = inject(InventorySettingsApi);
+  private readonly design = inject(FormDesign);
 
   readonly id = input<string | undefined>(undefined);
 
@@ -453,6 +456,25 @@ export class ProductFormPage {
   });
 
   constructor() {
+    void this.design.load(PRODUCT_FORM.key);
+    // Form Designer: required fields get the required rule; locked ones are filled when the product is made, then fixed.
+    effect(() => {
+      const all = this.design.all();
+      const editing = !this.isNew();
+      untracked(() => {
+        for (const f of PRODUCT_FORM.fields) {
+          const control = this.form.get(f.key);
+          const s = all.get(f.key);
+          if (!control) continue;
+          if (f.canRequire) {
+            if (s?.isRequired) control.addValidators(Validators.required);
+            else control.removeValidators(Validators.required);
+            control.updateValueAndValidity({ emitEvent: false });
+          }
+          if (f.canLock && editing && s?.isReadOnly && control.enabled) control.disable({ emitEvent: false });
+        }
+      });
+    });
     // Scroll spy: the topmost card in the upper part of the page is the active one; re-observed when cards come or go.
     afterRenderEffect((onCleanup) => {
       const ids = this.sections().map((x) => x.id);
