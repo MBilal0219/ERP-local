@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucidePackagePlus, lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
+import { lucideCircleAlert, lucideCircleCheck, lucidePackagePlus, lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -77,6 +78,17 @@ interface DraftAttribute {
 }
 
 let nextKey = 1;
+
+/** The form's cards in page order, for the section rail. Colours & sizes and barcodes exist once the product is saved. */
+type SectionId = 'sec-basics' | 'sec-status' | 'sec-details' | 'sec-stock' | 'sec-cost' | 'sec-units' | 'sec-variants' | 'sec-barcodes' | 'sec-specs';
+/** The form controls each card holds; a card with a required field is "done" once they are all valid. */
+const SECTION_CONTROLS: Partial<Record<SectionId, { controls: string[]; required: boolean }>> = {
+  'sec-basics': { controls: ['name', 'sku', 'type', 'familyId', 'categoryId'], required: true },
+  'sec-status': { controls: ['isActive', 'isBatchTracked'], required: false },
+  'sec-details': { controls: ['nameUr', 'notes'], required: false },
+  'sec-stock': { controls: ['baseUnitId', 'reorderLevel', 'weightPerPieceG'], required: true },
+  'sec-cost': { controls: ['costRate', 'taxPercent'], required: false },
+};
 const PRICE_LISTS = [
   { key: 'retail', label: 'Retail' },
   { key: 'wholesale', label: 'Wholesale' },
@@ -90,11 +102,11 @@ const PRICE_LISTS = [
  */
 @Component({
   selector: 'app-product-form-page',
-  imports: [RouterLink, AnimateIcon, ProductVariants, ProductBarcodes, NgScrollbar, HlmScrollAreaImports, 
+  imports: [NgTemplateOutlet, RouterLink, AnimateIcon, ProductVariants, ProductBarcodes, NgScrollbar, HlmScrollAreaImports, 
     ReactiveFormsModule, NgIcon, HlmButtonImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSkeletonImports,
     HlmSpinnerImports, HlmTableImports, HlmTextareaImports, FormErrorAlert, FormSection, PageHeader,
   ],
-  providers: [provideIcons({ lucidePackagePlus, lucidePlus, lucideTrash2 })],
+  providers: [provideIcons({ lucideCircleAlert, lucideCircleCheck, lucidePackagePlus, lucidePlus, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './product-form.html',
 })
@@ -146,6 +158,42 @@ export class ProductFormPage {
   });
 
   private readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+  /** Every value, status and touched change of the form, so the section marks follow the fields. */
+  private readonly formEvents = toSignal(this.form.events, { initialValue: null });
+  /** Save was tried: unit rows with a problem now count as errors on the rail. */
+  private readonly submitted = signal(false);
+
+  protected readonly sections = computed<{ id: SectionId; label: string }[]>(() => [
+    { id: 'sec-basics', label: 'Basics' },
+    { id: 'sec-status', label: 'Status & reach' },
+    { id: 'sec-specs', label: 'Specifications' },
+    { id: 'sec-stock', label: 'Stock' },
+    { id: 'sec-cost', label: 'Cost & tax' },
+    { id: 'sec-details', label: 'More details' },
+    { id: 'sec-units', label: 'Units and prices' },
+    ...(this.product() ? [{ id: 'sec-variants' as const, label: 'Colours & sizes' }, { id: 'sec-barcodes' as const, label: 'Barcodes' }] : []),
+  ]);
+  /** The card in view (scroll spy). */
+  protected readonly active = signal<SectionId>('sec-basics');
+  /** A card jumped to wins over the cards above it while it stays in view. */
+  private pinned: string | null = null;
+
+  /** error: a field in it is wrong (once touched, or a unit row after a save was tried); done: its required fields are all valid. */
+  protected readonly status = computed(() => {
+    this.formEvents();
+    this.value();
+    const out: Partial<Record<SectionId, 'error' | 'done'>> = {};
+    for (const [id, def] of Object.entries(SECTION_CONTROLS) as [SectionId, { controls: string[]; required: boolean }][]) {
+      const controls = def.controls.map((name) => this.form.get(name)!);
+      if (controls.some((c) => c.invalid && c.touched)) out[id] = 'error';
+      else if (def.required && controls.every((c) => c.valid || c.disabled)) out[id] = 'done';
+    }
+    const unitProblem = this.rows().some((r) => this.results().get(r.key)?.problem);
+    if (unitProblem && this.submitted()) out['sec-units'] = 'error';
+    else if (!unitProblem && this.baseUnit()) out['sec-units'] = 'done';
+    return out;
+  });
+  protected readonly errorCount = computed(() => Object.values(this.status()).filter((s) => s === 'error').length);
 
   protected readonly attributes = signal<DraftAttribute[]>([]);
   protected readonly branchIds = signal<ReadonlySet<string>>(new Set());
@@ -256,6 +304,26 @@ export class ProductFormPage {
   });
 
   constructor() {
+    // Scroll spy: the topmost card in the upper part of the page is the active one; re-observed when cards come or go.
+    afterRenderEffect((onCleanup) => {
+      const ids = this.sections().map((x) => x.id);
+      const visible = new Set<string>();
+      const observer = new IntersectionObserver((entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) visible.add(e.target.id);
+          else visible.delete(e.target.id);
+        }
+        if (this.pinned && !visible.has(this.pinned)) this.pinned = null;
+        const current = this.pinned ?? ids.find((id) => visible.has(id));
+        if (current) this.active.set(current as SectionId);
+      }, { rootMargin: '-96px 0px -55% 0px' });
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el) observer.observe(el);
+      }
+      onCleanup(() => observer.disconnect());
+    });
+
     void this.loadLookups();
     effect(() => {
       const id = this.id();
@@ -353,10 +421,16 @@ export class ProductFormPage {
 
   protected async save(): Promise<void> {
     if (!this.canManage()) return;
-    if (this.form.invalid) return this.form.markAllAsTouched();
+    this.submitted.set(true);
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      toast.error('Some fields need a fix before saving');
+      return this.jumpToFirstError();
+    }
     const bad = this.rows().find((r) => this.results().get(r.key)?.problem);
     if (bad) {
       const r = this.results().get(bad.key)!;
+      this.jump('sec-units');
       return this.error.set(`${r.code || 'A unit row'}: ${r.problem!.toLowerCase()}.`);
     }
     const v = this.form.getRawValue();
@@ -406,6 +480,22 @@ export class ProductFormPage {
       success: `${p.name} deleted`,
     });
     if (deleted) await this.back();
+  }
+
+  /** Scrolls a card into view (instantly when the user asks for less motion) and moves focus to it for keyboard and screen reader users. */
+  protected jump(id: string): void {
+    const el = document.getElementById(id);
+    if (!el) return;
+    this.pinned = id;
+    this.active.set(id as SectionId);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    el.focus({ preventScroll: true });
+  }
+
+  protected jumpToFirstError(): void {
+    const first = this.sections().find((s) => this.status()[s.id] === 'error');
+    if (first) this.jump(first.id);
   }
 
   protected back(): Promise<boolean> {
