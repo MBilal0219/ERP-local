@@ -29,31 +29,30 @@ import { Store, StockApi, StockBalanceReport, StockBalanceRow } from '../../data
       <a hlmBtn variant="outline" routerLink="/app/stock/documents/new/count" *hasPermission="Permissions.Stock.Post">Stock count</a>
       <a hlmBtn routerLink="/app/stock/documents/new/opening" *hasPermission="Permissions.Stock.Post">Opening stock</a>
     </app-page-header>
-    <div class="flex flex-wrap items-center gap-2">
-      <div class="flex gap-2" role="group" aria-label="Show">
-        <button hlmBtn size="sm" type="button" [variant]="byStore() ? 'outline' : 'default'" (click)="byStore.set(false)">By product</button>
-        <button hlmBtn size="sm" type="button" [variant]="byStore() ? 'default' : 'outline'" (click)="byStore.set(true)">By store</button>
-      </div>
-      <div class="ms-auto flex w-full flex-wrap gap-2 sm:w-auto">
-        <app-select selectId="stock-store" class="w-full sm:w-56" aria-label="Store" [value]="storeId()" (valueChange)="storeId.set($event ?? '')">
+    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns()" [loading]="report.loading()" [error]="report.error()" [rowId]="rowId"
+      emptyTitle="No stock yet" emptyDescription="Enter opening stock, or receive goods once purchasing is on."
+      (retry)="reload()" (rowClicked)="open($event)">
+      <div gridFilters class="contents">
+        <input hlmInput type="search" class="w-full sm:w-56" placeholder="Search SKU, name…" aria-label="Search stock"
+          [value]="search()" (input)="search.set($any($event.target).value)" />
+        <app-select selectId="stock-store" class="w-full sm:w-48" aria-label="Store" [value]="storeId()" (valueChange)="storeId.set($event ?? '')">
           <app-option value="">All stores</app-option>
           @for (s of stores.data() ?? []; track s.id) {
             <app-option [value]="s.id">{{ storeLabel(s) }}</app-option>
           }
         </app-select>
-        <app-select selectId="stock-type" class="w-full sm:w-44" aria-label="Type" [value]="type()" (valueChange)="type.set($event ?? '')">
+        <app-select selectId="stock-type" class="w-full sm:w-40" aria-label="Type" [value]="type()" (valueChange)="type.set($any($event) ?? '')">
           <app-option value="">All types</app-option>
-          @for (t of types; track t.value) {
-            <app-option [value]="t.value">{{ t.label }}</app-option>
+          @for (x of types; track x.value) {
+            <app-option [value]="x.value">{{ x.label }}</app-option>
           }
         </app-select>
-        <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search SKU, name…" aria-label="Search stock"
-          [value]="search()" (input)="search.set($any($event.target).value)" />
+        <div class="flex gap-2" role="group" aria-label="Show">
+          <button hlmBtn type="button" [variant]="byStore() ? 'outline' : 'default'" (click)="byStore.set(false)">By product</button>
+          <button hlmBtn type="button" [variant]="byStore() ? 'default' : 'outline'" (click)="byStore.set(true)">By store</button>
+        </div>
       </div>
-    </div>
-    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns()" [loading]="report.loading()" [error]="report.error()" [rowId]="rowId"
-      emptyTitle="No stock yet" emptyDescription="Enter opening stock, or receive goods once purchasing is on."
-      (retry)="reload()" (rowClicked)="open($event)" />
+    </app-data-grid>
     <p class="text-sm tabular-nums" aria-live="polite">
       {{ rows()?.length ?? 0 }} rows · Stock value <b data-testid="stock-total">{{ total() | money }}</b>
     </p>

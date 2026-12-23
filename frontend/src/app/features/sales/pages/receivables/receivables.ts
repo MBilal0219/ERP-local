@@ -36,17 +36,18 @@ const amountCol = (headerName: string, field: keyof ReceivablesRow, danger = fal
       <app-stat-card label="Overdue" icon="lucideCalendarClock" [value]="money(overdue())" [loading]="report.loading() && !report.data()" />
       <app-stat-card label="Advances received" icon="lucideTrendingUp" [value]="money(report.data()?.advances ?? null)" [loading]="report.loading() && !report.data()" />
     </div>
-    <div class="flex flex-wrap items-end gap-3">
-      <div hlmField class="w-44">
-        <label hlmFieldLabel for="receivables-asof">As of</label>
-        <app-date-picker inputId="receivables-asof" [value]="asOf()" (valueChange)="asOf.set($event || today())" />
-      </div>
-      <input hlmInput type="search" class="w-full sm:ms-auto sm:w-64" placeholder="Search customer…" aria-label="Search customers"
-        [value]="search()" (input)="search.set($any($event.target).value)" />
-    </div>
     <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="report.loading()" [error]="report.error()" [rowId]="rowId"
       emptyTitle="Nothing to receive" emptyDescription="Customers who owe you money show here, aged by when each invoice fell due."
-      (retry)="reload()" (rowClicked)="open($event)" />
+      (retry)="reload()" (rowClicked)="open($event)">
+      <div gridFilters class="contents">
+        <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search customer…" aria-label="Search customers"
+          [value]="search()" (input)="search.set($any($event.target).value)" />
+        <div hlmField class="w-44">
+          <label hlmFieldLabel for="receivables-asof">As of</label>
+          <app-date-picker inputId="receivables-asof" [value]="asOf()" (valueChange)="asOf.set($event || today())" />
+        </div>
+      </div>
+    </app-data-grid>
   `,
 })
 export class ReceivablesPage {

@@ -8,6 +8,7 @@ import { LiveTopics } from '../../../../core/live/live.models';
 import { HasPermissionDirective } from '../../../../core/permissions/has-permission.directive';
 import { Permissions } from '../../../../core/permissions/permissions';
 import { BadgeCell } from '../../../../shared/components/data-grid/cells/badge-cell';
+import { SelectImports } from '../../../../shared/components/select/select';
 import { DataGrid } from '../../../../shared/components/data-grid/data-grid';
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
@@ -20,27 +21,30 @@ import { PURCHASE_STATUSES, PurchaseListItem, purchaseStatus, PurchaseStatus, Pu
 /** /app/purchasing/purchases — every purchase: drafts to finish, posted bills with what is still owed, cancelled ones. */
 @Component({
   selector: 'app-purchases-list-page',
-  imports: [RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, MoneyPipe, PageHeader],
+  imports: [SelectImports, RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, MoneyPipe, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Purchases" description="Goods bought from vendors, received into stock, and what is still owed on each bill.">
       <app-live-pulse [at]="updatedAt()" />
       <a hlmBtn routerLink="/app/purchasing/purchases/new" *hasPermission="Permissions.Purchases.Manage">New purchase</a>
     </app-page-header>
-    <div class="flex flex-wrap items-center gap-2">
-      <button hlmBtn size="sm" type="button" [variant]="status() ? 'outline' : 'default'" (click)="status.set(null)">All</button>
-      @for (s of statuses; track s.value) {
-        <button hlmBtn size="sm" type="button" [variant]="status() === s.value ? 'default' : 'outline'" (click)="status.set(s.value)">{{ s.label }}</button>
-      }
-      <span class="text-muted-foreground ms-auto text-sm tabular-nums" aria-live="polite">
-        Owed on these <b class="text-foreground">{{ owed() | money }}</b>
-      </span>
-      <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search vendor, number, bill…" aria-label="Search purchases"
-        [value]="search()" (input)="search.set($any($event.target).value)" />
-    </div>
     <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId"
       emptyTitle="No purchases yet" emptyDescription="Enter what you bought: it goes into stock as a batch at its cost, and the vendor's account shows what you owe."
-      (retry)="reload()" (rowClicked)="open($event)" />
+      (retry)="reload()" (rowClicked)="open($event)">
+      <div gridFilters class="contents">
+        <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search vendor, number, bill…" aria-label="Search purchases"
+          [value]="search()" (input)="search.set($any($event.target).value)" />
+        <app-select selectId="purchases-status" class="w-full sm:w-44" aria-label="Status" [value]="status() ?? ''" (valueChange)="status.set($any($event) || null)">
+          <app-option value="">All statuses</app-option>
+          @for (x of statuses; track x.value) {
+            <app-option [value]="x.value">{{ x.label }}</app-option>
+          }
+        </app-select>
+        <span class="text-muted-foreground flex h-9 items-center text-sm tabular-nums" aria-live="polite">
+          <span>Owed on these <b class="text-foreground">{{ owed() | money }}</b></span>
+        </span>
+      </div>
+    </app-data-grid>
   `,
 })
 export class PurchasesListPage {

@@ -1,3 +1,29 @@
+<!-- Toolbar sits outside the states: a filter that finds nothing must stay on screen to be cleared. -->
+<div class="flex flex-col gap-2 pb-4 empty:hidden sm:flex-row sm:flex-wrap sm:items-end">
+  @if (search() && hasRows()) {
+    <input hlmInput type="search" class="w-full md:w-80" placeholder="Filter…" aria-label="Filter this list" autocomplete="off"
+      [value]="filter()" (input)="searchFor($any($event.target).value)" />
+  }
+  <ng-content select="[gridFilters]" />
+  @if (columnsMenu() && hasRows()) {
+    <button hlmBtn variant="outline" type="button" class="sm:ms-auto" [hlmDropdownMenuTrigger]="columnsList" align="end">
+      Columns <ng-icon name="lucideChevronDown" />
+    </button>
+    <ng-template #columnsList>
+      <hlm-dropdown-menu class="w-52">
+        @for (column of table.getAllLeafColumns(); track column.id) {
+          @if (column.getCanHide()) {
+            <button hlmDropdownMenuCheckbox [checked]="column.getIsVisible()" (triggered)="column.toggleVisibility()">
+              <hlm-dropdown-menu-checkbox-indicator />
+              {{ colOf(column).headerName }}
+            </button>
+          }
+        }
+      </hlm-dropdown-menu>
+    </ng-template>
+  }
+</div>
+
 @if (error(); as message) {
   <app-empty-state icon="lucideCircleAlert" title="Could not load data" [description]="message">
     <button hlmBtn variant="outline" type="button" (click)="retry.emit()">Try again</button>
@@ -10,32 +36,6 @@
   </app-empty-state>
 } @else {
   <div class="flex flex-col">
-    @if (search() || columnsMenu()) {
-      <div class="flex flex-col justify-between gap-4 pb-4 sm:flex-row sm:items-center">
-        @if (search()) {
-          <input hlmInput type="search" class="w-full md:w-80" placeholder="Filter…" aria-label="Filter this list" autocomplete="off"
-            [value]="filter()" (input)="searchFor($any($event.target).value)" />
-        }
-        @if (columnsMenu()) {
-          <button hlmBtn variant="outline" type="button" class="sm:ms-auto" [hlmDropdownMenuTrigger]="columnsList" align="end">
-            Columns <ng-icon name="lucideChevronDown" />
-          </button>
-          <ng-template #columnsList>
-            <hlm-dropdown-menu class="w-52">
-              @for (column of table.getAllLeafColumns(); track column.id) {
-                @if (column.getCanHide()) {
-                  <button hlmDropdownMenuCheckbox [checked]="column.getIsVisible()" (triggered)="column.toggleVisibility()">
-                    <hlm-dropdown-menu-checkbox-indicator />
-                    {{ colOf(column).headerName }}
-                  </button>
-                }
-              }
-            </hlm-dropdown-menu>
-          </ng-template>
-        }
-      </div>
-    }
-
     <ng-scrollbar hlm orientation="horizontal" class="border-border bg-card overflow-hidden rounded-md border transition-opacity" [class.opacity-60]="loading()"
       [attr.aria-busy]="loading() || null">
       <table hlmTable>

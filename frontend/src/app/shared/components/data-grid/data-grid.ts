@@ -82,6 +82,7 @@ export class DataGrid<T extends object> {
   readonly rowClicked = output<T>();
   readonly selectionChange = output<T[]>();
 
+  protected readonly hasRows = computed(() => (this.rows() ?? []).length > 0);
   protected readonly headers = computed(() => this.columns().map((c) => c.headerName ?? ''));
 
   private readonly sorting = signal<SortingState>([]);

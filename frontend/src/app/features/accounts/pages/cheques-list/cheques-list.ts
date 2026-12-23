@@ -82,28 +82,6 @@ type Card = 'inHand' | 'due' | 'overdue' | 'issued' | 'bounced';
       <app-clear-cheques (done)="cleared()" (closed)="clearing.set(false)" />
     }
 
-    <div class="flex flex-wrap items-end gap-3">
-      <div hlmTabs [tab]="direction()" (tabActivated)="setDirection($any($event))">
-        <div hlmTabsList aria-label="Direction">
-          <button hlmTabsTrigger="">All</button>
-          <button hlmTabsTrigger="Received">Received</button>
-          <button hlmTabsTrigger="Issued">Issued</button>
-        </div>
-      </div>
-      <app-select selectId="cheque-status" [value]="status()" (valueChange)="setStatus($any($event) ?? '')">
-        <app-option value="">Any status</app-option>
-        @for (s of statuses(); track s.status) {
-          <app-option [value]="s.status">{{ s.label }}</app-option>
-        }
-      </app-select>
-      <label class="flex h-9 items-center gap-2 text-sm">
-        <hlm-switch [checked]="pending()" (checkedChange)="setPending($event)" aria-label="Waiting only" />
-        Waiting only
-      </label>
-      <input hlmInput type="search" class="w-full sm:w-60" placeholder="Cheque no, bank, party…" aria-label="Search cheques" [value]="search()"
-        (change)="search.set($any($event.target).value)" />
-    </div>
-
     @if (card() === 'bounced' && bounced().length) {
       <section hlmCard class="py-0">
         <div hlmCardHeader class="pt-5"><h2 hlmCardTitle>Bounced by party</h2></div>
@@ -129,7 +107,29 @@ type Card = 'inHand' | 'due' | 'overdue' | 'issued' | 'bounced';
     }
 
     <app-data-grid serverPaged [search]="false" [rows]="register.data()?.page?.items ?? null" [columns]="columns" [loading]="register.loading()" [error]="register.error()"
-      [rowId]="rowId" emptyTitle="No cheques here" (retry)="load()" (rowClicked)="open($event)" />
+      [rowId]="rowId" emptyTitle="No cheques here" (retry)="load()" (rowClicked)="open($event)">
+      <div gridFilters class="contents">
+        <input hlmInput type="search" class="w-full sm:w-64" placeholder="Cheque no, bank, party…" aria-label="Search cheques"
+          [value]="search()" (change)="search.set($any($event.target).value)" />
+        <div hlmTabs [tab]="direction()" (tabActivated)="setDirection($any($event))">
+          <div hlmTabsList aria-label="Direction">
+            <button hlmTabsTrigger="">All</button>
+            <button hlmTabsTrigger="Received">Received</button>
+            <button hlmTabsTrigger="Issued">Issued</button>
+          </div>
+        </div>
+        <app-select selectId="cheque-status" class="w-full sm:w-44" aria-label="Status" [value]="status()" (valueChange)="setStatus($any($event) ?? '')">
+          <app-option value="">Any status</app-option>
+          @for (s of statuses(); track s.status) {
+            <app-option [value]="s.status">{{ s.label }}</app-option>
+          }
+        </app-select>
+        <label class="flex h-9 items-center gap-2 text-sm">
+          <hlm-switch [checked]="pending()" (checkedChange)="setPending($event)" aria-label="Waiting only" />
+          Waiting only
+        </label>
+      </div>
+    </app-data-grid>
     @if (register.data(); as d) {
       <app-pager [page]="page()" [pageSize]="pageSize" [total]="d.page.total" (pageChange)="page.set($event)" />
     }
