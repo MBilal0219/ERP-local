@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -171,6 +171,16 @@ export class VoucherDetailPage {
       const id = this.id();
       this.reversing.set(false);
       void this.voucher.load(this.api.voucher(id));
+    });
+    // The list's "Reverse…" lands here with #reverse: open the form with the cursor in the reason, once.
+    let openReverse = inject(ActivatedRoute).snapshot.fragment === 'reverse';
+    effect(() => {
+      const v = this.voucher.data();
+      if (!openReverse || !v) return;
+      openReverse = false;
+      if (!v.canReverse || !this.canReverse()) return;
+      this.reversing.set(true);
+      setTimeout(() => document.getElementById('reverse-reason')?.focus());
     });
   }
 

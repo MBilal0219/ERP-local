@@ -176,9 +176,19 @@ export class DataGrid<T extends object> {
 
   constructor() {
     // A server page is a new set of rows: what was chosen on the last page is not on this one.
+    // A deleted row leaves the choice too, so "N selected" and the bulk actions only count rows still here.
     effect(() => {
-      this.rows();
-      if (untracked(this.serverPaged)) untracked(() => this.selection.set({}));
+      const rows = this.rows() ?? [];
+      untracked(() => {
+        const chosen = this.selection();
+        if (!Object.keys(chosen).length) return;
+        const rowId = this.rowId();
+        const here = new Set(this.serverPaged() || !rowId ? [] : rows.map((data) => rowId({ data })));
+        const kept = Object.fromEntries(Object.entries(chosen).filter(([id]) => here.has(id)));
+        if (Object.keys(kept).length === Object.keys(chosen).length) return;
+        this.selection.set(kept);
+        this.selectionChange.emit(rows.filter((data) => kept[rowId?.({ data }) ?? '']));
+      });
     });
   }
 

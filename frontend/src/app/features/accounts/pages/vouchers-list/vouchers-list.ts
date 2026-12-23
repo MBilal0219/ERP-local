@@ -3,6 +3,8 @@ import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideChevronDown } from '@ng-icons/lucide';
 import { ColDef } from '../../../../shared/components/data-grid/grid-column';
+import { ActionsCell, RowAction } from '../../../../shared/components/data-grid/cells/actions-cell';
+import { PermissionService } from '../../../../core/permissions/permission.service';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -59,7 +61,7 @@ const PAGE_SIZE = 50;
       </ng-container>
     </app-page-header>
     <app-data-grid serverPaged [search]="false" [exportRows]="allRows" [rows]="vouchers.data()?.items ?? null" [columns]="columns" [loading]="vouchers.loading()" [error]="vouchers.error()"
-      [rowId]="rowId" emptyTitle="No vouchers in this period" (retry)="load()" (rowClicked)="open($event)">
+      [rowId]="rowId" [context]="gridContext" emptyTitle="No vouchers in this period" (retry)="load()" (rowClicked)="open($event)">
       <div gridFilters class="contents">
         <input hlmInput type="search" class="w-full sm:w-64" placeholder="Voucher no, narration…" aria-label="Search vouchers"
           [value]="search()" (change)="search.set($any($event.target).value)" />
@@ -81,6 +83,8 @@ export class VouchersListPage {
   private readonly api = inject(AccountsApi);
   private readonly router = inject(Router);
   private readonly branch = inject(BranchStore).selected;
+  private readonly canReverse = inject(PermissionService).can(Permissions.Vouchers.Reverse);
+  protected readonly gridContext = { actionsFor: (v: VoucherRow) => this.actionsFor(v) };
 
   protected readonly Permissions = Permissions;
   protected readonly kinds = VOUCHER_KINDS;
@@ -105,6 +109,7 @@ export class VouchersListPage {
       headerName: 'Status', colId: 'status', maxWidth: 150, cellRenderer: BadgeCell,
       valueGetter: ({ data }) => data?.status === 'Reversed' ? { text: 'Reversed', variant: 'warning' } : data?.isReversal ? { text: 'Reversal', variant: 'info' } : { text: 'Posted', variant: 'success' },
     },
+    { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, cellRenderer: ActionsCell },
   ];
 
   constructor() {
@@ -135,6 +140,15 @@ export class VouchersListPage {
 
   protected open(v: VoucherRow): void {
     void this.router.navigate(['/app/accounts/transactions/vouchers', v.id]);
+  }
+
+  /** A posted voucher is reversed, never edited or deleted: the books keep both. The page says if this one can be. */
+  private actionsFor(v: VoucherRow): RowAction[] {
+    const actions: RowAction[] = [{ label: 'View', run: () => this.open(v) }];
+    if (v.status === 'Posted' && !v.isReversal && this.canReverse()) {
+      actions.push({ label: 'Reverse…', destructive: true, run: () => void this.router.navigate(['/app/accounts/transactions/vouchers', v.id], { fragment: 'reverse' }) });
+    }
+    return actions;
   }
 
   /** Export: every voucher of these filters, not only this page. */
