@@ -24,7 +24,8 @@ public sealed record IssueMaterialCommand(DateOnly Date, IReadOnlyList<IssueLine
 public sealed record ScrapInput(Guid ProductId, decimal Qty);
 
 /// <param name="LabourCost">The contractor's labour for this order (prefilled from the BOM rate × good pieces).</param>
-public sealed record FinishProductionCommand(DateOnly Date, decimal GoodQty, decimal RejectedQty, decimal LabourCost, IReadOnlyList<ScrapInput> Scrap);
+/// <param name="VariantId">The colour / size made, for a product that has them; null = none.</param>
+public sealed record FinishProductionCommand(DateOnly Date, decimal GoodQty, decimal RejectedQty, decimal LabourCost, IReadOnlyList<ScrapInput> Scrap, Guid? VariantId = null);
 
 /// <summary>
 /// A material of the plan: Required for the planned quantity, Available now in the raw store, Issued so far (base units).
@@ -61,4 +62,4 @@ public sealed record ProductionDetail(
     IReadOnlyList<PlanMaterial> Materials, IReadOnlyList<PlanScrap> PlannedScrap, IReadOnlyList<ProductionIssueItem> Issues,
     DateOnly? CompletedDate, decimal GoodQty, decimal RejectedQty, decimal MaterialCost, decimal LabourCost, decimal ScrapValue, decimal TotalCost,
     decimal UnitCost, string? FinishVoucherNo, IReadOnlyList<ProductionScrapItem> Scrap, DateOnly? CancelDate, string? CancelReason,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt, string? OutputVariantName);

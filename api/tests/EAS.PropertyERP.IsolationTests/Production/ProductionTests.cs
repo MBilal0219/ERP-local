@@ -43,7 +43,7 @@ public sealed class ProductionTests(ApiFactory factory)
             outputQty = 100m,
             lines = new[] { new { componentId = Id(rod), productUnitId = BaseUnit(rod), qty = 4.2m, scrapProductId = (Guid?)Id(chips), scrapQty = (decimal?)0.6m } },
             labour = new[] { new { operation = "Turning", rateType = "PerPiece", rate = 3m, hours = (decimal?)null } },
-            overheads = Array.Empty<object>(),
+            overheads = new[] { new { name = "Electricity", basis = "PerPiece", value = 0.5m } },   // not booked by production: left out of its standard
         })).Status);
         Assert.Equal(201, (await owner.PostAsync("/api/stock/documents/opening", new
         {

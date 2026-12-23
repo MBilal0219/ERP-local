@@ -16,7 +16,7 @@ public sealed record SaveProductionOrderRequest(
 
 public sealed record IssueMaterialRequest(DateOnly Date, IReadOnlyList<IssueLineInput> Lines);
 
-public sealed record FinishProductionRequest(DateOnly Date, decimal GoodQty, decimal RejectedQty, decimal LabourCost, IReadOnlyList<ScrapInput>? Scrap);
+public sealed record FinishProductionRequest(DateOnly Date, decimal GoodQty, decimal RejectedQty, decimal LabourCost, IReadOnlyList<ScrapInput>? Scrap, Guid? VariantId);
 
 public sealed record CancelProductionRequest(DateOnly Date, string Reason);
 
@@ -134,7 +134,7 @@ public sealed class ProductionController(ProductionService production) : Control
     [HasPermission(Permissions.Production.Post)]
     public async Task<ProductionDetail> Finish(Guid id, FinishProductionRequest body, CancellationToken ct)
     {
-        await production.FinishAsync(id, new FinishProductionCommand(body.Date, body.GoodQty, body.RejectedQty, body.LabourCost, body.Scrap ?? []), ct);
+        await production.FinishAsync(id, new FinishProductionCommand(body.Date, body.GoodQty, body.RejectedQty, body.LabourCost, body.Scrap ?? [], body.VariantId), ct);
         return await production.GetAsync(id, ct);
     }
 

@@ -56,7 +56,7 @@ public sealed class ProductionService(
         foreach (var r in rows)
         {
             var bom = await boms.GetAsync(r.Id, r.BomId, ct);
-            result.Add(new MakeableProduct(r.Id, r.Sku, r.Name, r.Code, r.BomId, r.Version, r.OutputQty, bom.Cost.CostPerUnit));
+            result.Add(new MakeableProduct(r.Id, r.Sku, r.Name, r.Code, r.BomId, r.Version, r.OutputQty, StandardOf(bom)));
         }
         return result;
     }
@@ -73,7 +73,7 @@ public sealed class ProductionService(
             materials.Add(m with { Available = available });
         }
         return new ProductionPlan(product.Id, product.Name, product.BaseUnitCode, bom.Id, bom.Version, qty, materials, ScrapOf(bom, qty),
-            LabourPerPiece(bom), bom.Cost.CostPerUnit, bom.Cost.Missing);
+            LabourPerPiece(bom), StandardOf(bom), bom.Cost.Missing);
     }
 
     public async Task<IReadOnlyList<ProductionListItem>> ListAsync(ProductionStatus? status, CancellationToken ct = default)
@@ -122,11 +122,15 @@ public sealed class ProductionService(
                                 where scrapIds.Contains(p.Id) select new { p.Id, p.Name, u.Code }).ToDictionaryAsync(x => x.Id, ct);
         var scrap = o.Scrap.Select(s => new ProductionScrapItem(s.ProductId, scrapNames[s.ProductId].Name, scrapNames[s.ProductId].Code, s.Qty, s.Rate, s.Value)).ToList();
 
+        var outputVariant = o.OutputBatchId is { } ob
+            ? await db.StockBatches.AsNoTracking().Where(b => b.Id == ob).Select(b => b.VariantId).FirstOrDefaultAsync(ct) : Guid.Empty;
+        var variantName = product.Variants.FirstOrDefault(v => v.Id == outputVariant && !v.IsDefault)?.Name;
+
         return new ProductionDetail(o.Id, o.OrderNo, o.Date, o.Status, o.BranchId, o.ProductId, product.Name, product.BaseUnitCode, o.BomId, bom.Version,
             o.PlannedQty, o.RawStoreId, storeNames.GetValueOrDefault(o.RawStoreId, ""), o.FinishedStoreId, storeNames.GetValueOrDefault(o.FinishedStoreId, ""),
             o.ContractorPartyId, contractor, o.Notes, o.StandardUnitCost, LabourPerPiece(bom), materials, ScrapOf(bom, o.PlannedQty), issues,
             o.CompletedDate, o.GoodQty, o.RejectedQty, o.MaterialCost, o.LabourCost, o.ScrapValue, o.TotalCost, o.UnitCost,
-            o.FinishEntryId is { } f ? voucherNos.GetValueOrDefault(f) : null, scrap, o.CancelDate, o.CancelReason, o.CreatedAt);
+            o.FinishEntryId is { } f ? voucherNos.GetValueOrDefault(f) : null, scrap, o.CancelDate, o.CancelReason, o.CreatedAt, variantName);
     }
 
     // ------------------------------------------------------------------ plan
@@ -188,6 +192,7 @@ public sealed class ProductionService(
             var p = await products.FindAsync(m.ProductId, visibleOnly: false, ct) ?? throw Invalid("A material no longer exists.");
             if (l.Qty < 0) throw Invalid($"{p.Name}: the quantity must be above 0.");
             var qty = Math.Round(l.Qty, ProductService.BaseQtyDecimals, MidpointRounding.AwayFromZero);
+            // shortcut: material is issued from its default variant only; a material with colours or sizes needs a variant pick here.
             var parts = await ledger.IssueAsync(new StockIssue(o.RawStoreId, m.ProductId, qty, c.Date, StockDocTypes.ProductionIssue, o.Id, m.Id, o.OrderNo), ct);
             var value = parts.Sum(x => x.Value);
             (m.IssuedQty, m.IssuedValue) = (m.IssuedQty + qty, m.IssuedValue + value);
@@ -244,6 +249,7 @@ public sealed class ProductionService(
             scrapLines.Add((new ProductionScrap { Id = Uuid.New(), OrderId = o.Id, ProductId = sp.Id, Qty = qty, Rate = rate, Value = Money(qty * rate) }, sp.Type));
         }
 
+        var variant = ProductService.VariantOf(product, c.VariantId);   // a product with colours or sizes says which one was made
         var goodQty = Math.Round(c.GoodQty, ProductService.BaseQtyDecimals, MidpointRounding.AwayFromZero);
         o.MaterialCost = o.Materials.Sum(m => m.IssuedValue);
         o.LabourCost = labour;
@@ -255,7 +261,7 @@ public sealed class ProductionService(
 
         await ledger.LockProductsAsync(scrapLines.Select(s => s.Row.ProductId).Append(o.ProductId), ct);
         var output = await ledger.ReceiveAsync(new StockReceipt(o.FinishedStoreId, o.ProductId, goodQty, o.UnitCost, c.Date, StockDocTypes.ProductionOutput,
-            o.Id, null, o.OrderNo, o.OrderNo, Value: o.TotalCost), ct);
+            o.Id, null, o.OrderNo, o.OrderNo, Value: o.TotalCost, VariantId: variant.Id), ct);
         o.OutputBatchId = output.BatchId;
         foreach (var (row, _) in scrapLines)
         {
@@ -355,7 +361,7 @@ public sealed class ProductionService(
 
         (o.BranchId, o.Date, o.ProductId, o.BomId) = (raw.BranchId, c.Date, product.Id, bom.Id);
         (o.PlannedQty, o.RawStoreId, o.FinishedStoreId, o.ContractorPartyId) = (Math.Round(c.PlannedQty, 3), raw.Id, finished.Id, c.ContractorPartyId);
-        (o.Notes, o.StandardUnitCost) = (Clean(c.Notes), bom.Cost.CostPerUnit);
+        (o.Notes, o.StandardUnitCost) = (Clean(c.Notes), StandardOf(bom));
         var no = 0;
         foreach (var m in Needs(bom, o.PlannedQty))
             o.Materials.Add(new ProductionMaterial { Id = Uuid.New(), OrderId = o.Id, LineNo = ++no, ProductId = m.ProductId, PlannedQty = m.Required });
@@ -392,6 +398,10 @@ public sealed class ProductionService(
             .Select(g => new PlanScrap(g.Key, g.First().ScrapName!, g.First().ScrapUnitCode!,
                 Math.Round(g.Sum(l => l.ScrapQty!.Value) * qty / bom.OutputQty, 3, MidpointRounding.AwayFromZero), g.First().ScrapRate ?? 0))
             .ToList();
+
+    /// <summary>The BOM's cost per piece without overhead: production does not book overhead yet, so planned and actual compare like for like.</summary>
+    private static decimal StandardOf(BomDetail bom) =>
+        Math.Round((bom.Cost.Total - bom.Cost.Overhead) / bom.OutputQty, 4, MidpointRounding.AwayFromZero);
 
     private static decimal LabourPerPiece(BomDetail bom) => Math.Round(bom.Cost.Labour / bom.OutputQty, 4, MidpointRounding.AwayFromZero);
 

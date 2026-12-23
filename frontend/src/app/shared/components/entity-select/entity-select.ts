@@ -52,7 +52,7 @@ export class EntitySelect {
     const term = this.term().toLowerCase();
     return this.creatable() && term.length > 0 && !this.options().some((o) => o.label.toLowerCase() === term);
   });
-  /** The create item always stays visible; options match on their label. */
+  /** The create item always stays visible; options match on their label or hint (code, SKU, city). */
   protected readonly filter = (value: string, search: string) =>
     value === CREATE || value.toLowerCase().includes(search.trim().toLowerCase());
 
