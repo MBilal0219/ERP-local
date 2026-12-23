@@ -1,0 +1,240 @@
+<app-page-header title="Measurement designer" description="Single, dual and structured measurements, made once; a product picks one and gets its units from it.">
+  @if (canManage()) {
+    <button hlmBtn variant="outline" type="button" (click)="newCombo()">New</button>
+    <button hlmBtn type="button" [disabled]="pending()" (click)="save()" data-testid="measure-save">
+      @if (pending()) {
+        <hlm-spinner />
+      }
+      Save combination
+    </button>
+  }
+</app-page-header>
+
+<div class="grid items-start gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+  <!-- The templates: pick one to open it. -->
+  <section hlmCard>
+    <div hlmCardHeader class="border-b">
+      <h2 hlmCardTitle>Combinations</h2>
+      <div hlmCardAction><span hlmBadge variant="secondary">{{ (combos() ?? []).length }}</span></div>
+    </div>
+    <div hlmCardContent class="flex flex-col gap-3">
+      <input hlmInput type="search" placeholder="Search by name or key…" aria-label="Search combinations" [value]="search()" (input)="search.set(text($event))" />
+      @if (combos() === null) {
+        <div class="flex justify-center py-6"><hlm-spinner /></div>
+      } @else {
+        <ul class="flex flex-col gap-2">
+          @for (c of filtered(); track c.id) {
+            <li>
+              <button type="button" class="hover:bg-muted/60 flex w-full flex-col gap-1 rounded-lg border px-3 py-2.5 text-start transition-colors"
+                [class.border-primary]="editing()?.id === c.id" [class.bg-primary/5]="editing()?.id === c.id" (click)="open(c)" [attr.data-testid]="'combo-' + c.key">
+                <span class="flex items-center justify-between gap-2">
+                  <span class="truncate font-medium">{{ c.name }}</span>
+                  <span hlmBadge variant="outline" class="shrink-0">{{ c.mode }}</span>
+                </span>
+                <code class="text-muted-foreground text-xs">{{ c.key }}</code>
+                <span class="bidi-ltr text-muted-foreground text-xs tabular-nums">{{ c.summary }}</span>
+                <span class="flex flex-wrap gap-1.5">
+                  @if (c.isDefault) { <span hlmBadge variant="secondary">Default</span> }
+                  @if (!c.isActive) { <span hlmBadge variant="outline">Off</span> }
+                  @if (c.productCount) { <span class="text-muted-foreground text-xs">{{ c.productCount }} product{{ c.productCount === 1 ? '' : 's' }}</span> }
+                </span>
+              </button>
+            </li>
+          } @empty {
+            <li>
+              <div hlmEmpty class="py-6">
+                <div hlmEmptyHeader>
+                  <div hlmEmptyTitle>No combinations</div>
+                  <div hlmEmptyDescription>Make the first one on the right: Carton to Piece, or Than-Gazana.</div>
+                </div>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </section>
+
+  <div class="flex min-w-0 flex-col gap-4">
+    <app-form-error-alert [message]="error()" title="Could not save the combination" />
+
+    <!-- 1. The header: what it is called and how it is entered. -->
+    <section hlmCard>
+      <div hlmCardHeader class="border-b">
+        <h2 hlmCardTitle>{{ editing()?.name ?? 'New combination' }}</h2>
+        <p hlmCardDescription>{{ modeHint() }}</p>
+        @if (editing(); as c) {
+          @if (canManage() && !c.productCount) {
+            <div hlmCardAction>
+              <button hlmBtn variant="ghost" size="sm" type="button" class="text-destructive" (click)="remove(c)">Delete</button>
+            </div>
+          }
+        }
+      </div>
+      <div hlmCardContent class="grid gap-x-4 gap-y-3 md:grid-cols-2">
+        <div hlmField>
+          <label hlmFieldLabel for="measure-name">Combination name</label>
+          <input hlmInput id="measure-name" autocomplete="off" placeholder="Carton to Piece" [value]="name()" [disabled]="!canManage()" (input)="nameChanged(text($event))" />
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="measure-key">Combination key</label>
+          <input hlmInput id="measure-key" class="bidi-ltr font-mono" autocomplete="off" placeholder="CARTON_PIECE" [value]="key()" [disabled]="!canManage() || keyLocked()"
+            (input)="key.set(text($event).toUpperCase())" />
+          <p hlmFieldDescription>{{ keyLocked() ? 'The key is permanent and cannot be changed.' : 'Capital letters, digits and _; permanent once saved.' }}</p>
+        </div>
+        <div hlmField class="md:col-span-2">
+          <label hlmFieldLabel for="measure-description">Description <span class="text-muted-foreground font-normal">(optional)</span></label>
+          <input hlmInput id="measure-description" autocomplete="off" placeholder="Short note for the people entering stock" [value]="description()" [disabled]="!canManage()"
+            (input)="description.set(text($event))" />
+        </div>
+        <div hlmField class="md:col-span-2">
+          <span hlmFieldLabel id="measure-mode-label">Layout mode</span>
+          <div hlmTabs [tab]="mode()" (tabActivated)="setMode($any($event))">
+            <div hlmTabsList aria-labelledby="measure-mode-label" class="w-full sm:w-auto">
+              @for (m of modes; track m.value) {
+                <button type="button" [hlmTabsTrigger]="m.value" [disabled]="!canManage() || !!editing()?.productCount" [attr.data-testid]="'measure-mode-' + m.value">{{ m.label }}</button>
+              }
+            </div>
+          </div>
+          @if (editing()?.productCount) {
+            <p hlmFieldDescription>Products use it, so its mode stays as it is.</p>
+          }
+        </div>
+        <div class="flex flex-wrap gap-6 md:col-span-2">
+          <div class="flex items-center gap-2">
+            <hlm-switch inputId="measure-default" [checked]="isDefault()" [disabled]="!canManage()" (checkedChange)="isDefault.set($event)" />
+            <label hlmFieldLabel for="measure-default">Default for new products</label>
+          </div>
+          <div class="flex items-center gap-2">
+            <hlm-switch inputId="measure-active" [checked]="isActive()" [disabled]="!canManage()" (checkedChange)="isActive.set($event)" />
+            <label hlmFieldLabel for="measure-active">Active</label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. The levels: top first, the base (stock) unit last. -->
+    <section hlmCard>
+      <div hlmCardHeader class="border-b">
+        <h2 hlmCardTitle>{{ mode() === 'Single' ? 'Unit' : mode() === 'Dual' ? 'Count × size' : 'Levels' }}</h2>
+        <p hlmCardDescription>
+          @switch (mode()) {
+            @case ('Single') { The one unit the product is kept and sold in. }
+            @case ('Dual') { The count is a name (THAN) with its usual size; the size unit is the stock unit, and each line types its own size. }
+            @default { From the largest level down to the base (stock) unit. A level is a unit of measure, or its own name (Carton, Box). }
+          }
+        </p>
+      </div>
+      <div hlmCardContent class="flex flex-col gap-3">
+        <div class="overflow-x-auto">
+          <table hlmTable class="min-w-[620px]">
+            <thead hlmTHead>
+              <tr hlmTr>
+                <th hlmTh class="w-10">#</th>
+                <th hlmTh>{{ mode() === 'Dual' ? 'Count / size' : 'Level' }}</th>
+                <th hlmTh class="w-48">{{ mode() === 'Dual' ? 'Usual size' : mode() === 'Structured' ? 'One holds' : '' }}</th>
+                <th hlmTh class="w-24 text-end">{{ mode() === 'Structured' ? 'In base' : '' }}</th>
+                <th hlmTh class="w-20 text-center" title="Lines are priced and entered in it by default">Rate unit</th>
+                <th hlmTh class="w-20 text-center" title="Documents may use it">Txn allowed</th>
+                <th hlmTh class="w-12"><span class="sr-only">Remove</span></th>
+              </tr>
+            </thead>
+            <tbody hlmTBody>
+              @for (l of levels(); track l.key; let i = $index; let last = $last) {
+                <tr hlmTr>
+                  <td hlmTd class="text-muted-foreground tabular-nums">{{ i + 1 }}</td>
+                  <td hlmTd>
+                    @if (last) {
+                      <app-select size="sm" [selectId]="'level-unit-' + l.key" aria-label="Base unit" [value]="l.unitId" [disabled]="!canManage()"
+                        (valueChange)="patch(l.key, { unitId: $event ?? '' })">
+                        <app-option value="">Choose the base unit…</app-option>
+                        @for (u of activeUnits(); track u.id) {
+                          <app-option [value]="u.id">{{ u.code }} · {{ u.name }}</app-option>
+                        }
+                      </app-select>
+                    } @else if (mode() === 'Dual') {
+                      <input hlmInput class="h-8" aria-label="Count name" placeholder="THAN" autocomplete="off" [value]="l.caption" [disabled]="!canManage()"
+                        (input)="patch(l.key, { caption: text($event) })" />
+                    } @else {
+                      <div class="flex gap-2">
+                        <app-select size="sm" class="w-36 shrink-0" [selectId]="'level-unit-' + l.key" aria-label="Unit or own name" [value]="l.unitId" [disabled]="!canManage()"
+                          (valueChange)="patch(l.key, { unitId: $event ?? '' })">
+                          <app-option value="">Own name</app-option>
+                          @for (u of levelUnits(); track u.id) {
+                            <app-option [value]="u.id">{{ u.code }}</app-option>
+                          }
+                        </app-select>
+                        @if (!l.unitId) {
+                          <input hlmInput class="h-8" aria-label="Level name" placeholder="Carton" autocomplete="off" [value]="l.caption" [disabled]="!canManage()"
+                            (input)="patch(l.key, { caption: text($event) })" />
+                        }
+                      </div>
+                    }
+                    @if (last) {
+                      <span class="text-muted-foreground mt-1 block text-xs">Base (stock) unit</span>
+                    }
+                  </td>
+                  <td hlmTd>
+                    @if (!last && mode() !== 'Single') {
+                      <div class="flex items-center gap-2">
+                        <input hlmInput type="number" min="0" step="any" class="h-8 w-24 text-end tabular-nums"
+                          [attr.aria-label]="mode() === 'Dual' ? 'Usual size' : 'How many of the next level'" [placeholder]="mode() === 'Dual' ? '300' : '12'"
+                          [value]="l.qty ?? ''" [disabled]="!canManage()" (input)="patch(l.key, { qty: num($event) })" />
+                        <span class="text-muted-foreground text-xs">{{ label(levels()[i + 1]) }}</span>
+                      </div>
+                    }
+                  </td>
+                  <td hlmTd class="bidi-ltr text-end tabular-nums">
+                    @if (mode() === 'Structured' && toBase()[i]; as f) { {{ formatQty(f) }} }
+                  </td>
+                  <td hlmTd class="text-center">
+                    <hlm-checkbox [checked]="l.isRateUnit" [disabled]="!canManage()" aria-label="Rate unit" (checkedChange)="$event ? setRate(l.key) : patch(l.key, { isRateUnit: false })" />
+                  </td>
+                  <td hlmTd class="text-center">
+                    <hlm-checkbox [checked]="last || l.allowTransaction" [disabled]="!canManage() || last" aria-label="Transactions allowed"
+                      (checkedChange)="patch(l.key, { allowTransaction: $event })" />
+                  </td>
+                  <td hlmTd>
+                    @if (canManage() && mode() === 'Structured' && !last && levels().length > 2) {
+                      <button hlmBtn variant="ghost" size="icon-sm" type="button" [attr.aria-label]="'Remove ' + label(l)" (click)="removeLevel(l.key)">
+                        <ng-icon name="lucideTrash2" />
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (canManage() && mode() === 'Structured' && levels().length < 6) {
+          <div>
+            <button hlmBtn variant="outline" size="sm" type="button" (click)="addLevel()" data-testid="measure-add-level"><ng-icon name="lucidePlus" /> Add level</button>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- 3. Live preview: type quantities the way a document line would, see the base quantity. -->
+    <section hlmCard>
+      <div hlmCardHeader class="border-b">
+        <h2 hlmCardTitle>Live preview</h2>
+        <p hlmCardDescription>Type quantities as a stock line would; the base quantity is worked out the way the product will.</p>
+      </div>
+      <div hlmCardContent class="flex flex-col gap-3">
+        <div class="grid gap-3 sm:grid-cols-3">
+          @for (l of levels(); track l.key) {
+            <div hlmField>
+              <label hlmFieldLabel [for]="'sample-' + l.key">{{ label(l) }}</label>
+              <input hlmInput [id]="'sample-' + l.key" type="number" min="0" step="any" class="text-end tabular-nums" [value]="l.sample ?? ''"
+                (input)="patch(l.key, { sample: num($event) })" />
+            </div>
+          }
+        </div>
+        <div class="border-primary bg-primary/5 flex items-center justify-between gap-3 rounded-lg border border-dashed px-3 py-2.5">
+          <span class="text-muted-foreground text-xs">Base stock qty</span>
+          <b class="bidi-ltr text-primary text-end font-medium tabular-nums" data-testid="measure-preview">{{ preview() ?? '—' }}</b>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

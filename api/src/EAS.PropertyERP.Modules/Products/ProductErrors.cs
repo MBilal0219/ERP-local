@@ -8,6 +8,11 @@ public static class ProductErrors
     public const string UnitInUse = "unit_in_use";
     public const string UnitBaseLocked = "unit_base_locked";
 
+    public const string MeasureNotFound = "measure_combination_not_found";
+    public const string MeasureInvalid = "measure_combination_invalid";
+    public const string MeasureNameTaken = "measure_combination_name_taken";
+    public const string MeasureInUse = "measure_combination_in_use";
+
     public const string CategoryNotFound = "product_category_not_found";
     public const string CategoryInvalid = "product_category_invalid";
     public const string CategoryNameTaken = "product_category_name_taken";

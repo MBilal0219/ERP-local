@@ -63,6 +63,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<DocumentSeries> DocumentSeries => Set<DocumentSeries>();
     public DbSet<DocumentSeriesCounter> DocumentSeriesCounters => Set<DocumentSeriesCounter>();
     public DbSet<MeasureUnit> MeasureUnits => Set<MeasureUnit>();
+    public DbSet<MeasureCombination> MeasureCombinations => Set<MeasureCombination>();
+    public DbSet<MeasureCombinationLevel> MeasureCombinationLevels => Set<MeasureCombinationLevel>();
     public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
     public DbSet<ProductFamily> ProductFamilies => Set<ProductFamily>();
     public DbSet<Product> Products => Set<Product>();

@@ -129,7 +129,7 @@ public sealed class ProductService(
         return new ProductDetail(p.Id, p.Sku, p.Name, p.NameUr, p.Type, p.CategoryId, categoryPath, p.FamilyId, familyName, p.BaseUnitId, baseUnit.Code,
             baseUnit.Group, p.WeightPerPieceG, p.IsBatchTracked, p.ReorderLevel, p.CostRate, p.Notes, p.IsActive, attributes, branchIds, Project(p, rows, master, prices),
             variantItems, p.TaxPercent, p.Brand, p.HsCode, p.MinimumLevel, p.PreferredVendorId, vendorName, p.ScanRequired, p.ExternalQr, hasImage,
-            p.MultiVendorBatch);
+            p.MultiVendorBatch, p.MeasureCombinationId);
     }
 
     /// <summary>
@@ -328,6 +328,10 @@ public sealed class ProductService(
         foreach (var b in branchIds) await branches.EnsureAllowedAsync(b, ct);
 
         var units = PlanUnits(c, master, baseUnit);
+        // The template it was set up from: any of the company's, or the one it already had (even if switched off since).
+        if (c.MeasureCombinationId is { } mc && mc != product.MeasureCombinationId && !await db.MeasureCombinations.AnyAsync(x => x.Id == mc && x.IsActive, ct))
+            throw Invalid("Choose the measurement from the Measurement Designer's active combinations.");
+        product.MeasureCombinationId = c.MeasureCombinationId;
 
         (product.Sku, product.Name, product.NameUr, product.Type) = (sku, name, string.IsNullOrWhiteSpace(c.NameUr) ? null : c.NameUr.Trim(), c.Type);
         (product.CategoryId, product.FamilyId, product.BaseUnitId, product.WeightPerPieceG) = (categoryId, c.FamilyId, c.BaseUnitId, c.WeightPerPieceG);

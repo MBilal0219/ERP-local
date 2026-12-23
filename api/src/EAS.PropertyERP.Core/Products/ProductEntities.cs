@@ -101,6 +101,8 @@ public class Product : ITenantOwned
     public bool ScanRequired { get; set; }
     /// <summary>Vendor mode "multi-vendor batch": bought from many vendors, each lot its own batch; turns on batches and scanning.</summary>
     public bool MultiVendorBatch { get; set; }
+    /// <summary>The measurement template its units came from (null: set by hand).</summary>
+    public Guid? MeasureCombinationId { get; set; }
     /// <summary>A QR printed by the maker or vendor, as read from it.</summary>
     public string? ExternalQr { get; set; }
     public bool IsActive { get; set; } = true;

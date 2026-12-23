@@ -48,6 +48,7 @@ import { today } from '../../../accounts/util/accounts.util';
 import { SeriesApi } from '../../../company/series/data-access/series.api';
 import { StockApi, Store } from '../../../stock/data-access/stock.api';
 import { systemQr } from '../../data-access/product-qr';
+import { MeasureCombination, MeasurementsApi, planFromTemplate } from '../../data-access/measurements.api';
 import { ProductPrintService } from '../../data-access/product-print.service';
 
 /** A row of the unit grid while editing. The base unit is not a row here: it is fixed at the top of the grid. */
@@ -153,6 +154,7 @@ export class ProductFormPage {
   private readonly seriesApi = inject(SeriesApi);
   private readonly stockApi = inject(StockApi);
   private readonly prints = inject(ProductPrintService);
+  private readonly measurementsApi = inject(MeasurementsApi);
 
   readonly id = input<string | undefined>(undefined);
 
@@ -296,6 +298,11 @@ export class ProductFormPage {
 
   protected readonly modes = MEASURE_MODES;
   protected readonly mode = signal<MeasureMode>('single');
+  /** The Measurement designer's templates, and the one this product's units came from ('' = set by hand). */
+  protected readonly templates = signal<MeasureCombination[]>([]);
+  protected readonly templateId = signal('');
+  protected readonly template = computed(() => this.templates().find((t) => t.id === this.templateId()) ?? null);
+  protected readonly templateOptions = computed(() => this.templates().filter((t) => t.isActive || t.id === this.templateId()));
   protected readonly modeHint = computed(() => MEASURE_MODES.find((m) => m.id === this.mode())!.hint);
 
   /** Category and sub-category: the top-level category, then any category under it; the product keeps the deepest one picked. */
@@ -505,6 +512,40 @@ export class ProductFormPage {
     }
   }
 
+  /** Picked from the Measurement designer: asked first when units are already set, then the base unit and rows follow the template. */
+  protected async pickTemplate(id: string): Promise<void> {
+    const current = this.templateId();
+    if (id === current) return;
+    this.templateId.set(id);
+    const t = this.templates().find((x) => x.id === id);
+    if (!t) return; // back to "set by hand": the rows stay as they are
+    const n = this.rows().length;
+    if (n && !(await this.confirm.ask({ title: `Use ${t.name}?`, description: `The ${n} unit${n === 1 ? '' : 's'} set now are replaced by ${t.summary}.`, confirmLabel: 'Use it' }))) {
+      queueMicrotask(() => this.templateId.set(current));
+      return;
+    }
+    this.applyTemplate(t);
+  }
+
+  private applyTemplate(t: MeasureCombination): void {
+    const plan = planFromTemplate(t);
+    this.templateId.set(t.id);
+    if (plan.baseUnitId && plan.baseUnitId !== this.form.controls.baseUnitId.value) {
+      this.form.controls.baseUnitId.setValue(plan.baseUnitId);
+      this.form.controls.baseUnitId.markAsDirty();
+    }
+    const rows: DraftUnit[] = plan.rows.map((r) => ({
+      key: nextKey++, kind: r.kind, unitId: r.unitId, packName: r.packName, defQty: r.defQty, defRef: r.defRef,
+      allowLineOverride: r.allowLineOverride, isActive: r.isActive, retail: null, wholesale: null, dealer: null,
+    }));
+    this.rows.set(rows);
+    const rate = plan.rows.findIndex((r) => r.isRateUnit);
+    const key = !plan.baseIsRate && rate >= 0 ? rows[rate].key : 0;
+    this.purchaseKey.set(key);
+    this.saleKey.set(key);
+    this.mode.set(t.mode === 'Single' ? 'single' : t.mode === 'Dual' ? 'dual' : 'structured');
+  }
+
   private rootOf(id: string): string {
     const byId = new Map(this.categories().map((c) => [c.id, c]));
     let c = byId.get(id);
@@ -662,6 +703,7 @@ export class ProductFormPage {
       branchIds: [...this.branchIds()], units,
       brand: clean(v.brand), hsCode: clean(v.hsCode), minimumLevel: numOrNull(v.minimumLevel), preferredVendorId: v.preferredVendorId || null,
       scanRequired: v.scanRequired, externalQr: clean(v.externalQr), multiVendorBatch: v.multiVendorBatch,
+      measureCombinationId: this.templateId() || null,
     };
     this.pending.set(true);
     this.error.set(null);
@@ -820,11 +862,16 @@ export class ProductFormPage {
   /** Lookups the user may not have rights to (vendors, stores, numbering): the form works without them. */
   private async loadOptional(): Promise<void> {
     const quiet = <T>(o: import('rxjs').Observable<T>, fallback: T) => firstValueFrom(o).catch(() => fallback);
-    const [vendors, stores, next] = await Promise.all([
+    const [vendors, stores, next, templates] = await Promise.all([
       quiet(this.accountsApi.parties('Vendor'), [] as Party[]),
       this.isNew() ? quiet(this.stockApi.stores(), [] as Store[]) : Promise.resolve([] as Store[]),
       this.isNew() ? quiet(this.seriesApi.next('ITM'), null) : Promise.resolve(null),
+      quiet(this.measurementsApi.list(), [] as MeasureCombination[]),
     ]);
+    this.templates.set(templates);
+    // A new product starts with the default template, unless units were already set by hand.
+    const preset = templates.find((t) => t.isDefault && t.isActive);
+    if (this.isNew() && preset && !this.templateId() && !this.rows().length) this.applyTemplate(preset);
     this.vendors.set(vendors);
     this.stores.set(stores.filter((s) => s.isActive));
     this.nextSku.set(next?.text ?? null);
@@ -870,6 +917,7 @@ export class ProductFormPage {
     }));
     this.rows.set(rows);
     this.mode.set(modeOf(rows));
+    this.templateId.set(p.measureCombinationId ?? '');
     const keyOf = (pick: (u: Product['units'][number]) => boolean) => {
       const index = p.units.filter((u) => !u.isBase).findIndex(pick);
       return index < 0 ? 0 : rows[index].key;

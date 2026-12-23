@@ -88,6 +88,9 @@ public static class AuditActions
     public const string VariantAttributeCreated = "product.variant_attribute.created";
     public const string VariantAttributeUpdated = "product.variant_attribute.updated";
     public const string VariantAttributeDeleted = "product.variant_attribute.deleted";
+    public const string MeasureCombinationCreated = "measure.combination.created";
+    public const string MeasureCombinationUpdated = "measure.combination.updated";
+    public const string MeasureCombinationDeleted = "measure.combination.deleted";
     public const string ProductVariantsSaved = "product.variants.saved";
     public const string ProductsCombined = "product.combined";
     public const string BarcodeAdded = "barcode.added";

@@ -27,6 +27,34 @@ internal sealed class MeasureUnitConfiguration : IEntityTypeConfiguration<Measur
     }
 }
 
+internal sealed class MeasureCombinationConfiguration : IEntityTypeConfiguration<MeasureCombination>
+{
+    public void Configure(EntityTypeBuilder<MeasureCombination> b)
+    {
+        b.ToTable("MeasureCombinations");
+        b.Property(x => x.Mode).HasConversion<int>();
+        b.Property(x => x.Name).HasMaxLength(80).IsRequired();
+        b.Property(x => x.Key).HasMaxLength(40).IsRequired();
+        b.Property(x => x.Description).HasMaxLength(200);
+        b.HasIndex(x => new { x.TenantId, x.Name }, "UX_MeasureCombinations_Name").IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.Key }, "UX_MeasureCombinations_Key").IsUnique();
+        b.HasIndex(x => x.TenantId, "UX_MeasureCombinations_Default").IsUnique().HasFilter("[IsDefault] = 1");
+    }
+}
+
+internal sealed class MeasureCombinationLevelConfiguration : IEntityTypeConfiguration<MeasureCombinationLevel>
+{
+    public void Configure(EntityTypeBuilder<MeasureCombinationLevel> b)
+    {
+        b.ToTable("MeasureCombinationLevels", t => t.HasCheckConstraint("CK_MeasureCombinationLevels_Qty", "[Qty] IS NULL OR [Qty] > 0"));
+        b.Property(x => x.Caption).HasMaxLength(60).IsRequired();
+        b.Property(x => x.Qty).HasPrecision(28, 10);
+        b.HasIndex(x => new { x.TenantId, x.CombinationId, x.SortOrder });
+        b.HasOne<MeasureCombination>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.CombinationId }).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<MeasureUnit>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.UnitId }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class ProductCategoryConfiguration : IEntityTypeConfiguration<ProductCategory>
 {
     public void Configure(EntityTypeBuilder<ProductCategory> b)
@@ -81,6 +109,7 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         b.HasOne<ProductCategory>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.CategoryId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<ProductFamily>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.FamilyId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<MeasureUnit>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BaseUnitId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<MeasureCombination>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.MeasureCombinationId }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

@@ -291,6 +291,8 @@ export interface Product {
   hasImage: boolean;
   /** Vendor mode: bought from many vendors, each lot its own batch (batches and scanning on). */
   multiVendorBatch: boolean;
+  /** The Measurement designer template its units came from; null = set by hand. */
+  measureCombinationId: string | null;
 }
 
 /** A product picture as a data URL. */
@@ -341,6 +343,7 @@ export interface SaveProduct {
   scanRequired: boolean;
   externalQr: string | null;
   multiVendorBatch: boolean;
+  measureCombinationId: string | null;
 }
 
 /** Semi-finished and finished products are made, so they have a bill of materials. */
