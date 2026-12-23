@@ -17,7 +17,7 @@
       <h2 class="text-base font-semibold">Tenants</h2>
       <a hlmBtn size="sm" routerLink="/platform/tenants/new" [queryParams]="newTenantQuery()">New tenant</a>
     </div>
-    <app-data-grid
+    <app-data-grid [exportable]="false"
       [rows]="o.tenants"
       [columns]="tenantColumns"
       [rowId]="rowId"

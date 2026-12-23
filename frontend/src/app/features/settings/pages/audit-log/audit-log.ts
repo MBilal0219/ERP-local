@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@ang
 import { firstValueFrom } from 'rxjs';
 import { ColDef } from '../../../../shared/components/data-grid/grid-column';
 import { DataGrid } from '../../../../shared/components/data-grid/data-grid';
+import { allPages } from '../../../../shared/components/data-grid/list-export';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { Pager } from '../../../../shared/components/pager/pager';
 import { formatAppDate } from '../../../../shared/pipes/app-date.pipe';
@@ -59,15 +60,22 @@ export class AuditLogPage implements OnInit {
 
   /** quiet = live refresh: keep the rows on screen and swap them when the new page arrives. */
   protected async reload(quiet = false): Promise<void> {
+    await this.result[quiet ? 'refresh' : 'load'](this.request(this.page(), PAGE_SIZE));
+    this.rows.set(this.result.data()?.items ?? (this.result.error() ? null : []));
+  }
+
+  /** Export: every entry of these filters, not only this page. */
+  protected readonly allRows = () => allPages((page, pageSize) => this.request(page, pageSize));
+
+  private request(page: number, pageSize: number) {
     const f = this.filter();
-    await this.result[quiet ? 'refresh' : 'load'](this.api.audit({
+    return this.api.audit({
       userId: f.userId,
       action: f.action,
       from: f.from ? new Date(`${f.from}T00:00:00+05:00`).toISOString() : null,   // whole days in Asia/Karachi
       to: f.to ? new Date(new Date(`${f.to}T00:00:00+05:00`).getTime() + 86_400_000).toISOString() : null,
-      page: this.page(),
-      pageSize: PAGE_SIZE,
-    }));
-    this.rows.set(this.result.data()?.items ?? (this.result.error() ? null : []));
+      page,
+      pageSize,
+    });
   }
 }

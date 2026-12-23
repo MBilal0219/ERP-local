@@ -4,7 +4,7 @@
 
 <app-audit-filters [users]="users()" [value]="filter()" (applied)="apply($event)" />
 
-<app-data-grid serverPaged
+<app-data-grid serverPaged [exportRows]="allRows"
   [rows]="rows()"
   [columns]="columns"
   [loading]="result.loading()"

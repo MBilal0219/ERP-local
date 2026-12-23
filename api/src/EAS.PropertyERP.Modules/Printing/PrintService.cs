@@ -91,6 +91,25 @@ public sealed class PrintService(
         }
     }
 
+    /// <summary>A list as the user sees it (list export), on A4 with the company's letterhead.</summary>
+    public async Task<PrintedDocument> ListAsync(ListExportRequest r, CancellationToken ct = default)
+    {
+        ListExport.Validate(r, ListExportFormat.Pdf);
+        var subtitle = string.IsNullOrWhiteSpace(r.Subtitle) ? null : r.Subtitle.Trim();
+        var t = ReportStarters.ListTable(r.Columns.Select(c => (c.Header, c.Number)).ToList(), ListExport.Weights(r), subtitle is not null, letterhead: true);
+        var fields = r.Columns.Select((c, i) => new ReportField($"c{i}", c.Header, FieldType.Text)).ToList();
+        var source = new ReportSource("list", "List", "core", "Lists",
+            [.. ReportSources.Company, new ReportField("list.title", "Title", FieldType.Text), new ReportField("list.subtitle", "Filters", FieldType.Text)],
+            [new ReportList("rows", "Rows", fields)]);
+        var data = await StartAsync(null, ct);
+        data.Set("list.title", r.Title.Trim()).Set("list.subtitle", subtitle);
+        data.Lists["rows"] = r.Rows.Select(row => row.Select((v, i) => ($"c{i}", (object?)v)).ToArray()).Select(ReportData.Row).ToList();
+        var html = ReportRenderer.Render(t, source, data, (await settings.GetLetterheadAsync(ct)).Design, IPdfRenderer.AssetBase, r.Title);
+        return new PrintedDocument(html, PaperSize.A4, ListExport.FileName(r.Title, PrintFormat.Local(clock.UtcNow))) { Template = t };
+    }
+
+    public DateTime LocalNow() => PrintFormat.Local(clock.UtcNow);
+
     public async Task<byte[]> PdfAsync(PrintedDocument d, CancellationToken ct = default)
     {
         var t = d.Template!;

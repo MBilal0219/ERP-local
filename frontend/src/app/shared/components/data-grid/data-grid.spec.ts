@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { DataGrid } from './data-grid';
 import { ColDef } from './grid-column';
+import { ListExportBody, ListExportService } from './list-export';
 
 interface Item { id: string; name: string; qty: number }
 
@@ -63,7 +64,8 @@ describe('DataGrid', () => {
     fixture.componentInstance.pageSize.set(2);
     await fixture.whenStable();
     expect(names()).toEqual(['Mora', 'Nozzle']);
-    expect(root.textContent).toContain('0 of 3 row(s) selected');
+    expect(root.textContent).toContain('Showing 1–2 of 3');
+    expect(root.textContent).toContain('Page 1 of 2');
     const next = [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Next') as HTMLButtonElement;
     next.click();
     await fixture.whenStable();
@@ -76,5 +78,28 @@ describe('DataGrid', () => {
     (root.querySelectorAll('tbody hlm-checkbox button')[1] as HTMLButtonElement).click();
     await fixture.whenStable();
     expect(fixture.componentInstance.chosen().map((r) => r.id)).toEqual(['b']);
+  });
+
+  it('chooses a range with Shift+click and exports the chosen rows as shown', async () => {
+    const download = vi.fn<(format: string, body: ListExportBody) => Promise<void>>().mockResolvedValue();
+    TestBed.configureTestingModule({ providers: [{ provide: ListExportService, useValue: { download } }] });
+    const { fixture, root } = await render();
+    const boxes = () => [...root.querySelectorAll('tbody td:first-child')] as HTMLElement[];
+    boxes()[0].querySelector('button')!.click();
+    await fixture.whenStable();
+    boxes()[2].dispatchEvent(new PointerEvent('pointerdown', { shiftKey: true }));
+    boxes()[2].querySelector('button')!.click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.chosen().map((r) => r.id)).toEqual(['a', 'b', 'c']);
+    expect(root.textContent).toContain('3 selected');
+
+    const pdf = [...root.querySelectorAll('[aria-label="Chosen rows"] button')].find((b) => b.textContent?.includes('PDF')) as HTMLButtonElement;
+    pdf.click();
+    await fixture.whenStable();
+    expect(download).toHaveBeenCalledWith('pdf', expect.objectContaining({
+      columns: [{ header: 'Name', number: false }, { header: 'Qty', number: true }],
+      rows: [['Mora', '5 pcs'], ['Nozzle', '12 pcs'], ['Brass rod', '1 pcs']],
+      subtitle: '3 chosen rows',
+    }));
   });
 });

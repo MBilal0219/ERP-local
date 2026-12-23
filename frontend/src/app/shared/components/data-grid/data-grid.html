@@ -5,22 +5,53 @@
       [value]="filter()" (input)="searchFor($any($event.target).value)" />
   }
   <ng-content select="[gridFilters]" />
-  @if (columnsMenu() && hasRows()) {
-    <button hlmBtn variant="outline" type="button" class="sm:ms-auto" [hlmDropdownMenuTrigger]="columnsList" align="end">
-      Columns <ng-icon name="lucideChevronDown" />
-    </button>
-    <ng-template #columnsList>
-      <hlm-dropdown-menu class="w-52">
-        @for (column of table.getAllLeafColumns(); track column.id) {
-          @if (column.getCanHide()) {
-            <button hlmDropdownMenuCheckbox [checked]="column.getIsVisible()" (triggered)="column.toggleVisibility()">
-              <hlm-dropdown-menu-checkbox-indicator />
-              {{ colOf(column).headerName }}
-            </button>
+  @if (hasRows() && (exportable() || columnsMenu())) {
+    <div class="flex gap-2 sm:ms-auto">
+      @if (exportable()) {
+        <!-- Below 2xl only the icons: the page's filters keep the one row. The name stays for screen readers and in the tooltip. -->
+        <button hlmBtn variant="outline" type="button" title="Export" [disabled]="exporting() !== null" [hlmDropdownMenuTrigger]="exportList" align="end">
+          @if (exporting()) {
+            <hlm-spinner />
+          } @else {
+            <ng-icon name="lucideDownload" />
           }
-        }
-      </hlm-dropdown-menu>
-    </ng-template>
+          <span class="sr-only 2xl:not-sr-only">Export</span>
+        </button>
+        <ng-template #exportList>
+          <hlm-dropdown-menu class="w-56">
+            <div hlmDropdownMenuLabel>{{ table.getPrePaginatedRowModel().rows.length }} rows as shown</div>
+            <button hlmDropdownMenuItem (triggered)="export('excel', false)"><ng-icon name="lucideFileSpreadsheet" /> Excel (.xlsx)</button>
+            <button hlmDropdownMenuItem (triggered)="export('pdf', false)"><ng-icon name="lucideFileText" /> PDF on letterhead</button>
+          </hlm-dropdown-menu>
+        </ng-template>
+      }
+      @if (columnsMenu()) {
+        <button hlmBtn variant="outline" type="button" title="View" [hlmDropdownMenuTrigger]="viewList" align="end">
+          <ng-icon name="lucideSettings2" /> <span class="sr-only 2xl:not-sr-only">View</span>
+        </button>
+        <ng-template #viewList>
+          <hlm-dropdown-menu class="w-56">
+            <div hlmDropdownMenuLabel>Row height</div>
+            <button hlmDropdownMenuRadio [checked]="density() === 'comfortable'" (triggered)="setDensity('comfortable')">
+              <hlm-dropdown-menu-radio-indicator /> Comfortable
+            </button>
+            <button hlmDropdownMenuRadio [checked]="density() === 'compact'" (triggered)="setDensity('compact')">
+              <hlm-dropdown-menu-radio-indicator /> Compact
+            </button>
+            <div hlmDropdownMenuSeparator></div>
+            <div hlmDropdownMenuLabel>Columns</div>
+            @for (column of table.getAllLeafColumns(); track column.id) {
+              @if (column.getCanHide()) {
+                <button hlmDropdownMenuCheckbox [checked]="column.getIsVisible()" (triggered)="column.toggleVisibility()">
+                  <hlm-dropdown-menu-checkbox-indicator />
+                  {{ colOf(column).headerName }}
+                </button>
+              }
+            }
+          </hlm-dropdown-menu>
+        </ng-template>
+      }
+    </div>
   }
 </div>
 
@@ -36,6 +67,32 @@
   </app-empty-state>
 } @else {
   <div class="flex flex-col">
+    @let chosen = chosenCount();
+    @let shownCount = table.getPrePaginatedRowModel().rows.length;
+    @if (chosen > 0) {
+      <!-- Chosen rows: their count and what can be done to them, where the eye already looks for controls. -->
+      <div class="bg-muted/60 mb-2 flex flex-wrap items-center gap-2 rounded-md border px-3 py-1.5 text-sm" role="region" aria-label="Chosen rows">
+        <span class="font-medium tabular-nums">{{ chosen }} selected</span>
+        @if (!serverPaged() && chosen < shownCount) {
+          <button hlmBtn variant="link" size="sm" type="button" class="h-auto px-1" (click)="table.toggleAllRowsSelected(true)">
+            Select all {{ shownCount }}
+          </button>
+        }
+        <ng-content select="[gridBulk]" />
+        <span class="ms-auto flex flex-wrap gap-2">
+          @if (exportable()) {
+            <button hlmBtn variant="outline" size="sm" type="button" [disabled]="exporting() !== null" (click)="export('excel', true)">
+              <ng-icon name="lucideFileSpreadsheet" /> Excel
+            </button>
+            <button hlmBtn variant="outline" size="sm" type="button" [disabled]="exporting() !== null" (click)="export('pdf', true)">
+              <ng-icon name="lucideFileText" /> PDF
+            </button>
+          }
+          <button hlmBtn variant="ghost" size="sm" type="button" (click)="table.resetRowSelection()"><ng-icon name="lucideX" /> Clear</button>
+        </span>
+      </div>
+    }
+
     <ng-scrollbar hlm orientation="horizontal" class="border-border bg-card overflow-hidden rounded-md border transition-opacity" [class.opacity-60]="loading()"
       [attr.aria-busy]="loading() || null">
       <table hlmTable>
@@ -43,7 +100,7 @@
           @for (group of table.getHeaderGroups(); track group.id) {
             <tr hlmTr>
               @if (selectable()) {
-                <th hlmTh class="w-10 px-4">
+                <th hlmTh class="w-10 px-4" [class.h-9]="density() === 'compact'">
                   <hlm-checkbox aria-label="Choose every row on this page" [checked]="table.getIsAllPageRowsSelected()"
                     [indeterminate]="table.getIsSomePageRowsSelected()" (checkedChange)="table.toggleAllPageRowsSelected($event)" />
                 </th>
@@ -51,13 +108,13 @@
               @for (header of group.headers; track header.id) {
                 @let col = colOf(header.column);
                 @let sorted = header.column.getIsSorted();
-                <th hlmTh class="px-4" [style.min-width.px]="col.minWidth" [style.max-width.px]="col.maxWidth"
+                <th hlmTh class="px-4" [class.h-9]="density() === 'compact'" [style.min-width.px]="col.minWidth" [style.max-width.px]="col.maxWidth"
                   [style.width.px]="col.width" [attr.title]="col.headerTooltip ?? null"
                   [attr.aria-sort]="sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : null">
                   <div class="flex" [class.justify-end]="end(col)">
                   @if (header.column.getCanSort()) {
                     <button type="button" class="hover:text-foreground -mx-1 inline-flex items-center gap-1 rounded px-1 focus-visible:ring-ring/50 outline-none focus-visible:ring-3"
-                      (click)="header.column.toggleSorting()">
+                      [class.text-foreground]="sorted" (click)="header.column.toggleSorting()">
                       {{ col.headerName }}
                       <ng-icon [name]="sorted === 'asc' ? 'lucideArrowUp' : sorted === 'desc' ? 'lucideArrowDown' : 'lucideChevronsUpDown'" size="14"
                         [class.opacity-40]="!sorted" />
@@ -75,14 +132,15 @@
           @for (row of table.getRowModel().rows; track row.id) {
             <tr hlmTr [attr.data-state]="row.getIsSelected() ? 'selected' : null" (click)="rowClicked.emit(row.original)">
               @if (selectable()) {
-                <td hlmTd class="px-4" (click)="$event.stopPropagation()">
-                  <hlm-checkbox aria-label="Choose this row" [checked]="row.getIsSelected()" (checkedChange)="row.toggleSelected($event)" />
+                <td hlmTd class="px-4" [class.py-1]="density() === 'compact'" (pointerdown)="shift = $event.shiftKey" (click)="$event.stopPropagation()">
+                  <hlm-checkbox aria-label="Choose this row" [checked]="row.getIsSelected()" (checkedChange)="choose(row, $event)" />
                 </td>
               }
               @for (cell of row.getVisibleCells(); track cell.id) {
                 @let col = colOf(cell.column);
                 @let p = params(col, row.original, cell.getValue());
-                <td hlmTd class="px-4 py-2" [style.max-width.px]="col.maxWidth" [attr.title]="tooltip(col, p)">
+                <td hlmTd class="px-4" [class.py-1]="density() === 'compact'" [class.py-2.5]="density() === 'comfortable'"
+                  [style.max-width.px]="col.maxWidth" [attr.title]="tooltip(col, p)">
                   @if (col.cellRenderer) {
                     <ng-container *ngComponentOutlet="col.cellRenderer; inputs: { params: p }" />
                   } @else {
@@ -94,7 +152,9 @@
           } @empty {
             <tr hlmTr>
               <td hlmTd class="text-muted-foreground h-24 px-4 text-center" [attr.colspan]="table.getVisibleLeafColumns().length + (selectable() ? 1 : 0)">
-                No results.
+                No results. @if (filter()) {
+                  <button hlmBtn variant="link" size="sm" type="button" class="h-auto px-1" (click)="searchFor('')">Clear the filter</button>
+                }
               </td>
             </tr>
           }
@@ -102,16 +162,33 @@
       </table>
     </ng-scrollbar>
 
-    <div class="flex flex-col justify-between gap-2 py-4 sm:flex-row sm:items-center">
-      <div class="text-muted-foreground text-sm tabular-nums">
-        @if (selectable()) {
-          {{ table.getSelectedRowModel().rows.length }} of {{ table.getFilteredRowModel().rows.length }} row(s) selected
+    <!-- Footer: always how many rows there are and where you are; read out when it changes. -->
+    <div class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center" aria-live="polite">
+      <div class="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm tabular-nums">
+        <span>
+        @if (serverPaged()) {
+          {{ shownCount }} rows on this page
+        } @else if (shownCount === 0) {
+          No rows match
         } @else {
-          {{ table.getFilteredRowModel().rows.length }} row(s)
+          @let state = pagination();
+          Showing {{ state.pageIndex * perPage() + 1 }}–{{ Math.min((state.pageIndex + 1) * perPage(), shownCount) }} of {{ shownCount }}
+          @if (shownCount < (rows() ?? []).length) {
+            <span>(filtered from {{ (rows() ?? []).length }})</span>
+          }
         }
+        </span>
+        <ng-content select="[gridSummary]" />
       </div>
       @if (!serverPaged()) {
-        <div class="flex gap-2">
+        <div class="flex flex-wrap items-center gap-2 sm:ms-auto">
+          <span class="text-muted-foreground text-sm">Rows per page</span>
+          <app-select size="sm" class="w-20" aria-label="Rows per page" [value]="perPage()" (valueChange)="setPageSize($event)">
+            @for (n of pageSizes; track n) {
+              <app-option [value]="n">{{ n }}</app-option>
+            }
+          </app-select>
+          <span class="text-sm tabular-nums">Page {{ pagination().pageIndex + 1 }} of {{ Math.max(1, table.getPageCount()) }}</span>
           <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!table.getCanPreviousPage()" (click)="table.previousPage()">Previous</button>
           <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!table.getCanNextPage()" (click)="table.nextPage()">Next</button>
         </div>

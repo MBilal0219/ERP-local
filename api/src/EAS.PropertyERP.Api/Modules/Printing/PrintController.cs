@@ -1,3 +1,4 @@
+using EAS.PropertyERP.Api.Filters;
 using EAS.PropertyERP.Api.Security;
 using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Printing;
@@ -168,6 +169,22 @@ public sealed class PrintController(PrintSettingsService settings, PrintService 
     [RequireModule(ErpModules.Accounts)]
     [HasPermission(Permissions.AccountReports.View)]
     public async Task<IActionResult> LedgerPdf(LedgerPrintRequest body, CancellationToken ct) => await PdfFile(await print.LedgerAsync(body, true, ct), ct);
+
+    // ---- List export (any list's table, as the user sees it) ----
+    // No permission of its own: the rows come from the user's own screen, so the file shows nothing they cannot already see.
+
+    [HttpPost("list/pdf")]
+    [AllowAnyTenantUser]
+    public async Task<IActionResult> ListPdf(ListExportRequest body, CancellationToken ct) => await PdfFile(await print.ListAsync(body, ct), ct);
+
+    [HttpPost("list/excel")]
+    [AllowAnyTenantUser]
+    public IActionResult ListExcel(ListExportRequest body)
+    {
+        ListExport.Validate(body, ListExportFormat.Excel);
+        var now = print.LocalNow();
+        return File(ListExport.Excel(body, now), ListExport.ExcelType, $"{ListExport.FileName(body.Title, now)}.xlsx");
+    }
 
     private async Task<IActionResult> PdfFile(PrintedDocument doc, CancellationToken ct) => File(await print.PdfAsync(doc, ct), Pdf, $"{doc.FileName}.pdf");
 }
