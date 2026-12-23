@@ -114,7 +114,8 @@ public static partial class LiveChangeMap
                 break;
             case ProductCategory or ProductFamily or ProductAttribute or ProductBranch or ProductUnit or ProductUnitPrice
                 or ProductBom or ProductBomLine or ProductBomLabour or ProductBomOverhead
-                or VariantAttribute or VariantAttributeValue or ProductVariant or ProductVariantValue:
+                or VariantAttribute or VariantAttributeValue or ProductVariant or ProductVariantValue
+                or MeasureCombination or MeasureCombinationLevel or InventorySettings:
                 set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.ProductsChanged);
                 break;
             case CompanyProfile cp:

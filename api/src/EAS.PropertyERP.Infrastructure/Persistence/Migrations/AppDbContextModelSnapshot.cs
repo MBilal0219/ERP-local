@@ -2097,6 +2097,40 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.ToTable("BarcodeSettings", (string)null);
                 });
 
+            modelBuilder.Entity("EAS.PropertyERP.Core.Products.InventorySettings", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("AlternateBarcodeEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("BatchExpiryEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ExpiryRequired")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ItemImageEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("VariantsEnabled")
+                        .HasColumnType("bit");
+
+                    b.HasKey("TenantId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("InventorySettings", (string)null);
+                });
+
             modelBuilder.Entity("EAS.PropertyERP.Core.Products.LabelPrintLog", b =>
                 {
                     b.Property<Guid>("Id")

@@ -82,6 +82,12 @@ export const PRODUCTS_ROUTES: Routes = [
     ],
   },
   {
+    path: 'settings',
+    data: { breadcrumb: 'Inventory control' },
+    title: 'Inventory control · EAS ERP',
+    loadComponent: () => import('./pages/inventory-control/inventory-control').then((m) => m.InventoryControlPage),
+  },
+  {
     path: 'measurements',
     data: { breadcrumb: 'Measurement designer' },
     children: [

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
-  lucideBarcode, lucideBuilding2, lucideCalendarRange, lucideHash, lucideLaptop, lucideLayers, lucideListChecks, lucideLock,
+  lucideBarcode, lucideBoxes, lucideBuilding2, lucideCalendarRange, lucideHash, lucideLaptop, lucideLayers, lucideListChecks, lucideLock,
   lucideMapPinned, lucideNetwork, lucidePalette, lucidePanelLeft, lucidePercent, lucidePrinter, lucideRuler, lucideShapes,
   lucideShieldCheck, lucideTags, lucideUsers, lucideWarehouse, lucideWaypoints,
 } from '@ng-icons/lucide';
@@ -71,6 +71,8 @@ const GROUPS: SettingGroup[] = [
     title: 'Stock & products', description: 'Where goods are kept and how products are described.',
     items: [
       { title: 'Stores (godowns)', what: 'The stores of each branch that goods are received into and sold from.', scope: 'store', route: '/app/stock/stores', icon: 'lucideWarehouse', permission: Permissions.Stock.View, keywords: 'godown warehouse raw finished' },
+      { title: 'Inventory control', what: 'Which parts the item form shows (colours & sizes, picture, alternate barcodes) and whether a new batch needs its expiry.', scope: 'company', route: '/app/products/settings', icon: 'lucideBoxes', permission: Permissions.Products.View, keywords: 'item master variants picture image barcode batch expiry switches company control' },
+      { title: 'Measurement designer', what: 'Single, dual (than × gaz) and structured (carton → box → piece) templates for item units.', scope: 'company', route: '/app/products/measurements', icon: 'lucideRuler', permission: Permissions.Products.View, keywords: 'than gaz carton dual structured packing' },
       { title: 'Units of measure', what: 'Kg, pieces, dozens and how they convert.', scope: 'company', route: '/app/products/units', icon: 'lucideRuler', permission: Permissions.Products.View, keywords: 'uom kg pcs packing' },
       { title: 'Categories & families', what: 'How products are grouped.', scope: 'company', route: '/app/products/catalog', icon: 'lucideShapes', permission: Permissions.Products.View, keywords: 'group category family' },
       { title: 'Colours & sizes', what: 'The variant attributes products can have.', scope: 'company', route: '/app/products/variants', icon: 'lucidePalette', permission: Permissions.Products.View, keywords: 'variant attribute colour size' },
@@ -102,7 +104,7 @@ const GROUPS: SettingGroup[] = [
   imports: [RouterLink, NgIcon, HlmBadgeImports, HlmInputImports, HlmItemImports, EmptyState, PageHeader],
   providers: [
     provideIcons({
-      lucideBarcode, lucideBuilding2, lucideCalendarRange, lucideHash, lucideLaptop, lucideLayers, lucideListChecks, lucideLock,
+      lucideBarcode, lucideBoxes, lucideBuilding2, lucideCalendarRange, lucideHash, lucideLaptop, lucideLayers, lucideListChecks, lucideLock,
       lucideMapPinned, lucideNetwork, lucidePalette, lucidePanelLeft, lucidePercent, lucidePrinter, lucideRuler, lucideShapes,
       lucideShieldCheck, lucideTags, lucideUsers, lucideWarehouse, lucideWaypoints,
     }),

@@ -211,10 +211,12 @@
             <label hlmFieldLabel for="opening-batch">Batch no. <span class="text-muted-foreground font-normal">(optional)</span></label>
             <input hlmInput id="opening-batch" class="bidi-ltr" formControlName="openingBatch" autocomplete="off" />
           </div>
-          <div hlmField>
-            <label hlmFieldLabel for="opening-expiry">Expiry <span class="text-muted-foreground font-normal">(optional)</span></label>
-            <app-date-picker inputId="opening-expiry" [value]="openingExpiry()" (valueChange)="openingExpiry.set($event || null)" />
-          </div>
+          @if (inv().batchExpiryEnabled) {
+            <div hlmField>
+              <label hlmFieldLabel for="opening-expiry">Expiry <span class="text-muted-foreground font-normal">({{ expiryRequired() ? 'required' : 'optional' }})</span></label>
+              <app-date-picker inputId="opening-expiry" [value]="openingExpiry()" (valueChange)="openingExpiry.set($event || null)" />
+            </div>
+          }
           @if (openingValue(); as v) {
             <div hlmField>
               <span hlmFieldLabel>Value</span>
@@ -542,7 +544,8 @@
         }
       </app-form-section>
 
-      <app-form-section id="sec-media" tabindex="-1" class="scroll-mt-28 outline-none @3xl/bento:col-span-2 @4xl/bento:col-span-4 xl:scroll-mt-24" title="Picture & QR" [cols]="1">
+      <app-form-section id="sec-media" tabindex="-1" class="scroll-mt-28 outline-none @3xl/bento:col-span-2 @4xl/bento:col-span-4 xl:scroll-mt-24" [title]="inv().itemImageEnabled ? 'Picture & QR' : 'QR'" [cols]="1">
+        @if (inv().itemImageEnabled) {
         <div class="flex items-start gap-3">
           <div class="bg-muted/50 flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border">
             @if (image(); as src) {
@@ -566,6 +569,7 @@
             </div>
           }
         </div>
+        }
         @if (qrValue(); as qr) {
           <div class="flex items-center gap-3">
             <app-barcode [value]="qr" symbology="QrCode" size="xs" [showText]="false" />
@@ -588,8 +592,12 @@
 
       <!-- Saved products: colours and sizes, then their barcodes. -->
       @if (product(); as p) {
-        <app-product-variants id="sec-variants" tabindex="-1" class="scroll-mt-28 outline-none @3xl/bento:col-span-2 @4xl/bento:col-span-12 xl:scroll-mt-24" [product]="p" [canManage]="canManage()" (saved)="variantsSaved($event)" />
-        <app-product-barcodes id="sec-barcodes" tabindex="-1" class="scroll-mt-28 outline-none @3xl/bento:col-span-2 @4xl/bento:col-span-12 xl:scroll-mt-24" [product]="p" />
+        @if (showVariants()) {
+          <app-product-variants id="sec-variants" tabindex="-1" class="scroll-mt-28 outline-none @3xl/bento:col-span-2 @4xl/bento:col-span-12 xl:scroll-mt-24" [product]="p" [canManage]="canManage()" (saved)="variantsSaved($event)" />
+        }
+        @if (inv().alternateBarcodeEnabled) {
+          <app-product-barcodes id="sec-barcodes" tabindex="-1" class="scroll-mt-28 outline-none @3xl/bento:col-span-2 @4xl/bento:col-span-12 xl:scroll-mt-24" [product]="p" />
+        }
       }
 
       <!-- Least used, last: free-text specifications and notes. -->

@@ -28,6 +28,8 @@ public static class NotificationCatalog
         ["ProductFamily"] = new("family", Permissions.Products.View, _ => "/app/products/catalog"),
         ["VariantAttribute"] = new("colours & sizes list", Permissions.Products.View, _ => "/app/products/variants"),
         ["MeasureUnit"] = new("unit of measure", Permissions.Products.View, _ => "/app/products/units"),
+        ["MeasureCombination"] = new("measurement combination", Permissions.Products.View, id => $"/app/products/measurements/{id}"),
+        ["InventorySettings"] = new("inventory control", Permissions.Products.View, _ => "/app/products/settings"),
         ["Barcode"] = new("barcode", Permissions.Products.View, null),
         ["BarcodeSettings"] = new("barcode settings", Permissions.Products.View, _ => "/app/products/barcodes"),
         ["LabelTemplate"] = new("label template", Permissions.Products.View, id => $"/app/products/barcodes/templates/{id}"),

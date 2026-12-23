@@ -48,6 +48,7 @@ public static class MenuCatalog
         P("products.units", "Units of measure", "lucideRuler", "/app/products/units", Permissions.Products.View, Permissions.Products.Manage),
         P("products.measurements", "Measurement designer", "lucideSlidersHorizontal", "/app/products/measurements", Permissions.Products.View,
             Permissions.Products.Manage),
+        P("products.settings", "Inventory control", "lucideBoxes", "/app/products/settings", Permissions.Products.View, Permissions.Settings.Manage),
         P("stock.stores", "Stores", "lucideWarehouse", "/app/stock/stores", Permissions.Stock.View, Permissions.Stock.Manage),
 
         P("production.orders", "Production orders", "lucideFactory", "/app/production/orders", Permissions.Production.View,
@@ -124,7 +125,7 @@ public static class MenuCatalog
             Page("stock.on-hand"), Page("stock.documents"), Page("products.items"), Page("products.print-labels"),
             // How products are described, in the order a new company sets them up.
             Folder("inventory-setup", "Product setup", "lucideTags",
-                "products.units", "products.measurements", "products.catalog", "products.variants", "products.barcodes"),
+                "products.settings", "products.units", "products.measurements", "products.catalog", "products.variants", "products.barcodes"),
             Page("stock.stores"),
         ]),
         new("production", "Production", [Page("production.orders")]),

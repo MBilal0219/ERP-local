@@ -116,9 +116,11 @@ public sealed class StockDocumentService(
         var store = await stores.ForWriteAsync(c.StoreId, ct);
         await fiscal.EnsureOpenAsync(c.Date, ct);
         var lines = await ResolveLinesAsync(c.Lines, store.BranchId, allowZero: false, ct);
+        var expiryRequired = await db.InventorySettings.AnyAsync(s => s.BatchExpiryEnabled && s.ExpiryRequired, ct);
         foreach (var l in lines)
         {
             if (l.Input.Rate is not { } rate || rate < 0) throw Invalid($"{l.Product.Name}: enter the cost.");
+            if (expiryRequired && l.Product.IsBatchTracked && l.Input.Expiry is null) throw Invalid($"{l.Product.Name}: enter the batch expiry.");
             if (l.Input.BatchId is not null) throw Invalid("Opening stock makes new batches; leave the batch empty.");
         }
         var doc = await NewDocumentAsync(StockDocumentKind.Opening, DocumentTypes.StockOpening, store, null, c.Date, c.Notes, lines, ct);

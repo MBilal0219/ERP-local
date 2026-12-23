@@ -49,6 +49,7 @@ import { SeriesApi } from '../../../company/series/data-access/series.api';
 import { StockApi, Store } from '../../../stock/data-access/stock.api';
 import { systemQr } from '../../data-access/product-qr';
 import { MeasureCombination, MeasurementsApi, planFromTemplate } from '../../data-access/measurements.api';
+import { DEFAULT_INVENTORY_SETTINGS, InventorySettings, InventorySettingsApi } from '../../data-access/inventory-settings.api';
 import { ProductPrintService } from '../../data-access/product-print.service';
 
 /** A row of the unit grid while editing. The base unit is not a row here: it is fixed at the top of the grid. */
@@ -155,6 +156,7 @@ export class ProductFormPage {
   private readonly stockApi = inject(StockApi);
   private readonly prints = inject(ProductPrintService);
   private readonly measurementsApi = inject(MeasurementsApi);
+  private readonly inventoryApi = inject(InventorySettingsApi);
 
   readonly id = input<string | undefined>(undefined);
 
@@ -242,8 +244,9 @@ export class ProductFormPage {
     { id: 'sec-units', label: 'Measurement & prices' },
     { id: 'sec-status', label: 'Vendor & tracking' },
     { id: 'sec-cost', label: 'Cost & tax' },
-    { id: 'sec-media', label: 'Picture & QR' },
-    ...(this.product() ? [{ id: 'sec-variants' as const, label: 'Colours & sizes' }, { id: 'sec-barcodes' as const, label: 'Barcodes' }] : []),
+    { id: 'sec-media', label: this.inv().itemImageEnabled ? 'Picture & QR' : 'QR' },
+    ...(this.product() && this.showVariants() ? [{ id: 'sec-variants' as const, label: 'Colours & sizes' }] : []),
+    ...(this.product() && this.inv().alternateBarcodeEnabled ? [{ id: 'sec-barcodes' as const, label: 'Barcodes' }] : []),
     { id: 'sec-specs', label: 'Specifications' },
     { id: 'sec-details', label: 'Notes' },
   ]);
@@ -300,6 +303,12 @@ export class ProductFormPage {
   protected readonly mode = signal<MeasureMode>('single');
   /** The Measurement designer's templates, and the one this product's units came from ('' = set by hand). */
   protected readonly templates = signal<MeasureCombination[]>([]);
+  /** The company's Inventory control switches: which parts of this form show. */
+  protected readonly inv = signal<InventorySettings>(DEFAULT_INVENTORY_SETTINGS);
+  /** Off hides the card, unless this product already has colours or sizes. */
+  /** Inventory control: a new batch of a batch-tracked item needs its expiry. */
+  protected readonly expiryRequired = computed(() => this.inv().batchExpiryEnabled && this.inv().expiryRequired && !!this.value().isBatchTracked);
+  protected readonly showVariants = computed(() => this.inv().variantsEnabled || (this.product()?.variants.length ?? 0) > 1);
   protected readonly templateId = signal('');
   protected readonly template = computed(() => this.templates().find((t) => t.id === this.templateId()) ?? null);
   protected readonly templateOptions = computed(() => this.templates().filter((t) => t.isActive || t.id === this.templateId()));
@@ -674,6 +683,10 @@ export class ProductFormPage {
       toast.error('The minimum level cannot be above the reorder level');
       return this.jump('sec-stock');
     }
+    if (this.isNew() && this.openingOn() && this.expiryRequired() && numOrNull(this.form.controls.openingQty.value) && !this.openingExpiry()) {
+      toast.error('Enter the batch expiry of the opening stock');
+      return this.jump('sec-opening');
+    }
     const bad = this.rows().find((r) => this.results().get(r.key)?.problem);
     if (bad) {
       const r = this.results().get(bad.key)!;
@@ -862,12 +875,15 @@ export class ProductFormPage {
   /** Lookups the user may not have rights to (vendors, stores, numbering): the form works without them. */
   private async loadOptional(): Promise<void> {
     const quiet = <T>(o: import('rxjs').Observable<T>, fallback: T) => firstValueFrom(o).catch(() => fallback);
-    const [vendors, stores, next, templates] = await Promise.all([
+    const [vendors, stores, next, templates, inv] = await Promise.all([
       quiet(this.accountsApi.parties('Vendor'), [] as Party[]),
       this.isNew() ? quiet(this.stockApi.stores(), [] as Store[]) : Promise.resolve([] as Store[]),
       this.isNew() ? quiet(this.seriesApi.next('ITM'), null) : Promise.resolve(null),
       quiet(this.measurementsApi.list(), [] as MeasureCombination[]),
+      quiet(this.inventoryApi.get(), DEFAULT_INVENTORY_SETTINGS),
     ]);
+    this.inv.set(inv);
+    if (!inv.batchExpiryEnabled) this.openingExpiry.set(null);
     this.templates.set(templates);
     // A new product starts with the default template, unless units were already set by hand.
     const preset = templates.find((t) => t.isDefault && t.isActive);

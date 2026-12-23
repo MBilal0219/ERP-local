@@ -42,6 +42,15 @@ internal sealed class MeasureCombinationConfiguration : IEntityTypeConfiguration
     }
 }
 
+internal sealed class InventorySettingsConfiguration : IEntityTypeConfiguration<InventorySettings>
+{
+    public void Configure(EntityTypeBuilder<InventorySettings> b)
+    {
+        b.ToTable("InventorySettings");
+        b.HasKey(x => x.TenantId);
+    }
+}
+
 internal sealed class MeasureCombinationLevelConfiguration : IEntityTypeConfiguration<MeasureCombinationLevel>
 {
     public void Configure(EntityTypeBuilder<MeasureCombinationLevel> b)
