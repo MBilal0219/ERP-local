@@ -4,7 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCircleAlert, lucideCircleCheck, lucidePackagePlus, lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
+import { lucideCircleAlert, lucideCircleCheck, lucideImagePlus, lucidePackagePlus, lucidePlus, lucidePrinter, lucideTrash2 } from '@ng-icons/lucide';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -35,6 +35,16 @@ import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
 import { ProductVariants } from './product-variants';
 import { ProductBarcodes } from './product-barcodes';
+import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
+import { EntityOption, EntitySelect } from '../../../../shared/components/entity-select/entity-select';
+import { Barcode } from '../../../../shared/components/barcode/barcode';
+import { AccountsApi } from '../../../accounts/data-access/accounts.api';
+import { Party } from '../../../accounts/data-access/accounts.models';
+import { today } from '../../../accounts/util/accounts.util';
+import { SeriesApi } from '../../../company/series/data-access/series.api';
+import { StockApi, Store } from '../../../stock/data-access/stock.api';
+import { systemQr } from '../../data-access/product-qr';
+import { ProductPrintService } from '../../data-access/product-print.service';
 
 /** A row of the unit grid while editing. The base unit is not a row here: it is fixed at the top of the grid. */
 interface DraftUnit {
@@ -79,15 +89,20 @@ interface DraftAttribute {
 
 let nextKey = 1;
 
+const numOrNull = (v: number | string | null | undefined): number | null => (v === null || v === undefined || `${v}` === '' ? null : Number(v));
+
 /** The form's cards in page order, for the section rail. Colours & sizes and barcodes exist once the product is saved. */
-type SectionId = 'sec-basics' | 'sec-status' | 'sec-details' | 'sec-stock' | 'sec-cost' | 'sec-units' | 'sec-variants' | 'sec-barcodes' | 'sec-specs';
+type SectionId = 'sec-basics' | 'sec-status' | 'sec-details' | 'sec-stock' | 'sec-cost' | 'sec-units' | 'sec-variants' | 'sec-barcodes' | 'sec-specs'
+  | 'sec-media' | 'sec-opening';
 /** The form controls each card holds; a card with a required field is "done" once they are all valid. */
 const SECTION_CONTROLS: Partial<Record<SectionId, { controls: string[]; required: boolean }>> = {
-  'sec-basics': { controls: ['name', 'sku', 'type', 'familyId', 'categoryId'], required: true },
-  'sec-status': { controls: ['isActive', 'isBatchTracked'], required: false },
+  'sec-basics': { controls: ['name', 'sku', 'type', 'brand', 'familyId', 'categoryId'], required: true },
+  'sec-status': { controls: ['isActive', 'isBatchTracked', 'scanRequired'], required: false },
   'sec-details': { controls: ['nameUr', 'notes'], required: false },
-  'sec-stock': { controls: ['baseUnitId', 'reorderLevel', 'weightPerPieceG'], required: true },
-  'sec-cost': { controls: ['costRate', 'taxPercent'], required: false },
+  'sec-stock': { controls: ['baseUnitId', 'minimumLevel', 'reorderLevel', 'weightPerPieceG'], required: true },
+  'sec-cost': { controls: ['costRate', 'taxPercent', 'hsCode'], required: false },
+  'sec-media': { controls: ['externalQr'], required: false },
+  'sec-opening': { controls: ['openingQty', 'openingRate', 'openingBatch'], required: false },
 };
 const PRICE_LISTS = [
   { key: 'retail', label: 'Retail' },
@@ -102,11 +117,11 @@ const PRICE_LISTS = [
  */
 @Component({
   selector: 'app-product-form-page',
-  imports: [NgTemplateOutlet, RouterLink, AnimateIcon, ProductVariants, ProductBarcodes, NgScrollbar, HlmScrollAreaImports, 
+  imports: [NgTemplateOutlet, RouterLink, AnimateIcon, ProductVariants, ProductBarcodes, NgScrollbar, HlmScrollAreaImports, AppDatePicker, EntitySelect, Barcode,
     ReactiveFormsModule, NgIcon, HlmButtonImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSkeletonImports,
     HlmSpinnerImports, HlmTableImports, HlmTextareaImports, FormErrorAlert, FormSection, PageHeader,
   ],
-  providers: [provideIcons({ lucideCircleAlert, lucideCircleCheck, lucidePackagePlus, lucidePlus, lucideTrash2 })],
+  providers: [provideIcons({ lucideCircleAlert, lucideCircleCheck, lucideImagePlus, lucidePackagePlus, lucidePlus, lucidePrinter, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './product-form.html',
 })
@@ -115,6 +130,10 @@ export class ProductFormPage {
   private readonly unitsApi = inject(UnitsApi);
   private readonly router = inject(Router);
   private readonly confirm = inject(ConfirmService);
+  private readonly accountsApi = inject(AccountsApi);
+  private readonly seriesApi = inject(SeriesApi);
+  private readonly stockApi = inject(StockApi);
+  private readonly prints = inject(ProductPrintService);
 
   readonly id = input<string | undefined>(undefined);
 
@@ -139,9 +158,26 @@ export class ProductFormPage {
   protected readonly showBom = computed(() => !!this.product() && isMade(this.product()!.type));
   protected readonly formatMoney = formatMoney;
   protected readonly families = signal<ProductFamily[]>([]);
+  protected readonly vendors = signal<Party[]>([]);
+  protected readonly vendorOptions = computed<EntityOption[]>(() =>
+    this.vendors().filter((v) => v.isActive || v.id === this.value().preferredVendorId)
+      .map((v) => ({ id: v.id, label: v.name, hint: [v.code, v.city].filter(Boolean).join(' · ') })));
+  /** What an empty SKU becomes on save (not reserved). */
+  protected readonly nextSku = signal<string | null>(null);
+  protected readonly stores = signal<Store[]>([]);
+  protected readonly openingDate = signal(today());
+  /** The picture: saved (data URL), or picked for a new product and sent after it is created. */
+  protected readonly image = signal<string | null>(null);
+  private pickedImage: File | null = null;
+  protected readonly imageBusy = signal(false);
+  /** The system QR value: what a scan of the product's QR reads. */
+  protected readonly qrValue = computed(() => {
+    const p = this.product();
+    return p ? systemQr(p) : null;
+  });
 
   protected readonly form = new FormGroup({
-    sku: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(40)] }),
+    sku: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(40)] }),
     name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(200)] }),
     nameUr: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(200)] }),
     type: new FormControl<ProductType>('Finished', { nonNullable: true }),
@@ -155,9 +191,20 @@ export class ProductFormPage {
     isBatchTracked: new FormControl(false, { nonNullable: true }),
     notes: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(1000)] }),
     isActive: new FormControl(true, { nonNullable: true }),
+    brand: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(80)] }),
+    hsCode: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(20)] }),
+    minimumLevel: new FormControl<number | null>(null, { validators: [Validators.min(0)] }),
+    preferredVendorId: new FormControl('', { nonNullable: true }),
+    scanRequired: new FormControl(false, { nonNullable: true }),
+    externalQr: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(500)] }),
+    // Opening stock, new products only: posted as an opening stock document right after the product is created.
+    openingStoreId: new FormControl('', { nonNullable: true }),
+    openingQty: new FormControl<number | null>(null, { validators: [Validators.min(0)] }),
+    openingRate: new FormControl<number | null>(null, { validators: [Validators.min(0)] }),
+    openingBatch: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(40)] }),
   });
 
-  private readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+  protected readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
   /** Every value, status and touched change of the form, so the section marks follow the fields. */
   private readonly formEvents = toSignal(this.form.events, { initialValue: null });
   /** Save was tried: unit rows with a problem now count as errors on the rail. */
@@ -169,6 +216,8 @@ export class ProductFormPage {
     { id: 'sec-specs', label: 'Specifications' },
     { id: 'sec-stock', label: 'Stock' },
     { id: 'sec-cost', label: 'Cost & tax' },
+    { id: 'sec-media', label: 'Picture & QR' },
+    ...(this.isNew() ? [{ id: 'sec-opening' as const, label: 'Opening stock' }] : []),
     { id: 'sec-details', label: 'More details' },
     { id: 'sec-units', label: 'Units and prices' },
     ...(this.product() ? [{ id: 'sec-variants' as const, label: 'Colours & sizes' }, { id: 'sec-barcodes' as const, label: 'Barcodes' }] : []),
@@ -202,6 +251,19 @@ export class ProductFormPage {
   /** Row key of the default purchase / sale unit; 0 = the base unit. */
   protected readonly purchaseKey = signal(0);
   protected readonly saleKey = signal(0);
+
+  protected readonly openingValue = computed(() => {
+    const v = this.value();
+    const qty = numOrNull(v.openingQty ?? null);
+    const rate = numOrNull(v.openingRate ?? null) ?? numOrNull(v.costRate ?? null);
+    return qty && rate ? Math.round(qty * rate * 100) / 100 : null;
+  });
+
+  /** The minimum level is the floor below the reorder level. */
+  protected readonly minAboveReorder = computed(() => {
+    const { minimumLevel: min, reorderLevel: reorder } = this.value();
+    return min != null && reorder != null && `${min}` !== '' && `${reorder}` !== '' && Number(min) > Number(reorder);
+  });
 
   protected readonly typeHint = computed(() => PRODUCT_TYPES.find((t) => t.value === this.value().type)?.hint ?? '');
   protected readonly baseUnit = computed(() => this.master().find((u) => u.id === this.value().baseUnitId) ?? null);
@@ -289,6 +351,12 @@ export class ProductFormPage {
       const gf = Math.round(qty * ref.gf * 1e10) / 1e10;
       packs.set(name.toLowerCase(), { group: ref.group, gf });
       out.set(r.key, finish(name, ref.group, gf));
+    }
+    // One dual measurement per product (than + gaz): a second one would make the line's size ambiguous.
+    const duals = this.rows().filter((x) => x.kind === 'Pack' && x.allowLineOverride && x.isActive);
+    for (const extra of duals.slice(1)) {
+      const r = out.get(extra.key);
+      if (r && !r.problem) out.set(extra.key, { ...r, problem: 'Only one dual packing' });
     }
     return out;
   });
@@ -427,6 +495,10 @@ export class ProductFormPage {
       toast.error('Some fields need a fix before saving');
       return this.jumpToFirstError();
     }
+    if (this.minAboveReorder()) {
+      toast.error('The minimum level cannot be above the reorder level');
+      return this.jump('sec-stock');
+    }
     const bad = this.rows().find((r) => this.results().get(r.key)?.problem);
     if (bad) {
       const r = this.results().get(bad.key)!;
@@ -454,20 +526,97 @@ export class ProductFormPage {
       taxPercent: v.taxPercent === null || `${v.taxPercent}` === '' ? null : Number(v.taxPercent), notes: clean(v.notes), isActive: v.isActive,
       attributes: this.attributes().filter((a) => a.name.trim() || a.value.trim()).map((a) => ({ name: a.name.trim(), value: a.value.trim() })),
       branchIds: [...this.branchIds()], units,
+      brand: clean(v.brand), hsCode: clean(v.hsCode), minimumLevel: numOrNull(v.minimumLevel), preferredVendorId: v.preferredVendorId || null,
+      scanRequired: v.scanRequired, externalQr: clean(v.externalQr),
     };
     this.pending.set(true);
     this.error.set(null);
     try {
       const id = this.id();
       const saved = await firstValueFrom(id ? this.api.update(id, body) : this.api.create(body));
-      toast.success(`${saved.name} saved`);
+      toast.success(`${saved.name} saved`, { description: id ? undefined : `SKU ${saved.sku}` });
       if (id) this.fill(saved);
-      else await this.router.navigate(['/app/products/items', saved.id], { replaceUrl: true });
+      else {
+        await this.afterCreate(saved, v);
+        await this.router.navigate(['/app/products/items', saved.id], { replaceUrl: true });
+      }
     } catch (error) {
       this.error.set(problemMessage(error));
     } finally {
       this.pending.set(false);
     }
+  }
+
+  /** A new product's picture and opening stock go in after it exists; either failing leaves the product saved. */
+  private async afterCreate(saved: Product, v: ReturnType<typeof this.form.getRawValue>): Promise<void> {
+    if (this.pickedImage) {
+      try {
+        await firstValueFrom(this.api.saveImage(saved.id, this.pickedImage));
+      } catch (error) {
+        toast.error('The product is saved, but its picture was not', { description: problemMessage(error) });
+      }
+    }
+    const qty = numOrNull(v.openingQty);
+    const base = saved.units.find((u) => u.isBase);
+    if (!qty || !v.openingStoreId || !base) return;
+    try {
+      const doc = await firstValueFrom(this.stockApi.postOpening({
+        storeId: v.openingStoreId, date: this.openingDate(), notes: null,
+        lines: [{ productId: saved.id, productUnitId: base.id, qty, rate: numOrNull(v.openingRate), batchNo: v.openingBatch.trim() || null }],
+      }));
+      toast.success(`Opening stock ${formatQty(qty)} ${base.code} posted`, { description: doc.docNo });
+    } catch (error) {
+      toast.error('The product is saved, but its opening stock was not', { description: `${problemMessage(error)} Post it from Stock › Opening stock.` });
+    }
+  }
+
+  protected async pickImage(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > 512 * 1024) return void toast.error('The picture is at most 512 KB');
+    const id = this.id();
+    if (!id) {
+      this.pickedImage = file;
+      this.image.set(URL.createObjectURL(file));
+      return;
+    }
+    this.imageBusy.set(true);
+    try {
+      this.image.set((await firstValueFrom(this.api.saveImage(id, file))).dataUrl);
+      toast.success('Picture saved');
+    } catch (error) {
+      toast.error('Could not save the picture', { description: problemMessage(error) });
+    } finally {
+      this.imageBusy.set(false);
+    }
+  }
+
+  protected async removeImage(): Promise<void> {
+    const id = this.id();
+    if (!id) {
+      this.pickedImage = null;
+      return this.image.set(null);
+    }
+    this.imageBusy.set(true);
+    try {
+      await firstValueFrom(this.api.deleteImage(id));
+      this.image.set(null);
+      toast.success('Picture removed');
+    } catch (error) {
+      toast.error('Could not remove the picture', { description: problemMessage(error) });
+    } finally {
+      this.imageBusy.set(false);
+    }
+  }
+
+  protected printInfo(): Promise<void> {
+    return this.prints.print(this.id()!);
+  }
+
+  protected printQr(): Promise<void> {
+    return this.prints.print(this.id()!, true);
   }
 
   protected async remove(): Promise<void> {
@@ -516,6 +665,7 @@ export class ProductFormPage {
       this.master.set(units);
       this.categories.set(categories);
       this.families.set(families);
+      void this.loadOptional();
       if (this.isNew() && !this.form.controls.baseUnitId.value) this.setBaseByCode(PRODUCT_TYPES.find((t) => t.value === this.form.controls.type.value)?.baseCode);
       this.applyFamily(this.form.controls.familyId.value);
     } catch (error) {
@@ -523,11 +673,26 @@ export class ProductFormPage {
     }
   }
 
+  /** Lookups the user may not have rights to (vendors, stores, numbering): the form works without them. */
+  private async loadOptional(): Promise<void> {
+    const quiet = <T>(o: import('rxjs').Observable<T>, fallback: T) => firstValueFrom(o).catch(() => fallback);
+    const [vendors, stores, next] = await Promise.all([
+      quiet(this.accountsApi.parties('Vendor'), [] as Party[]),
+      this.isNew() ? quiet(this.stockApi.stores(), [] as Store[]) : Promise.resolve([] as Store[]),
+      this.isNew() ? quiet(this.seriesApi.next('ITM'), null) : Promise.resolve(null),
+    ]);
+    this.vendors.set(vendors);
+    this.stores.set(stores.filter((s) => s.isActive));
+    this.nextSku.set(next?.text ?? null);
+    if (!this.form.controls.openingStoreId.value && this.stores().length) this.form.controls.openingStoreId.setValue(this.stores()[0].id);
+  }
+
   private async load(id: string): Promise<void> {
     this.loaded.set(false);
     try {
       const product = await firstValueFrom(this.api.get(id));
       this.fill(product);
+      this.image.set(product.hasImage ? ((await firstValueFrom(this.api.image(id)))?.dataUrl ?? null) : null);
       this.boms.set(isMade(product.type) ? await firstValueFrom(this.api.boms(id)) : []);
     } catch (error) {
       this.error.set(problemMessage(error));
@@ -546,6 +711,8 @@ export class ProductFormPage {
     this.form.reset({
       sku: p.sku, name: p.name, nameUr: p.nameUr ?? '', type: p.type, familyId: p.familyId ?? '', categoryId: p.categoryId ?? '', baseUnitId: p.baseUnitId,
       weightPerPieceG: p.weightPerPieceG, reorderLevel: p.reorderLevel, costRate: p.costRate, taxPercent: p.taxPercent ?? null, isBatchTracked: p.isBatchTracked, notes: p.notes ?? '', isActive: p.isActive,
+      brand: p.brand ?? '', hsCode: p.hsCode ?? '', minimumLevel: p.minimumLevel ?? null, preferredVendorId: p.preferredVendorId ?? '',
+      scanRequired: p.scanRequired, externalQr: p.externalQr ?? '',
     });
     this.applyFamily(p.familyId ?? '');
     this.attributes.set(p.attributes.map((a) => ({ key: nextKey++, name: a.name, value: a.value })));

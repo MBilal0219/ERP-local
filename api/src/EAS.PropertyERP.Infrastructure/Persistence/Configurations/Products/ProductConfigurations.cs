@@ -1,3 +1,4 @@
+using EAS.PropertyERP.Core.Accounts;
 using EAS.PropertyERP.Core.Products;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -70,11 +71,27 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         b.Property(x => x.ReorderLevel).HasPrecision(18, 3);
         b.Property(x => x.CostRate).HasPrecision(18, 4);
         b.Property(x => x.TaxPercent).HasPrecision(9, 4);
+        b.Property(x => x.Brand).HasMaxLength(80);
+        b.Property(x => x.HsCode).HasMaxLength(20);
+        b.Property(x => x.MinimumLevel).HasPrecision(18, 3);
+        b.Property(x => x.ExternalQr).HasMaxLength(500);
+        b.HasOne<Party>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.PreferredVendorId }).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.TenantId, x.Sku }, "UX_Products_Sku").IsUnique();
         b.HasIndex(x => new { x.TenantId, x.Name }, "UX_Products_Name").IsUnique();
         b.HasOne<ProductCategory>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.CategoryId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<ProductFamily>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.FamilyId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<MeasureUnit>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BaseUnitId }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class ProductImageConfiguration : IEntityTypeConfiguration<ProductImage>
+{
+    public void Configure(EntityTypeBuilder<ProductImage> b)
+    {
+        b.ToTable("ProductImages");
+        b.HasKey(x => new { x.TenantId, x.ProductId });
+        b.Property(x => x.ContentType).HasMaxLength(40).IsRequired();
+        b.HasOne<Product>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ProductId }).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

@@ -213,6 +213,13 @@ export interface ProductListItem {
   branchIds: string[];
   /** Active colours / sizes; 0 = a plain product. */
   variantCount: number;
+  brand: string | null;
+  preferredVendorId: string | null;
+  preferredVendorName: string | null;
+  isBatchTracked: boolean;
+  scanRequired: boolean;
+  /** Active barcodes, so a scan in the search box finds the row. */
+  barcodes: string[] | null;
 }
 
 /**
@@ -271,6 +278,24 @@ export interface Product {
   units: ProductUnit[];
   /** Every product has its default variant; more come with colours and sizes. */
   variants: ProductVariant[];
+  brand: string | null;
+  hsCode: string | null;
+  /** In the base unit: below it the stock is short. */
+  minimumLevel: number | null;
+  preferredVendorId: string | null;
+  preferredVendorName: string | null;
+  /** Document lines take it only by scanning its barcode. */
+  scanRequired: boolean;
+  /** A QR printed by the maker or vendor. */
+  externalQr: string | null;
+  hasImage: boolean;
+}
+
+/** A product picture as a data URL. */
+export interface ProductImage {
+  dataUrl: string;
+  contentType: string;
+  updatedAt: string;
 }
 
 export interface SaveProductUnit {
@@ -307,6 +332,12 @@ export interface SaveProduct {
   attributes: ProductAttribute[];
   branchIds: string[];
   units: SaveProductUnit[];
+  brand: string | null;
+  hsCode: string | null;
+  minimumLevel: number | null;
+  preferredVendorId: string | null;
+  scanRequired: boolean;
+  externalQr: string | null;
 }
 
 /** Semi-finished and finished products are made, so they have a bill of materials. */
@@ -509,6 +540,21 @@ export class ProductsApi {
   /** The product and variant an exact code (SKU) points at; 404 when none. */
   lookup(code: string): Observable<ProductLookup> {
     return this.http.get<ProductLookup>('/api/products/lookup', { params: { code } });
+  }
+
+  /** The product's picture, or null (204) when it has none. */
+  image(id: string): Observable<ProductImage | null> {
+    return this.http.get<ProductImage | null>(`/api/products/${id}/image`);
+  }
+
+  saveImage(id: string, file: File): Observable<ProductImage> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<ProductImage>(`/api/products/${id}/image`, form);
+  }
+
+  deleteImage(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/products/${id}/image`);
   }
 
   create(body: SaveProduct): Observable<Product> {

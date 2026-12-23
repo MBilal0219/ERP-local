@@ -225,6 +225,12 @@ export class PurchaseFormPage {
     const product = await this.ensureProduct(productId);
     const line = this.lines().find((l) => l.key === key);
     if (!product || line?.productId !== productId) return;
+    // Item master "Scan required": the line takes it only from its barcode.
+    if (product.scanRequired) {
+      this.patch(key, { productId: '' });
+      toast.error(`${product.name} is added by scanning its barcode`, { description: 'Use the scan box above the lines.' });
+      return;
+    }
     const unit = product.units.find((u) => u.isActive && u.isPurchaseDefault) ?? product.units.find((u) => u.isBase);
     this.patch(key, { productUnitId: unit?.id ?? '', rate: line.rate ?? product.costRate ?? null });
   }

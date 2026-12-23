@@ -3,6 +3,9 @@
   @if (!canManage()) {
     <button hlmBtn variant="outline" type="button" (click)="back()">Back</button>
   }
+  @if (product()) {
+    <button hlmBtn variant="outline" type="button" (click)="printInfo()" data-testid="product-info-print"><ng-icon name="lucidePrinter" /> Print info</button>
+  }
   @if (product() && canPrint()) {
     <a hlmBtn variant="outline" routerLink="/app/products/print-labels" [queryParams]="{ source: 'product', id: product()!.id }" data-testid="product-labels">Print labels</a>
   }
@@ -72,8 +75,12 @@
           <hlm-field-error validator="required">Enter the product name.</hlm-field-error>
         </div>
         <div hlmField>
-          <label hlmFieldLabel for="product-sku">SKU</label>
-          <input hlmInput id="product-sku" class="bidi-ltr" formControlName="sku" autocomplete="off" placeholder="MM-H-050" />
+          <label hlmFieldLabel for="product-sku">SKU @if (isNew()) {<span class="text-muted-foreground font-normal">(optional)</span>}</label>
+          <input hlmInput id="product-sku" class="bidi-ltr" formControlName="sku" autocomplete="off" [placeholder]="isNew() ? (nextSku() ?? 'Next number') : ''"
+            [required]="!isNew()" data-testid="product-sku" />
+          @if (isNew()) {
+            <p hlmFieldDescription>Leave empty to take the next number{{ nextSku() ? ': ' + nextSku() : '' }}.</p>
+          }
           <hlm-field-error validator="required">Enter the SKU.</hlm-field-error>
         </div>
         <div hlmField>
@@ -84,6 +91,10 @@
             }
           </app-select>
           <p hlmFieldDescription>{{ typeHint() }}</p>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="product-brand">Brand <span class="text-muted-foreground font-normal">(optional)</span></label>
+          <input hlmInput id="product-brand" formControlName="brand" autocomplete="off" placeholder="Race" />
         </div>
         <div hlmField>
           <label hlmFieldLabel for="product-family">Family <span class="text-muted-foreground font-normal">(optional)</span></label>
@@ -124,6 +135,13 @@
             <div hlmFieldContent>
               <label hlmFieldLabel for="product-batch">Track batches</label>
               <p hlmFieldDescription>Stock is kept per batch (module 07).</p>
+            </div>
+          </div>
+          <div hlmField orientation="horizontal">
+            <hlm-checkbox inputId="product-scan" formControlName="scanRequired" />
+            <div hlmFieldContent>
+              <label hlmFieldLabel for="product-scan">Scan required</label>
+              <p hlmFieldDescription>Sale and purchase lines take it only by scanning its barcode.</p>
             </div>
           </div>
           @if (branches().length > 1) {
@@ -187,9 +205,18 @@
             <div hlmSkeleton class="h-9 w-full"></div>
           }
         </div>
-        <div hlmField>
-          <label hlmFieldLabel for="product-reorder">Reorder level <span class="text-muted-foreground font-normal">({{ baseUnit()?.code ?? 'base unit' }})</span></label>
-          <input hlmInput id="product-reorder" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="reorderLevel" />
+        <div class="grid grid-cols-2 gap-3">
+          <div hlmField [attr.data-invalid]="minAboveReorder() || null">
+            <label hlmFieldLabel for="product-min">Minimum <span class="text-muted-foreground font-normal">({{ baseUnit()?.code ?? 'base' }})</span></label>
+            <input hlmInput id="product-min" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="minimumLevel" />
+          </div>
+          <div hlmField [attr.data-invalid]="minAboveReorder() || null">
+            <label hlmFieldLabel for="product-reorder">Reorder <span class="text-muted-foreground font-normal">({{ baseUnit()?.code ?? 'base' }})</span></label>
+            <input hlmInput id="product-reorder" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="reorderLevel" />
+          </div>
+          <p hlmFieldDescription class="col-span-2" [class.text-destructive]="minAboveReorder()">
+            {{ minAboveReorder() ? 'The minimum cannot be above the reorder level.' : 'Below the minimum the stock is short; at the reorder level it is time to buy.' }}
+          </p>
         </div>
         <div hlmField>
           <label hlmFieldLabel for="product-weight">Weight per piece (g) <span class="text-muted-foreground font-normal">(optional)</span></label>
@@ -208,6 +235,16 @@
           <label hlmFieldLabel for="product-tax">Tax % <span class="text-muted-foreground font-normal">(optional)</span></label>
           <input hlmInput id="product-tax" type="number" min="0" max="100" step="any" class="text-end tabular-nums" formControlName="taxPercent" />
           <p hlmFieldDescription>Empty takes the company's sales tax rate; 0 means exempt.</p>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="product-hs">H.S. code <span class="text-muted-foreground font-normal">(optional)</span></label>
+          <input hlmInput id="product-hs" class="bidi-ltr" formControlName="hsCode" autocomplete="off" placeholder="7407.2100" />
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="product-vendor">Preferred vendor <span class="text-muted-foreground font-normal">(optional)</span></label>
+          <app-entity-select inputId="product-vendor" noun="vendor" placeholder="None" searchPlaceholder="Search vendors…" [options]="vendorOptions()"
+            [value]="value().preferredVendorId || null"
+            (valueChange)="form.controls.preferredVendorId.setValue($event ?? ''); form.controls.preferredVendorId.markAsDirty()" />
         </div>
         @if (showBom()) {
           <!-- What one costs to make: the BOM lives on its own page. -->
@@ -233,7 +270,95 @@
         }
       </app-form-section>
 
-      <app-form-section id="sec-details" tabindex="-1" class="scroll-mt-28 outline-none @3xl/bento:col-span-2 @4xl/bento:col-span-4 xl:scroll-mt-24" title="More details" [cols]="1">
+      <!-- Least used, side card: the picture and the QR codes. -->
+      <app-form-section id="sec-media" tabindex="-1" class="scroll-mt-28 outline-none @4xl/bento:col-span-4 xl:scroll-mt-24" title="Picture & QR" [cols]="1">
+        <div class="flex items-start gap-3">
+          <div class="bg-muted/50 flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border">
+            @if (image(); as src) {
+              <img [src]="src" alt="Product picture" class="size-full object-contain" data-testid="product-image" />
+            } @else {
+              <ng-icon name="lucideImagePlus" size="24" class="text-muted-foreground" aria-hidden="true" />
+            }
+          </div>
+          @if (canManage()) {
+            <div class="flex flex-col gap-2">
+              <input #imageInput type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" tabindex="-1" aria-hidden="true"
+                (change)="pickImage($event)" data-testid="product-image-input" />
+              <button hlmBtn variant="outline" size="sm" type="button" [disabled]="imageBusy()" (click)="imageInput.click()">
+                @if (imageBusy()) { <hlm-spinner /> }
+                {{ image() ? 'Change picture' : 'Add picture' }}
+              </button>
+              @if (image()) {
+                <button hlmBtn variant="ghost" size="sm" type="button" class="text-destructive" [disabled]="imageBusy()" (click)="removeImage()">Remove</button>
+              }
+              <p class="text-muted-foreground text-xs">PNG, JPEG or WebP, up to 512 KB.</p>
+            </div>
+          }
+        </div>
+        @if (qrValue(); as qr) {
+          <div class="flex items-center gap-3">
+            <app-barcode [value]="qr" symbology="QrCode" size="xs" [showText]="false" />
+            <div class="flex min-w-0 flex-col gap-1">
+              <span class="text-sm font-medium">System QR</span>
+              <span class="text-muted-foreground text-xs">Reads the product's id, SKU and name.</span>
+              <button hlmBtn variant="link" size="sm" type="button" class="h-auto justify-start p-0" (click)="printQr()" data-testid="product-print-qr">
+                <ng-icon name="lucidePrinter" /> Print QR
+              </button>
+            </div>
+          </div>
+        } @else {
+          <p class="text-muted-foreground text-sm">The system QR is made once the product is saved.</p>
+        }
+        <div hlmField>
+          <label hlmFieldLabel for="product-ext-qr">External QR <span class="text-muted-foreground font-normal">(optional)</span></label>
+          <input hlmInput id="product-ext-qr" class="bidi-ltr" formControlName="externalQr" autocomplete="off" placeholder="The maker's or vendor's QR, as read" />
+        </div>
+      </app-form-section>
+
+      @if (isNew()) {
+        <!-- New products only: stock already on hand, posted as an opening stock document right after the product is created. -->
+        <app-form-section id="sec-opening" tabindex="-1" class="scroll-mt-28 outline-none @3xl/bento:col-span-2 @4xl/bento:col-span-6 xl:scroll-mt-24" title="Opening stock"
+          description="Stock on hand today, at its cost. Leave the quantity empty to add it later." [cols]="2">
+          <div hlmField>
+            <label hlmFieldLabel for="opening-store">Store</label>
+            @if (stores().length) {
+              <app-select selectId="opening-store" formControlName="openingStoreId">
+                @for (st of stores(); track st.id) {
+                  <app-option [value]="st.id">{{ st.name }}</app-option>
+                }
+              </app-select>
+            } @else {
+              <p hlmFieldDescription>No store you can post to.</p>
+            }
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="opening-date">Date</label>
+            <app-date-picker inputId="opening-date" [value]="openingDate()" (valueChange)="openingDate.set($event ?? openingDate())" />
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="opening-qty">Quantity <span class="text-muted-foreground font-normal">({{ baseUnit()?.code ?? 'base unit' }})</span></label>
+            <input hlmInput id="opening-qty" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="openingQty" data-testid="opening-qty" />
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="opening-rate">Rate <span class="text-muted-foreground font-normal">(per {{ baseUnit()?.code ?? 'base unit' }})</span></label>
+            <input hlmInput id="opening-rate" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="openingRate"
+              [placeholder]="form.controls.costRate.value ?? ''" />
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="opening-batch">Batch no. <span class="text-muted-foreground font-normal">(optional)</span></label>
+            <input hlmInput id="opening-batch" class="bidi-ltr" formControlName="openingBatch" autocomplete="off" />
+          </div>
+          @if (openingValue(); as v) {
+            <div hlmField>
+              <span hlmFieldLabel>Value</span>
+              <span class="bidi-ltr flex h-9 items-center justify-end font-medium tabular-nums">{{ formatMoney(v, '', false) }}</span>
+            </div>
+          }
+        </app-form-section>
+      }
+
+      <app-form-section id="sec-details" tabindex="-1" class="scroll-mt-28 outline-none @3xl/bento:col-span-2 xl:scroll-mt-24"
+        [class]="isNew() ? '@4xl/bento:col-span-6' : '@4xl/bento:col-span-12'" title="More details" [cols]="isNew() ? 1 : 2">
         <div hlmField>
           <label hlmFieldLabel for="product-name-ur">Name in Urdu <span class="text-muted-foreground font-normal">(optional)</span></label>
           <input hlmInput id="product-name-ur" dir="rtl" lang="ur" formControlName="nameUr" autocomplete="off" />
@@ -246,7 +371,7 @@
 
       <!-- Row 3: units, packings and prices, full width (the table needs it). -->
       <app-form-section id="sec-units" tabindex="-1" class="scroll-mt-28 outline-none @3xl/bento:col-span-2 @4xl/bento:col-span-12 xl:scroll-mt-24" title="Units and prices" [cols]="1"
-        description="Standard units come from Units of measure; a packing is this product's own (Packet of 500 = 500 Pcs). A price left empty is the base price × factor.">
+        description="Standard units come from Units of measure; a packing is this product's own (Packet of 500 = 500 Pcs). Dual: a packing whose size each line types (1 than = 300 or 700 gaz), one per product. A price left empty is the base price × factor.">
         <ng-scrollbar hlm orientation="horizontal">
           <table hlmTable class="min-w-[880px]">
             <thead hlmTHead>
@@ -308,9 +433,9 @@
                               <app-option [value]="o.value">{{ o.label }}</app-option>
                             }
                           </app-select>
-                          <label class="text-muted-foreground flex items-center gap-1.5 text-xs whitespace-nowrap">
+                          <label class="text-muted-foreground flex items-center gap-1.5 text-xs whitespace-nowrap" title="Dual measurement (than + gaz): each line types its own size, 1 than = 300 or 700 gaz">
                             <hlm-checkbox [checked]="row.allowLineOverride" [disabled]="!canManage()" (checkedChange)="patch(row.key, { allowLineOverride: $event })" />
-                            Line may change
+                            Dual
                           </label>
                         } @else {
                           <app-select size="sm" class="w-40" [selectId]="'own-of-' + row.key" aria-label="Own factor unit" [value]="row.defRef" [disabled]="!canManage()"
@@ -403,7 +528,7 @@
             {{ n }} section{{ n === 1 ? '' : 's' }} need{{ n === 1 ? 's' : '' }} a fix
           </button>
         } @else {
-          <span class="text-muted-foreground hidden text-sm sm:inline">{{ isNew() ? 'Name, SKU and base unit are all a new product needs.' : 'Changes are saved together.' }}</span>
+          <span class="text-muted-foreground hidden text-sm sm:inline">{{ isNew() ? 'A name and a base unit are all a new product needs.' : 'Changes are saved together.' }}</span>
         }
         <div class="ms-auto flex gap-2">
           <button hlmBtn variant="outline" type="button" (click)="back()">Cancel</button>

@@ -68,6 +68,11 @@ export class LabelPrintService {
     });
   }
 
+  /** Prints any page-sized component (the product info sheet, a QR card) on paper of this size, the same way labels print. */
+  printPage<T>(type: Type<T>, paper: { widthMm: number; heightMm: number }, setup: (ref: ComponentRef<T>) => void): Promise<void> {
+    return this.run(type, paper, setup);
+  }
+
   private async run<T>(type: Type<T>, paper: { widthMm: number; heightMm: number }, setup: (ref: ComponentRef<T>) => void): Promise<void> {
     if (this.busy) throw new Error('A print is already open.');
     this.busy = true;
