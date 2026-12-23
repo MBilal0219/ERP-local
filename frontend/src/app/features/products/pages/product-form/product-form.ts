@@ -18,6 +18,7 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
+import { HlmTabsImports } from '@spartan-ng/helm/tabs';
 import { BranchStore } from '../../../../core/company/branch.store';
 import { problemMessage } from '../../../../core/http/problem';
 import { PermissionService } from '../../../../core/permissions/permission.service';
@@ -89,6 +90,21 @@ interface DraftAttribute {
   value: string;
 }
 
+/**
+ * How the product is measured (eas-accounts' measurement modes, on this product's own units):
+ * single: one unit, nothing to convert; dual: each line types count × size (20 than × 70 gaz = 1400 gaz), priced per base unit;
+ * structured: fixed levels, each holding so many of the one below (1 carton = 12 box, 1 box = 10 pcs).
+ * Not stored: it follows from the units (a dual packing → dual, any other unit → structured).
+ */
+export type MeasureMode = 'single' | 'dual' | 'structured';
+const MEASURE_MODES: { id: MeasureMode; label: string; hint: string }[] = [
+  { id: 'single', label: 'Single', hint: 'One unit: bought, kept and sold in it.' },
+  { id: 'dual', label: 'Dual', hint: 'Each line types a count and a size, 20 than × 70 gaz = 1,400 gaz; stock and prices are per base unit.' },
+  { id: 'structured', label: 'Structured', hint: 'Fixed levels, each holding so many of the one below: 1 carton = 12 box, 1 box = 10 pcs. An empty price is the base price × level.' },
+];
+export const modeOf = (rows: { kind: ProductUnitKind; allowLineOverride: boolean }[]): MeasureMode =>
+  rows.some((r) => r.kind === 'Pack' && r.allowLineOverride) ? 'dual' : rows.length ? 'structured' : 'single';
+
 let nextKey = 1;
 
 const numOrNull = (v: number | string | null | undefined): number | null => (v === null || v === undefined || `${v}` === '' ? null : Number(v));
@@ -121,7 +137,7 @@ const PRICE_LISTS = [
   selector: 'app-product-form-page',
   imports: [NgTemplateOutlet, RouterLink, AnimateIcon, ProductVariants, ProductBarcodes, NgScrollbar, HlmScrollAreaImports, AppDatePicker, EntitySelect, Barcode,
     ReactiveFormsModule, NgIcon, HlmButtonImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSkeletonImports,
-    HlmSpinnerImports, HlmTableImports, HlmTextareaImports, HlmBadgeImports, HlmSwitchImports, FormErrorAlert, FormSection, PageHeader,
+    HlmSpinnerImports, HlmTableImports, HlmTextareaImports, HlmBadgeImports, HlmSwitchImports, HlmTabsImports, FormErrorAlert, FormSection, PageHeader,
   ],
   providers: [provideIcons({ lucideCircleAlert, lucideCircleCheck, lucideImagePlus, lucidePackagePlus, lucidePlus, lucidePrinter, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -219,8 +235,8 @@ export class ProductFormPage {
   protected readonly sections = computed<{ id: SectionId; label: string }[]>(() => [
     { id: 'sec-basics', label: 'Basics' },
     { id: 'sec-stock', label: 'Stock unit' },
-    { id: 'sec-units', label: 'Units and prices' },
     ...(this.isNew() ? [{ id: 'sec-opening' as const, label: 'Opening stock' }] : []),
+    { id: 'sec-units', label: 'Measurement & prices' },
     { id: 'sec-status', label: 'Vendor & tracking' },
     { id: 'sec-cost', label: 'Cost & tax' },
     { id: 'sec-media', label: 'Picture & QR' },
@@ -275,6 +291,21 @@ export class ProductFormPage {
     this.value();
     const v = this.form.getRawValue(); // raw: multi-vendor disables the batch and scan boxes, which value() leaves out
     return [v.multiVendorBatch && 'Multi-vendor', v.isBatchTracked && 'Batch', v.scanRequired && 'Scan'].filter(Boolean).join(' · ') || null;
+  });
+
+  protected readonly modes = MEASURE_MODES;
+  protected readonly mode = signal<MeasureMode>('single');
+  protected readonly modeHint = computed(() => MEASURE_MODES.find((m) => m.id === this.mode())!.hint);
+
+  /** Category and sub-category: the top-level category, then any category under it; the product keeps the deepest one picked. */
+  protected readonly topCategories = computed(() => this.categories().filter((c) => !c.parentId));
+  protected readonly rootCategoryId = computed(() => {
+    this.value();
+    return this.rootOf(this.form.controls.categoryId.value);
+  });
+  protected readonly subCategories = computed(() => {
+    const root = this.rootCategoryId();
+    return root ? this.categories().filter((c) => c.id !== root && this.rootOf(c.id) === root).map((c) => ({ id: c.id, label: this.labelUnder(c.id) })) : [];
   });
 
   /** The minimum level is the floor below the reorder level. */
@@ -442,6 +473,62 @@ export class ProductFormPage {
 
   /** A dual (than + gaz) product kept as suits too: a "Suit" packing of so many base units, on the same product (no extra variants). */
   protected readonly hasDual = computed(() => this.rows().some((r) => r.kind === 'Pack' && r.allowLineOverride && r.isActive));
+  /** A new mode reshapes the units: single drops them (asked first), dual adds its count packing, structured makes packings fixed. */
+  protected async setMode(next: MeasureMode): Promise<void> {
+    const current = this.mode();
+    if (next === current) return;
+    this.mode.set(next);
+    const base = this.baseUnit();
+    if (next === 'single') {
+      const n = this.rows().length;
+      if (n && !(await this.confirm.ask({ title: 'Make it a single unit?', description: `The ${n} other unit${n === 1 ? '' : 's'} and their prices are removed.`, confirmLabel: 'Remove them', destructive: true }))) {
+        queueMicrotask(() => this.mode.set(current)); // the tabs moved already: move them back
+        return;
+      }
+      this.rows.set([]);
+      this.purchaseKey.set(0);
+      this.saleKey.set(0);
+    } else if (next === 'dual') {
+      const firstPack = this.rows().find((r) => r.kind === 'Pack' && r.packName.trim().toLowerCase() !== 'suit');
+      if (this.hasDual()) return;
+      if (firstPack) this.patch(firstPack.key, { allowLineOverride: true, isActive: true }); // back from structured: its first level counts the lines again
+      else if (base) {
+        this.rows.update((rows) => [{
+          key: nextKey++, kind: 'Pack', unitId: '', packName: 'THAN', defQty: null, defRef: `U:${base.id}`,
+          allowLineOverride: true, isActive: true, retail: null, wholesale: null, dealer: null,
+        }, ...rows]);
+      }
+    } else {
+      this.rows.update((rows) => rows.map((r) => (r.allowLineOverride ? { ...r, allowLineOverride: false } : r)));
+      if (!this.rows().length) this.addUnit('Pack');
+    }
+  }
+
+  private rootOf(id: string): string {
+    const byId = new Map(this.categories().map((c) => [c.id, c]));
+    let c = byId.get(id);
+    while (c?.parentId && byId.has(c.parentId)) c = byId.get(c.parentId);
+    return c?.id ?? '';
+  }
+
+  /** A sub-category's name under its top-level category: "Mechanisms › Heavy". */
+  private labelUnder(id: string): string {
+    const byId = new Map(this.categories().map((c) => [c.id, c]));
+    const names: string[] = [];
+    for (let c = byId.get(id); c?.parentId; c = byId.get(c.parentId)) names.unshift(c.name);
+    return names.join(' › ');
+  }
+
+  protected setCategory(rootId: string): void {
+    this.form.controls.categoryId.setValue(rootId);
+    this.form.controls.categoryId.markAsDirty();
+  }
+
+  protected setSubCategory(subId: string): void {
+    this.form.controls.categoryId.setValue(subId || this.rootCategoryId());
+    this.form.controls.categoryId.markAsDirty();
+  }
+
   protected readonly hasSuit = computed(() => this.rows().some((r) => r.kind === 'Pack' && r.packName.trim().toLowerCase() === 'suit'));
 
   protected addSuit(): void {
@@ -781,6 +868,7 @@ export class ProductFormPage {
       allowLineOverride: u.kind === 'Pack' && u.allowLineOverride, isActive: u.isActive, retail: u.retail, wholesale: u.wholesale, dealer: u.dealer,
     }));
     this.rows.set(rows);
+    this.mode.set(modeOf(rows));
     const keyOf = (pick: (u: Product['units'][number]) => boolean) => {
       const index = p.units.filter((u) => !u.isBase).findIndex(pick);
       return index < 0 ? 0 : rows[index].key;
