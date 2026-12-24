@@ -2593,6 +2593,10 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsBatchTracked")
                         .HasColumnType("bit");
 
+                    b.Property<string>("LevelUnitCode")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
                     b.Property<Guid?>("MeasureCombinationId")
                         .HasColumnType("uniqueidentifier");
 

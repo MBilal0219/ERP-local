@@ -285,6 +285,8 @@ export interface Product {
   /** Sales tax % of this product; null takes the company rate, 0 is exempt. */
   taxPercent: number | null;
   taxCategory: TaxCategory;
+  /** The unit the minimum and reorder levels are entered in; null = the base unit. Levels are stored in the base unit. */
+  levelUnitCode: string | null;
   notes: string | null;
   isActive: boolean;
   attributes: ProductAttribute[];
@@ -346,6 +348,8 @@ export interface SaveProduct {
   /** Sales tax % of this product; null takes the company rate, 0 is exempt. */
   taxPercent: number | null;
   taxCategory: TaxCategory;
+  /** The unit the minimum and reorder levels are entered in; null = the base unit. Levels are stored in the base unit. */
+  levelUnitCode: string | null;
   notes: string | null;
   isActive: boolean;
   attributes: ProductAttribute[];

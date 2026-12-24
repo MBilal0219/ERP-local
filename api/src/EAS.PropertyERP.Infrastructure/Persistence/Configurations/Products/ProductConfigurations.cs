@@ -113,6 +113,7 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         });
         b.Property(x => x.Type).HasConversion<int>();
         b.Property(x => x.TaxCategory).HasConversion<int>();
+        b.Property(x => x.LevelUnitCode).HasMaxLength(40);
         b.Property(x => x.Sku).HasMaxLength(40).IsRequired();
         b.Property(x => x.Name).HasMaxLength(200).IsRequired();
         b.Property(x => x.NameUr).HasMaxLength(200);

@@ -293,6 +293,29 @@ export class ProductFormPage {
     return qty && rate ? Math.round(qty * rate * 100) / 100 : null;
   });
 
+  /** Minimum and reorder are typed in this unit ('' = base) and saved in the base unit. */
+  protected readonly levelUnit = signal('');
+  protected readonly levelUnits = computed(() => {
+    const base = this.baseUnit();
+    if (!base) return [];
+    const out = [{ code: base.code, factor: 1 }];
+    for (const r of this.results().values()) if (r.code && r.factor && !r.problem && !out.some((u) => u.code === r.code)) out.push({ code: r.code, factor: r.factor });
+    return out;
+  });
+  private readonly levelFactor = computed(() => this.levelUnits().find((u) => u.code === this.levelUnit())?.factor ?? 1);
+  protected readonly levelCode = computed(() => (this.levelUnit() && this.levelUnits().some((u) => u.code === this.levelUnit()) ? this.levelUnit() : this.baseUnit()?.code ?? 'base'));
+
+  /** A new unit keeps the levels' meaning: 2 Carton of 12 becomes 24 Pcs. */
+  protected setLevelUnit(code: string): void {
+    const ratio = this.levelFactor() / (this.levelUnits().find((u) => u.code === code)?.factor ?? 1);
+    for (const c of [this.form.controls.minimumLevel, this.form.controls.reorderLevel]) {
+      const v = numOrNull(c.value);
+      if (v !== null) c.setValue(Math.round(v * ratio * 1000) / 1000);
+    }
+    this.levelUnit.set(code === this.baseUnit()?.code ? '' : code);
+    this.form.markAsDirty();
+  }
+
   protected readonly taxCategories = TAX_CATEGORIES;
   protected readonly taxCategory = computed(() => TAX_CATEGORIES.find((c) => c.value === (this.value().taxCategory ?? 'Standard'))!);
   /** The tracking rules in force, for the card's chip. */
@@ -733,15 +756,17 @@ export class ProductFormPage {
       retail: r.retail, wholesale: r.wholesale, dealer: r.dealer,
     }))];
     const clean = (s: string) => s.trim() || null;
+    const factor = this.levelFactor();
+    const toBase = (n: number | null) => (n === null ? null : Math.round(n * factor * 1000) / 1000);
     const body: SaveProduct = {
       sku: v.sku.trim(), name: v.name.trim(), nameUr: clean(v.nameUr), type: v.type, categoryId: v.categoryId || null, familyId: v.familyId || null,
       baseUnitId: v.baseUnitId, weightPerPieceG: this.wpp(), isBatchTracked: v.isBatchTracked,
-      reorderLevel: v.reorderLevel === null || `${v.reorderLevel}` === '' ? null : Number(v.reorderLevel),
+      reorderLevel: toBase(numOrNull(v.reorderLevel)), levelUnitCode: this.levelUnit() || null,
       costRate: v.costRate === null || `${v.costRate}` === '' ? null : Number(v.costRate),
       taxPercent: v.taxCategory !== 'Standard' || v.taxPercent === null || `${v.taxPercent}` === '' ? null : Number(v.taxPercent), taxCategory: v.taxCategory, notes: clean(v.notes), isActive: v.isActive,
       attributes: this.attributes().filter((a) => a.name.trim() || a.value.trim()).map((a) => ({ name: a.name.trim(), value: a.value.trim() })),
       branchIds: [...this.branchIds()], units,
-      brand: clean(v.brand), hsCode: clean(v.hsCode), minimumLevel: numOrNull(v.minimumLevel), preferredVendorId: v.preferredVendorId || null,
+      brand: clean(v.brand), hsCode: clean(v.hsCode), minimumLevel: toBase(numOrNull(v.minimumLevel)), preferredVendorId: v.preferredVendorId || null,
       scanRequired: v.scanRequired, externalQr: clean(v.externalQr), multiVendorBatch: v.multiVendorBatch,
       measureCombinationId: this.templateId() || null,
     };
@@ -944,10 +969,13 @@ export class ProductFormPage {
 
   private fill(p: Product): void {
     this.product.set(p);
+    const levelFactor = (p.levelUnitCode && p.units.find((u) => u.code === p.levelUnitCode)?.factorToBase) || 1;
+    const inLevelUnit = (n: number | null) => (n === null ? null : Math.round((n / levelFactor) * 1000) / 1000);
+    this.levelUnit.set(p.units.some((u) => u.code === p.levelUnitCode && !u.isBase) ? p.levelUnitCode! : '');
     this.form.reset({
       sku: p.sku, name: p.name, nameUr: p.nameUr ?? '', type: p.type, familyId: p.familyId ?? '', categoryId: p.categoryId ?? '', baseUnitId: p.baseUnitId,
-      weightPerPieceG: p.weightPerPieceG, reorderLevel: p.reorderLevel, costRate: p.costRate, taxPercent: p.taxCategory === 'Standard' ? (p.taxPercent ?? null) : null, taxCategory: p.taxCategory ?? 'Standard', isBatchTracked: p.isBatchTracked, notes: p.notes ?? '', isActive: p.isActive,
-      brand: p.brand ?? '', hsCode: p.hsCode ?? '', minimumLevel: p.minimumLevel ?? null, preferredVendorId: p.preferredVendorId ?? '',
+      weightPerPieceG: p.weightPerPieceG, reorderLevel: inLevelUnit(p.reorderLevel), costRate: p.costRate, taxPercent: p.taxCategory === 'Standard' ? (p.taxPercent ?? null) : null, taxCategory: p.taxCategory ?? 'Standard', isBatchTracked: p.isBatchTracked, notes: p.notes ?? '', isActive: p.isActive,
+      brand: p.brand ?? '', hsCode: p.hsCode ?? '', minimumLevel: inLevelUnit(p.minimumLevel ?? null), preferredVendorId: p.preferredVendorId ?? '',
       scanRequired: p.scanRequired, externalQr: p.externalQr ?? '', multiVendorBatch: p.multiVendorBatch,
     });
     this.applyVendorMode(p.multiVendorBatch);

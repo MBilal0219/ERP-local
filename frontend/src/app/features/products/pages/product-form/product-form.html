@@ -162,13 +162,23 @@
             <div hlmSkeleton class="h-9 w-full"></div>
           }
         </div>
+        @if (levelUnits().length > 1) {
+          <div hlmField>
+            <label hlmFieldLabel for="product-level-unit">Levels in</label>
+            <app-select selectId="product-level-unit" [value]="levelCode()" (valueChange)="setLevelUnit($event ?? levelCode())">
+              @for (u of levelUnits(); track u.code) {
+                <app-option [value]="u.code">{{ u.code }}</app-option>
+              }
+            </app-select>
+          </div>
+        }
         <div class="grid grid-cols-2 gap-3">
           <div hlmField appFormField="minimumLevel" [attr.data-invalid]="minAboveReorder() || null">
-            <label hlmFieldLabel for="product-min">Minimum <span class="text-muted-foreground font-normal">({{ baseUnit()?.code ?? 'base' }})</span></label>
+            <label hlmFieldLabel for="product-min">Minimum <span class="text-muted-foreground font-normal">({{ levelCode() }})</span></label>
             <input hlmInput id="product-min" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="minimumLevel" />
           </div>
           <div hlmField appFormField="reorderLevel" [attr.data-invalid]="minAboveReorder() || null">
-            <label hlmFieldLabel for="product-reorder">Reorder <span class="text-muted-foreground font-normal">({{ baseUnit()?.code ?? 'base' }})</span></label>
+            <label hlmFieldLabel for="product-reorder">Reorder <span class="text-muted-foreground font-normal">({{ levelCode() }})</span></label>
             <input hlmInput id="product-reorder" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="reorderLevel" />
           </div>
           <p hlmFieldDescription class="col-span-2" [class.text-destructive]="minAboveReorder()">

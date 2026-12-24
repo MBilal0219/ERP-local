@@ -108,6 +108,8 @@ public class Product : ITenantOwned
     public string? HsCode { get; set; }
     /// <summary>In the base unit: below this the stock is short (the reorder level is when to buy).</summary>
     public decimal? MinimumLevel { get; set; }
+    /// <summary>The unit the minimum and reorder levels are entered in (one of the product's unit codes); the levels stay in the base unit.</summary>
+    public string? LevelUnitCode { get; set; }
     /// <summary>The vendor it is usually bought from; purchases may still use any vendor.</summary>
     public Guid? PreferredVendorId { get; set; }
     /// <summary>Document lines take this product only by scanning its barcode (eas-accounts ScanRequired).</summary>
