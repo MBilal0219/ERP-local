@@ -112,6 +112,7 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             t.HasCheckConstraint("CK_Products_TaxPercent", "[TaxPercent] IS NULL OR ([TaxPercent] >= 0 AND [TaxPercent] <= 100)");
         });
         b.Property(x => x.Type).HasConversion<int>();
+        b.Property(x => x.TaxCategory).HasConversion<int>();
         b.Property(x => x.Sku).HasMaxLength(40).IsRequired();
         b.Property(x => x.Name).HasMaxLength(200).IsRequired();
         b.Property(x => x.NameUr).HasMaxLength(200);

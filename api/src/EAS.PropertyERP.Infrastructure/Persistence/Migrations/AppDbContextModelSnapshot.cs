@@ -2631,6 +2631,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
 
+                    b.Property<int>("TaxCategory")
+                        .HasColumnType("int");
+
                     b.Property<decimal?>("TaxPercent")
                         .HasPrecision(9, 4)
                         .HasColumnType("decimal(9,4)");

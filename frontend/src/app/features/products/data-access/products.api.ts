@@ -62,6 +62,14 @@ export function categoryLevel(depth: number): 'Department' | 'Category' | 'Sub c
   return depth <= 0 ? 'Department' : depth === 1 ? 'Category' : 'Sub category';
 }
 
+/** How sales tax treats a product: zero-rated and exempt charge none. */
+export type TaxCategory = 'Standard' | 'ZeroRated' | 'Exempt';
+export const TAX_CATEGORIES: { value: TaxCategory; label: string; hint: string }[] = [
+  { value: 'Standard', label: 'Standard', hint: 'Taxed at the company’s rate, or its own rate below.' },
+  { value: 'ZeroRated', label: 'Zero-rated', hint: 'Taxable at 0% (exports and the like): no tax charged.' },
+  { value: 'Exempt', label: 'Exempt', hint: 'Outside sales tax: no tax charged.' },
+];
+
 export interface ProductCategory {
   id: string;
   parentId: string | null;
@@ -276,6 +284,7 @@ export interface Product {
   costRate: number | null;
   /** Sales tax % of this product; null takes the company rate, 0 is exempt. */
   taxPercent: number | null;
+  taxCategory: TaxCategory;
   notes: string | null;
   isActive: boolean;
   attributes: ProductAttribute[];
@@ -336,6 +345,7 @@ export interface SaveProduct {
   costRate: number | null;
   /** Sales tax % of this product; null takes the company rate, 0 is exempt. */
   taxPercent: number | null;
+  taxCategory: TaxCategory;
   notes: string | null;
   isActive: boolean;
   attributes: ProductAttribute[];

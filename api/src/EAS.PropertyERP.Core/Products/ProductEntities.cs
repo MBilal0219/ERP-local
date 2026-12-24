@@ -19,6 +19,17 @@ public enum ProductType
     Trading = 6,
 }
 
+/// <summary>How sales tax treats a product (eas-accounts' Tax Category).</summary>
+public enum TaxCategory
+{
+    /// <summary>Taxed: at the company's rate, or the product's own rate.</summary>
+    Standard = 0,
+    /// <summary>Taxable at 0% (exports, some supplies): on the tax return, no tax charged.</summary>
+    ZeroRated = 1,
+    /// <summary>Outside sales tax: no tax charged.</summary>
+    Exempt = 2,
+}
+
 /// <summary>A row of a product's unit grid: a standard unit (from the units master) or the product's own packing.</summary>
 public enum ProductUnitKind
 {
@@ -89,6 +100,8 @@ public class Product : ITenantOwned
     public decimal? CostRate { get; set; }
     /// <summary>Sales tax % of this product (0 = exempt); null = the company's rate on the document date.</summary>
     public decimal? TaxPercent { get; set; }
+    /// <summary>Zero-rated and exempt keep <see cref="TaxPercent"/> at 0.</summary>
+    public TaxCategory TaxCategory { get; set; }
     public string? Notes { get; set; }
     public string? Brand { get; set; }
     /// <summary>Customs (H.S.) code, for tax returns and imports.</summary>

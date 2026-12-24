@@ -27,7 +27,7 @@ public sealed record ProductDetail(
     string? Notes, bool IsActive, IReadOnlyList<ProductAttributeItem> Attributes, IReadOnlyList<Guid> BranchIds, IReadOnlyList<ProductUnitItem> Units,
     IReadOnlyList<ProductVariantItem> Variants, decimal? TaxPercent = null, string? Brand = null, string? HsCode = null, decimal? MinimumLevel = null,
     Guid? PreferredVendorId = null, string? PreferredVendorName = null, bool ScanRequired = false, string? ExternalQr = null, bool HasImage = false,
-    bool MultiVendorBatch = false, Guid? MeasureCombinationId = null);
+    bool MultiVendorBatch = false, Guid? MeasureCombinationId = null, TaxCategory TaxCategory = TaxCategory.Standard);
 
 /// <summary>One value of a variant: "Colour = Red".</summary>
 public sealed record VariantValueRef(Guid AttributeId, string Attribute, Guid ValueId, string Value);
@@ -56,7 +56,8 @@ public sealed record SaveProductCommand(
     string Sku, string Name, string? NameUr, ProductType Type, Guid? CategoryId, Guid? FamilyId, Guid BaseUnitId, decimal? WeightPerPieceG,
     bool IsBatchTracked, decimal? ReorderLevel, decimal? CostRate, string? Notes, bool IsActive, IReadOnlyList<ProductAttributeItem> Attributes,
     IReadOnlyList<Guid> BranchIds, IReadOnlyList<SaveProductUnit> Units, decimal? TaxPercent = null, string? Brand = null, string? HsCode = null,
-    decimal? MinimumLevel = null, Guid? PreferredVendorId = null, bool ScanRequired = false, string? ExternalQr = null, bool MultiVendorBatch = false, Guid? MeasureCombinationId = null);
+    decimal? MinimumLevel = null, Guid? PreferredVendorId = null, bool ScanRequired = false, string? ExternalQr = null, bool MultiVendorBatch = false, Guid? MeasureCombinationId = null,
+    TaxCategory TaxCategory = TaxCategory.Standard);
 
 /// <summary>A product picture as a data URL for img tags and prints.</summary>
 public sealed record ProductImageItem(string DataUrl, string ContentType, DateTimeOffset UpdatedAt);

@@ -133,7 +133,7 @@ public sealed class ProductService(
         return new ProductDetail(p.Id, p.Sku, p.Name, p.NameUr, p.Type, p.CategoryId, categoryPath, p.FamilyId, familyName, p.BaseUnitId, baseUnit.Code,
             baseUnit.Group, p.WeightPerPieceG, p.IsBatchTracked, p.ReorderLevel, p.CostRate, p.Notes, p.IsActive, attributes, branchIds, Project(p, rows, master, prices),
             variantItems, p.TaxPercent, p.Brand, p.HsCode, p.MinimumLevel, p.PreferredVendorId, vendorName, p.ScanRequired, p.ExternalQr, hasImage,
-            p.MultiVendorBatch, p.MeasureCombinationId);
+            p.MultiVendorBatch, p.MeasureCombinationId, p.TaxCategory);
     }
 
     /// <summary>
@@ -324,6 +324,7 @@ public sealed class ProductService(
         if (c.WeightPerPieceG is <= 0) throw Invalid("The weight per piece must be above 0 grams (or left empty).");
         if (c.ReorderLevel is < 0) throw Invalid("The reorder level cannot be below 0.");
         if (c.CostRate is < 0) throw Invalid("The cost rate cannot be below 0.");
+        if (!Enum.IsDefined(c.TaxCategory)) throw Invalid("Choose the tax category.");
         if (c.TaxPercent is < 0 or > 100) throw Invalid("The tax % must be between 0 and 100 (or left empty for the company's rate).");
         if (c.MinimumLevel is < 0) throw Invalid("The minimum level cannot be below 0.");
         if (c.MinimumLevel is { } min && c.ReorderLevel is { } reorder && min > reorder) throw Invalid("The minimum level cannot be above the reorder level.");
@@ -366,7 +367,9 @@ public sealed class ProductService(
         (product.CategoryId, product.FamilyId, product.BaseUnitId, product.WeightPerPieceG) = (categoryId, c.FamilyId, c.BaseUnitId, c.WeightPerPieceG);
         (product.IsBatchTracked, product.ReorderLevel, product.CostRate, product.IsActive) = (c.IsBatchTracked, c.ReorderLevel, c.CostRate, c.IsActive);
         product.Notes = string.IsNullOrWhiteSpace(c.Notes) ? null : c.Notes.Trim();
-        product.TaxPercent = c.TaxPercent is { } tp ? Math.Round(tp, 4) : null;
+        product.TaxCategory = c.TaxCategory;
+        // Zero-rated and exempt charge no tax: their rate is 0, so every document's tax follows without knowing the category.
+        product.TaxPercent = c.TaxCategory != TaxCategory.Standard ? 0 : c.TaxPercent is { } tp ? Math.Round(tp, 4) : null;
         (product.Brand, product.HsCode, product.ExternalQr) = (Clean(c.Brand), Clean(c.HsCode), Clean(c.ExternalQr));
         // Multi-vendor batch (eas-accounts vendor mode): each vendor's lot is its own batch, so batches and scanning are on.
         product.MultiVendorBatch = c.MultiVendorBatch;

@@ -26,12 +26,13 @@ public sealed record SaveProductRequest(
     decimal? WeightPerPieceG = null, bool IsBatchTracked = false, decimal? ReorderLevel = null, decimal? CostRate = null, string? Notes = null, bool IsActive = true,
     IReadOnlyList<ProductAttributeItem>? Attributes = null, IReadOnlyList<Guid>? BranchIds = null, IReadOnlyList<SaveProductUnitRequest>? Units = null,
     decimal? TaxPercent = null, string? Brand = null, string? HsCode = null, decimal? MinimumLevel = null, Guid? PreferredVendorId = null,
-    bool ScanRequired = false, string? ExternalQr = null, bool MultiVendorBatch = false, Guid? MeasureCombinationId = null)
+    bool ScanRequired = false, string? ExternalQr = null, bool MultiVendorBatch = false, Guid? MeasureCombinationId = null,
+    TaxCategory TaxCategory = TaxCategory.Standard)
 {
     public SaveProductCommand ToCommand() => new(
         Sku ?? "", Name, NameUr, Type, CategoryId, FamilyId, BaseUnitId, WeightPerPieceG, IsBatchTracked, ReorderLevel, CostRate, Notes, IsActive,
         Attributes ?? [], BranchIds ?? [], (Units ?? []).Select(u => u.ToCommand()).ToList(), TaxPercent, Brand, HsCode, MinimumLevel,
-        PreferredVendorId, ScanRequired, ExternalQr, MultiVendorBatch, MeasureCombinationId);
+        PreferredVendorId, ScanRequired, ExternalQr, MultiVendorBatch, MeasureCombinationId, TaxCategory);
 }
 
 public sealed record SaveVariantRequest(

@@ -510,20 +510,23 @@
       </app-form-section>
 
       <app-form-section id="sec-cost" tabindex="-1" class="scroll-mt-28 outline-none @4xl/bento:col-span-4 xl:scroll-mt-24" title="Cost & tax" [cols]="1">
-        <span sectionAction hlmBadge [variant]="taxable() ? 'secondary' : 'outline'" data-testid="product-tax-chip">{{ taxable() ? 'Taxable' : 'Exempt' }}</span>
+        <span sectionAction hlmBadge [variant]="taxCategory().value === 'Standard' ? 'secondary' : 'outline'" data-testid="product-tax-chip">{{ taxCategory().label }}</span>
         <div hlmField appFormField="costRate">
           <label hlmFieldLabel for="product-cost">Cost rate <span class="text-muted-foreground font-normal">(per {{ baseUnit()?.code ?? 'base unit' }})</span></label>
           <input hlmInput id="product-cost" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="costRate" />
           <p hlmFieldDescription>{{ showBom() ? 'Used only while it has no BOM.' : 'Used to cost the BOMs it is a material of, until purchases keep it.' }}</p>
         </div>
-        <div hlmField orientation="horizontal">
-          <hlm-switch inputId="product-taxable" [checked]="taxable()" [disabled]="!canManage()" (checkedChange)="setTaxable($event)" data-testid="product-taxable" />
-          <div hlmFieldContent>
-            <label hlmFieldLabel for="product-taxable">Taxable</label>
-            <p hlmFieldDescription>Off: exempt, no sales tax on its lines.</p>
-          </div>
+        <div hlmField>
+          <span hlmFieldLabel id="product-tax-category">Tax category</span>
+          <hlm-toggle-group type="single" variant="outline" size="sm" aria-labelledby="product-tax-category" [disabled]="!canManage()"
+            [value]="taxCategory().value" (valueChange)="setTaxCategory($event)" data-testid="product-tax-category">
+            @for (c of taxCategories; track c.value) {
+              <button hlmToggleGroupItem type="button" [value]="c.value">{{ c.label }}</button>
+            }
+          </hlm-toggle-group>
+          <p hlmFieldDescription>{{ taxCategory().hint }}</p>
         </div>
-        @if (taxable()) {
+        @if (taxCategory().value === 'Standard') {
           <div hlmField [attr.data-invalid]="form.controls.taxPercent.invalid || null">
             <label hlmFieldLabel for="product-tax">Tax % <span class="text-muted-foreground font-normal">(optional)</span></label>
             <input hlmInput id="product-tax" type="number" min="0" max="100" step="any" class="text-end tabular-nums" formControlName="taxPercent" />

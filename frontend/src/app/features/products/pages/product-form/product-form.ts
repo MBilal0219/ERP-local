@@ -18,6 +18,7 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
+import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { HlmTabsImports } from '@spartan-ng/helm/tabs';
 import { HlmEmptyImports } from '@spartan-ng/helm/empty';
 import { BranchStore } from '../../../../core/company/branch.store';
@@ -30,7 +31,7 @@ import { FormSection } from '../../../../shared/components/form-section/form-sec
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import {
   BomVersion, factorToBase, isMade, PRODUCT_TYPES, Product, ProductCategory, ProductFamily, ProductsApi, ProductType, ProductUnitKind, SaveProduct,
-  SaveProductUnit,
+  SaveProductUnit, TAX_CATEGORIES, TaxCategory,
 } from '../../data-access/products.api';
 import { formatMoney } from '../../../../shared/pipes/money.pipe';
 import { formatQty, MeasureUnit, UNIT_GROUPS, UnitGroup, UnitsApi } from '../../data-access/units.api';
@@ -123,7 +124,7 @@ const SECTION_CONTROLS: Partial<Record<SectionId, { controls: string[]; required
   'sec-status': { controls: ['isActive', 'multiVendorBatch', 'isBatchTracked', 'scanRequired'], required: false },
   'sec-details': { controls: ['notes'], required: false },
   'sec-stock': { controls: ['baseUnitId', 'minimumLevel', 'reorderLevel', 'weightPerPieceG'], required: true },
-  'sec-cost': { controls: ['costRate', 'taxPercent', 'hsCode'], required: false },
+  'sec-cost': { controls: ['costRate', 'taxPercent', 'taxCategory', 'hsCode'], required: false },
   'sec-media': { controls: ['externalQr'], required: false },
   'sec-opening': { controls: ['openingQty', 'openingRate', 'openingBatch'], required: false },
 };
@@ -142,7 +143,7 @@ const PRICE_LISTS = [
   selector: 'app-product-form-page',
   imports: [FormFieldDirective, NgTemplateOutlet, RouterLink, AnimateIcon, ProductVariants, ProductBarcodes, NgScrollbar, HlmScrollAreaImports, AppDatePicker, EntitySelect, Barcode,
     ReactiveFormsModule, NgIcon, HlmButtonImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSkeletonImports,
-    HlmSpinnerImports, HlmTableImports, HlmTextareaImports, HlmBadgeImports, HlmSwitchImports, HlmTabsImports, HlmEmptyImports, FormErrorAlert, FormSection, PageHeader,
+    HlmSpinnerImports, HlmTableImports, HlmTextareaImports, HlmBadgeImports, HlmSwitchImports, HlmToggleGroupImports, HlmTabsImports, HlmEmptyImports, FormErrorAlert, FormSection, PageHeader,
   ],
   providers: [FormDesign, provideIcons({ lucideCircleAlert, lucideCircleCheck, lucideImagePlus, lucidePackagePlus, lucidePlus, lucidePrinter, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -218,6 +219,7 @@ export class ProductFormPage {
     reorderLevel: new FormControl<number | null>(null, { validators: [Validators.min(0)] }),
     costRate: new FormControl<number | null>(null, { validators: [Validators.min(0)] }),
     taxPercent: new FormControl<number | null>(null, { validators: [Validators.min(0), Validators.max(100)] }),
+    taxCategory: new FormControl<TaxCategory>('Standard', { nonNullable: true }),
     isBatchTracked: new FormControl(false, { nonNullable: true }),
     notes: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(1000)] }),
     isActive: new FormControl(true, { nonNullable: true }),
@@ -291,11 +293,8 @@ export class ProductFormPage {
     return qty && rate ? Math.round(qty * rate * 100) / 100 : null;
   });
 
-  /** Tax % 0 is exempt; empty or any other rate is taxable. */
-  protected readonly taxable = computed(() => {
-    const t = this.value().taxPercent;
-    return t === null || t === undefined || `${t}` === '' || Number(t) !== 0;
-  });
+  protected readonly taxCategories = TAX_CATEGORIES;
+  protected readonly taxCategory = computed(() => TAX_CATEGORIES.find((c) => c.value === (this.value().taxCategory ?? 'Standard'))!);
   /** The tracking rules in force, for the card's chip. */
   protected readonly trackingChip = computed(() => {
     this.value();
@@ -739,7 +738,7 @@ export class ProductFormPage {
       baseUnitId: v.baseUnitId, weightPerPieceG: this.wpp(), isBatchTracked: v.isBatchTracked,
       reorderLevel: v.reorderLevel === null || `${v.reorderLevel}` === '' ? null : Number(v.reorderLevel),
       costRate: v.costRate === null || `${v.costRate}` === '' ? null : Number(v.costRate),
-      taxPercent: v.taxPercent === null || `${v.taxPercent}` === '' ? null : Number(v.taxPercent), notes: clean(v.notes), isActive: v.isActive,
+      taxPercent: v.taxCategory !== 'Standard' || v.taxPercent === null || `${v.taxPercent}` === '' ? null : Number(v.taxPercent), taxCategory: v.taxCategory, notes: clean(v.notes), isActive: v.isActive,
       attributes: this.attributes().filter((a) => a.name.trim() || a.value.trim()).map((a) => ({ name: a.name.trim(), value: a.value.trim() })),
       branchIds: [...this.branchIds()], units,
       brand: clean(v.brand), hsCode: clean(v.hsCode), minimumLevel: numOrNull(v.minimumLevel), preferredVendorId: v.preferredVendorId || null,
@@ -790,11 +789,13 @@ export class ProductFormPage {
     }
   }
 
-  /** Off sets the rate to 0 (exempt); on clears it back to the company's rate. */
-  protected setTaxable(on: boolean): void {
-    const tax = this.form.controls.taxPercent;
-    tax.setValue(on ? null : 0);
-    tax.markAsDirty();
+  /** Zero-rated and exempt charge no tax: the own rate goes. */
+  protected setTaxCategory(value: unknown): void {
+    const found = TAX_CATEGORIES.find((c) => c.value === value);
+    if (!found) return;
+    this.form.controls.taxCategory.setValue(found.value);
+    this.form.controls.taxCategory.markAsDirty();
+    if (found.value !== 'Standard') this.form.controls.taxPercent.setValue(null);
   }
 
   protected async pickImage(event: Event): Promise<void> {
@@ -945,7 +946,7 @@ export class ProductFormPage {
     this.product.set(p);
     this.form.reset({
       sku: p.sku, name: p.name, nameUr: p.nameUr ?? '', type: p.type, familyId: p.familyId ?? '', categoryId: p.categoryId ?? '', baseUnitId: p.baseUnitId,
-      weightPerPieceG: p.weightPerPieceG, reorderLevel: p.reorderLevel, costRate: p.costRate, taxPercent: p.taxPercent ?? null, isBatchTracked: p.isBatchTracked, notes: p.notes ?? '', isActive: p.isActive,
+      weightPerPieceG: p.weightPerPieceG, reorderLevel: p.reorderLevel, costRate: p.costRate, taxPercent: p.taxCategory === 'Standard' ? (p.taxPercent ?? null) : null, taxCategory: p.taxCategory ?? 'Standard', isBatchTracked: p.isBatchTracked, notes: p.notes ?? '', isActive: p.isActive,
       brand: p.brand ?? '', hsCode: p.hsCode ?? '', minimumLevel: p.minimumLevel ?? null, preferredVendorId: p.preferredVendorId ?? '',
       scanRequired: p.scanRequired, externalQr: p.externalQr ?? '', multiVendorBatch: p.multiVendorBatch,
     });
