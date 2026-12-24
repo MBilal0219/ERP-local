@@ -126,7 +126,7 @@ const SECTION_CONTROLS: Partial<Record<SectionId, { controls: string[]; required
   'sec-stock': { controls: ['baseUnitId', 'minimumLevel', 'reorderLevel', 'weightPerPieceG'], required: true },
   'sec-cost': { controls: ['costRate', 'taxPercent', 'taxCategory', 'hsCode'], required: false },
   'sec-media': { controls: ['externalQr'], required: false },
-  'sec-opening': { controls: ['openingQty', 'openingRate', 'openingBatch'], required: false },
+  'sec-opening': { controls: [], required: false },
 };
 const PRICE_LISTS = [
   { key: 'retail', label: 'Retail' },
@@ -139,6 +139,28 @@ const PRICE_LISTS = [
  * variant attributes, and the unit grid (eas-accounts M172 item units): standard units with an optional own factor, the
  * product's packings, and a price per unit per price list. Factors are worked out here the way the server will fix them.
  */
+interface OpeningRow {
+  key: number;
+  storeId: string;
+  /** In the base unit. */
+  qty: number | null;
+  rate: number | null;
+  batch: string;
+  mfg: string | null;
+  expiry: string | null;
+  /** Than × gaz items: the thans' lengths as typed. */
+  thans: string;
+}
+
+let openingKey = 1;
+const newOpening = (storeId: string): OpeningRow =>
+  ({ key: openingKey++, storeId, qty: null, rate: null, batch: '', mfg: null, expiry: null, thans: '' });
+
+/** "70, 72.5 68" → [70, 72.5, 68]; anything not a positive number is left out. */
+export function thanLengths(text: string): number[] {
+  return text.split(/[\s,]+/).map(Number).filter((n) => Number.isFinite(n) && n > 0);
+}
+
 @Component({
   selector: 'app-product-form-page',
   imports: [FormFieldDirective, NgTemplateOutlet, RouterLink, AnimateIcon, ProductVariants, ProductBarcodes, NgScrollbar, HlmScrollAreaImports, AppDatePicker, EntitySelect, Barcode,
@@ -193,8 +215,8 @@ export class ProductFormPage {
   protected readonly nextSku = signal<string | null>(null);
   protected readonly stores = signal<Store[]>([]);
   protected readonly openingDate = signal(today());
-  protected readonly openingExpiry = signal<string | null>(null);
-  protected readonly openingMfg = signal<string | null>(null);
+  /** Opening stock, one row per store or batch; posted as one opening document per store. */
+  protected readonly openings = signal<OpeningRow[]>([newOpening('')]);
   /** Opening stock is opt-in: off, nothing is posted whatever its fields hold. */
   protected readonly openingOn = signal(false);
   /** The picture: saved (data URL), or picked for a new product and sent after it is created. */
@@ -230,11 +252,6 @@ export class ProductFormPage {
     scanRequired: new FormControl(false, { nonNullable: true }),
     multiVendorBatch: new FormControl(false, { nonNullable: true }),
     externalQr: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(500)] }),
-    // Opening stock, new products only: posted as an opening stock document right after the product is created.
-    openingStoreId: new FormControl('', { nonNullable: true }),
-    openingQty: new FormControl<number | null>(null, { validators: [Validators.min(0)] }),
-    openingRate: new FormControl<number | null>(null, { validators: [Validators.min(0)] }),
-    openingBatch: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(40)] }),
   });
 
   protected readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
@@ -286,12 +303,34 @@ export class ProductFormPage {
   protected readonly purchaseKey = signal(0);
   protected readonly saleKey = signal(0);
 
+  protected openingRowValue(o: OpeningRow): number | null {
+    const rate = o.rate ?? numOrNull(this.value().costRate ?? null);
+    return o.qty && rate ? Math.round(o.qty * rate * 100) / 100 : null;
+  }
   protected readonly openingValue = computed(() => {
-    const v = this.value();
-    const qty = numOrNull(v.openingQty ?? null);
-    const rate = numOrNull(v.openingRate ?? null) ?? numOrNull(v.costRate ?? null);
-    return qty && rate ? Math.round(qty * rate * 100) / 100 : null;
+    const total = this.openings().reduce((s, o) => s + (this.openingRowValue(o) ?? 0), 0);
+    return total ? Math.round(total * 100) / 100 : null;
   });
+
+  protected patchOpening(key: number, change: Partial<OpeningRow>): void {
+    this.openings.update((rows) => rows.map((o) => (o.key === key ? { ...o, ...change } : o)));
+  }
+  protected addOpening(): void {
+    const last = this.openings().at(-1);
+    this.openings.update((rows) => [...rows, newOpening(last?.storeId ?? this.stores()[0]?.id ?? '')]);
+  }
+  protected removeOpening(key: number): void {
+    this.openings.update((rows) => rows.filter((o) => o.key !== key));
+  }
+  /** Than lengths, "70, 72.5, 68": their count, 0 when none. */
+  protected thanCount(text: string): number {
+    return thanLengths(text).length;
+  }
+  /** The thans make the quantity: their lengths added up. */
+  protected setThans(key: number, text: string): void {
+    const lengths = thanLengths(text);
+    this.patchOpening(key, { thans: text, ...(lengths.length ? { qty: Math.round(lengths.reduce((a, b) => a + b, 0) * 1000) / 1000 } : {}) });
+  }
 
   /** Minimum and reorder are typed in this unit ('' = base) and saved in the base unit. */
   protected readonly levelUnit = signal('');
@@ -733,9 +772,11 @@ export class ProductFormPage {
       toast.error('The minimum level cannot be above the reorder level');
       return this.jump('sec-stock');
     }
-    if (this.isNew() && this.openingOn() && this.expiryRequired() && numOrNull(this.form.controls.openingQty.value) && !this.openingExpiry()) {
-      toast.error('Enter the batch expiry of the opening stock');
-      return this.jump('sec-opening');
+    if (this.isNew() && this.openingOn()) {
+      const filled = this.openings().filter((o) => o.qty);
+      if (filled.some((o) => !o.storeId)) return void (toast.error('Choose the store of each opening stock row'), this.jump('sec-opening'));
+      if (filled.some((o) => (o.qty ?? 0) < 0 || (o.rate ?? 0) < 0)) return void (toast.error('Opening quantity and rate cannot be below 0'), this.jump('sec-opening'));
+      if (this.expiryRequired() && filled.some((o) => !o.expiry)) return void (toast.error('Enter the batch expiry of the opening stock'), this.jump('sec-opening'));
     }
     const bad = this.rows().find((r) => this.results().get(r.key)?.problem);
     if (bad) {
@@ -797,20 +838,27 @@ export class ProductFormPage {
         toast.error('The product is saved, but its picture was not', { description: problemMessage(error) });
       }
     }
-    const qty = numOrNull(v.openingQty);
     const base = saved.units.find((u) => u.isBase);
-    if (!this.openingOn() || !qty || !v.openingStoreId || !base) return;
-    try {
-      const doc = await firstValueFrom(this.stockApi.postOpening({
-        storeId: v.openingStoreId, date: this.openingDate(), notes: null,
-        lines: [{
-          productId: saved.id, productUnitId: base.id, qty, rate: numOrNull(v.openingRate) ?? numOrNull(v.costRate) ?? 0,
-          batchNo: v.openingBatch.trim() || null, expiry: this.openingExpiry() || null, mfgDate: this.openingMfg() || null,
-        }],
-      }));
-      toast.success(`Opening stock ${formatQty(qty)} ${base.code} posted`, { description: doc.docNo });
-    } catch (error) {
-      toast.error('The product is saved, but its opening stock was not', { description: `${problemMessage(error)} Post it from Stock › Opening stock.` });
+    const rows = this.openings().filter((o) => o.qty && o.storeId);
+    if (!this.openingOn() || !rows.length || !base) return;
+    // One opening document per store, each row a line (its own batch).
+    for (const storeId of [...new Set(rows.map((o) => o.storeId))]) {
+      const lines = rows.filter((o) => o.storeId === storeId);
+      const qty = lines.reduce((s, o) => s + (o.qty ?? 0), 0);
+      const store = this.stores().find((s) => s.id === storeId)?.name ?? 'the store';
+      try {
+        const doc = await firstValueFrom(this.stockApi.postOpening({
+          storeId, date: this.openingDate(), notes: null,
+          lines: lines.map((o) => ({
+            productId: saved.id, productUnitId: base.id, qty: o.qty!, rate: o.rate ?? numOrNull(v.costRate) ?? 0,
+            batchNo: o.batch.trim() || null, expiry: o.expiry || null, mfgDate: o.mfg || null,
+            notes: thanLengths(o.thans).length ? `${thanLengths(o.thans).length} than: ${thanLengths(o.thans).join(', ')}` : null,
+          })),
+        }));
+        toast.success(`Opening stock ${formatQty(qty)} ${base.code} posted in ${store}`, { description: doc.docNo });
+      } catch (error) {
+        toast.error(`The product is saved, but its opening stock in ${store} was not`, { description: `${problemMessage(error)} Post it from Stock › Opening stock.` });
+      }
     }
   }
 
@@ -937,7 +985,7 @@ export class ProductFormPage {
       quiet(this.inventoryApi.get(), DEFAULT_INVENTORY_SETTINGS),
     ]);
     this.inv.set(inv);
-    if (!inv.batchExpiryEnabled) (this.openingExpiry.set(null), this.openingMfg.set(null));
+    if (!inv.batchExpiryEnabled) this.openings.update((rows) => rows.map((o) => ({ ...o, mfg: null, expiry: null })));
     this.templates.set(templates);
     // A new product starts with the default template, unless units were already set by hand.
     const preset = templates.find((t) => t.isDefault && t.isActive);
@@ -945,7 +993,8 @@ export class ProductFormPage {
     this.vendors.set(vendors);
     this.stores.set(stores.filter((s) => s.isActive));
     this.nextSku.set(next?.text ?? null);
-    if (!this.form.controls.openingStoreId.value && this.stores().length) this.form.controls.openingStoreId.setValue(this.stores()[0].id);
+    const first = this.stores()[0]?.id ?? '';
+    this.openings.update((rows) => rows.map((o) => (o.storeId ? o : { ...o, storeId: first })));
   }
 
   private async load(id: string): Promise<void> {

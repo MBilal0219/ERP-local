@@ -202,51 +202,74 @@
             <hlm-switch inputId="opening-on" [checked]="openingOn()" (checkedChange)="openingOn.set($event)" data-testid="opening-on" />
           </div>
           @if (openingOn()) {
-          <div hlmField>
-            <label hlmFieldLabel for="opening-store">Store</label>
-            @if (stores().length) {
-              <app-select selectId="opening-store" formControlName="openingStoreId">
-                @for (st of stores(); track st.id) {
-                  <app-option [value]="st.id">{{ st.name }}</app-option>
-                }
-              </app-select>
-            } @else {
-              <p hlmFieldDescription>No store you can post to.</p>
-            }
-          </div>
-          <div hlmField>
+          <div hlmField class="md:col-span-2">
             <label hlmFieldLabel for="opening-date">Date</label>
             <app-date-picker inputId="opening-date" [value]="openingDate()" (valueChange)="openingDate.set($event ?? openingDate())" />
           </div>
-          <div hlmField>
-            <label hlmFieldLabel for="opening-qty">Quantity <span class="text-muted-foreground font-normal">({{ baseUnit()?.code ?? 'base unit' }})</span></label>
-            <input hlmInput id="opening-qty" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="openingQty" data-testid="opening-qty" />
-          </div>
-          <div hlmField>
-            <label hlmFieldLabel for="opening-rate">Rate <span class="text-muted-foreground font-normal">(per {{ baseUnit()?.code ?? 'base unit' }})</span></label>
-            <input hlmInput id="opening-rate" type="number" min="0" step="any" class="text-end tabular-nums" formControlName="openingRate"
-              [placeholder]="form.controls.costRate.value ?? ''" />
-          </div>
-          <div hlmField>
-            <label hlmFieldLabel for="opening-batch">Batch no. <span class="text-muted-foreground font-normal">(optional)</span></label>
-            <input hlmInput id="opening-batch" class="bidi-ltr" formControlName="openingBatch" autocomplete="off" />
-          </div>
-          @if (inv().batchExpiryEnabled) {
-            <div hlmField>
-              <label hlmFieldLabel for="opening-mfg">Mfg date <span class="text-muted-foreground font-normal">(optional)</span></label>
-              <app-date-picker inputId="opening-mfg" [value]="openingMfg()" (valueChange)="openingMfg.set($event || null)" />
-            </div>
-            <div hlmField>
-              <label hlmFieldLabel for="opening-expiry">Expiry <span class="text-muted-foreground font-normal">({{ expiryRequired() ? 'required' : 'optional' }})</span></label>
-              <app-date-picker inputId="opening-expiry" [value]="openingExpiry()" (valueChange)="openingExpiry.set($event || null)" />
+          @if (!stores().length) {
+            <p hlmFieldDescription class="md:col-span-2">No store you can post to.</p>
+          }
+          @for (o of openings(); track o.key; let i = $index) {
+            <div class="bg-muted/30 grid gap-3 rounded-lg border p-3 md:col-span-2 md:grid-cols-2" [attr.data-testid]="'opening-row-' + i">
+              <div hlmField>
+                <label hlmFieldLabel [for]="'opening-store-' + o.key">Store</label>
+                <app-select [selectId]="'opening-store-' + o.key" [value]="o.storeId" (valueChange)="patchOpening(o.key, { storeId: $event ?? '' })">
+                  @for (st of stores(); track st.id) {
+                    <app-option [value]="st.id">{{ st.name }}</app-option>
+                  }
+                </app-select>
+              </div>
+              @if (hasDual()) {
+                <div hlmField>
+                  <label hlmFieldLabel [for]="'opening-thans-' + o.key">Thans <span class="text-muted-foreground font-normal">({{ baseUnit()?.code ?? 'base' }} each)</span></label>
+                  <input hlmInput [id]="'opening-thans-' + o.key" class="bidi-ltr" autocomplete="off" placeholder="70, 72.5, 68" [value]="o.thans"
+                    (input)="setThans(o.key, $any($event.target).value)" />
+                  @if (thanCount(o.thans); as n) {
+                    <p hlmFieldDescription>{{ n }} than = {{ formatQty(o.qty ?? 0) }} {{ baseUnit()?.code }}</p>
+                  }
+                </div>
+              }
+              <div hlmField>
+                <label hlmFieldLabel [for]="'opening-qty-' + o.key">Quantity <span class="text-muted-foreground font-normal">({{ baseUnit()?.code ?? 'base unit' }})</span></label>
+                <input hlmInput [id]="'opening-qty-' + o.key" type="number" min="0" step="any" class="text-end tabular-nums" [value]="o.qty ?? ''"
+                  [readOnly]="hasDual() && !!thanCount(o.thans)" (input)="patchOpening(o.key, { qty: num($event) })" [attr.data-testid]="i === 0 ? 'opening-qty' : null" />
+              </div>
+              <div hlmField>
+                <label hlmFieldLabel [for]="'opening-rate-' + o.key">Rate <span class="text-muted-foreground font-normal">(per {{ baseUnit()?.code ?? 'base unit' }})</span></label>
+                <input hlmInput [id]="'opening-rate-' + o.key" type="number" min="0" step="any" class="text-end tabular-nums" [value]="o.rate ?? ''"
+                  [placeholder]="form.controls.costRate.value ?? ''" (input)="patchOpening(o.key, { rate: num($event) })" />
+              </div>
+              <div hlmField>
+                <label hlmFieldLabel [for]="'opening-batch-' + o.key">Batch no. <span class="text-muted-foreground font-normal">(optional)</span></label>
+                <input hlmInput [id]="'opening-batch-' + o.key" class="bidi-ltr" maxlength="40" autocomplete="off" [value]="o.batch"
+                  (input)="patchOpening(o.key, { batch: $any($event.target).value })" />
+              </div>
+              @if (inv().batchExpiryEnabled) {
+                <div hlmField>
+                  <label hlmFieldLabel [for]="'opening-mfg-' + o.key">Mfg date <span class="text-muted-foreground font-normal">(optional)</span></label>
+                  <app-date-picker [inputId]="'opening-mfg-' + o.key" [value]="o.mfg" (valueChange)="patchOpening(o.key, { mfg: $event || null })" />
+                </div>
+                <div hlmField>
+                  <label hlmFieldLabel [for]="'opening-expiry-' + o.key">Expiry <span class="text-muted-foreground font-normal">({{ expiryRequired() ? 'required' : 'optional' }})</span></label>
+                  <app-date-picker [inputId]="'opening-expiry-' + o.key" [value]="o.expiry" (valueChange)="patchOpening(o.key, { expiry: $event || null })" />
+                </div>
+              }
+              <div class="flex items-center justify-between gap-2 md:col-span-2">
+                <span class="text-muted-foreground text-sm tabular-nums">Value <b class="text-foreground">{{ formatMoney(openingRowValue(o) ?? 0, '', false) }}</b></span>
+                @if (openings().length > 1) {
+                  <button hlmBtn variant="ghost" size="sm" type="button" class="text-destructive" (click)="removeOpening(o.key)">Remove</button>
+                }
+              </div>
             </div>
           }
-          @if (openingValue(); as v) {
-            <div hlmField>
-              <span hlmFieldLabel>Value</span>
-              <span class="bidi-ltr flex h-9 items-center justify-end font-medium tabular-nums">{{ formatMoney(v, '', false) }}</span>
-            </div>
-          }
+          <div class="flex items-center justify-between gap-2 md:col-span-2">
+            <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!stores().length" (click)="addOpening()" data-testid="opening-add">
+              <ng-icon name="lucidePlus" /> Another store or batch
+            </button>
+            @if (openingValue(); as v) {
+              <span class="text-sm tabular-nums">Total <b>{{ formatMoney(v, '', false) }}</b></span>
+            }
+          </div>
           } @else {
             <div hlmEmpty class="md:col-span-2">
               <div hlmEmptyHeader>
