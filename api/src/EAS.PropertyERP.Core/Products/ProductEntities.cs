@@ -17,6 +17,8 @@ public enum ProductType
     Scrap = 5,
     /// <summary>Bought and sold as is.</summary>
     Trading = 6,
+    /// <summary>Sold, never stocked: polishing or plating job work, labour, transport. No batches, no cost.</summary>
+    Service = 7,
 }
 
 /// <summary>How sales tax treats a product (eas-accounts' Tax Category).</summary>

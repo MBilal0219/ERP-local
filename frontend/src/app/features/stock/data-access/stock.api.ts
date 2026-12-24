@@ -256,6 +256,27 @@ export interface StockDocument {
   lines: StockDocumentLine[];
 }
 
+export type ExpiryStatus = 'Expired' | 'Near' | 'Ok';
+
+export interface BatchExpiryRow {
+  batchId: string;
+  batchNo: string;
+  productId: string;
+  sku: string;
+  productName: string;
+  variantName: string | null;
+  storeId: string;
+  storeName: string;
+  mfgDate: string | null;
+  expiry: string;
+  /** Below 0 = expired that many days ago. */
+  daysLeft: number;
+  status: ExpiryStatus;
+  qty: number;
+  baseUnitCode: string;
+  value: number;
+}
+
 /** GET /api/stock/dashboard — what the stores hold now, what is low, and what moved in the period (api: StockDashboardService). */
 export interface StockDashboard {
   from: string;
@@ -288,6 +309,11 @@ export class StockApi {
 
   dashboard(period: { from: string; to: string }, storeId: string | null): Observable<StockDashboard> {
     return this.http.get<StockDashboard>('/api/stock/dashboard', { params: { from: period.from, to: period.to, ...(storeId ? { storeId } : {}) } });
+  }
+
+  /** Open stock of dated batches, nearest expiry first (api: StockReportService.ExpiryAsync). */
+  expiry(storeId?: string): Observable<BatchExpiryRow[]> {
+    return this.http.get<BatchExpiryRow[]>('/api/stock/expiry', { params: storeId ? { storeId } : {} });
   }
 
   stores(): Observable<Store[]> {

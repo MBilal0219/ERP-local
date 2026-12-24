@@ -114,7 +114,7 @@ export class PurchaseFormPage {
   protected readonly productOptions = computed<EntityOption[]>(() => {
     const branch = this.store()?.branchId;
     return this.products()
-      .filter((p) => p.isActive && (!branch || p.branchIds.length === 0 || p.branchIds.includes(branch)))
+      .filter((p) => p.isActive && p.type !== 'Service' && (!branch || p.branchIds.length === 0 || p.branchIds.includes(branch)))   // a service is never stocked
       .map((p) => ({ id: p.id, label: p.name, hint: `${p.sku} · ${productTypeLabel(p.type)} · ${p.baseUnitCode}` }));
   });
   protected readonly payAccounts = computed(() => this.cashBank().filter((a) => (a.isActive && !a.isFrozen) || a.id === this.paidFromId()));

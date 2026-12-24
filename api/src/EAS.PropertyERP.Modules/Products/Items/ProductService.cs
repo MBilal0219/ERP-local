@@ -243,6 +243,7 @@ public sealed class ProductService(
     {
         var product = await (await VisibleAsync(ct, tracked: true)).FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw NotFound();
         var before = await GetAsync(id, ct);
+        await CheckLockedAsync(product, command, ct);
         var plan = await PlanAsync(product, command, ct);
         product.UpdatedAt = clock.UtcNow;
         await SaveChildrenAsync(product, plan, ct);
@@ -295,6 +296,32 @@ public sealed class ProductService(
         };
         var missing = required.Where(r => filled.TryGetValue(r.Key, out var f) && !f.Has).Select(r => r.Value ?? filled[r.Key].Label).ToList();
         if (missing.Count > 0) throw Invalid($"Enter {string.Join(", ", missing)}.");
+    }
+
+    /// <summary>Form designer "lock after save": a saved product keeps the value of a locked field.</summary>
+    private async Task CheckLockedAsync(Product p, SaveProductCommand c, CancellationToken ct)
+    {
+        var locked = await formDesign.LockedAsync(ProductFormKey, ct);
+        if (locked.Count == 0) return;
+        static string? S(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+        static bool Same(decimal? a, decimal? b) => a is null ? b is null : b is not null && Math.Abs(a.Value - b.Value) < 0.0001m;
+        var same = new Dictionary<string, (bool Same, string Label)>
+        {
+            ["name"] = (S(c.Name) == p.Name, "Name"),
+            ["nameUr"] = (S(c.NameUr) == S(p.NameUr), "Name in Urdu"),
+            ["brand"] = (S(c.Brand) == S(p.Brand), "Brand"),
+            ["familyId"] = (c.FamilyId == p.FamilyId, "Family"),
+            ["categoryId"] = (c.FamilyId is not null || c.CategoryId == p.CategoryId, "Department"),   // a family brings its own
+            ["hsCode"] = (S(c.HsCode) == S(p.HsCode), "H.S. code"),
+            ["costRate"] = (Same(c.CostRate, p.CostRate), "Cost rate"),
+            ["minimumLevel"] = (Same(c.MinimumLevel, p.MinimumLevel), "Minimum level"),
+            ["reorderLevel"] = (Same(c.ReorderLevel, p.ReorderLevel), "Reorder level"),
+            ["weightPerPieceG"] = (Same(c.WeightPerPieceG, p.WeightPerPieceG), "Weight per piece"),
+            ["externalQr"] = (S(c.ExternalQr) == S(p.ExternalQr), "External QR"),
+            ["notes"] = (S(c.Notes) == S(p.Notes), "Notes"),
+        };
+        var changed = locked.Where(l => same.TryGetValue(l.Key, out var f) && !f.Same).Select(l => l.Value ?? same[l.Key].Label).ToList();
+        if (changed.Count > 0) throw Invalid($"{string.Join(", ", changed)} cannot change after the product is saved (locked in the form designer).");
     }
 
     /// <summary>Checks the command and applies the product's own fields; returns the attribute, branch and unit rows to save.</summary>

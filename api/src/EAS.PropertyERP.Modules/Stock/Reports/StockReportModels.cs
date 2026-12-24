@@ -31,5 +31,10 @@ public sealed record StockMovementReport(
     decimal ClosingQty, decimal ClosingValue);
 
 /// <summary>A product's batches in a store, oldest first, and what an issue of Qty would take (FIFO).</summary>
+/// <summary>One dated batch with stock in a store, for the batch expiry report. Status: Expired, Near or Ok.</summary>
+public sealed record BatchExpiryRow(
+    Guid BatchId, string BatchNo, Guid ProductId, string Sku, string ProductName, string? VariantName, Guid StoreId, string StoreName, DateOnly? MfgDate,
+    DateOnly Expiry, int DaysLeft, string Status, decimal Qty, string BaseUnitCode, decimal Value);
+
 public sealed record StockPickPreview(
     IReadOnlyList<Ledger.BatchBalance> Batches, decimal Available, IReadOnlyList<Ledger.StockPart> Parts, decimal Value, string? Shortage);

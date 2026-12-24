@@ -193,7 +193,7 @@
       </app-form-section>
 
       <!-- New products only, opt-in: stock already on hand (the narrow side), beside how it is measured. -->
-      @if (isNew()) {
+      @if (canOpen()) {
         <!-- New products only: stock already on hand, posted as an opening stock document right after the product is created. -->
         <app-form-section id="sec-opening" tabindex="-1" class="scroll-mt-28 outline-none @3xl/bento:col-span-2 @4xl/bento:col-span-5 xl:scroll-mt-24" title="Opening stock"
           description="Stock already on hand, posted at its cost right after the product is created." [cols]="2">

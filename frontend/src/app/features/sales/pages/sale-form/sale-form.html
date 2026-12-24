@@ -8,7 +8,7 @@
     <hlm-skeleton class="h-64 w-full" />
   </div>
 } @else {
-  <app-page-header [title]="id() ? 'Edit sale' : 'New sale'" description="Goods leave the store oldest batch first, at their cost. Profit shows as you type.">
+  <app-page-header [title]="id() ? 'Edit sale' : 'New sale'" description="Goods leave the store oldest batch first (nearest expiry first when Inventory control says so), at their cost. Profit shows as you type.">
     <button hlmBtn variant="outline" type="button" (click)="cancel()">Cancel</button>
     <button hlmBtn variant="outline" type="button" [disabled]="pending() !== null" (click)="save(false)" data-testid="save-draft">
       @if (pending() === 'draft') {
@@ -145,7 +145,7 @@
       }
     </app-form-section>
 
-    <app-form-section [cols]="1" title="Products" description="The rate comes from the price list; type over it for this invoice. Batch: oldest first unless you pick one.">
+    <app-form-section [cols]="1" title="Products" description="The rate comes from the price list; type over it for this invoice. Batch: automatic unless you pick one. Services take no stock.">
       <app-code-scan sectionAction testId="sale-scan" (found)="scanned($event)" />
       @for (line of lines(); track line.key; let i = $index) {
         @let u = unit(line);
@@ -209,10 +209,10 @@
               <ng-icon animate name="lucideTrash2" />
             </button>
           </div>
-          <div hlmField class="md:col-span-4">
+          <div hlmField class="md:col-span-4" [class.invisible]="isService(line)">
             <label hlmFieldLabel [for]="'line-batch-' + line.key">Batch</label>
             <app-select [selectId]="'line-batch-' + line.key" [value]="line.batchId" [disabled]="!line.productId" (valueChange)="patch(line.key, { batchId: $event ?? '' })">
-              <app-option value="">Oldest first (FIFO)</app-option>
+              <app-option value="">Automatic (FIFO / FEFO)</app-option>
               @for (b of batchesOf(line); track b.batchId) {
                 <app-option [value]="b.batchId">{{ b.batchNo }}{{ b.variantName && !line.variantId ? ' · ' + b.variantName : '' }} · {{ fmt(b.qty) }} {{ baseCode(line) }} @ {{ b.unitCost | money: '' : false }}</app-option>
               }

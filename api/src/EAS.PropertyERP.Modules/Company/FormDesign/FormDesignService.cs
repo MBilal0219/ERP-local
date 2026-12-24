@@ -60,6 +60,10 @@ public sealed partial class FormDesignService(AppDbContext db, ITenantContext te
     public async Task<IReadOnlyDictionary<string, string?>> RequiredAsync(string formKey, CancellationToken ct = default) =>
         await db.FormFieldSettings.AsNoTracking().Where(f => f.FormKey == formKey && f.IsRequired).ToDictionaryAsync(f => f.FieldKey, f => f.Caption, ct);
 
+    /// <summary>The fields locked after save and their labels: an existing record keeps their values.</summary>
+    public async Task<IReadOnlyDictionary<string, string?>> LockedAsync(string formKey, CancellationToken ct = default) =>
+        await db.FormFieldSettings.AsNoTracking().Where(f => f.FormKey == formKey && f.IsReadOnly).ToDictionaryAsync(f => f.FieldKey, f => f.Caption, ct);
+
     private static void CheckKey(string key)
     {
         if (string.IsNullOrEmpty(key) || !KeyRule().IsMatch(key)) throw ProblemException.BadRequest(Invalid, "Unknown form or field.");

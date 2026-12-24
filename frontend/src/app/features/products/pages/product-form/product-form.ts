@@ -255,6 +255,8 @@ export class ProductFormPage {
   });
 
   protected readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+  /** A service is never stocked: a new one gets no opening stock. */
+  protected readonly canOpen = computed(() => this.isNew() && this.value().type !== 'Service');
   /** Every value, status and touched change of the form, so the section marks follow the fields. */
   private readonly formEvents = toSignal(this.form.events, { initialValue: null });
   /** Save was tried: unit rows with a problem now count as errors on the rail. */
@@ -263,7 +265,7 @@ export class ProductFormPage {
   protected readonly sections = computed<{ id: SectionId; label: string }[]>(() => [
     { id: 'sec-basics', label: 'Basics' },
     { id: 'sec-stock', label: 'Stock unit' },
-    ...(this.isNew() ? [{ id: 'sec-opening' as const, label: 'Opening stock' }] : []),
+    ...(this.canOpen() ? [{ id: 'sec-opening' as const, label: 'Opening stock' }] : []),
     { id: 'sec-units', label: 'Measurement & prices' },
     { id: 'sec-status', label: 'Vendor & tracking' },
     { id: 'sec-cost', label: 'Cost & tax' },
@@ -772,7 +774,7 @@ export class ProductFormPage {
       toast.error('The minimum level cannot be above the reorder level');
       return this.jump('sec-stock');
     }
-    if (this.isNew() && this.openingOn()) {
+    if (this.canOpen() && this.openingOn()) {
       const filled = this.openings().filter((o) => o.qty);
       if (filled.some((o) => !o.storeId)) return void (toast.error('Choose the store of each opening stock row'), this.jump('sec-opening'));
       if (filled.some((o) => (o.qty ?? 0) < 0 || (o.rate ?? 0) < 0)) return void (toast.error('Opening quantity and rate cannot be below 0'), this.jump('sec-opening'));
@@ -840,7 +842,7 @@ export class ProductFormPage {
     }
     const base = saved.units.find((u) => u.isBase);
     const rows = this.openings().filter((o) => o.qty && o.storeId);
-    if (!this.openingOn() || !rows.length || !base) return;
+    if (!this.canOpen() || !this.openingOn() || !rows.length || !base) return;
     // One opening document per store, each row a line (its own batch).
     for (const storeId of [...new Set(rows.map((o) => o.storeId))]) {
       const lines = rows.filter((o) => o.storeId === storeId);

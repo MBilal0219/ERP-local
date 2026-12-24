@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { MeasureUnit, UnitGroup } from './units.api';
 
-export type ProductType = 'Raw' | 'Consumable' | 'SemiFinished' | 'Finished' | 'Scrap' | 'Trading';
+export type ProductType = 'Raw' | 'Consumable' | 'SemiFinished' | 'Finished' | 'Scrap' | 'Trading' | 'Service';
 export type ProductUnitKind = 'Standard' | 'Pack';
 
 /** Product types (module 06) and the base unit a new product of the type usually starts with. */
@@ -14,6 +14,7 @@ export const PRODUCT_TYPES: { value: ProductType; label: string; hint: string; b
   { value: 'Finished', label: 'Finished good', hint: 'Made and sold (mora mechanism)', baseCode: 'Pcs' },
   { value: 'Scrap', label: 'Scrap', hint: 'By-product, sold (brass chips)', baseCode: 'KG' },
   { value: 'Trading', label: 'Trading', hint: 'Bought and sold as is', baseCode: 'Pcs' },
+  { value: 'Service', label: 'Service', hint: 'Sold, never stocked (polishing job work, labour)', baseCode: 'Pcs' },
 ];
 
 export const productTypeLabel = (t: ProductType): string => PRODUCT_TYPES.find((x) => x.value === t)?.label ?? t;

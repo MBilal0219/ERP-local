@@ -39,6 +39,12 @@ export const STOCK_ROUTES: Routes = [
     ],
   },
   {
+    path: 'expiry',
+    data: { breadcrumb: 'Batch expiry' },
+    title: 'Batch expiry · EAS ERP',
+    loadComponent: () => import('./pages/batch-expiry/batch-expiry').then((m) => m.BatchExpiryPage),
+  },
+  {
     path: 'stores',
     data: { breadcrumb: 'Stores' },
     title: 'Stores · EAS ERP',

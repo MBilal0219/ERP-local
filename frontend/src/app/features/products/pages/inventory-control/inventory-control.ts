@@ -8,6 +8,8 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
+import { HlmFieldImports } from '@spartan-ng/helm/field';
+import { HlmInputImports } from '@spartan-ng/helm/input';
 import { problemMessage } from '../../../../core/http/problem';
 import { liveRefresh } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
@@ -20,7 +22,7 @@ import { AccountsApi } from '../../../accounts/data-access/accounts.api';
 import { BarcodesApi } from '../../data-access/barcodes.api';
 import { InventorySettings, InventorySettingsApi } from '../../data-access/inventory-settings.api';
 
-type Flag = keyof InventorySettings;
+type Flag = Exclude<keyof InventorySettings, 'nearExpiryDays'>;
 
 interface SwitchRow {
   key: Flag;
@@ -35,9 +37,14 @@ const ITEM_MASTER: SwitchRow[] = [
 ];
 
 const BATCH: SwitchRow[] = [
-  { key: 'batchExpiryEnabled', label: 'Batch expiry', what: 'An expiry date on new batches (opening stock).' },
+  { key: 'batchExpiryEnabled', label: 'Batch expiry', what: 'An expiry and manufacturing date on new batches (opening stock and purchases).' },
   { key: 'expiryRequired', label: 'Expiry required', what: 'A new batch of a batch-tracked item cannot be saved without its expiry. Other items stay optional.' },
+  { key: 'autoSelectNearestExpiry', label: 'Nearest expiry first (FEFO)', what: 'Sales, production and issues take the batch that expires first, then batches without expiry. Off: oldest received first.' },
+  { key: 'blockExpiredBatches', label: 'Stop expired batches', what: 'An expired batch is never issued. Off: it is issued last.' },
 ];
+
+/** Switches that mean nothing while batch expiry is off. */
+const NEEDS_EXPIRY: Flag[] = ['expiryRequired', 'autoSelectNearestExpiry', 'blockExpiredBatches'];
 
 /**
  * /app/products/settings — Inventory control (eas-accounts' Inventory Company Control, our parts only): which parts the
@@ -47,7 +54,7 @@ const BATCH: SwitchRow[] = [
 @Component({
   selector: 'app-inventory-control-page',
   imports: [
-    NgTemplateOutlet, RouterLink, HlmBadgeImports, HlmButtonImports, HlmSkeletonImports, HlmSpinnerImports, HlmSwitchImports, FormErrorAlert, FormSection, PageHeader,
+    NgTemplateOutlet, RouterLink, HlmBadgeImports, HlmButtonImports, HlmSkeletonImports, HlmSpinnerImports, HlmSwitchImports, HlmFieldImports, HlmInputImports, FormErrorAlert, FormSection, PageHeader,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -70,10 +77,18 @@ const BATCH: SwitchRow[] = [
           }
         </app-form-section>
         <div class="flex flex-col gap-4">
-          <app-form-section title="Batch & expiry" description="New batches: opening stock now, purchases when they get batches." [cols]="1">
+          <app-form-section title="Batch & expiry" description="Expiry on new batches, and the order stock goes out in." [cols]="1">
             @for (row of batch; track row.key) {
-              <ng-container [ngTemplateOutlet]="switchRow" [ngTemplateOutletContext]="{ row, v, disabled: row.key === 'expiryRequired' && !v.batchExpiryEnabled }" />
+              <ng-container [ngTemplateOutlet]="switchRow" [ngTemplateOutletContext]="{ row, v, disabled: needsExpiry(row.key) && !v.batchExpiryEnabled }" />
             }
+            <div hlmField>
+              <label hlmFieldLabel for="inv-near-days">Near expiry (days)</label>
+              <div class="max-w-28">
+                <input hlmInput id="inv-near-days" type="number" min="1" max="365" class="tabular-nums" [value]="v.nearExpiryDays"
+                  [readOnly]="!canManage()" (input)="setNearDays($event)" data-testid="inv-near-days" />
+              </div>
+              <p hlmFieldDescription>A batch expiring within these days shows as near expiry in <a routerLink="/app/stock/expiry" class="underline">Batch expiry</a>.</p>
+            </div>
           </app-form-section>
           <app-form-section title="Set on their own pages" description="Shown here so the whole picture is in one place." [cols]="1">
             <div class="flex items-center justify-between gap-3">
@@ -138,6 +153,15 @@ export class InventoryControlPage {
 
   protected set(key: Flag, on: boolean): void {
     this.value.update((v) => (v ? { ...v, [key]: on, ...(key === 'batchExpiryEnabled' && !on ? { expiryRequired: false } : {}) } : v));
+  }
+
+  protected needsExpiry(key: Flag): boolean {
+    return NEEDS_EXPIRY.includes(key);
+  }
+
+  protected setNearDays(event: Event): void {
+    const days = (event.target as HTMLInputElement).valueAsNumber;
+    if (Number.isInteger(days)) this.value.update((v) => (v ? { ...v, nearExpiryDays: days } : v));
   }
 
   protected async save(): Promise<void> {

@@ -50,6 +50,7 @@ public static class MenuCatalog
             Permissions.Products.Manage),
         P("products.settings", "Inventory control", "lucideClipboardCheck", "/app/products/settings", Permissions.Products.View, Permissions.Settings.Manage),
         P("products.form-designer", "Form designer", "lucideFileSpreadsheet", "/app/products/form-designer", Permissions.Products.View, Permissions.Settings.Manage),
+        P("stock.expiry", "Batch expiry", "lucideCalendarClock", "/app/stock/expiry", Permissions.Stock.View),
         P("stock.stores", "Stores", "lucideWarehouse", "/app/stock/stores", Permissions.Stock.View, Permissions.Stock.Manage),
 
         P("production.orders", "Production orders", "lucideFactory", "/app/production/orders", Permissions.Production.View,
@@ -129,7 +130,7 @@ public static class MenuCatalog
             Folder("inventory-setup", "Product setup", "lucideTags",
                 "products.units", "products.measurements", "products.catalog", "products.variants", "products.barcodes", "stock.stores"),
             // The company's switches over the item form.
-            Folder("inventory-controls", "Inventory controls", "lucideFolder", "products.settings", "products.form-designer"),
+            Folder("inventory-controls", "Inventory controls", "lucideFolder", "products.settings", "products.form-designer", "stock.expiry"),
         ]),
         new("production", "Production", [Page("production.orders")]),
         new("sales", "Sales", [Page("sales.invoices"), Page("sales.receivables"), Page("sales.price-policy"), Page("sales.settings")]),

@@ -158,10 +158,16 @@ public sealed class SaleService(
         var lines = new List<SalePreviewLine>();
         var productIds = draft.Lines.Select(l => l.ProductId).Distinct().ToList();
         var names = await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
+        var services = await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id) && p.Type == ProductType.Service).Select(p => p.Id).ToListAsync(ct);
         foreach (var l in draft.Lines.OrderBy(x => x.LineNo))
         {
+            if (services.Contains(l.ProductId))
+            {
+                lines.Add(new SalePreviewLine(l.LineNo, l.BaseQty, 0, l.Amount, false, l.BaseQty, false));   // a service: no stock, no cost
+                continue;
+            }
             if (!balances.TryGetValue(l.VariantId, out var stock))
-                balances[l.VariantId] = stock = await ledger.BalancesAsync(draft.StoreId, l.ProductId, l.VariantId, ct);
+                balances[l.VariantId] = stock = (await ledger.IssuableAsync(draft.StoreId, l.ProductId, l.VariantId, ct)).Batches;
             var candidates = stock.Where(b => l.BatchId is null || b.BatchId == l.BatchId).ToList();
             var available = candidates.Sum(b => b.Qty - used.GetValueOrDefault(b.BatchId));
             if (available < l.BaseQty)
@@ -284,6 +290,11 @@ public sealed class SaleService(
         await ledger.LockProductsAsync(productIds, ct);
         foreach (var line in s.Lines.OrderBy(l => l.LineNo))
         {
+            if (types[line.ProductId].Type == ProductType.Service)
+            {
+                line.CostAmount = 0;   // a service takes no stock
+                continue;
+            }
             var parts = await ledger.IssueAsync(new StockIssue(store.Id, line.ProductId, line.BaseQty, s.Date, StockDocTypes.Sale, s.Id, line.Id, s.InvoiceNo,
                 line.BatchId, line.VariantId), ct);
             foreach (var part in parts)

@@ -18,6 +18,12 @@ public class InventorySettings : ITenantOwned
     public bool BatchExpiryEnabled { get; set; } = true;
     /// <summary>A new batch of a batch-tracked item must have its expiry (only while <see cref="BatchExpiryEnabled"/>).</summary>
     public bool ExpiryRequired { get; set; }
+    /// <summary>FEFO: stock goes out nearest expiry first (then batches without expiry), instead of oldest received first.</summary>
+    public bool AutoSelectNearestExpiry { get; set; } = true;
+    /// <summary>An expired batch is never issued (eas-accounts' Expired Batch = BLOCK); false = issued last (WARN).</summary>
+    public bool BlockExpiredBatches { get; set; } = true;
+    /// <summary>A batch expiring within this many days shows as "near expiry".</summary>
+    public int NearExpiryDays { get; set; } = 30;
     public DateTimeOffset? UpdatedAt { get; set; }
     public Guid? UpdatedByUserId { get; set; }
 }

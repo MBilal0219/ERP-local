@@ -10,10 +10,17 @@ export interface InventorySettings {
   batchExpiryEnabled: boolean;
   /** A new batch of a batch-tracked item needs its expiry (only while batchExpiryEnabled). */
   expiryRequired: boolean;
+  /** FEFO: stock goes out nearest expiry first instead of oldest received first. */
+  autoSelectNearestExpiry: boolean;
+  /** An expired batch is never issued; false = issued last. */
+  blockExpiredBatches: boolean;
+  /** A batch expiring within this many days is "near expiry". */
+  nearExpiryDays: number;
 }
 
 export const DEFAULT_INVENTORY_SETTINGS: InventorySettings = {
   variantsEnabled: true, itemImageEnabled: true, alternateBarcodeEnabled: true, batchExpiryEnabled: true, expiryRequired: false,
+  autoSelectNearestExpiry: true, blockExpiredBatches: true, nearExpiryDays: 30,
 };
 
 @Injectable({ providedIn: 'root' })

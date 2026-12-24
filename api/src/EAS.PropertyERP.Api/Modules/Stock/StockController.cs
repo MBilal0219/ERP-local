@@ -117,6 +117,12 @@ public sealed class StockController(StockReportService reports, StockDocumentSer
     public Task<IReadOnlyList<StockBatchRow>> Batches(Guid productId, [FromQuery] Guid? storeId, [FromQuery] bool includeEmpty = false, CancellationToken ct = default) =>
         reports.BatchesAsync(productId, storeId, includeEmpty, ct);
 
+    /// <summary>Open stock of dated batches by how long each has left: expired, near expiry or fine.</summary>
+    [HttpGet("expiry")]
+    [HasPermission(Permissions.Stock.View)]
+    public Task<IReadOnlyList<BatchExpiryRow>> Expiry([FromQuery] Guid? storeId, [FromQuery] int? withinDays, CancellationToken ct) =>
+        reports.ExpiryAsync(storeId, withinDays, ct);
+
     /// <summary>Stock of each variant of a product (colour × size picker); a store narrows it.</summary>
     [HttpGet("products/{productId:guid}/variants")]
     [HasPermission(Permissions.Stock.View)]

@@ -16,4 +16,7 @@ public sealed record StockIssue(
 public sealed record StockPart(Guid BatchId, string BatchNo, DateOnly ReceivedDate, decimal Qty, decimal UnitCost, decimal Value);
 
 /// <summary>What one batch has left in one store.</summary>
-public sealed record BatchBalance(Guid BatchId, string BatchNo, DateOnly ReceivedDate, decimal UnitCost, decimal Qty, decimal Value);
+public sealed record BatchBalance(Guid BatchId, string BatchNo, DateOnly ReceivedDate, decimal UnitCost, decimal Qty, decimal Value, DateOnly? Expiry = null);
+
+/// <summary>Batches a store can issue, in issue order, and what is held back because it expired.</summary>
+public sealed record IssuableStock(IReadOnlyList<BatchBalance> Batches, decimal ExpiredQty);

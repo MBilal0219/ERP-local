@@ -2142,7 +2142,13 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<bool>("AlternateBarcodeEnabled")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("AutoSelectNearestExpiry")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("BatchExpiryEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("BlockExpiredBatches")
                         .HasColumnType("bit");
 
                     b.Property<bool>("ExpiryRequired")
@@ -2150,6 +2156,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("ItemImageEnabled")
                         .HasColumnType("bit");
+
+                    b.Property<int>("NearExpiryDays")
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("datetimeoffset");

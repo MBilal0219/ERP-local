@@ -330,6 +330,11 @@ export class SaleFormPage {
     toast.success(scanTitle(hit));
   }
 
+  /** A service takes no stock: no batch to pick. */
+  protected isService(line: DraftSaleLine): boolean {
+    return this.details().get(line.productId)?.type === 'Service';
+  }
+
   protected hasVariants(line: DraftSaleLine): boolean {
     return hasVariants(this.details().get(line.productId));
   }

@@ -125,7 +125,7 @@ public sealed class PrintService(
             {
                 Core.Products.ProductType.Raw => "Raw material", Core.Products.ProductType.SemiFinished => "Semi-finished",
                 Core.Products.ProductType.Finished => "Finished good", Core.Products.ProductType.Scrap => "Scrap",
-                Core.Products.ProductType.Consumable => "Consumable", _ => "Trading",
+                Core.Products.ProductType.Consumable => "Consumable", Core.Products.ProductType.Service => "Service", _ => "Trading",
             }), ("Category", p.CategoryPath), ("Family", p.FamilyName), ("Brand", p.Brand),
             ("Base unit", p.BaseUnitCode), ("Weight / piece", p.WeightPerPieceG is { } w ? $"{w:0.###} g" : null),
             ("Minimum level", Qty(p.MinimumLevel)), ("Reorder level", Qty(p.ReorderLevel)),
