@@ -185,6 +185,7 @@ public sealed class BomService(AppDbContext db, ITenantContext tenant, ProductSe
             {
                 if (l.ComponentId == owner.Id) throw Invalid("A product cannot be a material of its own BOM.");
                 var comp = await ProductAsync(l.ComponentId, strict, ctx, ct) ?? throw Invalid("Choose each material from the products.");
+                if (strict && comp.Type == ProductType.Service) throw Invalid($"{comp.Name} is a service: it cannot be a material (it has no stock).");
                 var unit = comp.Units.FirstOrDefault(u => u.Id == l.ProductUnitId && (u.IsActive || !strict))
                            ?? throw Invalid($"{comp.Name}: choose one of its units.");
                 if (l.Qty <= 0) throw Invalid($"{comp.Name}: the quantity must be above 0.");

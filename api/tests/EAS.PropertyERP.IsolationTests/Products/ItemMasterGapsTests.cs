@@ -87,6 +87,41 @@ public sealed class ItemMasterGapsTests(ApiFactory factory)
         Assert.Equal(400, (await owner.PutAsync("/api/products/settings", new { rules.variantsEnabled, rules.itemImageEnabled, rules.alternateBarcodeEnabled, rules.batchExpiryEnabled, rules.expiryRequired, nearExpiryDays = 0 })).Status);
     }
 
+    [Fact(DisplayName = "Service item cannot be a BOM material")]
+    public async Task ServiceNotMaterial()
+    {
+        var (owner, pcs, _) = await SetupAsync();
+        var (svc, svcUnit) = await ProductAsync(owner, pcs, "SVC-PLATE", "Service");
+        var (made, _) = await ProductAsync(owner, pcs, "MADE-1");
+        var bom = await owner.PostAsync($"/api/products/{made}/boms", new
+        {
+            outputQty = 1m, lines = new[] { new { componentId = svc, productUnitId = svcUnit, qty = 1m, scrapProductId = (Guid?)null, scrapQty = (decimal?)null } },
+            labour = Array.Empty<object>(), overheads = Array.Empty<object>(),
+        });
+        Assert.Equal(400, bom.Status);
+        Assert.Contains("service", bom.Body.ToString());
+    }
+
+    [Fact(DisplayName = "Bell: one batch expiry alert a day for a stock user when batches are expired or near")]
+    public async Task ExpiryAlert()
+    {
+        var (owner, pcs, store) = await SetupAsync();
+        static int Alerts(ApiResult r) => r.Body.GetProperty("items").EnumerateArray().Count(n => n.GetProperty("action").GetString() == "stock.expiry-alert");
+        Assert.Equal(0, Alerts(await owner.GetAsync("/api/notifications")));   // nothing near yet
+
+        var (pid, unit) = await ProductAsync(owner, pcs, "ALERT-1");
+        Assert.Equal(201, (await owner.PostAsync("/api/stock/documents/opening", new
+        {
+            storeId = store, date = Day(Today), lines = new[] { new { productId = pid, productUnitId = unit, qty = 5m, rate = 5m, batchNo = "A-NEAR", expiry = Day(Today.AddDays(3)) } },
+        })).Status);
+        Assert.Equal(200, (await owner.GetAsync("/api/notifications/unread-count")).Status);
+        var list = await owner.GetAsync("/api/notifications");
+        Assert.Equal(1, Alerts(list));                                          // made once, not again on the next load
+        var alert = list.Body.GetProperty("items").EnumerateArray().First(n => n.GetProperty("action").GetString() == "stock.expiry-alert");
+        Assert.Equal("/app/stock/expiry", alert.GetProperty("link").GetString());
+        Assert.Contains("1 expiring within 30 days", alert.GetProperty("title").GetString());
+    }
+
     [Fact(DisplayName = "Form designer lock: a saved product keeps a locked field; other fields still change")]
     public async Task LockedField()
     {
