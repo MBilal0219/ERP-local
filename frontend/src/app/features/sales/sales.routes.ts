@@ -39,6 +39,12 @@ export const SALES_ROUTES: Routes = [
     loadComponent: () => import('./pages/receivables/receivables').then((m) => m.ReceivablesPage),
   },
   {
+    path: 'price-policy',
+    data: { breadcrumb: 'Price policy' },
+    title: 'Price policy · EAS ERP',
+    loadComponent: () => import('./pages/price-policy/price-policy').then((m) => m.PricePolicyPage),
+  },
+  {
     path: 'settings',
     data: { breadcrumb: 'Sales rules' },
     title: 'Sales rules · EAS ERP',

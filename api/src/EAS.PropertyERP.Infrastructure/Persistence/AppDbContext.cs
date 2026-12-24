@@ -106,6 +106,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<Core.Sales.SaleLine> SaleLines => Set<Core.Sales.SaleLine>();
     public DbSet<Core.Sales.SaleLineBatch> SaleLineBatches => Set<Core.Sales.SaleLineBatch>();
     public DbSet<Core.Sales.SalesSettings> SalesSettings => Set<Core.Sales.SalesSettings>();
+    public DbSet<Core.Sales.PricePolicyVersion> PricePolicyVersions => Set<Core.Sales.PricePolicyVersion>();
+    public DbSet<Core.Sales.PricePolicyRate> PricePolicyRates => Set<Core.Sales.PricePolicyRate>();
     public DbSet<Cheque> Cheques => Set<Cheque>();
     public DbSet<ChequeEvent> ChequeEvents => Set<ChequeEvent>();
 

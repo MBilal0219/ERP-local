@@ -70,6 +70,15 @@ import { PRICE_LISTS, PriceList, SaleRuleMode, SalesApi, SalesSettings } from '.
           </hlm-toggle-group>
           <p hlmFieldDescription>Each invoice can still switch its price list.</p>
         </div>
+        <div hlmField>
+          <span hlmFieldLabel id="rule-policy">Price policy rates</span>
+          <hlm-toggle-group type="single" variant="outline" aria-labelledby="rule-policy" [disabled]="!canManage()" [value]="v.policyAllowManualRate ? 'open' : 'fixed'"
+            (valueChange)="setPolicy($event)">
+            <button hlmToggleGroupItem type="button" value="open">Can change</button>
+            <button hlmToggleGroupItem type="button" value="fixed">Fixed</button>
+          </hlm-toggle-group>
+          <p hlmFieldDescription>Fixed: an item in the customer's price policy sells at the policy rate only.</p>
+        </div>
       </app-form-section>
       @if (canManage()) {
         <app-form-section title="Printing" description="The invoice report: its A4, A5 and receipt templates, designed in Reports & print." [cols]="1">
@@ -103,6 +112,11 @@ export class SalesSettingsPage {
   protected setList(list: unknown): void {
     const found = PRICE_LISTS.find((p) => p.value === list)?.value as PriceList | undefined;
     if (found) this.value.update((v) => (v ? { ...v, defaultPriceList: found } : v));
+  }
+
+  protected setPolicy(mode: unknown): void {
+    if (mode !== 'open' && mode !== 'fixed') return;
+    this.value.update((v) => (v ? { ...v, policyAllowManualRate: mode === 'open' } : v));
   }
 
   protected async save(): Promise<void> {

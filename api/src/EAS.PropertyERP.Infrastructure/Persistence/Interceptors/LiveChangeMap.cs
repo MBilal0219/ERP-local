@@ -158,7 +158,7 @@ public static partial class LiveChangeMap
             case SaleLine sl:
                 set.Tenant(sl.TenantId, LiveTopics.SalesChanged, sl.SaleInvoiceId);
                 break;
-            case SaleLineBatch or SalesSettings:
+            case SaleLineBatch or SalesSettings or PricePolicyVersion or PricePolicyRate:
                 set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.SalesChanged);
                 break;
             case DocumentSeriesCounter:

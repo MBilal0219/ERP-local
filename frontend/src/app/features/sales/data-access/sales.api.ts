@@ -222,6 +222,50 @@ export interface SalesSettings {
   creditLimit: SaleRuleMode;
   belowCost: SaleRuleMode;
   defaultPriceList: PriceList;
+  /** False: an invoice line of an item in the customer's price policy must sell at the policy rate. */
+  policyAllowManualRate: boolean;
+}
+
+export interface PricePolicyVersion {
+  id: string;
+  partyId: string;
+  versionNo: number;
+  effectiveDate: string;
+  remarks: string | null;
+  itemCount: number;
+}
+
+export interface PricePolicyRate {
+  productId: string;
+  sku: string;
+  name: string;
+  baseUnitCode: string;
+  /** Per base unit. */
+  rate: number;
+}
+
+export interface PricePolicyDetail {
+  id: string;
+  partyId: string;
+  versionNo: number;
+  effectiveDate: string;
+  remarks: string | null;
+  rates: PricePolicyRate[];
+}
+
+export interface SavePricePolicy {
+  partyId: string;
+  effectiveDate: string;
+  remarks: string | null;
+  rates: { productId: string; rate: number }[];
+}
+
+/** The version in force for a customer on a date; versionNo null = no policy yet. Rates per base unit by product id. */
+export interface PricePolicyLookup {
+  versionNo: number | null;
+  effectiveDate: string | null;
+  allowManualRate: boolean;
+  rates: Record<string, number>;
 }
 
 const BASE = '/api/sales';
@@ -278,5 +322,29 @@ export class SalesApi {
 
   saveSettings(body: SalesSettings): Observable<SalesSettings> {
     return this.http.put<SalesSettings>(`${BASE}/settings`, body);
+  }
+
+  policyVersions(partyId: string): Observable<PricePolicyVersion[]> {
+    return this.http.get<PricePolicyVersion[]>(`${BASE}/price-policy`, { params: { partyId } });
+  }
+
+  policy(id: string): Observable<PricePolicyDetail> {
+    return this.http.get<PricePolicyDetail>(`${BASE}/price-policy/${id}`);
+  }
+
+  policyLookup(partyId: string, date: string): Observable<PricePolicyLookup> {
+    return this.http.get<PricePolicyLookup>(`${BASE}/price-policy/lookup`, { params: { partyId, date } });
+  }
+
+  createPolicy(body: SavePricePolicy): Observable<PricePolicyDetail> {
+    return this.http.post<PricePolicyDetail>(`${BASE}/price-policy`, body);
+  }
+
+  updatePolicy(id: string, body: SavePricePolicy): Observable<PricePolicyDetail> {
+    return this.http.put<PricePolicyDetail>(`${BASE}/price-policy/${id}`, body);
+  }
+
+  deletePolicy(id: string): Observable<void> {
+    return this.http.delete<void>(`${BASE}/price-policy/${id}`);
   }
 }

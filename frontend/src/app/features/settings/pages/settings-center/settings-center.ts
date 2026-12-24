@@ -4,7 +4,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideBarcode, lucideBoxes, lucideBuilding2, lucideCalendarRange, lucideHash, lucideLaptop, lucideLayers, lucideListChecks, lucideLock,
   lucideMapPinned, lucideNetwork, lucidePalette, lucidePanelLeft, lucidePercent, lucidePrinter, lucideRuler, lucideShapes,
-  lucideShieldCheck, lucideTags, lucideUsers, lucideWarehouse, lucideWaypoints,
+  lucideHandshake, lucideShieldCheck, lucideTags, lucideUsers, lucideWarehouse, lucideWaypoints,
 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -64,6 +64,7 @@ const GROUPS: SettingGroup[] = [
     title: 'Sales & tax', description: 'How invoices are priced, checked and taxed.',
     items: [
       { title: 'Sales rules', what: 'Going past a customer’s credit limit or selling below cost: warn or block. The price list new invoices start on.', scope: 'company', route: '/app/sales/settings', icon: 'lucideListChecks', permission: Permissions.Sales.View, keywords: 'credit limit below cost price list retail wholesale dealer' },
+      { title: 'Price policy', what: 'Agreed item rates per customer, in dated versions; the one in force fills the invoice rates.', scope: 'company', route: '/app/sales/price-policy', icon: 'lucideHandshake', permission: Permissions.Sales.View, keywords: 'customer rate agreement contract price version' },
       { title: 'Sales tax', what: 'Whether tax is charged, its rates and from which date each applies.', scope: 'company', route: '/app/accounts/setup/tax', icon: 'lucidePercent', permission: Permissions.Accounts.View, keywords: 'gst vat rate' },
     ],
   },
@@ -107,7 +108,7 @@ const GROUPS: SettingGroup[] = [
     provideIcons({
       lucideBarcode, lucideBoxes, lucideBuilding2, lucideCalendarRange, lucideHash, lucideLaptop, lucideLayers, lucideListChecks, lucideLock,
       lucideMapPinned, lucideNetwork, lucidePalette, lucidePanelLeft, lucidePercent, lucidePrinter, lucideRuler, lucideShapes,
-      lucideShieldCheck, lucideTags, lucideUsers, lucideWarehouse, lucideWaypoints,
+      lucideHandshake, lucideShieldCheck, lucideTags, lucideUsers, lucideWarehouse, lucideWaypoints,
     }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

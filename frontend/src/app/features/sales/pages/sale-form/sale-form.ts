@@ -32,7 +32,7 @@ import { SeriesApi } from '../../../company/series/data-access/series.api';
 import { Product, ProductListItem, ProductsApi, ProductUnit, productTypeLabel } from '../../../products/data-access/products.api';
 import { formatQty } from '../../../products/data-access/units.api';
 import { StockApi, StockBatchRow, Store } from '../../../stock/data-access/stock.api';
-import { PRICE_LISTS, PriceList, Sale, SalePreview, SalesApi, SaveSale } from '../../data-access/sales.api';
+import { PRICE_LISTS, PriceList, PricePolicyLookup, Sale, SalePreview, SalesApi, SaveSale } from '../../data-access/sales.api';
 import { CodeScan } from '../../../products/components/code-scan/code-scan';
 import { ProductLookup } from '../../../products/data-access/products.api';
 import { hasVariants, scanTitle, variantFactor, variantOf, variantOptions, variantPrice } from '../../../products/data-access/variants';
@@ -101,6 +101,14 @@ export class SaleFormPage {
   protected readonly receivedAmount = signal<number | null>(null);
   protected readonly receivedId = signal('');
   protected readonly lines = signal<DraftSaleLine[]>([newSaleLine()]);
+  /** The customer's price policy in force on the invoice date (null: walk-in, no customer, or none). */
+  protected readonly policy = signal<PricePolicyLookup | null>(null);
+  protected readonly policyHint = computed(() => {
+    const p = this.policy();
+    if (!p?.versionNo || !p.effectiveDate) return null;
+    const from = new Date(`${p.effectiveDate}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
+    return `Price policy V${p.versionNo} · from ${from}${p.allowManualRate ? '' : ' · fixed rates'}`;
+  });
 
   protected readonly submitted = signal(false);
   protected readonly pending = signal<'draft' | 'post' | null>(null);
@@ -185,6 +193,12 @@ export class SaleFormPage {
       this.date();
       this.storeId();
       untracked(() => void this.loadNextNo());
+    });
+    // The customer's price policy on the invoice date: listed items take its rate.
+    effect(() => {
+      const party = this.walkIn() ? '' : this.customerId();
+      const date = this.date();
+      untracked(() => void this.loadPolicy(party, date));
     });
     // Each product's batches in the chosen store, for the batch picker.
     effect(() => {
@@ -347,10 +361,45 @@ export class SaleFormPage {
     this.patch(line.key, { rate: this.listRate(line, line.productUnitId), rateTyped: false });
   }
 
+  /** The price policy's rate when the customer's policy lists the product (per base unit × the unit's factor), else the price list's. */
   protected listRate(line: Pick<DraftSaleLine, 'productId' | 'variantId'>, unitId: string): number | null {
     const product = this.details().get(line.productId);
     const unit = product?.units.find((u) => u.id === unitId);
-    return product && unit ? variantPrice(product, unit, variantOf(product, line.variantId), this.priceList()) : null;
+    if (!product || !unit) return null;
+    const fixed = this.policy()?.rates[line.productId];
+    return fixed !== undefined ? round(fixed * unit.factorToBase, 2) : variantPrice(product, unit, variantOf(product, line.variantId), this.priceList());
+  }
+
+  /** The line's rate comes from the customer's price policy. */
+  protected inPolicy(line: DraftSaleLine): boolean {
+    return !!line.productId && this.policy()?.rates[line.productId] !== undefined;
+  }
+
+  /** Fixed policy rates: the rate box of a listed item cannot be typed over. */
+  protected rateLocked(line: DraftSaleLine): boolean {
+    return this.inPolicy(line) && this.policy()?.allowManualRate === false;
+  }
+
+  private policySeq = 0;
+  private async loadPolicy(party: string, date: string): Promise<void> {
+    const seq = ++this.policySeq;
+    let found: PricePolicyLookup | null = null;
+    if (party && date) {
+      try {
+        found = await firstValueFrom(this.api.policyLookup(party, date));
+      } catch (error) {
+        toast.error('Could not read the price policy', { description: problemMessage(error) });
+      }
+    }
+    if (seq !== this.policySeq) return;
+    this.policy.set(found?.versionNo ? found : null);
+    // Lines not typed over (and every listed line when rates are fixed) take the new rate.
+    this.lines.update((all) => all.map((l) => {
+      if (!l.productUnitId) return l;
+      const rate = this.listRate(l, l.productUnitId);
+      if (rate === l.rate) return { ...l, rateTyped: false };
+      return l.rateTyped && !this.rateLocked(l) ? l : { ...l, rate, rateTyped: false };
+    }));
   }
 
   protected unitsOf(line: DraftSaleLine): ProductUnit[] {

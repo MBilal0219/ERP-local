@@ -38,7 +38,7 @@ namespace EAS.PropertyERP.Modules.Sales;
 public sealed class SaleService(
     AppDbContext db, ITenantContext tenant, IBranchScope branches, StoreService stores, StockLedgerWriter ledger, ProductService products,
     SeriesService series, FiscalService fiscal, IPostingService posting, AccountMappingService mappings, ReceivablesService receivables,
-    SalesSettingsService settings, TaxService tax, IAuditLogger audit, IClock clock)
+    SalesSettingsService settings, TaxService tax, IAuditLogger audit, IClock clock, PricePolicy.PricePolicyService policies)
 {
     public const int MaxLines = 300;
     public const string WalkInLabel = "Walk-in customer";
@@ -403,9 +403,14 @@ public sealed class SaleService(
         (s.Discount, s.Freight) = (Money(c.Discount), Money(c.Freight));
 
         var taxRate = await tax.RateOnAsync(c.Date, ct);
+        // Price policy with fixed rates: a line of a listed item sells at the policy rate × its unit's factor.
+        var policy = customer is null ? null : await policies.LookupAsync(customer.Id, c.Date, ct);
         var no = 0;
         foreach (var l in lines)
         {
+            if (policy is { VersionNo: not null, AllowManualRate: false } && policy.Rates.TryGetValue(l.Product.Id, out var fixedRate)
+                && Math.Abs(Money(fixedRate * l.Factor) - Money(l.Input.Rate)) > 0.01m)
+                throw Invalid($"{l.Product.Name}: the price policy fixes its rate at {Money(fixedRate * l.Factor):N2} per {l.Unit.Code}.");
             var gross = Money(l.Input.Qty * l.Input.Rate);
             var percent = l.Input.DiscountAmount is null ? Math.Round(l.Input.DiscountPercent ?? 0, 2) : 0;
             var discount = l.Input.DiscountAmount is { } d ? Money(d) : Money(gross * percent / 100);

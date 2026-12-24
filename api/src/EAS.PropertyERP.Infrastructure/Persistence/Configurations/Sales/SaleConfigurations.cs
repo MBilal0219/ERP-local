@@ -78,6 +78,31 @@ internal sealed class SaleLineBatchConfiguration : IEntityTypeConfiguration<Sale
     }
 }
 
+internal sealed class PricePolicyVersionConfiguration : IEntityTypeConfiguration<PricePolicyVersion>
+{
+    public void Configure(EntityTypeBuilder<PricePolicyVersion> b)
+    {
+        b.ToTable("PricePolicyVersions");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Remarks).HasMaxLength(200);
+        b.HasIndex(x => new { x.TenantId, x.PartyId, x.VersionNo }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.PartyId, x.EffectiveDate }).IsUnique();
+        b.HasOne<Core.Accounts.Party>().WithMany().HasForeignKey(x => x.PartyId).OnDelete(DeleteBehavior.Cascade);
+        b.HasMany(x => x.Rates).WithOne().HasForeignKey(x => x.VersionId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class PricePolicyRateConfiguration : IEntityTypeConfiguration<PricePolicyRate>
+{
+    public void Configure(EntityTypeBuilder<PricePolicyRate> b)
+    {
+        b.ToTable("PricePolicyRates", t => t.HasCheckConstraint("CK_PricePolicyRates_Rate", "[Rate] >= 0"));
+        b.HasKey(x => new { x.VersionId, x.ProductId });
+        b.Property(x => x.Rate).HasPrecision(18, 4);
+        b.HasOne<Core.Products.Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class SalesSettingsConfiguration : IEntityTypeConfiguration<SalesSettings>
 {
     public void Configure(EntityTypeBuilder<SalesSettings> b)

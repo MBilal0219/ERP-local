@@ -129,6 +129,8 @@ public static class AuditActions
     public const string SalePosted = "sale.posted";
     public const string SaleCancelled = "sale.cancelled";
     public const string SalesSettingsChanged = "sales.settings.changed";
+    public const string PricePolicySaved = "sales.pricepolicy.saved";
+    public const string PricePolicyDeleted = "sales.pricepolicy.deleted";
     public const string InventorySettingsChanged = "inventory.settings.changed";
     public const string FormDesignChanged = "form.design.changed";
     public const string FiscalYearCreated = "fiscal.year.created";

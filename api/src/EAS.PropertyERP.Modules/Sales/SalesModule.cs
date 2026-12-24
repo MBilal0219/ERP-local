@@ -10,6 +10,7 @@ public static class SalesModule
         services.AddScoped<SaleService>();
         services.AddScoped<ReceivablesService>();
         services.AddScoped<SalesSettingsService>();
+        services.AddScoped<PricePolicy.PricePolicyService>();
         return services;
     }
 }

@@ -57,6 +57,7 @@ public static class MenuCatalog
         P("sales.invoices", "Sales invoices", "lucideReceipt", "/app/sales/invoices", Permissions.Sales.View,
             Permissions.Sales.Manage, Permissions.Sales.Post),
         P("sales.receivables", "Receivables", "lucideCoins", "/app/sales/receivables", Permissions.Sales.View),
+        P("sales.price-policy", "Price policy", "lucideHandshake", "/app/sales/price-policy", Permissions.Sales.View, Permissions.Settings.Manage),
         P("sales.settings", "Sales rules", "lucideListChecks", "/app/sales/settings", Permissions.Sales.View, Permissions.Settings.Manage),
 
         P("accounts.chart", "Account tree", "lucideListTree", "/app/accounts/chart", Permissions.Accounts.View, Permissions.Accounts.Manage),
@@ -131,7 +132,7 @@ public static class MenuCatalog
             Folder("inventory-controls", "Inventory controls", "lucideFolder", "products.settings", "products.form-designer"),
         ]),
         new("production", "Production", [Page("production.orders")]),
-        new("sales", "Sales", [Page("sales.invoices"), Page("sales.receivables"), Page("sales.settings")]),
+        new("sales", "Sales", [Page("sales.invoices"), Page("sales.receivables"), Page("sales.price-policy"), Page("sales.settings")]),
         new("accounts", "Accounts",
         [
             Folder("accounts-chart", "Chart of accounts", "lucideListTree",

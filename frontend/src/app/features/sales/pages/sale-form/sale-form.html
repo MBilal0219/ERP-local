@@ -101,6 +101,9 @@
             <button hlmToggleGroupItem type="button" [value]="p.value">{{ p.label }}</button>
           }
         </hlm-toggle-group>
+        @if (policyHint(); as h) {
+          <p hlmFieldDescription data-testid="sale-policy-hint">{{ h }}</p>
+        }
       </div>
       @if (!walkIn()) {
         <div hlmField>
@@ -181,11 +184,13 @@
             <label hlmFieldLabel [for]="'line-rate-' + line.key">
               Rate / {{ u?.code || 'unit' }}
               @if (line.rateTyped && line.productUnitId) {
-                <button type="button" class="text-muted-foreground ms-auto text-xs font-normal underline" (click)="resetRate(line)">{{ priceList() }}</button>
+                <button type="button" class="text-muted-foreground ms-auto text-xs font-normal underline" (click)="resetRate(line)">{{ inPolicy(line) ? 'Policy' : priceList() }}</button>
+              } @else if (inPolicy(line)) {
+                <span class="text-muted-foreground ms-auto text-xs font-normal">Policy</span>
               }
             </label>
             <input hlmInput [id]="'line-rate-' + line.key" type="number" min="0" step="any" class="text-end tabular-nums" [value]="line.rate ?? ''"
-              (input)="typeRate(line.key, $event)" />
+              [readOnly]="rateLocked(line)" (input)="typeRate(line.key, $event)" />
           </div>
           <div hlmField class="md:col-span-2">
             <label hlmFieldLabel [for]="'line-disc-' + line.key">Discount</label>

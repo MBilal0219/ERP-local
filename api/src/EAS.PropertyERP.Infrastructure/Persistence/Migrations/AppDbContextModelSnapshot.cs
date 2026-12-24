@@ -3565,6 +3565,78 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("EAS.PropertyERP.Core.Sales.PricePolicyRate", b =>
+                {
+                    b.Property<Guid>("VersionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("VersionId", "ProductId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("PricePolicyRates", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PricePolicyRates_Rate", "[Rate] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Sales.PricePolicyVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("EffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("VersionNo")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("PartyId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "PartyId", "EffectiveDate")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "PartyId", "VersionNo")
+                        .IsUnique();
+
+                    b.ToTable("PricePolicyVersions", (string)null);
+                });
+
             modelBuilder.Entity("EAS.PropertyERP.Core.Sales.SaleInvoice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3862,6 +3934,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("DefaultPriceList")
                         .HasColumnType("int");
+
+                    b.Property<bool>("PolicyAllowManualRate")
+                        .HasColumnType("bit");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("datetimeoffset");
@@ -5538,6 +5613,30 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("EAS.PropertyERP.Core.Sales.PricePolicyRate", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Products.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EAS.PropertyERP.Core.Sales.PricePolicyVersion", null)
+                        .WithMany("Rates")
+                        .HasForeignKey("VersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Sales.PricePolicyVersion", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Accounts.Party", null)
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("EAS.PropertyERP.Core.Sales.SaleInvoice", b =>
                 {
                     b.HasOne("EAS.PropertyERP.Core.Company.Branch", null)
@@ -5898,6 +5997,11 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("EAS.PropertyERP.Core.Purchasing.Purchase", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Sales.PricePolicyVersion", b =>
+                {
+                    b.Navigation("Rates");
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Sales.SaleInvoice", b =>

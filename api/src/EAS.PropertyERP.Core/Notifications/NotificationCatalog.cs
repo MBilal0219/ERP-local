@@ -19,6 +19,7 @@ public static class NotificationCatalog
     {
         ["SaleInvoice"] = new("sale", Permissions.Sales.View, id => $"/app/sales/invoices/{id}"),
         ["SalesSettings"] = new("sales rules", Permissions.Sales.View, _ => "/app/sales/settings"),
+        ["PricePolicyVersion"] = new("price policy", Permissions.Sales.View, _ => "/app/sales/price-policy"),
         ["Purchase"] = new("purchase", Permissions.Purchases.View, id => $"/app/purchasing/purchases/{id}"),
         ["StockDocument"] = new("stock document", Permissions.Stock.View, id => $"/app/stock/documents/{id}"),
         ["Store"] = new("store", Permissions.Stock.View, _ => "/app/stock/stores"),

@@ -98,7 +98,7 @@ public sealed class MenuCatalogTests
 
         Assert.Equal(["Money", MenuCatalog.OtherPagesLabel], menu.Select(s => s.Label));
         Assert.Equal("Customer payments", menu[0].Items.Single().Label);
-        Assert.Equal(["dashboard", "sales.invoices", "admin.settings"], menu[1].Items.Select(i => i.Key));   // sales.settings is hidden
+        Assert.Equal(["dashboard", "sales.invoices", "sales.price-policy", "admin.settings"], menu[1].Items.Select(i => i.Key));   // sales.settings is hidden
     }
 }
 
