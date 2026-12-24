@@ -86,7 +86,7 @@ public sealed class StockLedgerWriter(AppDbContext db, ITenantContext tenant, IC
         var batch = new StockBatch
         {
             Id = Uuid.New(), ProductId = r.ProductId, VariantId = variantId, BatchNo = batchNo, SourceType = r.DocType, SourceId = r.DocId, ReceivedDate = r.Date,
-            UnitCost = unitCost, QtyIn = r.BaseQty, Expiry = r.Expiry, LastPurchasePrice = r.LastPurchasePrice, Notes = Clean(r.Notes), CreatedAt = clock.UtcNow,
+            UnitCost = unitCost, QtyIn = r.BaseQty, Expiry = r.Expiry, MfgDate = r.MfgDate, LastPurchasePrice = r.LastPurchasePrice, Notes = Clean(r.Notes), CreatedAt = clock.UtcNow,
         };
         db.StockBatches.Add(batch);
         db.StockLedger.Add(Row(store, r.ProductId, variantId, batch.Id, r.DocType, r.DocId, r.DocLineId, r.DocNo, r.Date, r.BaseQty, 0, unitCost, value, 0));

@@ -171,12 +171,23 @@
             <input hlmInput [id]="'line-batch-' + line.key" maxlength="60" autocomplete="off" placeholder="Auto" [value]="line.batchNo"
               (input)="patch(line.key, { batchNo: $any($event.target).value })" />
           </div>
+          @if (inv().batchExpiryEnabled) {
+            <div hlmField class="md:col-span-3">
+              <label hlmFieldLabel [for]="'line-mfg-' + line.key">Mfg date <span class="text-muted-foreground font-normal">(optional)</span></label>
+              <app-date-picker [inputId]="'line-mfg-' + line.key" [value]="line.mfgDate || null" (valueChange)="patch(line.key, { mfgDate: $event || '' })" />
+            </div>
+            <div hlmField class="md:col-span-3">
+              <label hlmFieldLabel [for]="'line-expiry-' + line.key">Expiry <span class="text-muted-foreground font-normal">({{ expiryRequired(line) ? 'required' : 'optional' }})</span></label>
+              <app-date-picker [inputId]="'line-expiry-' + line.key" [value]="line.expiry || null" (valueChange)="patch(line.key, { expiry: $event || '' })" />
+            </div>
+          }
           <div hlmField class="md:col-span-3">
             <label hlmFieldLabel [for]="'line-slip-' + line.key">Weight slip <span class="text-muted-foreground font-normal">(optional)</span></label>
             <input hlmInput [id]="'line-slip-' + line.key" maxlength="60" autocomplete="off" [value]="line.weightSlipNo"
               (input)="patch(line.key, { weightSlipNo: $any($event.target).value })" />
           </div>
-          <div class="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 self-center text-sm tabular-nums md:col-span-6 md:justify-end">
+          <div class="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 self-center text-sm tabular-nums md:justify-end"
+            [class.md:col-span-6]="!inv().batchExpiryEnabled" [class.md:col-span-12]="inv().batchExpiryEnabled">
             @if (u && !u.isBase && baseQty(line) !== null) {
               <span class="bidi-ltr">= {{ fmt(baseQty(line)!) }} {{ baseCode(line) }}</span>
             }

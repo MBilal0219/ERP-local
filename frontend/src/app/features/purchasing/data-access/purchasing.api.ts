@@ -26,6 +26,8 @@ export interface PurchaseLineInput {
   discountPercent?: number | null;
   discountAmount?: number | null;
   batchNo?: string | null;
+  expiry?: string | null;
+  mfgDate?: string | null;
   weightSlipNo?: string | null;
   notes?: string | null;
 }
@@ -92,6 +94,8 @@ export interface PurchaseLine {
   landedShare: number;
   unitCost: number | null;
   batchNo: string | null;
+  expiry: string | null;
+  mfgDate: string | null;
   batchId: string | null;
   weightSlipNo: string | null;
   notes: string | null;

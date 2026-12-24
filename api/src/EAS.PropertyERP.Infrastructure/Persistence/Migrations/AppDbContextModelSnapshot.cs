@@ -3475,6 +3475,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
 
+                    b.Property<DateOnly?>("Expiry")
+                        .HasColumnType("date");
+
                     b.Property<decimal>("Factor")
                         .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)");
@@ -3485,6 +3488,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("LineNo")
                         .HasColumnType("int");
+
+                    b.Property<DateOnly?>("MfgDate")
+                        .HasColumnType("date");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(300)
@@ -3883,6 +3889,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("LastPurchasePrice")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateOnly?>("MfgDate")
+                        .HasColumnType("date");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)

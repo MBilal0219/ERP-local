@@ -193,6 +193,7 @@ export class ProductFormPage {
   protected readonly stores = signal<Store[]>([]);
   protected readonly openingDate = signal(today());
   protected readonly openingExpiry = signal<string | null>(null);
+  protected readonly openingMfg = signal<string | null>(null);
   /** Opening stock is opt-in: off, nothing is posted whatever its fields hold. */
   protected readonly openingOn = signal(false);
   /** The picture: saved (data URL), or picked for a new product and sent after it is created. */
@@ -780,7 +781,7 @@ export class ProductFormPage {
         storeId: v.openingStoreId, date: this.openingDate(), notes: null,
         lines: [{
           productId: saved.id, productUnitId: base.id, qty, rate: numOrNull(v.openingRate) ?? numOrNull(v.costRate) ?? 0,
-          batchNo: v.openingBatch.trim() || null, expiry: this.openingExpiry() || null,
+          batchNo: v.openingBatch.trim() || null, expiry: this.openingExpiry() || null, mfgDate: this.openingMfg() || null,
         }],
       }));
       toast.success(`Opening stock ${formatQty(qty)} ${base.code} posted`, { description: doc.docNo });
@@ -910,7 +911,7 @@ export class ProductFormPage {
       quiet(this.inventoryApi.get(), DEFAULT_INVENTORY_SETTINGS),
     ]);
     this.inv.set(inv);
-    if (!inv.batchExpiryEnabled) this.openingExpiry.set(null);
+    if (!inv.batchExpiryEnabled) (this.openingExpiry.set(null), this.openingMfg.set(null));
     this.templates.set(templates);
     // A new product starts with the default template, unless units were already set by hand.
     const preset = templates.find((t) => t.isDefault && t.isActive);

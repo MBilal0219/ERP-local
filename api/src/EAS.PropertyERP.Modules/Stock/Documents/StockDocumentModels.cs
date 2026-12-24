@@ -10,7 +10,7 @@ namespace EAS.PropertyERP.Modules.Stock.Documents;
 /// <param name="VariantId">The colour or size; needed when the product has variants.</param>
 public sealed record StockLineInput(
     Guid ProductId, Guid ProductUnitId, decimal Qty, decimal? Rate, Guid? BatchId, string? BatchNo, string? Notes, Guid? VariantId = null,
-    DateOnly? Expiry = null);
+    DateOnly? Expiry = null, DateOnly? MfgDate = null);
 
 public sealed record PostOpeningCommand(Guid StoreId, DateOnly Date, string? Notes, IReadOnlyList<StockLineInput> Lines);
 

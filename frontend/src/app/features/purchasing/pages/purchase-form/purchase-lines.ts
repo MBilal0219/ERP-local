@@ -12,6 +12,9 @@ export interface DraftPurchaseLine {
   discount: number | null;
   discountIsAmount: boolean;
   batchNo: string;
+  /** Inventory control → batch expiry: the lot's dates (yyyy-mm-dd), '' = none. */
+  expiry: string;
+  mfgDate: string;
   weightSlipNo: string;
   notes: string;
 }
@@ -20,7 +23,7 @@ let nextKey = 1;
 
 export function newPurchaseLine(init: Partial<DraftPurchaseLine> = {}): DraftPurchaseLine {
   return {
-    key: nextKey++, productId: '', variantId: '', productUnitId: '', qty: null, rate: null, discount: null, discountIsAmount: false, batchNo: '', weightSlipNo: '',
+    key: nextKey++, productId: '', variantId: '', productUnitId: '', qty: null, rate: null, discount: null, discountIsAmount: false, batchNo: '', expiry: '', mfgDate: '', weightSlipNo: '',
     notes: '', ...init,
   };
 }

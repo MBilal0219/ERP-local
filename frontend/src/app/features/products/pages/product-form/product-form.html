@@ -223,6 +223,10 @@
           </div>
           @if (inv().batchExpiryEnabled) {
             <div hlmField>
+              <label hlmFieldLabel for="opening-mfg">Mfg date <span class="text-muted-foreground font-normal">(optional)</span></label>
+              <app-date-picker inputId="opening-mfg" [value]="openingMfg()" (valueChange)="openingMfg.set($event || null)" />
+            </div>
+            <div hlmField>
               <label hlmFieldLabel for="opening-expiry">Expiry <span class="text-muted-foreground font-normal">({{ expiryRequired() ? 'required' : 'optional' }})</span></label>
               <app-date-picker inputId="opening-expiry" [value]="openingExpiry()" (valueChange)="openingExpiry.set($event || null)" />
             </div>

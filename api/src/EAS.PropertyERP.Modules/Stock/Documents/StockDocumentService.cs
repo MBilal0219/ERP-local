@@ -121,6 +121,7 @@ public sealed class StockDocumentService(
         {
             if (l.Input.Rate is not { } rate || rate < 0) throw Invalid($"{l.Product.Name}: enter the cost.");
             if (expiryRequired && l.Product.IsBatchTracked && l.Input.Expiry is null) throw Invalid($"{l.Product.Name}: enter the batch expiry.");
+            if (l.Input.MfgDate is { } mfg && l.Input.Expiry is { } exp && mfg > exp) throw Invalid($"{l.Product.Name}: the manufacturing date is after the expiry.");
             if (l.Input.BatchId is not null) throw Invalid("Opening stock makes new batches; leave the batch empty.");
         }
         var doc = await NewDocumentAsync(StockDocumentKind.Opening, DocumentTypes.StockOpening, store, null, c.Date, c.Notes, lines, ct);
@@ -131,7 +132,7 @@ public sealed class StockDocumentService(
         {
             var value = Money(l.Input.Qty * l.Input.Rate!.Value);
             var part = await ledger.ReceiveAsync(new StockReceipt(store.Id, l.Product.Id, row.BaseQty, l.Input.Rate.Value / row.Factor, c.Date,
-                StockDocTypes.Opening, doc.Id, row.Id, doc.DocNo, l.Input.BatchNo, Expiry: l.Input.Expiry, Notes: l.Input.Notes, Value: value,
+                StockDocTypes.Opening, doc.Id, row.Id, doc.DocNo, l.Input.BatchNo, Expiry: l.Input.Expiry, MfgDate: l.Input.MfgDate, Notes: l.Input.Notes, Value: value,
                 VariantId: row.VariantId), ct);
             (row.UnitCost, row.Value, row.BatchId, row.BatchNo) = (part.UnitCost, part.Value, part.BatchId, part.BatchNo);
             values.Add((l.Product.Type, part.Value));

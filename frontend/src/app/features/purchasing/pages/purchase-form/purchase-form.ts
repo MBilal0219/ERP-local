@@ -15,6 +15,7 @@ import { LiveTopics } from '../../../../core/live/live.models';
 import { PermissionService } from '../../../../core/permissions/permission.service';
 import { Permissions } from '../../../../core/permissions/permissions';
 import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
+import { DEFAULT_INVENTORY_SETTINGS, InventorySettings, InventorySettingsApi } from '../../../products/data-access/inventory-settings.api';
 import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
 import { EmptyState } from '../../../../shared/components/empty-state/empty-state';
 import { EntityOption, EntitySelect } from '../../../../shared/components/entity-select/entity-select';
@@ -59,6 +60,9 @@ export class PurchaseFormPage {
   private readonly accountsApi = inject(AccountsApi);
   private readonly productsApi = inject(ProductsApi);
   private readonly seriesApi = inject(SeriesApi);
+  private readonly inventoryApi = inject(InventorySettingsApi);
+  /** Inventory control: the lot dates show while batch expiry is on. */
+  protected readonly inv = signal<InventorySettings>(DEFAULT_INVENTORY_SETTINGS);
   private readonly router = inject(Router);
 
   /** Set on /:id/edit. */
@@ -142,7 +146,7 @@ export class PurchaseFormPage {
       lines: lines.map((l) => ({
         productId: l.productId, variantId: l.variantId || null, productUnitId: l.productUnitId, qty: l.qty!, rate: l.rate!,
         discountPercent: l.discountIsAmount ? null : l.discount, discountAmount: l.discountIsAmount ? (l.discount ?? 0) : null,
-        batchNo: l.batchNo.trim() || null, weightSlipNo: l.weightSlipNo.trim() || null, notes: l.notes.trim() || null,
+        batchNo: l.batchNo.trim() || null, expiry: l.expiry || null, mfgDate: l.mfgDate || null, weightSlipNo: l.weightSlipNo.trim() || null, notes: l.notes.trim() || null,
       })),
     };
   });
@@ -183,6 +187,7 @@ export class PurchaseFormPage {
     void this.loadStores();
     void this.loadCashBank();
     void this.loadProducts();
+    firstValueFrom(this.inventoryApi.get()).then((s) => this.inv.set(s), () => undefined);
   }
 
   // ------------------------------------------------------------------ header
@@ -419,7 +424,7 @@ export class PurchaseFormPage {
         productId: l.productId, variantId: this.details().get(l.productId)?.variants.find((v) => v.id === l.variantId)?.isDefault === false ? l.variantId : '',
         productUnitId: l.productUnitId, qty: l.qty, rate: l.rate,
         discount: l.discountPercent ? l.discountPercent : l.discountAmount || null, discountIsAmount: !l.discountPercent && l.discountAmount > 0,
-        batchNo: l.batchNo ?? '', weightSlipNo: l.weightSlipNo ?? '', notes: l.notes ?? '',
+        batchNo: l.batchNo ?? '', expiry: l.expiry ?? '', mfgDate: l.mfgDate ?? '', weightSlipNo: l.weightSlipNo ?? '', notes: l.notes ?? '',
       })));
     } catch (error) {
       this.loadError.set(problemMessage(error));
@@ -463,6 +468,11 @@ export class PurchaseFormPage {
     } catch (error) {
       this.error.set(problemMessage(error));
     }
+  }
+
+  /** Inventory control: a new lot of a batch-tracked item needs its expiry. */
+  protected expiryRequired(line: DraftPurchaseLine): boolean {
+    return this.inv().batchExpiryEnabled && this.inv().expiryRequired && !!this.details().get(line.productId)?.isBatchTracked;
   }
 
   private async ensureProduct(id: string): Promise<Product | null> {

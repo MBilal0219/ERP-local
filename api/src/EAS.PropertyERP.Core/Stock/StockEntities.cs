@@ -49,6 +49,7 @@ public class StockBatch : ITenantOwned
     /// <summary>Base units received.</summary>
     public decimal QtyIn { get; set; }
     public DateOnly? Expiry { get; set; }
+    public DateOnly? MfgDate { get; set; }
     /// <summary>For reports: "bought at 1,950/kg, now 2,200/kg".</summary>
     public decimal? LastPurchasePrice { get; set; }
     public string? Notes { get; set; }
