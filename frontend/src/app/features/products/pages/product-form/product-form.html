@@ -69,7 +69,7 @@
     <div class="grid grid-cols-1 gap-4 @3xl/bento:grid-cols-2 @4xl/bento:grid-cols-12 [&_app-form-section>section]:h-full">
       <!-- First screen: what it is (wide) and the unit it is counted in (side): the two things every product needs. -->
       <app-form-section id="sec-basics" tabindex="-1" class="scroll-mt-28 outline-none @3xl/bento:col-span-2 @4xl/bento:col-span-8 xl:scroll-mt-24" title="Basics"
-        description="A variant is a product of a family: Mora mechanism heavy 1/2&quot;, 3/4&quot;…" [cols]="2">
+        description="What it is and where it belongs. Only the name is needed; the rest helps you find and group it later." [cols]="2">
         <div hlmField appFormField="name" class="md:col-span-2">
           <label hlmFieldLabel for="product-name">Name</label>
           <input hlmInput id="product-name" formControlName="name" autocomplete="off" placeholder="Mora mechanism heavy 1/2&quot;" />
@@ -100,6 +100,7 @@
         <div hlmField appFormField="brand">
           <label hlmFieldLabel for="product-brand">Brand <span class="text-muted-foreground font-normal">(optional)</span></label>
           <input hlmInput id="product-brand" formControlName="brand" autocomplete="off" placeholder="Race" />
+          <p hlmFieldDescription>The maker's name, printed on labels and searchable.</p>
         </div>
         <div hlmField appFormField="familyId">
           <label hlmFieldLabel for="product-family">Family <span class="text-muted-foreground font-normal">(optional)</span></label>
@@ -109,6 +110,7 @@
               <app-option [value]="f.id">{{ f.name }}</app-option>
             }
           </app-select>
+          <p hlmFieldDescription>One design made in many sizes, each its own product. @if (!families().length) {No families yet: <a routerLink="/app/products/catalog" class="text-primary underline-offset-2 hover:underline">make one</a>.} @else {It also sets the category.}</p>
         </div>
         <div hlmField appFormField="categoryId">
           <label hlmFieldLabel for="product-department">Department</label>
@@ -120,6 +122,10 @@
           </app-select>
           @if (form.controls.categoryId.disabled && canManage()) {
             <p hlmFieldDescription>From its family.</p>
+          } @else if (!departments().length) {
+            <p hlmFieldDescription>No departments yet: add them in <a routerLink="/app/products/catalog" class="text-primary underline-offset-2 hover:underline">Categories</a>.</p>
+          } @else {
+            <p hlmFieldDescription>Groups products in lists, filters and reports.</p>
           }
         </div>
         <div hlmField appFormField="categoryId">
@@ -145,7 +151,7 @@
       </app-form-section>
 
       <app-form-section id="sec-stock" tabindex="-1" class="scroll-mt-28 outline-none @3xl/bento:col-span-2 @4xl/bento:col-span-4 xl:scroll-mt-24" title="Stock unit"
-        description="Stock is kept in the base unit; every other unit converts to it." [cols]="1">
+        description="The smallest unit you count it in: KG for rods and scrap, Pcs for valves. Every other unit converts to it." [cols]="1">
         <div hlmField>
           <label hlmFieldLabel for="product-base">Base (stock) unit</label>
           @if (baseOptions().length) {
@@ -170,6 +176,7 @@
                 <app-option [value]="u.code">{{ u.code }}</app-option>
               }
             </app-select>
+            <p hlmFieldDescription>The unit you type the minimum and reorder levels in.</p>
           </div>
         }
         <div class="grid grid-cols-2 gap-3">
@@ -207,10 +214,10 @@
             <app-date-picker inputId="opening-date" [value]="openingDate()" (valueChange)="openingDate.set($event ?? openingDate())" />
           </div>
           @if (!stores().length) {
-            <p hlmFieldDescription class="md:col-span-2">No store you can post to.</p>
+            <p hlmFieldDescription class="md:col-span-2">No store you can post to yet: add one in <a routerLink="/app/stock/stores" class="text-primary underline-offset-2 hover:underline">Stores</a>.</p>
           }
           @for (o of openings(); track o.key; let i = $index) {
-            <div class="bg-muted/30 grid gap-3 rounded-lg border p-3 md:col-span-2 md:grid-cols-2" [attr.data-testid]="'opening-row-' + i">
+            <div role="group" [attr.aria-label]="'Opening stock ' + (i + 1)" class="bg-muted/30 grid gap-3 rounded-lg border p-3 md:col-span-2 md:grid-cols-2" [attr.data-testid]="'opening-row-' + i">
               <div hlmField>
                 <label hlmFieldLabel [for]="'opening-store-' + o.key">Store</label>
                 <app-select [selectId]="'opening-store-' + o.key" [value]="o.storeId" (valueChange)="patchOpening(o.key, { storeId: $event ?? '' })">
@@ -257,7 +264,7 @@
               <div class="flex items-center justify-between gap-2 md:col-span-2">
                 <span class="text-muted-foreground text-sm tabular-nums">Value <b class="text-foreground">{{ formatMoney(openingRowValue(o) ?? 0, '', false) }}</b></span>
                 @if (openings().length > 1) {
-                  <button hlmBtn variant="ghost" size="sm" type="button" class="text-destructive" (click)="removeOpening(o.key)">Remove</button>
+                  <button hlmBtn variant="ghost" size="sm" type="button" class="text-destructive" [attr.aria-label]="'Remove opening stock ' + (i + 1)" (click)="removeOpening(o.key)">Remove</button>
                 }
               </div>
             </div>
@@ -321,7 +328,7 @@
                 <th hlmTh class="w-36">Unit</th>
                 <th hlmTh>One holds</th>
                 <th hlmTh class="w-20 text-end">In {{ baseUnit()?.code ?? 'base' }}</th>
-                <th hlmTh class="w-16 text-center" title="Transactions allowed: the unit can be used on documents">Txn allowed</th>
+                <th hlmTh class="w-20 text-center" title="Untick to keep the unit for conversion only: documents cannot pick it">Use on documents</th>
                 <th hlmTh class="w-12"><span class="sr-only">Remove</span></th>
               </tr>
             </thead>
@@ -331,7 +338,7 @@
                   <td hlmTd class="font-medium">{{ b.code }} <span class="text-muted-foreground text-xs font-normal">base unit</span></td>
                   <td hlmTd class="text-muted-foreground">Stock is kept in {{ b.name }}</td>
                   <td hlmTd class="bidi-ltr text-end tabular-nums">1</td>
-                  <td hlmTd class="text-center"><hlm-checkbox [checked]="true" [disabled]="true" aria-label="Transactions allowed" /></td>
+                  <td hlmTd class="text-center"><hlm-checkbox [checked]="true" [disabled]="true" aria-label="Use on documents" /></td>
                   <td hlmTd></td>
                 </tr>
               }
@@ -372,7 +379,7 @@
                         } @else {
                           <app-select size="sm" class="w-32" [selectId]="'own-of-' + row.key" aria-label="Own factor unit" [value]="row.defRef" [disabled]="!canManage()"
                             (valueChange)="patch(row.key, { defRef: $event ?? '' })">
-                            <app-option value="">Master factor</app-option>
+                            <app-option value="">As in units list</app-option>
                             @for (u of overrideOptions(row); track u.id) {
                               <app-option [value]="'U:' + u.id">{{ u.code }}</app-option>
                             }
@@ -380,7 +387,7 @@
                         }
                       </div>
                     } @else if (row.unitId) {
-                      <span class="text-muted-foreground text-xs">Master factor (fixed unit)</span>
+                      <span class="text-muted-foreground text-xs">As in units list (fixed)</span>
                     }
                   </td>
                   <td hlmTd class="bidi-ltr text-end tabular-nums" [attr.data-testid]="'factor-' + (r?.code ?? '')">
@@ -394,7 +401,7 @@
                     }
                   </td>
                   <td hlmTd class="text-center">
-                    <hlm-checkbox [checked]="row.isActive" [disabled]="!canManage()" aria-label="Transactions allowed" (checkedChange)="patch(row.key, { isActive: $event })" />
+                    <hlm-checkbox [checked]="row.isActive" [disabled]="!canManage()" [attr.aria-label]="'Use ' + (r?.code || 'unit') + ' on documents'" (checkedChange)="patch(row.key, { isActive: $event })" />
                   </td>
                   <td hlmTd>
                     @if (canManage()) {
@@ -447,6 +454,7 @@
             </tbody>
           </table>
         </ng-scrollbar>
+        <p hlmCardDescription>An empty price is worked out from the base unit's price × how many it holds.</p>
         <div class="flex flex-wrap items-end justify-between gap-3">
           @if (canManage()) {
             <div class="flex flex-wrap gap-2">
@@ -456,14 +464,14 @@
               }
               @if (hasDual() && !hasSuit()) {
                 <button hlmBtn variant="outline" size="sm" type="button" (click)="addSuit()" title="Also sold as suits: 1 Suit = so many {{ baseUnit()?.code }}"
-                  data-testid="product-add-suit"><ng-icon name="lucidePlus" /> Suit (pieces) bhi</button>
+                  data-testid="product-add-suit"><ng-icon name="lucidePlus" /> Also sold as suits</button>
               }
             </div>
           }
           @if (mode() !== 'single') {
           <div class="flex flex-wrap gap-3">
             <div hlmField class="w-48">
-              <label hlmFieldLabel for="default-purchase">Default purchase unit</label>
+              <label hlmFieldLabel for="default-purchase" title="New purchase lines start in this unit">Default purchase unit</label>
               <app-select size="sm" selectId="default-purchase" [value]="'' + purchaseKey()" [disabled]="!canManage()" (valueChange)="purchaseKey.set(+($event ?? 0))">
                 @for (o of defaultOptions(); track o.key) {
                   <app-option [value]="'' + o.key">{{ o.label }}</app-option>
@@ -471,7 +479,7 @@
               </app-select>
             </div>
             <div hlmField class="w-48">
-              <label hlmFieldLabel for="default-sale">Default sale unit</label>
+              <label hlmFieldLabel for="default-sale" title="New sale lines start in this unit">Default sale unit</label>
               <app-select size="sm" selectId="default-sale" [value]="'' + saleKey()" [disabled]="!canManage()" (valueChange)="saleKey.set(+($event ?? 0))">
                 @for (o of defaultOptions(); track o.key) {
                   <app-option [value]="'' + o.key">{{ o.label }}</app-option>
@@ -516,7 +524,7 @@
           <hlm-checkbox inputId="product-batch" formControlName="isBatchTracked" />
           <div hlmFieldContent>
             <label hlmFieldLabel for="product-batch">Track batches</label>
-            <p hlmFieldDescription>Stock is kept per batch (module 07).</p>
+            <p hlmFieldDescription>Each lot keeps its own number{{ inv().batchExpiryEnabled ? ' and expiry' : '' }}, so you know which lot was sold or used.</p>
           </div>
         </div>
         <div hlmField orientation="horizontal">
@@ -528,10 +536,10 @@
         </div>
         @if (branches().length > 1) {
           <div hlmField>
-            <span hlmFieldLabel>Used by branches</span>
-            <div class="flex flex-wrap gap-x-4 gap-y-2">
+            <span hlmFieldLabel id="product-branches">Used by branches</span>
+            <div role="group" aria-labelledby="product-branches" class="flex flex-wrap gap-x-4 gap-y-2">
               @for (b of branches(); track b.id) {
-                <label class="flex items-center gap-2 text-sm">
+                <label class="flex items-center gap-2 text-sm" [for]="'branch-' + b.id">
                   <hlm-checkbox [inputId]="'branch-' + b.id" [checked]="branchIds().has(b.id)" [disabled]="!canManage()" (checkedChange)="toggleBranch(b.id, $event)" />
                   {{ b.name }}
                 </label>
@@ -569,6 +577,7 @@
         <div hlmField appFormField="hsCode">
           <label hlmFieldLabel for="product-hs">H.S. code <span class="text-muted-foreground font-normal">(optional)</span></label>
           <input hlmInput id="product-hs" class="bidi-ltr" formControlName="hsCode" autocomplete="off" placeholder="7407.2100" />
+          <p hlmFieldDescription>The customs tariff code, printed on tax invoices.</p>
         </div>
         @if (showBom()) {
           <!-- What one costs to make: the BOM lives on its own page. -->
@@ -655,9 +664,9 @@
         description="Rod type, thread, finish… describe the product. Colours and sizes that make variants are set in Colours &amp; sizes." [cols]="1">
       @for (a of attributes(); track a.key) {
         <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-2">
-          <input hlmInput aria-label="Attribute" placeholder="Size" autocomplete="off" [value]="a.name" [disabled]="!canManage()"
+          <input hlmInput [attr.aria-label]="'Specification ' + ($index + 1) + ' name'" placeholder="Thread" autocomplete="off" [value]="a.name" [disabled]="!canManage()"
             (input)="patchAttribute(a.key, { name: text($event) })" />
-          <input hlmInput aria-label="Value" placeholder="1/2&quot;" autocomplete="off" [value]="a.value" [disabled]="!canManage()"
+          <input hlmInput [attr.aria-label]="'Specification ' + ($index + 1) + ' value'" placeholder="BSP" autocomplete="off" [value]="a.value" [disabled]="!canManage()"
             (input)="patchAttribute(a.key, { value: text($event) })" />
           @if (canManage()) {
             <button hlmBtn variant="ghost" size="icon-sm" type="button" [attr.aria-label]="'Remove ' + (a.name || 'attribute')" (click)="removeAttribute(a.key)">
@@ -666,11 +675,11 @@
           }
         </div>
       } @empty {
-        <p class="text-muted-foreground text-sm">No attributes.</p>
+        <p class="text-muted-foreground text-sm">None yet. Add what a buyer asks about: thread, finish, pressure.</p>
       }
       @if (canManage()) {
         <div>
-          <button hlmBtn variant="outline" size="sm" type="button" (click)="addAttribute()"><ng-icon animate name="lucidePlus" /> Add attribute</button>
+          <button hlmBtn variant="outline" size="sm" type="button" (click)="addAttribute()"><ng-icon animate name="lucidePlus" /> Add specification</button>
         </div>
       }
       </app-form-section>
@@ -688,6 +697,8 @@
     <!-- Always in view: what still needs a fix, Cancel and Save. -->
     @if (canManage()) {
       <div class="bg-card/95 shadow-card sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 backdrop-blur" data-testid="product-action-bar">
+        <!-- Read out when sections start or stop needing a fix. -->
+        <span class="sr-only" aria-live="polite">{{ errorCount() ? errorCount() + ' sections need a fix' : '' }}</span>
         @if (errorCount(); as n) {
           <button type="button" class="text-destructive flex items-center gap-2 text-sm font-medium" (click)="jumpToFirstError()" data-testid="product-error-summary">
             <ng-icon name="lucideCircleAlert" size="16" aria-hidden="true" />

@@ -19,18 +19,27 @@ import { ResourceState } from '../../../../shared/util/resource-state';
 import { PRODUCT_TYPES, ProductCategory, ProductListItem, ProductsApi, ProductType, productTypeLabel } from '../../data-access/products.api';
 import { formatQty } from '../../data-access/units.api';
 import { ProductPrintService } from '../../data-access/product-print.service';
+import { ProductsSetupGuide } from '../../components/setup-guide/setup-guide';
+
+const GUIDE_KEY = 'eas.products.setup-guide';
 
 /** /app/products/items — every product and variant with its units and base retail price. */
 @Component({
   selector: 'app-products-list-page',
-  imports: [RouterLink, HlmButtonImports, HlmInputImports, SelectImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
+  imports: [RouterLink, HlmButtonImports, HlmInputImports, SelectImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader, ProductsSetupGuide],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Products" description="Raw material, finished goods, scrap and more, each with its units and prices.">
       <app-live-pulse [at]="updatedAt()" />
+      @if (canManage() && !showGuide()) {
+        <button hlmBtn variant="ghost" type="button" (click)="setGuide(true)" data-testid="products-guide-open">Setup guide</button>
+      }
       <a hlmBtn variant="outline" routerLink="/app/products/items/import" *hasPermission="Permissions.Products.Manage">Import from Excel</a>
       <a hlmBtn routerLink="/app/products/items/new" *hasPermission="Permissions.Products.Manage">New product</a>
     </app-page-header>
+    @if (canManage() && showGuide()) {
+      <app-products-setup-guide class="mb-4" [productCount]="products.data()?.length ?? null" (hidden)="setGuide(false)" />
+    }
     <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="products.loading()" [error]="products.error()" [context]="gridContext"
       [rowId]="rowId" emptyTitle="No products" emptyDescription="Add a product; give it a base unit, its packings and prices."
       (retry)="reload()" (rowClicked)="open($event)">
@@ -77,7 +86,9 @@ export class ProductsListPage {
   private readonly confirm = inject(ConfirmService);
   private readonly prints = inject(ProductPrintService);
   private readonly permissions = inject(PermissionService);
-  private readonly canManage = this.permissions.can(Permissions.Products.Manage);
+  protected readonly canManage = this.permissions.can(Permissions.Products.Manage);
+  /** The setup guide stays open until hidden; the choice is a UI preference in this browser. */
+  protected readonly showGuide = signal(localStorage.getItem(GUIDE_KEY) !== 'hidden');
   private readonly canPrintLabels = this.permissions.can(Permissions.Barcodes.Print);
   private readonly canSeeStock = this.permissions.can(Permissions.Stock.View);
 
@@ -152,6 +163,11 @@ export class ProductsListPage {
 
   protected reload(): Promise<void> {
     return this.products.load(this.api.list());
+  }
+
+  protected setGuide(show: boolean): void {
+    this.showGuide.set(show);
+    localStorage.setItem(GUIDE_KEY, show ? 'shown' : 'hidden');
   }
 
   protected open(product: ProductListItem): void {

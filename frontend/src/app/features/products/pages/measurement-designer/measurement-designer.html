@@ -135,7 +135,7 @@
                 <th hlmTh class="w-48">{{ mode() === 'Dual' ? 'Usual size' : mode() === 'Structured' ? 'One holds' : '' }}</th>
                 <th hlmTh class="w-24 text-end">{{ mode() === 'Structured' ? 'In base' : '' }}</th>
                 <th hlmTh class="w-20 text-center" title="Lines are priced and entered in it by default">Rate unit</th>
-                <th hlmTh class="w-20 text-center" title="Documents may use it">Txn allowed</th>
+                <th hlmTh class="w-20 text-center" title="Untick to keep the level for conversion only: documents cannot pick it">Use on documents</th>
                 <th hlmTh class="w-12"><span class="sr-only">Remove</span></th>
               </tr>
             </thead>
@@ -191,7 +191,7 @@
                     <hlm-checkbox [checked]="l.isRateUnit" [disabled]="!canManage()" aria-label="Rate unit" (checkedChange)="$event ? setRate(l.key) : patch(l.key, { isRateUnit: false })" />
                   </td>
                   <td hlmTd class="text-center">
-                    <hlm-checkbox [checked]="last || l.allowTransaction" [disabled]="!canManage() || last" aria-label="Transactions allowed"
+                    <hlm-checkbox [checked]="last || l.allowTransaction" [disabled]="!canManage() || last" [attr.aria-label]="'Use ' + (l.caption || 'level') + ' on documents'"
                       (checkedChange)="patch(l.key, { allowTransaction: $event })" />
                   </td>
                   <td hlmTd>
