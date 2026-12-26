@@ -108,7 +108,7 @@
       <div class="flex items-center gap-3">
         @if (code().trim()) {
           <label class="flex items-center gap-2 text-sm whitespace-nowrap">
-            <hlm-checkbox [checked]="supplier()" (checkedChange)="supplier.set(!!$event)" />
+            <hlm-checkbox [checked]="supplier()" aria-label="Supplier's barcode" (checkedChange)="supplier.set(!!$event)" />
             Supplier's
           </label>
         }

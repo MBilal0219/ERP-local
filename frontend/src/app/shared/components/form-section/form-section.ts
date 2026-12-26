@@ -27,8 +27,9 @@ const COLS: Record<FormSectionCols, string> = {
   host: { class: 'block' },
   template: `
     <section hlmCard>
-      <div hlmCardHeader>
-        <h2 hlmCardTitle>{{ title() }}</h2>
+      <div hlmCardHeader class="border-b">
+        <!-- Not hlmCardTitle: the compact cards (size sm) shrink it to the label size, and a section heading must lead. -->
+        <h2 class="text-base leading-snug font-semibold">{{ title() }}</h2>
         @if (description(); as text) {
           <p hlmCardDescription>{{ text }}</p>
         }

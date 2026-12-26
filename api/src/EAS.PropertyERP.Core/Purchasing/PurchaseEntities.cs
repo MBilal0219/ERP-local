@@ -104,6 +104,9 @@ public class PurchaseLine : ITenantOwned
     public decimal? UnitCost { get; set; }
     /// <summary>Lot no. typed by the user; empty = "{PurchaseNo}/{line}".</summary>
     public string? BatchNo { get; set; }
+    /// <summary>Expiry and manufacturing date of the lot (Inventory control → batch expiry); copied to its batch on post.</summary>
+    public DateOnly? Expiry { get; set; }
+    public DateOnly? MfgDate { get; set; }
     public Guid? BatchId { get; set; }
     public string? WeightSlipNo { get; set; }
     public string? Notes { get; set; }

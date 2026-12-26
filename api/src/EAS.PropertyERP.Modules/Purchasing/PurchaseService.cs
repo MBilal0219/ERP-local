@@ -107,7 +107,7 @@ public sealed class PurchaseService(
             var v = variants[l.VariantId];
             return new PurchaseLineItem(l.Id, l.LineNo, l.ProductId, pr.Sku, pr.Name, pr.Type, l.ProductUnitId, unitCodes.GetValueOrDefault(l.ProductUnitId, "?"),
                 l.Qty, l.Factor, l.BaseQty, pr.BaseCode, l.Rate, l.DiscountPercent, l.DiscountAmount, l.Amount, l.LandedShare, l.UnitCost, l.BatchNo, l.BatchId,
-                l.WeightSlipNo, l.Notes, v.Id, v.Sku, v.Name, l.TaxPercent, l.TaxAmount);
+                l.WeightSlipNo, l.Notes, v.Id, v.Sku, v.Name, l.TaxPercent, l.TaxAmount, l.Expiry, l.MfgDate);
         }).ToList();
 
         return new PurchaseDetail(p.Id, p.Status, p.PurchaseNo, p.Date, p.VendorPartyId, vendor.Name, vendor.LedgerAccountId, p.VendorBillNo, p.DueDate,
@@ -187,7 +187,7 @@ public sealed class PurchaseService(
             var value = line.Amount + line.LandedShare;
             var part = await ledger.ReceiveAsync(new StockReceipt(store.Id, line.ProductId, line.BaseQty, value / line.BaseQty, p.Date, StockDocTypes.Grn,
                 p.Id, line.Id, p.PurchaseNo, line.BatchNo ?? $"{p.PurchaseNo}/{line.LineNo}", LastPurchasePrice: line.Rate / line.Factor,
-                Notes: line.Notes, Value: value, VariantId: line.VariantId), ct);
+                Expiry: line.Expiry, MfgDate: line.MfgDate, Notes: line.Notes, Value: value, VariantId: line.VariantId), ct);
             (line.UnitCost, line.BatchId, line.BatchNo) = (part.UnitCost, part.BatchId, part.BatchNo);
             values.Add((r.Product.Type, part.Value));
         }
@@ -274,9 +274,14 @@ public sealed class PurchaseService(
         (p.Discount, p.Freight, p.OtherCharges, p.LandedBasis) = (Money(c.Discount), Money(c.Freight), Money(c.OtherCharges), c.LandedBasis);
 
         var taxRate = await tax.RateOnAsync(c.Date, ct);
+        var inventory = await db.InventorySettings.AsNoTracking().FirstOrDefaultAsync(ct) ?? new Core.Products.InventorySettings();
         var no = 0;
         foreach (var l in lines)
         {
+            var (expiry, mfg) = inventory.BatchExpiryEnabled ? (l.Input.Expiry, l.Input.MfgDate) : (null, null);   // off: no expiry field
+            if (inventory.BatchExpiryEnabled && inventory.ExpiryRequired && l.Product.IsBatchTracked && expiry is null)
+                throw Invalid($"{l.Product.Name}: enter the batch expiry.");
+            if (mfg is { } m && expiry is { } e && m > e) throw Invalid($"{l.Product.Name}: the manufacturing date is after the expiry.");
             var gross = Money(l.Input.Qty * l.Input.Rate);
             var percent = l.Input.DiscountAmount is null ? Math.Round(l.Input.DiscountPercent ?? 0, 2) : 0;
             var discount = l.Input.DiscountAmount is { } d ? Money(d) : Money(gross * percent / 100);
@@ -286,7 +291,7 @@ public sealed class PurchaseService(
                 Id = Uuid.New(), PurchaseId = p.Id, LineNo = ++no, ProductId = l.Product.Id, VariantId = l.Variant.Id,
                 ProductUnitId = l.Unit.Id, Qty = l.Input.Qty,
                 Factor = l.Factor, BaseQty = l.BaseQty, Rate = l.Input.Rate, DiscountPercent = percent, DiscountAmount = discount,
-                Amount = gross - discount, BatchNo = Clean(l.Input.BatchNo), WeightSlipNo = Clean(l.Input.WeightSlipNo), Notes = Clean(l.Input.Notes),
+                Amount = gross - discount, BatchNo = Clean(l.Input.BatchNo), Expiry = expiry, MfgDate = mfg, WeightSlipNo = Clean(l.Input.WeightSlipNo), Notes = Clean(l.Input.Notes),
                 TaxPercent = TaxService.PercentFor(taxRate, l.Product.TaxPercent),
             });
         }
@@ -356,7 +361,7 @@ public sealed class PurchaseService(
     }
 
     private static PurchaseLineInput ToInput(PurchaseLine l) =>
-        new(l.ProductId, l.ProductUnitId, l.Qty, l.Rate, l.DiscountPercent, l.DiscountAmount, l.BatchNo, l.WeightSlipNo, l.Notes);
+        new(l.ProductId, l.ProductUnitId, l.Qty, l.Rate, l.DiscountPercent, l.DiscountAmount, l.BatchNo, l.WeightSlipNo, l.Notes, l.VariantId, l.Expiry, l.MfgDate);
 
     private async Task<Party> VendorAsync(Guid partyId, Guid branchId, CancellationToken ct)
     {

@@ -23,6 +23,7 @@ public static class StockModule
         services.AddScoped<StockLedgerWriter>();
         services.AddScoped<StockDocumentService>();
         services.AddScoped<StockReportService>();
+        services.AddScoped<ExpiryAlertService>();
         services.AddScoped<StockDashboardService>();
         return services;
     }

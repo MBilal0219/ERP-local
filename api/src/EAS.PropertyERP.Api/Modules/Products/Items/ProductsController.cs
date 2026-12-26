@@ -1,8 +1,10 @@
 using EAS.PropertyERP.Api.Security;
+using EAS.PropertyERP.Core.Common;
 using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Products;
 using EAS.PropertyERP.Core.Security;
 using EAS.PropertyERP.Api.Modules.Products.Barcodes;
+using EAS.PropertyERP.Modules.Products;
 using EAS.PropertyERP.Modules.Products.Barcodes;
 using EAS.PropertyERP.Modules.Products.Items;
 using EAS.PropertyERP.Modules.Products.Variants;
@@ -20,14 +22,17 @@ public sealed record SaveProductUnitRequest(
 }
 
 public sealed record SaveProductRequest(
-    string Sku, string Name, ProductType Type, Guid BaseUnitId, string? NameUr = null, Guid? CategoryId = null, Guid? FamilyId = null,
+    string? Sku, string Name, ProductType Type, Guid BaseUnitId, string? NameUr = null, Guid? CategoryId = null, Guid? FamilyId = null,
     decimal? WeightPerPieceG = null, bool IsBatchTracked = false, decimal? ReorderLevel = null, decimal? CostRate = null, string? Notes = null, bool IsActive = true,
     IReadOnlyList<ProductAttributeItem>? Attributes = null, IReadOnlyList<Guid>? BranchIds = null, IReadOnlyList<SaveProductUnitRequest>? Units = null,
-    decimal? TaxPercent = null)
+    decimal? TaxPercent = null, string? Brand = null, string? HsCode = null, decimal? MinimumLevel = null, Guid? PreferredVendorId = null,
+    bool ScanRequired = false, string? ExternalQr = null, bool MultiVendorBatch = false, Guid? MeasureCombinationId = null,
+    TaxCategory TaxCategory = TaxCategory.Standard, string? LevelUnitCode = null)
 {
     public SaveProductCommand ToCommand() => new(
-        Sku, Name, NameUr, Type, CategoryId, FamilyId, BaseUnitId, WeightPerPieceG, IsBatchTracked, ReorderLevel, CostRate, Notes, IsActive,
-        Attributes ?? [], BranchIds ?? [], (Units ?? []).Select(u => u.ToCommand()).ToList(), TaxPercent);
+        Sku ?? "", Name, NameUr, Type, CategoryId, FamilyId, BaseUnitId, WeightPerPieceG, IsBatchTracked, ReorderLevel, CostRate, Notes, IsActive,
+        Attributes ?? [], BranchIds ?? [], (Units ?? []).Select(u => u.ToCommand()).ToList(), TaxPercent, Brand, HsCode, MinimumLevel,
+        PreferredVendorId, ScanRequired, ExternalQr, MultiVendorBatch, MeasureCombinationId, TaxCategory, LevelUnitCode);
 }
 
 public sealed record SaveVariantRequest(
@@ -84,7 +89,11 @@ public sealed class SaveProductRequestValidator : AbstractValidator<SaveProductR
 {
     public SaveProductRequestValidator()
     {
-        RuleFor(x => x.Sku).NotEmpty().WithMessage("Enter the SKU.").MaximumLength(40);
+        RuleFor(x => x.Sku).MaximumLength(40);   // empty on a new product = the next product code
+        RuleFor(x => x.Brand).MaximumLength(80);
+        RuleFor(x => x.HsCode).MaximumLength(20);
+        RuleFor(x => x.ExternalQr).MaximumLength(500);
+        RuleFor(x => x.MinimumLevel).GreaterThanOrEqualTo(0).LessThan(1_000_000_000m).When(x => x.MinimumLevel is not null);
         RuleFor(x => x.Name).NotEmpty().WithMessage("Enter the product name.").MaximumLength(200);
         RuleFor(x => x.NameUr).MaximumLength(200);
         RuleFor(x => x.Notes).MaximumLength(1000);
@@ -192,6 +201,32 @@ public sealed class ProductsController(ProductService products) : ControllerBase
     [HttpGet("lookup")]
     [HasPermission(Permissions.Products.View)]
     public Task<ProductLookup> Lookup([FromQuery] string code, CancellationToken ct) => products.LookupAsync(code, ct);
+
+    /// <summary>The product's picture as a data URL, or 204 when it has none.</summary>
+    [HttpGet("{id:guid}/image")]
+    [HasPermission(Permissions.Products.View)]
+    public async Task<IActionResult> Image(Guid id, CancellationToken ct) =>
+        await products.GetImageAsync(id, ct) is { } img ? Ok(img) : NoContent();
+
+    [HttpPost("{id:guid}/image")]
+    [HasPermission(Permissions.Products.Manage)]
+    [RequestSizeLimit(600 * 1024)]
+    public async Task<IActionResult> SaveImage(Guid id, IFormFile? file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0) throw ProblemException.BadRequest(ProductErrors.ProductInvalid, "Choose the picture.");
+        using var buffer = new MemoryStream();
+        await file.CopyToAsync(buffer, ct);
+        await products.SaveImageAsync(id, buffer.ToArray(), ct);
+        return await Image(id, ct);
+    }
+
+    [HttpDelete("{id:guid}/image")]
+    [HasPermission(Permissions.Products.Manage)]
+    public async Task<IActionResult> DeleteImage(Guid id, CancellationToken ct)
+    {
+        await products.SaveImageAsync(id, null, ct);
+        return NoContent();
+    }
 
     [HttpDelete("{id:guid}")]
     [HasPermission(Permissions.Products.Manage)]

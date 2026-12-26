@@ -13,6 +13,7 @@ public static class CompanyModule
     {
         services.AddScoped<IBranchScope, BranchScope>();
         services.AddScoped<BranchService>();
+        services.AddScoped<FormDesign.FormDesignService>();
         services.AddScoped<UserBranchService>();
         services.AddScoped<ModuleSwitchService>();
         services.AddScoped<SeriesService>();

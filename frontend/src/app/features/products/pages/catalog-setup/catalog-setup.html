@@ -39,15 +39,16 @@
           <div hlmField>
             <label hlmFieldLabel for="category-parent">Under</label>
             <app-select selectId="category-parent" formControlName="parentId">
-              <app-option value="">— Top level —</app-option>
+              <app-option value="">— Top level (department) —</app-option>
               @for (c of parentOptions(); track c.id) {
                 <app-option [value]="c.id">{{ c.path }}</app-option>
               }
             </app-select>
+            <p hlmFieldDescription>Top level is a department, under it a category, deeper a sub category.</p>
           </div>
           <div class="grid grid-cols-[minmax(0,1fr)_110px] gap-3">
             <div hlmField>
-              <label hlmFieldLabel for="category-name">Category name</label>
+              <label hlmFieldLabel for="category-name">{{ levelName() }} name</label>
               <input hlmInput id="category-name" formControlName="name" autocomplete="off" placeholder="Mora mechanisms" />
               <hlm-field-error validator="required">Enter the category name.</hlm-field-error>
             </div>

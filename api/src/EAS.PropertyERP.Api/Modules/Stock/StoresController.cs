@@ -8,9 +8,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace EAS.PropertyERP.Api.Modules.Stock;
 
-public sealed record SaveStoreRequest(Guid? BranchId, string Name, StoreKind Kind, int? SortOrder = null, bool IsActive = true)
+public sealed record SaveStoreRequest(Guid? BranchId, string Name, StoreKind Kind, int? SortOrder = null, bool IsActive = true, IReadOnlyList<Guid>? UserIds = null)
 {
-    public SaveStoreCommand ToCommand() => new(BranchId, Name, Kind, SortOrder, IsActive);
+    public SaveStoreCommand ToCommand() => new(BranchId, Name, Kind, SortOrder, IsActive, UserIds);
 }
 
 public sealed class SaveStoreRequestValidator : AbstractValidator<SaveStoreRequest>
@@ -20,6 +20,7 @@ public sealed class SaveStoreRequestValidator : AbstractValidator<SaveStoreReque
         RuleFor(x => x.Name).NotEmpty().WithMessage("Enter the store name.").MaximumLength(100);
         RuleFor(x => x.Kind).IsInEnum().WithMessage("Choose what the store holds.");
         RuleFor(x => x.SortOrder).InclusiveBetween(0, 10_000).When(x => x.SortOrder is not null);
+        RuleFor(x => x.UserIds!.Count).LessThanOrEqualTo(500).When(x => x.UserIds is not null);
     }
 }
 
@@ -32,6 +33,11 @@ public sealed class StoresController(StoreService stores) : ControllerBase
     [HttpGet]
     [HasPermission(Permissions.Stock.View)]
     public Task<IReadOnlyList<StoreItem>> List(CancellationToken ct) => stores.ListAsync(ct);
+
+    /// <summary>Who can be made a store's user.</summary>
+    [HttpGet("users")]
+    [HasPermission(Permissions.Stock.Manage)]
+    public Task<IReadOnlyList<StoreUserOption>> Users(CancellationToken ct) => stores.UserOptionsAsync(ct);
 
     [HttpPost]
     [HasPermission(Permissions.Stock.Manage)]

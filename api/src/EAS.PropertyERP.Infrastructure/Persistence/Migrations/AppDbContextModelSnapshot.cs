@@ -1395,6 +1395,42 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.ToTable("DocumentSeriesCounters", (string)null);
                 });
 
+            modelBuilder.Entity("EAS.PropertyERP.Core.Company.FormFieldSetting", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("FormKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("FieldKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Caption")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<bool>("IsReadOnly")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsVisible")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("TenantId", "FormKey", "FieldKey");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("FormFieldSettings", (string)null);
+                });
+
             modelBuilder.Entity("EAS.PropertyERP.Core.Company.UserBranch", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -1707,6 +1743,282 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.ToTable("PrintTemplates", (string)null);
                 });
 
+            modelBuilder.Entity("EAS.PropertyERP.Core.Production.ProductionIssue", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("JournalEntryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "JournalEntryId");
+
+                    b.HasIndex("TenantId", "OrderId", "Date");
+
+                    b.ToTable("ProductionIssues", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ProductionIssues_Value", "[Value] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Production.ProductionMaterial", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("IssuedQty")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<decimal>("IssuedValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("PlannedQty")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "ProductId");
+
+                    b.HasIndex("TenantId", "OrderId", "LineNo")
+                        .IsUnique();
+
+                    b.ToTable("ProductionMaterials", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ProductionMaterials_Qty", "[PlannedQty] >= 0 AND [IssuedQty] >= 0 AND [IssuedValue] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Production.ProductionOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BomId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly?>("CancelDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateOnly?>("CompletedDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("ContractorPartyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("FinishEntryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("FinishedStoreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("GoodQty")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<decimal>("LabourCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("MaterialCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OrderNo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<Guid?>("OutputBatchId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("PlannedQty")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RawStoreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("RejectedQty")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<decimal>("ScrapValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("StandardUnitCost")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("TotalCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("UnitCost")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "BomId");
+
+                    b.HasIndex("TenantId", "BranchId");
+
+                    b.HasIndex("TenantId", "ContractorPartyId");
+
+                    b.HasIndex("TenantId", "FinishEntryId");
+
+                    b.HasIndex("TenantId", "FinishedStoreId");
+
+                    b.HasIndex("TenantId", "OutputBatchId");
+
+                    b.HasIndex("TenantId", "ProductId");
+
+                    b.HasIndex("TenantId", "RawStoreId");
+
+                    b.HasIndex("TenantId", "Status", "Date");
+
+                    b.HasIndex(new[] { "TenantId", "OrderNo" }, "UX_ProductionOrders_No")
+                        .IsUnique();
+
+                    b.ToTable("ProductionOrders", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ProductionOrders_Qty", "[PlannedQty] > 0 AND [GoodQty] >= 0 AND [RejectedQty] >= 0 AND [LabourCost] >= 0 AND [ScrapValue] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Production.ProductionScrap", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("BatchId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Qty")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "BatchId");
+
+                    b.HasIndex("TenantId", "OrderId");
+
+                    b.HasIndex("TenantId", "ProductId");
+
+                    b.ToTable("ProductionScrap", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ProductionScrap_Qty", "[Qty] > 0 AND [Rate] >= 0 AND [Value] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("EAS.PropertyERP.Core.Products.Barcode", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1819,6 +2131,49 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId");
 
                     b.ToTable("BarcodeSettings", (string)null);
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Products.InventorySettings", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("AlternateBarcodeEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AutoSelectNearestExpiry")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("BatchExpiryEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("BlockExpiredBatches")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ExpiryRequired")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ItemImageEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("NearExpiryDays")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("VariantsEnabled")
+                        .HasColumnType("bit");
+
+                    b.HasKey("TenantId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("InventorySettings", (string)null);
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Products.LabelPrintLog", b =>
@@ -1946,6 +2301,110 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_LabelTemplates_Height", "[HeightMm] > 0");
 
                             t.HasCheckConstraint("CK_LabelTemplates_Width", "[WidthMm] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Products.MeasureCombination", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("Mode")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex(new[] { "TenantId" }, "UX_MeasureCombinations_Default")
+                        .IsUnique()
+                        .HasFilter("[IsDefault] = 1");
+
+                    b.HasIndex(new[] { "TenantId", "Key" }, "UX_MeasureCombinations_Key")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "TenantId", "Name" }, "UX_MeasureCombinations_Name")
+                        .IsUnique();
+
+                    b.ToTable("MeasureCombinations", (string)null);
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Products.MeasureCombinationLevel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("AllowTransaction")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Caption")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<Guid>("CombinationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsRateUnit")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("Qty")
+                        .HasPrecision(28, 10)
+                        .HasColumnType("decimal(28,10)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("UnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "UnitId");
+
+                    b.HasIndex("TenantId", "CombinationId", "SortOrder");
+
+                    b.ToTable("MeasureCombinationLevels", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MeasureCombinationLevels_Qty", "[Qty] IS NULL OR [Qty] > 0");
                         });
                 });
 
@@ -2109,6 +2568,10 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("BaseUnitId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Brand")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
                     b.Property<Guid?>("CategoryId")
                         .HasColumnType("uniqueidentifier");
 
@@ -2122,13 +2585,35 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CreatedByUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("ExternalQr")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<Guid?>("FamilyId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("HsCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
                     b.Property<bool>("IsBatchTracked")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LevelUnitCode")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<Guid?>("MeasureCombinationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("MinimumLevel")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<bool>("MultiVendorBatch")
                         .HasColumnType("bit");
 
                     b.Property<string>("Name")
@@ -2144,14 +2629,23 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<Guid?>("PreferredVendorId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<decimal?>("ReorderLevel")
                         .HasPrecision(18, 3)
                         .HasColumnType("decimal(18,3)");
+
+                    b.Property<bool>("ScanRequired")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Sku")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("TaxCategory")
+                        .HasColumnType("int");
 
                     b.Property<decimal?>("TaxPercent")
                         .HasPrecision(9, 4)
@@ -2179,6 +2673,10 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "CategoryId");
 
                     b.HasIndex("TenantId", "FamilyId");
+
+                    b.HasIndex("TenantId", "MeasureCombinationId");
+
+                    b.HasIndex("TenantId", "PreferredVendorId");
 
                     b.HasIndex(new[] { "TenantId", "Name" }, "UX_Products_Name")
                         .IsUnique();
@@ -2517,6 +3015,33 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("ProductFamilies", (string)null);
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Products.ProductImage", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("TenantId", "ProductId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("ProductImages", (string)null);
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Products.ProductUnit", b =>
@@ -2966,6 +3491,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
 
+                    b.Property<DateOnly?>("Expiry")
+                        .HasColumnType("date");
+
                     b.Property<decimal>("Factor")
                         .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)");
@@ -2976,6 +3504,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("LineNo")
                         .HasColumnType("int");
+
+                    b.Property<DateOnly?>("MfgDate")
+                        .HasColumnType("date");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(300)
@@ -3041,6 +3572,78 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_PurchaseLines_Qty", "[Qty] > 0 AND [BaseQty] > 0 AND [Rate] >= 0 AND [Amount] >= 0");
                         });
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Sales.PricePolicyRate", b =>
+                {
+                    b.Property<Guid>("VersionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("VersionId", "ProductId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("PricePolicyRates", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PricePolicyRates_Rate", "[Rate] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Sales.PricePolicyVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("EffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("VersionNo")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("PartyId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "PartyId", "EffectiveDate")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "PartyId", "VersionNo")
+                        .IsUnique();
+
+                    b.ToTable("PricePolicyVersions", (string)null);
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Sales.SaleInvoice", b =>
@@ -3341,6 +3944,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<int>("DefaultPriceList")
                         .HasColumnType("int");
 
+                    b.Property<bool>("PolicyAllowManualRate")
+                        .HasColumnType("bit");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -3374,6 +3980,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("LastPurchasePrice")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateOnly?>("MfgDate")
+                        .HasColumnType("date");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -3715,6 +4324,24 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Stores", (string)null);
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Stock.StoreUser", b =>
+                {
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("StoreId", "UserId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("StoreUsers", (string)null);
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Tenancy.Organization", b =>
@@ -4569,6 +5196,118 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("EAS.PropertyERP.Core.Production.ProductionIssue", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Accounts.JournalEntry", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "JournalEntryId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EAS.PropertyERP.Core.Production.ProductionOrder", null)
+                        .WithMany("Issues")
+                        .HasForeignKey("TenantId", "OrderId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Production.ProductionMaterial", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Production.ProductionOrder", null)
+                        .WithMany("Materials")
+                        .HasForeignKey("TenantId", "OrderId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EAS.PropertyERP.Core.Products.Product", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProductId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Production.ProductionOrder", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Products.ProductBom", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BomId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EAS.PropertyERP.Core.Company.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BranchId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EAS.PropertyERP.Core.Accounts.Party", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ContractorPartyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EAS.PropertyERP.Core.Accounts.JournalEntry", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FinishEntryId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EAS.PropertyERP.Core.Stock.Store", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FinishedStoreId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EAS.PropertyERP.Core.Stock.StockBatch", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "OutputBatchId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EAS.PropertyERP.Core.Products.Product", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProductId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EAS.PropertyERP.Core.Stock.Store", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RawStoreId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Production.ProductionScrap", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Stock.StockBatch", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "BatchId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EAS.PropertyERP.Core.Production.ProductionOrder", null)
+                        .WithMany("Scrap")
+                        .HasForeignKey("TenantId", "OrderId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EAS.PropertyERP.Core.Products.Product", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProductId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("EAS.PropertyERP.Core.Products.Barcode", b =>
                 {
                     b.HasOne("EAS.PropertyERP.Core.Products.Product", null)
@@ -4576,6 +5315,22 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "ProductId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Products.MeasureCombinationLevel", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Products.MeasureCombination", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CombinationId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EAS.PropertyERP.Core.Products.MeasureUnit", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "UnitId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Products.MeasureUnit", b =>
@@ -4605,6 +5360,18 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.HasOne("EAS.PropertyERP.Core.Products.ProductFamily", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "FamilyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EAS.PropertyERP.Core.Products.MeasureCombination", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "MeasureCombinationId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EAS.PropertyERP.Core.Accounts.Party", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PreferredVendorId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
@@ -4712,6 +5479,16 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "CategoryId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Products.ProductImage", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Products.Product", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProductId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Products.ProductUnit", b =>
@@ -4860,6 +5637,30 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "VariantId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Sales.PricePolicyRate", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Products.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EAS.PropertyERP.Core.Sales.PricePolicyVersion", null)
+                        .WithMany("Rates")
+                        .HasForeignKey("VersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Sales.PricePolicyVersion", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Accounts.Party", null)
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
@@ -5089,6 +5890,15 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("EAS.PropertyERP.Core.Stock.StoreUser", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Stock.Store", null)
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("EAS.PropertyERP.Core.Tenancy.Organization", b =>
                 {
                     b.HasOne("EAS.PropertyERP.Infrastructure.Identity.AppUser", null)
@@ -5211,9 +6021,23 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Navigation("Lines");
                 });
 
+            modelBuilder.Entity("EAS.PropertyERP.Core.Production.ProductionOrder", b =>
+                {
+                    b.Navigation("Issues");
+
+                    b.Navigation("Materials");
+
+                    b.Navigation("Scrap");
+                });
+
             modelBuilder.Entity("EAS.PropertyERP.Core.Purchasing.Purchase", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Sales.PricePolicyVersion", b =>
+                {
+                    b.Navigation("Rates");
                 });
 
             modelBuilder.Entity("EAS.PropertyERP.Core.Sales.SaleInvoice", b =>

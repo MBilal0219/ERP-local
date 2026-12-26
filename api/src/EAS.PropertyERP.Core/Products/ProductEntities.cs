@@ -17,6 +17,19 @@ public enum ProductType
     Scrap = 5,
     /// <summary>Bought and sold as is.</summary>
     Trading = 6,
+    /// <summary>Sold, never stocked: polishing or plating job work, labour, transport. No batches, no cost.</summary>
+    Service = 7,
+}
+
+/// <summary>How sales tax treats a product (eas-accounts' Tax Category).</summary>
+public enum TaxCategory
+{
+    /// <summary>Taxed: at the company's rate, or the product's own rate.</summary>
+    Standard = 0,
+    /// <summary>Taxable at 0% (exports, some supplies): on the tax return, no tax charged.</summary>
+    ZeroRated = 1,
+    /// <summary>Outside sales tax: no tax charged.</summary>
+    Exempt = 2,
 }
 
 /// <summary>A row of a product's unit grid: a standard unit (from the units master) or the product's own packing.</summary>
@@ -89,11 +102,41 @@ public class Product : ITenantOwned
     public decimal? CostRate { get; set; }
     /// <summary>Sales tax % of this product (0 = exempt); null = the company's rate on the document date.</summary>
     public decimal? TaxPercent { get; set; }
+    /// <summary>Zero-rated and exempt keep <see cref="TaxPercent"/> at 0.</summary>
+    public TaxCategory TaxCategory { get; set; }
     public string? Notes { get; set; }
+    public string? Brand { get; set; }
+    /// <summary>Customs (H.S.) code, for tax returns and imports.</summary>
+    public string? HsCode { get; set; }
+    /// <summary>In the base unit: below this the stock is short (the reorder level is when to buy).</summary>
+    public decimal? MinimumLevel { get; set; }
+    /// <summary>The unit the minimum and reorder levels are entered in (one of the product's unit codes); the levels stay in the base unit.</summary>
+    public string? LevelUnitCode { get; set; }
+    /// <summary>The vendor it is usually bought from; purchases may still use any vendor.</summary>
+    public Guid? PreferredVendorId { get; set; }
+    /// <summary>Document lines take this product only by scanning its barcode (eas-accounts ScanRequired).</summary>
+    public bool ScanRequired { get; set; }
+    /// <summary>Vendor mode "multi-vendor batch": bought from many vendors, each lot its own batch; turns on batches and scanning.</summary>
+    public bool MultiVendorBatch { get; set; }
+    /// <summary>The measurement template its units came from (null: set by hand).</summary>
+    public Guid? MeasureCombinationId { get; set; }
+    /// <summary>A QR printed by the maker or vendor, as read from it.</summary>
+    public string? ExternalQr { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; }
     public Guid CreatedByUserId { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
+}
+
+/// <summary>A product's picture, kept apart so product lists never load it.</summary>
+public class ProductImage : ITenantOwned
+{
+    public const int MaxBytes = 512 * 1024;
+    public Guid TenantId { get; set; }
+    public Guid ProductId { get; set; }
+    public byte[] Data { get; set; } = default!;
+    public string ContentType { get; set; } = default!;
+    public DateTimeOffset UpdatedAt { get; set; }
 }
 
 /// <summary>A variant attribute as data (Size = 1/2", Finish = Chrome), so new measurements need no code change.</summary>

@@ -8,7 +8,7 @@
     <hlm-skeleton class="h-64 w-full" />
   </div>
 } @else {
-  <app-page-header [title]="id() ? 'Edit sale' : 'New sale'" description="Goods leave the store oldest batch first, at their cost. Profit shows as you type.">
+  <app-page-header [title]="id() ? 'Edit sale' : 'New sale'" description="Goods leave the store oldest batch first (nearest expiry first when Inventory control says so), at their cost. Profit shows as you type.">
     <button hlmBtn variant="outline" type="button" (click)="cancel()">Cancel</button>
     <button hlmBtn variant="outline" type="button" [disabled]="pending() !== null" (click)="save(false)" data-testid="save-draft">
       @if (pending() === 'draft') {
@@ -26,7 +26,9 @@
     }
   </app-page-header>
 
-  <form id="sale-form" class="flex flex-col gap-4" (submit)="$event.preventDefault(); save(true)" novalidate>
+  <!-- Summary beside the entry on wide screens (sticky, always in view while adding lines), under it on smaller ones. -->
+  <form id="sale-form" class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]" (submit)="$event.preventDefault(); save(true)" novalidate>
+    <div class="flex min-w-0 flex-col gap-4">
     <app-form-error-alert [message]="error()" title="Could not save the invoice" />
 
     <app-form-section title="Invoice" [cols]="3">
@@ -99,6 +101,9 @@
             <button hlmToggleGroupItem type="button" [value]="p.value">{{ p.label }}</button>
           }
         </hlm-toggle-group>
+        @if (policyHint(); as h) {
+          <p hlmFieldDescription data-testid="sale-policy-hint">{{ h }}</p>
+        }
       </div>
       @if (!walkIn()) {
         <div hlmField>
@@ -109,17 +114,27 @@
           }
         </div>
       }
-      <div hlmField>
+      @if (!detailsFilled()) {
+      <div class="flex items-end md:col-span-3">
+        <button hlmBtn variant="link" size="sm" type="button" class="h-auto px-0" [attr.aria-expanded]="moreShown()" aria-controls="sale-more"
+          (click)="more.set(!more())" data-testid="sale-more">
+          <ng-icon [name]="moreShown() ? 'lucideChevronUp' : 'lucideChevronDown'" />
+          {{ moreShown() ? 'Fewer details' : 'More details: customer ref, bilty, vehicle, notes' }}
+        </button>
+      </div>
+      }
+      @if (moreShown()) {
+      <div hlmField id="sale-more">
         <label hlmFieldLabel for="sale-ref">Customer ref <span class="text-muted-foreground font-normal">(optional)</span></label>
         <input hlmInput id="sale-ref" maxlength="60" autocomplete="off" placeholder="Their order no" [value]="customerRef()" (input)="customerRef.set($any($event.target).value)" />
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div hlmField>
-          <label hlmFieldLabel for="sale-bilty">Bilty no</label>
+          <label hlmFieldLabel for="sale-bilty">Bilty no <span class="text-muted-foreground font-normal">(optional)</span></label>
           <input hlmInput id="sale-bilty" maxlength="60" autocomplete="off" [value]="biltyNo()" (input)="biltyNo.set($any($event.target).value)" />
         </div>
         <div hlmField>
-          <label hlmFieldLabel for="sale-vehicle">Vehicle no</label>
+          <label hlmFieldLabel for="sale-vehicle">Vehicle no <span class="text-muted-foreground font-normal">(optional)</span></label>
           <input hlmInput id="sale-vehicle" maxlength="30" autocomplete="off" [value]="vehicleNo()" (input)="vehicleNo.set($any($event.target).value)" />
         </div>
       </div>
@@ -127,9 +142,10 @@
         <label hlmFieldLabel for="sale-notes">Notes <span class="text-muted-foreground font-normal">(optional)</span></label>
         <input hlmInput id="sale-notes" maxlength="500" autocomplete="off" [value]="notes()" (input)="notes.set($any($event.target).value)" />
       </div>
+      }
     </app-form-section>
 
-    <app-form-section [cols]="1" title="Products" description="The rate comes from the price list; type over it for this invoice. Batch: oldest first unless you pick one.">
+    <app-form-section [cols]="1" title="Products" description="The rate comes from the price list; type over it for this invoice. Batch: automatic unless you pick one. Services take no stock.">
       <app-code-scan sectionAction testId="sale-scan" (found)="scanned($event)" />
       @for (line of lines(); track line.key; let i = $index) {
         @let u = unit(line);
@@ -168,11 +184,13 @@
             <label hlmFieldLabel [for]="'line-rate-' + line.key">
               Rate / {{ u?.code || 'unit' }}
               @if (line.rateTyped && line.productUnitId) {
-                <button type="button" class="text-muted-foreground ms-auto text-xs font-normal underline" (click)="resetRate(line)">{{ priceList() }}</button>
+                <button type="button" class="text-muted-foreground ms-auto text-xs font-normal underline" (click)="resetRate(line)">{{ inPolicy(line) ? 'Policy' : priceList() }}</button>
+              } @else if (inPolicy(line)) {
+                <span class="text-muted-foreground ms-auto text-xs font-normal">Policy</span>
               }
             </label>
             <input hlmInput [id]="'line-rate-' + line.key" type="number" min="0" step="any" class="text-end tabular-nums" [value]="line.rate ?? ''"
-              (input)="typeRate(line.key, $event)" />
+              [readOnly]="rateLocked(line)" (input)="typeRate(line.key, $event)" />
           </div>
           <div hlmField class="md:col-span-2">
             <label hlmFieldLabel [for]="'line-disc-' + line.key">Discount</label>
@@ -191,10 +209,10 @@
               <ng-icon animate name="lucideTrash2" />
             </button>
           </div>
-          <div hlmField class="md:col-span-4">
+          <div hlmField class="md:col-span-4" [class.invisible]="isService(line)">
             <label hlmFieldLabel [for]="'line-batch-' + line.key">Batch</label>
             <app-select [selectId]="'line-batch-' + line.key" [value]="line.batchId" [disabled]="!line.productId" (valueChange)="patch(line.key, { batchId: $event ?? '' })">
-              <app-option value="">Oldest first (FIFO)</app-option>
+              <app-option value="">Automatic (FIFO / FEFO)</app-option>
               @for (b of batchesOf(line); track b.batchId) {
                 <app-option [value]="b.batchId">{{ b.batchNo }}{{ b.variantName && !line.variantId ? ' · ' + b.variantName : '' }} · {{ fmt(b.qty) }} {{ baseCode(line) }} @ {{ b.unitCost | money: '' : false }}</app-option>
               }
@@ -243,7 +261,6 @@
       }
     }
 
-    <div class="grid gap-4 lg:grid-cols-2">
       <app-form-section title="Charges" [cols]="2" description="Freight charged to the customer, and a discount on the whole bill.">
         <div hlmField>
           <label hlmFieldLabel for="sale-freight">Freight</label>
@@ -253,18 +270,11 @@
           <label hlmFieldLabel for="sale-discount">Bill discount</label>
           <input hlmInput id="sale-discount" type="number" min="0" step="any" class="text-end tabular-nums" [value]="discount() ?? ''" (input)="discount.set(num($event))" />
         </div>
-        @if (preview(); as p) {
-          <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm tabular-nums md:col-span-2" data-testid="sale-profit-preview">
-            <dt class="text-muted-foreground">Cost of goods</dt><dd class="text-end">{{ p.cost === null ? '—' : (p.cost | money) }}</dd>
-            <dt class="font-medium">Profit</dt>
-            <dd class="text-end font-medium" [class.text-destructive]="(p.profit ?? 0) < 0">{{ p.profit === null ? '—' : (p.profit | money) }}</dd>
-          </dl>
-        } @else if (previewing()) {
-          <hlm-skeleton class="h-10 w-full md:col-span-2" />
-        }
       </app-form-section>
+    </div>
 
-      <app-form-section title="Payment" [cols]="2" [description]="walkIn() ? 'A walk-in customer pays the whole bill now.' : 'Received on the spot. The rest goes on the customer’s account.'">
+    <aside class="flex flex-col gap-4 xl:sticky xl:top-4" aria-label="Payment and total">
+      <app-form-section title="Payment & total" [cols]="1" [description]="walkIn() ? 'A walk-in customer pays the whole bill now.' : 'Received on the spot. The rest goes on the customer’s account.'">
         <div hlmField>
           <label hlmFieldLabel for="sale-received">Received now</label>
           @if (walkIn()) {
@@ -282,8 +292,8 @@
             }
           </app-select>
         </div>
-        <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm tabular-nums md:col-span-2" data-testid="sale-totals">
-          <dt class="text-muted-foreground">Subtotal</dt><dd class="text-end">{{ sums().subtotal | money }}</dd>
+        <dl class="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t pt-3 text-sm tabular-nums" data-testid="sale-totals">
+          <dt class="text-muted-foreground">Subtotal · {{ lines().length }} {{ lines().length === 1 ? 'line' : 'lines' }}</dt><dd class="text-end">{{ sums().subtotal | money }}</dd>
           @if (sums().discount) {
             <dt class="text-muted-foreground">Bill discount</dt><dd class="text-end">−{{ sums().discount | money }}</dd>
           }
@@ -293,9 +303,13 @@
           @if (sums().tax) {
             <dt class="text-muted-foreground">Sales tax</dt><dd class="text-end" data-testid="sale-tax">{{ sums().tax | money }}</dd>
           }
-          <dt class="font-medium">Invoice total</dt><dd class="text-end font-medium" data-testid="sale-total">{{ sums().total | money }}</dd>
+          <dt class="self-center text-base font-semibold">Invoice total</dt>
+          <dd class="text-end text-lg font-semibold" data-testid="sale-total">{{ sums().total | money }}</dd>
           @if (sums().received > 0) {
-            <dt class="text-muted-foreground">Received now</dt><dd class="text-end">{{ sums().received | money }}</dd>
+            <dt class="text-muted-foreground">Received now</dt><dd class="text-end">−{{ sums().received | money }}</dd>
+          }
+          @if (!walkIn()) {
+            <dt class="font-medium">Still to receive</dt><dd class="text-end font-medium" data-testid="sale-due">{{ sums().total - sums().received | money }}</dd>
           }
           @if (sums().before !== null) {
             <div class="col-span-2 my-1 border-t"></div>
@@ -307,7 +321,16 @@
             }
           }
         </dl>
+        @if (preview(); as p) {
+          <dl class="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t pt-3 text-sm tabular-nums" data-testid="sale-profit-preview">
+            <dt class="text-muted-foreground">Cost of goods</dt><dd class="text-end">{{ p.cost === null ? '—' : (p.cost | money) }}</dd>
+            <dt class="font-medium">Profit</dt>
+            <dd class="text-end font-medium" [class.text-destructive]="(p.profit ?? 0) < 0">{{ p.profit === null ? '—' : (p.profit | money) }}</dd>
+          </dl>
+        } @else if (previewing()) {
+          <hlm-skeleton class="h-10 w-full" />
+        }
       </app-form-section>
-    </div>
+    </aside>
   </form>
 }

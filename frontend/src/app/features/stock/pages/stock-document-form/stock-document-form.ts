@@ -98,7 +98,7 @@ export class StockDocumentFormPage {
   protected readonly productOptions = computed<EntityOption[]>(() => {
     const branch = this.store()?.branchId;
     return this.products()
-      .filter((p) => p.isActive && (!branch || p.branchIds.length === 0 || p.branchIds.includes(branch)))
+      .filter((p) => p.isActive && p.type !== 'Service' && (!branch || p.branchIds.length === 0 || p.branchIds.includes(branch)))   // a service is never stocked
       .map((p) => ({ id: p.id, label: p.name, hint: `${p.sku} · ${productTypeLabel(p.type)} · ${p.baseUnitCode}` }));
   });
 
@@ -163,6 +163,12 @@ export class StockDocumentFormPage {
     const product = await this.ensureProduct(productId);
     const line = this.lines().find((l) => l.key === key);
     if (!product || line?.productId !== productId) return;
+    // Item master "Scan required": the line takes it only from its barcode.
+    if (product.scanRequired) {
+      this.patch(key, { productId: '' });
+      toast.error(`${product.name} is added by scanning its barcode`, { description: 'Use the scan box above the lines.' });
+      return;
+    }
     this.patch(key, { productUnitId: product.units.find((u) => u.isBase)?.id ?? '' });
     if (this.storeId() && !hasVariants(product)) await this.loadStock(this.storeId(), productId, '');
   }

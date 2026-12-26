@@ -53,6 +53,13 @@ export const routes: Routes = [
         data: { breadcrumb: 'Sales' },
         loadChildren: () => import('./features/sales/sales.routes').then((m) => m.SALES_ROUTES),
       },
+      // Reachable only with the PRODUCTION module on (its permissions do not exist otherwise).
+      {
+        path: 'production',
+        canActivate: [permissionGuard(Permissions.Production.View)],
+        data: { breadcrumb: 'Production' },
+        loadChildren: () => import('./features/production/production.routes').then((m) => m.PRODUCTION_ROUTES),
+      },
       {
         path: 'account',
         data: { breadcrumb: 'My account' },

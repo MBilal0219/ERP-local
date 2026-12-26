@@ -1,3 +1,4 @@
+using EAS.PropertyERP.Core.Accounts;
 using EAS.PropertyERP.Core.Products;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -23,6 +24,55 @@ internal sealed class MeasureUnitConfiguration : IEntityTypeConfiguration<Measur
         // One smallest unit per group.
         b.HasIndex(x => new { x.TenantId, x.Group }, "UX_MeasureUnits_GroupBase").IsUnique().HasFilter("[IsGroupBase] = 1");
         b.HasOne<MeasureUnit>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.DefUnitId }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class MeasureCombinationConfiguration : IEntityTypeConfiguration<MeasureCombination>
+{
+    public void Configure(EntityTypeBuilder<MeasureCombination> b)
+    {
+        b.ToTable("MeasureCombinations");
+        b.Property(x => x.Mode).HasConversion<int>();
+        b.Property(x => x.Name).HasMaxLength(80).IsRequired();
+        b.Property(x => x.Key).HasMaxLength(40).IsRequired();
+        b.Property(x => x.Description).HasMaxLength(200);
+        b.HasIndex(x => new { x.TenantId, x.Name }, "UX_MeasureCombinations_Name").IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.Key }, "UX_MeasureCombinations_Key").IsUnique();
+        b.HasIndex(x => x.TenantId, "UX_MeasureCombinations_Default").IsUnique().HasFilter("[IsDefault] = 1");
+    }
+}
+
+internal sealed class InventorySettingsConfiguration : IEntityTypeConfiguration<InventorySettings>
+{
+    public void Configure(EntityTypeBuilder<InventorySettings> b)
+    {
+        b.ToTable("InventorySettings");
+        b.HasKey(x => x.TenantId);
+    }
+}
+
+internal sealed class FormFieldSettingConfiguration : IEntityTypeConfiguration<Core.Company.FormFieldSetting>
+{
+    public void Configure(EntityTypeBuilder<Core.Company.FormFieldSetting> b)
+    {
+        b.ToTable("FormFieldSettings");
+        b.HasKey(x => new { x.TenantId, x.FormKey, x.FieldKey });
+        b.Property(x => x.FormKey).HasMaxLength(Core.Company.FormFieldSetting.MaxKey);
+        b.Property(x => x.FieldKey).HasMaxLength(Core.Company.FormFieldSetting.MaxKey);
+        b.Property(x => x.Caption).HasMaxLength(60);
+    }
+}
+
+internal sealed class MeasureCombinationLevelConfiguration : IEntityTypeConfiguration<MeasureCombinationLevel>
+{
+    public void Configure(EntityTypeBuilder<MeasureCombinationLevel> b)
+    {
+        b.ToTable("MeasureCombinationLevels", t => t.HasCheckConstraint("CK_MeasureCombinationLevels_Qty", "[Qty] IS NULL OR [Qty] > 0"));
+        b.Property(x => x.Caption).HasMaxLength(60).IsRequired();
+        b.Property(x => x.Qty).HasPrecision(28, 10);
+        b.HasIndex(x => new { x.TenantId, x.CombinationId, x.SortOrder });
+        b.HasOne<MeasureCombination>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.CombinationId }).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<MeasureUnit>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.UnitId }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -62,6 +112,8 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             t.HasCheckConstraint("CK_Products_TaxPercent", "[TaxPercent] IS NULL OR ([TaxPercent] >= 0 AND [TaxPercent] <= 100)");
         });
         b.Property(x => x.Type).HasConversion<int>();
+        b.Property(x => x.TaxCategory).HasConversion<int>();
+        b.Property(x => x.LevelUnitCode).HasMaxLength(40);
         b.Property(x => x.Sku).HasMaxLength(40).IsRequired();
         b.Property(x => x.Name).HasMaxLength(200).IsRequired();
         b.Property(x => x.NameUr).HasMaxLength(200);
@@ -70,11 +122,28 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         b.Property(x => x.ReorderLevel).HasPrecision(18, 3);
         b.Property(x => x.CostRate).HasPrecision(18, 4);
         b.Property(x => x.TaxPercent).HasPrecision(9, 4);
+        b.Property(x => x.Brand).HasMaxLength(80);
+        b.Property(x => x.HsCode).HasMaxLength(20);
+        b.Property(x => x.MinimumLevel).HasPrecision(18, 3);
+        b.Property(x => x.ExternalQr).HasMaxLength(500);
+        b.HasOne<Party>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.PreferredVendorId }).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.TenantId, x.Sku }, "UX_Products_Sku").IsUnique();
         b.HasIndex(x => new { x.TenantId, x.Name }, "UX_Products_Name").IsUnique();
         b.HasOne<ProductCategory>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.CategoryId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<ProductFamily>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.FamilyId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<MeasureUnit>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BaseUnitId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<MeasureCombination>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.MeasureCombinationId }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class ProductImageConfiguration : IEntityTypeConfiguration<ProductImage>
+{
+    public void Configure(EntityTypeBuilder<ProductImage> b)
+    {
+        b.ToTable("ProductImages");
+        b.HasKey(x => new { x.TenantId, x.ProductId });
+        b.Property(x => x.ContentType).HasMaxLength(40).IsRequired();
+        b.HasOne<Product>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ProductId }).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

@@ -38,7 +38,7 @@ namespace EAS.PropertyERP.Modules.Sales;
 public sealed class SaleService(
     AppDbContext db, ITenantContext tenant, IBranchScope branches, StoreService stores, StockLedgerWriter ledger, ProductService products,
     SeriesService series, FiscalService fiscal, IPostingService posting, AccountMappingService mappings, ReceivablesService receivables,
-    SalesSettingsService settings, TaxService tax, IAuditLogger audit, IClock clock)
+    SalesSettingsService settings, TaxService tax, IAuditLogger audit, IClock clock, PricePolicy.PricePolicyService policies)
 {
     public const int MaxLines = 300;
     public const string WalkInLabel = "Walk-in customer";
@@ -158,10 +158,16 @@ public sealed class SaleService(
         var lines = new List<SalePreviewLine>();
         var productIds = draft.Lines.Select(l => l.ProductId).Distinct().ToList();
         var names = await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
+        var services = await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id) && p.Type == ProductType.Service).Select(p => p.Id).ToListAsync(ct);
         foreach (var l in draft.Lines.OrderBy(x => x.LineNo))
         {
+            if (services.Contains(l.ProductId))
+            {
+                lines.Add(new SalePreviewLine(l.LineNo, l.BaseQty, 0, l.Amount, false, l.BaseQty, false));   // a service: no stock, no cost
+                continue;
+            }
             if (!balances.TryGetValue(l.VariantId, out var stock))
-                balances[l.VariantId] = stock = await ledger.BalancesAsync(draft.StoreId, l.ProductId, l.VariantId, ct);
+                balances[l.VariantId] = stock = (await ledger.IssuableAsync(draft.StoreId, l.ProductId, l.VariantId, ct)).Batches;
             var candidates = stock.Where(b => l.BatchId is null || b.BatchId == l.BatchId).ToList();
             var available = candidates.Sum(b => b.Qty - used.GetValueOrDefault(b.BatchId));
             if (available < l.BaseQty)
@@ -284,6 +290,11 @@ public sealed class SaleService(
         await ledger.LockProductsAsync(productIds, ct);
         foreach (var line in s.Lines.OrderBy(l => l.LineNo))
         {
+            if (types[line.ProductId].Type == ProductType.Service)
+            {
+                line.CostAmount = 0;   // a service takes no stock
+                continue;
+            }
             var parts = await ledger.IssueAsync(new StockIssue(store.Id, line.ProductId, line.BaseQty, s.Date, StockDocTypes.Sale, s.Id, line.Id, s.InvoiceNo,
                 line.BatchId, line.VariantId), ct);
             foreach (var part in parts)
@@ -403,9 +414,14 @@ public sealed class SaleService(
         (s.Discount, s.Freight) = (Money(c.Discount), Money(c.Freight));
 
         var taxRate = await tax.RateOnAsync(c.Date, ct);
+        // Price policy with fixed rates: a line of a listed item sells at the policy rate × its unit's factor.
+        var policy = customer is null ? null : await policies.LookupAsync(customer.Id, c.Date, ct);
         var no = 0;
         foreach (var l in lines)
         {
+            if (policy is { VersionNo: not null, AllowManualRate: false } && policy.Rates.TryGetValue(l.Product.Id, out var fixedRate)
+                && Math.Abs(Money(fixedRate * l.Factor) - Money(l.Input.Rate)) > 0.01m)
+                throw Invalid($"{l.Product.Name}: the price policy fixes its rate at {Money(fixedRate * l.Factor):N2} per {l.Unit.Code}.");
             var gross = Money(l.Input.Qty * l.Input.Rate);
             var percent = l.Input.DiscountAmount is null ? Math.Round(l.Input.DiscountPercent ?? 0, 2) : 0;
             var discount = l.Input.DiscountAmount is { } d ? Money(d) : Money(gross * percent / 100);

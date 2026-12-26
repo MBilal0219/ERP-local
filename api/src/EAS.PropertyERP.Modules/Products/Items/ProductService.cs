@@ -1,4 +1,5 @@
 using System.Globalization;
+using EAS.PropertyERP.Core.Accounts;
 using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Common;
 using EAS.PropertyERP.Core.Company;
@@ -6,6 +7,7 @@ using EAS.PropertyERP.Core.Products;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
 using EAS.PropertyERP.Modules.Accounts;
+using EAS.PropertyERP.Modules.Company.Series;
 using EAS.PropertyERP.Modules.Products.Catalog;
 using EAS.PropertyERP.Modules.Products.Variants;
 using Microsoft.EntityFrameworkCore;
@@ -24,8 +26,12 @@ namespace EAS.PropertyERP.Modules.Products.Items;
 /// </list>
 /// </summary>
 public sealed class ProductService(
-    AppDbContext db, ITenantContext tenant, IBranchScope branches, CatalogService catalog, IAuditLogger audit, IClock clock)
+    AppDbContext db, ITenantContext tenant, IBranchScope branches, CatalogService catalog, SeriesService series, IAuditLogger audit, IClock clock,
+    Company.FormDesign.FormDesignService formDesign)
 {
+    /// <summary>The item master's key in the Form Designer.</summary>
+    public const string ProductFormKey = "product";
+
     /// <summary>Base quantities keep 3 decimals (module 05), so KG works.</summary>
     public const int BaseQtyDecimals = 3;
 
@@ -54,7 +60,8 @@ public sealed class ProductService(
         {
             var s = search.Trim();
             query = query.Where(p => p.Name.Contains(s) || p.Sku.Contains(s) || (p.NameUr != null && p.NameUr.Contains(s))
-                                     || db.ProductVariants.Any(v => v.ProductId == p.Id && v.Sku.Contains(s)));
+                                     || db.ProductVariants.Any(v => v.ProductId == p.Id && v.Sku.Contains(s))
+                                     || db.Barcodes.Any(b => b.Code == s && (b.ProductId == p.Id || b.TargetId == p.Id)));
         }
         var products = await query.OrderBy(p => p.Name).ToListAsync(ct);
         var ids2 = products.Select(p => p.Id).ToList();
@@ -67,6 +74,10 @@ public sealed class ProductService(
         var families = await db.ProductFamilies.AsNoTracking().ToDictionaryAsync(f => f.Id, f => f.Name, ct);
         var variantCounts = await db.ProductVariants.Where(v => ids2.Contains(v.ProductId) && !v.IsDefault && v.IsActive).GroupBy(v => v.ProductId)
             .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        var vendorIds = products.Where(p => p.PreferredVendorId != null).Select(p => p.PreferredVendorId!.Value).Distinct().ToList();
+        var vendors = await db.Parties.AsNoTracking().Where(x => vendorIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Name, ct);
+        var codes = (await db.Barcodes.AsNoTracking().Where(b => b.IsActive && (ids2.Contains(b.TargetId) || (b.ProductId != null && ids2.Contains(b.ProductId.Value))))
+            .Select(b => new { Id = b.ProductId ?? b.TargetId, b.Code }).ToListAsync(ct)).ToLookup(x => x.Id, x => x.Code);
 
         return products.Select(p =>
         {
@@ -75,7 +86,8 @@ public sealed class ProductService(
             return new ProductListItem(p.Id, p.Sku, p.Name, p.NameUr, p.Type, p.CategoryId, p.CategoryId is { } c ? paths.GetValueOrDefault(c) : null,
                 p.FamilyId, p.FamilyId is { } f ? families.GetValueOrDefault(f) : null, p.BaseUnitId, master.TryGetValue(p.BaseUnitId, out var b) ? b.Code : "",
                 p.WeightPerPieceG, string.Join(" · ", rows.Where(r => r.IsActive).Select(r => r.Code)), baseRow?.Retail, p.IsActive,
-                productBranches[p.Id].Select(x => x.BranchId).ToList(), variantCounts.GetValueOrDefault(p.Id));
+                productBranches[p.Id].Select(x => x.BranchId).ToList(), variantCounts.GetValueOrDefault(p.Id), p.Brand, p.PreferredVendorId,
+                p.PreferredVendorId is { } v ? vendors.GetValueOrDefault(v) : null, p.IsBatchTracked, p.ScanRequired, codes[p.Id].ToList());
         }).ToList();
     }
 
@@ -99,6 +111,8 @@ public sealed class ProductService(
         var categoryPath = p.CategoryId is { } cid ? (await catalog.ListCategoriesAsync(ct)).FirstOrDefault(c => c.Id == cid)?.Path : null;
         var familyName = p.FamilyId is { } fid ? await db.ProductFamilies.Where(f => f.Id == fid).Select(f => f.Name).FirstOrDefaultAsync(ct) : null;
         var baseUnit = master[p.BaseUnitId];
+        var vendorName = p.PreferredVendorId is { } vid ? await db.Parties.Where(x => x.Id == vid).Select(x => x.Name).FirstOrDefaultAsync(ct) : null;
+        var hasImage = await db.ProductImages.AnyAsync(x => x.ProductId == id, ct);
         var variants = await db.ProductVariants.AsNoTracking().Where(v => v.ProductId == id)
             .OrderByDescending(v => v.IsDefault).ThenBy(v => v.SortOrder).ThenBy(v => v.Sku).ToListAsync(ct);
         var variantIds = variants.Select(v => v.Id).ToList();
@@ -118,7 +132,8 @@ public sealed class ProductService(
         }).ToList();
         return new ProductDetail(p.Id, p.Sku, p.Name, p.NameUr, p.Type, p.CategoryId, categoryPath, p.FamilyId, familyName, p.BaseUnitId, baseUnit.Code,
             baseUnit.Group, p.WeightPerPieceG, p.IsBatchTracked, p.ReorderLevel, p.CostRate, p.Notes, p.IsActive, attributes, branchIds, Project(p, rows, master, prices),
-            variantItems, p.TaxPercent);
+            variantItems, p.TaxPercent, p.Brand, p.HsCode, p.MinimumLevel, p.PreferredVendorId, vendorName, p.ScanRequired, p.ExternalQr, hasImage,
+            p.MultiVendorBatch, p.MeasureCombinationId, p.TaxCategory, p.LevelUnitCode);
     }
 
     /// <summary>
@@ -206,6 +221,11 @@ public sealed class ProductService(
     internal Task<Guid> CreateAsync(SaveProductCommand command, bool writeAudit, CancellationToken ct) => db.InTransactionAsync(async () =>
     {
         var product = new Product { Id = Uuid.New(), CreatedAt = clock.UtcNow, CreatedByUserId = ActorId };
+        if (string.IsNullOrWhiteSpace(command.Sku))
+        {
+            var branchId = await branches.ResolveForWriteAsync(null, ct);
+            command = command with { Sku = (await series.NextAsync(DocumentTypes.ProductCode, branchId, DateOnly.FromDateTime(clock.UtcNow.UtcDateTime), ct)).Text };
+        }
         var plan = await PlanAsync(product, command, ct);
         db.Products.Add(product);
         await db.SaveChangesAsync(ct);
@@ -223,6 +243,7 @@ public sealed class ProductService(
     {
         var product = await (await VisibleAsync(ct, tracked: true)).FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw NotFound();
         var before = await GetAsync(id, ct);
+        await CheckLockedAsync(product, command, ct);
         var plan = await PlanAsync(product, command, ct);
         product.UpdatedAt = clock.UtcNow;
         await SaveChildrenAsync(product, plan, ct);
@@ -253,6 +274,56 @@ public sealed class ProductService(
 
     private sealed record Plan(IReadOnlyList<ProductAttributeItem> Attributes, IReadOnlyList<Guid> BranchIds, IReadOnlyList<PlannedUnit> Units);
 
+    /// <summary>The fields the Form Designer made required on the item master, checked here as well as on the screen.</summary>
+    private async Task CheckRequiredAsync(SaveProductCommand c, Guid? categoryId, CancellationToken ct)
+    {
+        var required = await formDesign.RequiredAsync(ProductFormKey, ct);
+        if (required.Count == 0) return;
+        var filled = new Dictionary<string, (bool Has, string Label)>
+        {
+            ["nameUr"] = (!string.IsNullOrWhiteSpace(c.NameUr), "Name in Urdu"),
+            ["brand"] = (!string.IsNullOrWhiteSpace(c.Brand), "Brand"),
+            ["familyId"] = (c.FamilyId is not null, "Family"),
+            ["categoryId"] = (categoryId is not null, "Department"),
+            ["hsCode"] = (!string.IsNullOrWhiteSpace(c.HsCode), "H.S. code"),
+            ["costRate"] = (c.CostRate is not null, "Cost rate"),
+            ["minimumLevel"] = (c.MinimumLevel is not null, "Minimum level"),
+            ["reorderLevel"] = (c.ReorderLevel is not null, "Reorder level"),
+            ["weightPerPieceG"] = (c.WeightPerPieceG is not null, "Weight per piece"),
+            ["preferredVendorId"] = (c.PreferredVendorId is not null, "Preferred vendor"),
+            ["externalQr"] = (!string.IsNullOrWhiteSpace(c.ExternalQr), "External QR"),
+            ["notes"] = (!string.IsNullOrWhiteSpace(c.Notes), "Notes"),
+        };
+        var missing = required.Where(r => filled.TryGetValue(r.Key, out var f) && !f.Has).Select(r => r.Value ?? filled[r.Key].Label).ToList();
+        if (missing.Count > 0) throw Invalid($"Enter {string.Join(", ", missing)}.");
+    }
+
+    /// <summary>Form designer "lock after save": a saved product keeps the value of a locked field.</summary>
+    private async Task CheckLockedAsync(Product p, SaveProductCommand c, CancellationToken ct)
+    {
+        var locked = await formDesign.LockedAsync(ProductFormKey, ct);
+        if (locked.Count == 0) return;
+        static string? S(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+        static bool Same(decimal? a, decimal? b) => a is null ? b is null : b is not null && Math.Abs(a.Value - b.Value) < 0.0001m;
+        var same = new Dictionary<string, (bool Same, string Label)>
+        {
+            ["name"] = (S(c.Name) == p.Name, "Name"),
+            ["nameUr"] = (S(c.NameUr) == S(p.NameUr), "Name in Urdu"),
+            ["brand"] = (S(c.Brand) == S(p.Brand), "Brand"),
+            ["familyId"] = (c.FamilyId == p.FamilyId, "Family"),
+            ["categoryId"] = (c.FamilyId is not null || c.CategoryId == p.CategoryId, "Department"),   // a family brings its own
+            ["hsCode"] = (S(c.HsCode) == S(p.HsCode), "H.S. code"),
+            ["costRate"] = (Same(c.CostRate, p.CostRate), "Cost rate"),
+            ["minimumLevel"] = (Same(c.MinimumLevel, p.MinimumLevel), "Minimum level"),
+            ["reorderLevel"] = (Same(c.ReorderLevel, p.ReorderLevel), "Reorder level"),
+            ["weightPerPieceG"] = (Same(c.WeightPerPieceG, p.WeightPerPieceG), "Weight per piece"),
+            ["externalQr"] = (S(c.ExternalQr) == S(p.ExternalQr), "External QR"),
+            ["notes"] = (S(c.Notes) == S(p.Notes), "Notes"),
+        };
+        var changed = locked.Where(l => same.TryGetValue(l.Key, out var f) && !f.Same).Select(l => l.Value ?? same[l.Key].Label).ToList();
+        if (changed.Count > 0) throw Invalid($"{string.Join(", ", changed)} cannot change after the product is saved (locked in the form designer).");
+    }
+
     /// <summary>Checks the command and applies the product's own fields; returns the attribute, branch and unit rows to save.</summary>
     private async Task<Plan> PlanAsync(Product product, SaveProductCommand c, CancellationToken ct)
     {
@@ -276,10 +347,20 @@ public sealed class ProductService(
             categoryId = family.CategoryId ?? categoryId;   // the family's category is its products' category
         }
         if (categoryId is { } cid && !await db.ProductCategories.AnyAsync(x => x.Id == cid, ct)) throw Invalid("Choose a category of this company.");
+        await CheckRequiredAsync(c, categoryId, ct);
         if (c.WeightPerPieceG is <= 0) throw Invalid("The weight per piece must be above 0 grams (or left empty).");
         if (c.ReorderLevel is < 0) throw Invalid("The reorder level cannot be below 0.");
         if (c.CostRate is < 0) throw Invalid("The cost rate cannot be below 0.");
+        if (!Enum.IsDefined(c.TaxCategory)) throw Invalid("Choose the tax category.");
+        if (c.LevelUnitCode?.Trim().Length > 40) throw Invalid("Choose the levels' unit from the product's units.");
         if (c.TaxPercent is < 0 or > 100) throw Invalid("The tax % must be between 0 and 100 (or left empty for the company's rate).");
+        if (c.MinimumLevel is < 0) throw Invalid("The minimum level cannot be below 0.");
+        if (c.MinimumLevel is { } min && c.ReorderLevel is { } reorder && min > reorder) throw Invalid("The minimum level cannot be above the reorder level.");
+        if (c.Brand?.Trim().Length > 80 || c.HsCode?.Trim().Length > 20 || c.ExternalQr?.Trim().Length > 500)
+            throw Invalid("Brand is at most 80 characters, the H.S. code 20 and the external QR 500.");
+        if (c.PreferredVendorId is { } vid && vid != product.PreferredVendorId
+            && !await db.Parties.AnyAsync(x => x.Id == vid && x.IsActive && (x.Roles & PartyRoles.Vendor) != 0, ct))
+            throw Invalid("Choose an active vendor of this company as the preferred vendor.");
         if (!IsMade(c.Type) && await db.ProductBoms.AnyAsync(b => b.ProductId == product.Id, ct))
             throw Invalid("This product has a bill of materials, so it stays semi-finished or finished. Delete its BOM versions first.");
 
@@ -305,12 +386,24 @@ public sealed class ProductService(
         foreach (var b in branchIds) await branches.EnsureAllowedAsync(b, ct);
 
         var units = PlanUnits(c, master, baseUnit);
+        // The template it was set up from: any of the company's, or the one it already had (even if switched off since).
+        if (c.MeasureCombinationId is { } mc && mc != product.MeasureCombinationId && !await db.MeasureCombinations.AnyAsync(x => x.Id == mc && x.IsActive, ct))
+            throw Invalid("Choose the measurement from the Measurement Designer's active combinations.");
+        product.MeasureCombinationId = c.MeasureCombinationId;
 
         (product.Sku, product.Name, product.NameUr, product.Type) = (sku, name, string.IsNullOrWhiteSpace(c.NameUr) ? null : c.NameUr.Trim(), c.Type);
         (product.CategoryId, product.FamilyId, product.BaseUnitId, product.WeightPerPieceG) = (categoryId, c.FamilyId, c.BaseUnitId, c.WeightPerPieceG);
         (product.IsBatchTracked, product.ReorderLevel, product.CostRate, product.IsActive) = (c.IsBatchTracked, c.ReorderLevel, c.CostRate, c.IsActive);
         product.Notes = string.IsNullOrWhiteSpace(c.Notes) ? null : c.Notes.Trim();
-        product.TaxPercent = c.TaxPercent is { } tp ? Math.Round(tp, 4) : null;
+        product.TaxCategory = c.TaxCategory;
+        product.LevelUnitCode = string.IsNullOrWhiteSpace(c.LevelUnitCode) ? null : c.LevelUnitCode.Trim();
+        // Zero-rated and exempt charge no tax: their rate is 0, so every document's tax follows without knowing the category.
+        product.TaxPercent = c.TaxCategory != TaxCategory.Standard ? 0 : c.TaxPercent is { } tp ? Math.Round(tp, 4) : null;
+        (product.Brand, product.HsCode, product.ExternalQr) = (Clean(c.Brand), Clean(c.HsCode), Clean(c.ExternalQr));
+        // Multi-vendor batch (eas-accounts vendor mode): each vendor's lot is its own batch, so batches and scanning are on.
+        product.MultiVendorBatch = c.MultiVendorBatch;
+        (product.MinimumLevel, product.PreferredVendorId) = (c.MinimumLevel, c.PreferredVendorId);
+        (product.IsBatchTracked, product.ScanRequired) = (c.IsBatchTracked || c.MultiVendorBatch, c.ScanRequired || c.MultiVendorBatch);
         return new Plan(attributes, branchIds, units);
     }
 
@@ -320,6 +413,9 @@ public sealed class ProductService(
         if (!input.Any(u => u.Kind == ProductUnitKind.Standard && u.UnitId == baseUnit.Id))
             input.Insert(0, new SaveProductUnit(ProductUnitKind.Standard, baseUnit.Id, null, null, null, false, true, false, false, null, null, null));
         if (input.Any(u => !Enum.IsDefined(u.Kind))) throw UnitInvalid("A unit row is a standard unit or a packing.");
+        // One dual measurement (than + gaz: each line types the than's length): two would leave a line's size ambiguous.
+        if (input.Count(u => u.Kind == ProductUnitKind.Pack && u.AllowLineOverride && u.IsActive) > 1)
+            throw UnitInvalid("A product has at most one dual packing (than + gaz). Untick Dual on the others.");
         if (input.Any(u => u.Retail is < 0 || u.Wholesale is < 0 || u.Dealer is < 0)) throw UnitInvalid("Prices cannot be below 0.");
 
         var wpp = c.WeightPerPieceG;
@@ -536,6 +632,35 @@ public sealed class ProductService(
         p.Sku, p.Name, p.Type, p.CategoryId, p.FamilyId, p.BaseUnitId, p.WeightPerPieceG, p.IsActive,
         Attributes = plan.Attributes, plan.BranchIds, Units = plan.Units.Select(u => u.DefText ?? u.UnitId?.ToString()),
     };
+
+    private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    // ------------------------------------------------------------------ picture
+
+    public async Task<ProductImageItem?> GetImageAsync(Guid id, CancellationToken ct = default)
+    {
+        if (!await (await VisibleAsync(ct)).AnyAsync(p => p.Id == id, ct)) throw NotFound();
+        var img = await db.ProductImages.AsNoTracking().FirstOrDefaultAsync(x => x.ProductId == id, ct);
+        return img is null ? null : new ProductImageItem($"data:{img.ContentType};base64,{Convert.ToBase64String(img.Data)}", img.ContentType, img.UpdatedAt);
+    }
+
+    /// <summary>Sets or (with null) removes the product's picture: PNG, JPEG or WebP of at most 512 KB.</summary>
+    public Task SaveImageAsync(Guid id, byte[]? data, CancellationToken ct = default) => db.InTransactionAsync(async () =>
+    {
+        if (!await (await VisibleAsync(ct)).AnyAsync(p => p.Id == id, ct)) throw NotFound();
+        string? type = null;
+        if (data is not null)
+        {
+            if (data.Length is 0 or > ProductImage.MaxBytes) throw Invalid("The picture is at most 512 KB.");
+            type = EAS.PropertyERP.Modules.Products.Barcodes.CompanyLogoService.Sniff(data) ?? throw Invalid("Use a PNG, JPEG or WebP picture.");
+        }
+        var img = await db.ProductImages.FirstOrDefaultAsync(x => x.ProductId == id, ct);
+        if (data is null) { if (img is not null) db.ProductImages.Remove(img); }
+        else if (img is null) db.ProductImages.Add(new ProductImage { ProductId = id, Data = data, ContentType = type!, UpdatedAt = clock.UtcNow });
+        else (img.Data, img.ContentType, img.UpdatedAt) = (data, type!, clock.UtcNow);
+        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync(new AuditEntry(AuditActions.ProductUpdated, TenantId, ActorId, "Product", id, new { Picture = data is null ? "removed" : $"{data.Length} bytes" }), ct);
+    }, ct);
 
     private static ProblemException Invalid(string message) => ProblemException.BadRequest(ProductErrors.ProductInvalid, message);
     private static ProblemException UnitInvalid(string message) => ProblemException.BadRequest(ProductErrors.ProductUnitInvalid, message);

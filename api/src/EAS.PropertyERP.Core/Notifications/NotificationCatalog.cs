@@ -19,6 +19,7 @@ public static class NotificationCatalog
     {
         ["SaleInvoice"] = new("sale", Permissions.Sales.View, id => $"/app/sales/invoices/{id}"),
         ["SalesSettings"] = new("sales rules", Permissions.Sales.View, _ => "/app/sales/settings"),
+        ["PricePolicyVersion"] = new("price policy", Permissions.Sales.View, _ => "/app/sales/price-policy"),
         ["Purchase"] = new("purchase", Permissions.Purchases.View, id => $"/app/purchasing/purchases/{id}"),
         ["StockDocument"] = new("stock document", Permissions.Stock.View, id => $"/app/stock/documents/{id}"),
         ["Store"] = new("store", Permissions.Stock.View, _ => "/app/stock/stores"),
@@ -28,6 +29,9 @@ public static class NotificationCatalog
         ["ProductFamily"] = new("family", Permissions.Products.View, _ => "/app/products/catalog"),
         ["VariantAttribute"] = new("colours & sizes list", Permissions.Products.View, _ => "/app/products/variants"),
         ["MeasureUnit"] = new("unit of measure", Permissions.Products.View, _ => "/app/products/units"),
+        ["MeasureCombination"] = new("measurement combination", Permissions.Products.View, id => $"/app/products/measurements/{id}"),
+        ["InventorySettings"] = new("inventory control", Permissions.Products.View, _ => "/app/products/settings"),
+        ["FormDesign"] = new("form design", Permissions.Settings.Manage, _ => "/app/products/form-designer"),
         ["Barcode"] = new("barcode", Permissions.Products.View, null),
         ["BarcodeSettings"] = new("barcode settings", Permissions.Products.View, _ => "/app/products/barcodes"),
         ["LabelTemplate"] = new("label template", Permissions.Products.View, id => $"/app/products/barcodes/templates/{id}"),

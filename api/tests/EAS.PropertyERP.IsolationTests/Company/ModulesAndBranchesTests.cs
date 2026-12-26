@@ -55,7 +55,7 @@ public sealed class ModulesAndBranchesTests(ApiFactory factory)
         Assert.Equal(ErpModules.All.Count, (await client.GetAsync(path)).Body.GetArrayLength());
         Assert.Equal(200, (await client.PutAsync($"{path}/PRODUCTS", new { enabled = true })).Status);
         Assert.Equal("module_unknown", (await client.PutAsync($"{path}/NOPE", new { enabled = true })).Code);
-        Assert.Equal("module_not_available", (await client.PutAsync($"{path}/PRODUCTION", new { enabled = true })).Code);
+        Assert.Equal("module_not_available", (await client.PutAsync($"{path}/RETURNS", new { enabled = true })).Code);
 
         var owner = await LoginAsync(t.OwnerA.Email!);
         Assert.Equal(403, (await owner.PutAsync($"{path}/PRODUCTS", new { enabled = false })).Status);

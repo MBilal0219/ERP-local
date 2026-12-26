@@ -45,6 +45,13 @@ export interface Store {
   sortOrder: number;
   isActive: boolean;
   inUse: boolean;
+  /** Who may work it; empty = everyone in the branch (stock managers always may). */
+  userIds: string[];
+}
+
+export interface StoreUserOption {
+  id: string;
+  name: string;
 }
 
 export interface SaveStore {
@@ -53,6 +60,7 @@ export interface SaveStore {
   kind: StoreKind;
   sortOrder: number | null;
   isActive: boolean;
+  userIds?: string[];
 }
 
 /** api: Modules/Stock/Reports/StockReportModels.cs. */
@@ -179,6 +187,9 @@ export interface StockLineInput {
   batchId?: string | null;
   batchNo?: string | null;
   notes?: string | null;
+  /** Opening stock: the new batch's expiry (yyyy-mm-dd). */
+  expiry?: string | null;
+  mfgDate?: string | null;
 }
 
 export interface StockDocumentListItem {
@@ -253,6 +264,27 @@ export interface StockDocument {
   lines: StockDocumentLine[];
 }
 
+export type ExpiryStatus = 'Expired' | 'Near' | 'Ok';
+
+export interface BatchExpiryRow {
+  batchId: string;
+  batchNo: string;
+  productId: string;
+  sku: string;
+  productName: string;
+  variantName: string | null;
+  storeId: string;
+  storeName: string;
+  mfgDate: string | null;
+  expiry: string;
+  /** Below 0 = expired that many days ago. */
+  daysLeft: number;
+  status: ExpiryStatus;
+  qty: number;
+  baseUnitCode: string;
+  value: number;
+}
+
 /** GET /api/stock/dashboard — what the stores hold now, what is low, and what moved in the period (api: StockDashboardService). */
 export interface StockDashboard {
   from: string;
@@ -287,8 +319,18 @@ export class StockApi {
     return this.http.get<StockDashboard>('/api/stock/dashboard', { params: { from: period.from, to: period.to, ...(storeId ? { storeId } : {}) } });
   }
 
+  /** Open stock of dated batches, nearest expiry first (api: StockReportService.ExpiryAsync). */
+  expiry(storeId?: string): Observable<BatchExpiryRow[]> {
+    return this.http.get<BatchExpiryRow[]>('/api/stock/expiry', { params: storeId ? { storeId } : {} });
+  }
+
   stores(): Observable<Store[]> {
     return this.http.get<Store[]>('/api/stock/stores');
+  }
+
+  /** Members who can be made a store's users (Stock.Manage). */
+  storeUsers(): Observable<StoreUserOption[]> {
+    return this.http.get<StoreUserOption[]>('/api/stock/stores/users');
   }
 
   createStore(body: SaveStore): Observable<Store> {

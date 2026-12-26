@@ -26,7 +26,9 @@
     }
   </app-page-header>
 
-  <form id="purchase-form" class="flex flex-col gap-4" (submit)="$event.preventDefault(); save(true)" novalidate>
+  <!-- Summary beside the entry on wide screens (sticky, always in view while adding lines), under it on smaller ones. -->
+  <form id="purchase-form" class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]" (submit)="$event.preventDefault(); save(true)" novalidate>
+    <div class="flex min-w-0 flex-col gap-4">
     <app-form-error-alert [message]="error()" title="Could not save the purchase" />
 
     <app-form-section title="Bill" [cols]="3">
@@ -76,13 +78,23 @@
           <p hlmFieldDescription>{{ h }}</p>
         }
       </div>
-      <div class="grid grid-cols-2 gap-3">
+      @if (!detailsFilled()) {
+      <div class="flex items-end md:col-span-3">
+        <button hlmBtn variant="link" size="sm" type="button" class="h-auto px-0" [attr.aria-expanded]="moreShown()" aria-controls="pur-more"
+          (click)="more.set(!more())" data-testid="purchase-more">
+          <ng-icon [name]="moreShown() ? 'lucideChevronUp' : 'lucideChevronDown'" />
+          {{ moreShown() ? 'Fewer details' : 'More details: bilty, vehicle, notes' }}
+        </button>
+      </div>
+      }
+      @if (moreShown()) {
+      <div id="pur-more" class="grid grid-cols-2 gap-3">
         <div hlmField>
-          <label hlmFieldLabel for="pur-bilty">Bilty no</label>
+          <label hlmFieldLabel for="pur-bilty">Bilty no <span class="text-muted-foreground font-normal">(optional)</span></label>
           <input hlmInput id="pur-bilty" maxlength="60" autocomplete="off" [value]="biltyNo()" (input)="biltyNo.set($any($event.target).value)" />
         </div>
         <div hlmField>
-          <label hlmFieldLabel for="pur-vehicle">Vehicle no</label>
+          <label hlmFieldLabel for="pur-vehicle">Vehicle no <span class="text-muted-foreground font-normal">(optional)</span></label>
           <input hlmInput id="pur-vehicle" maxlength="30" autocomplete="off" [value]="vehicleNo()" (input)="vehicleNo.set($any($event.target).value)" />
         </div>
       </div>
@@ -90,6 +102,7 @@
         <label hlmFieldLabel for="pur-notes">Notes <span class="text-muted-foreground font-normal">(optional)</span></label>
         <input hlmInput id="pur-notes" maxlength="500" autocomplete="off" [value]="notes()" (input)="notes.set($any($event.target).value)" />
       </div>
+      }
     </app-form-section>
 
     <app-form-section [cols]="1" title="Products" description="Each line becomes a batch at its landed cost: amount plus its share of freight and charges, less the bill discount.">
@@ -158,12 +171,23 @@
             <input hlmInput [id]="'line-batch-' + line.key" maxlength="60" autocomplete="off" placeholder="Auto" [value]="line.batchNo"
               (input)="patch(line.key, { batchNo: $any($event.target).value })" />
           </div>
+          @if (inv().batchExpiryEnabled) {
+            <div hlmField class="md:col-span-3">
+              <label hlmFieldLabel [for]="'line-mfg-' + line.key">Mfg date <span class="text-muted-foreground font-normal">(optional)</span></label>
+              <app-date-picker [inputId]="'line-mfg-' + line.key" [value]="line.mfgDate || null" (valueChange)="patch(line.key, { mfgDate: $event || '' })" />
+            </div>
+            <div hlmField class="md:col-span-3">
+              <label hlmFieldLabel [for]="'line-expiry-' + line.key">Expiry <span class="text-muted-foreground font-normal">({{ expiryRequired(line) ? 'required' : 'optional' }})</span></label>
+              <app-date-picker [inputId]="'line-expiry-' + line.key" [value]="line.expiry || null" (valueChange)="patch(line.key, { expiry: $event || '' })" />
+            </div>
+          }
           <div hlmField class="md:col-span-3">
             <label hlmFieldLabel [for]="'line-slip-' + line.key">Weight slip <span class="text-muted-foreground font-normal">(optional)</span></label>
             <input hlmInput [id]="'line-slip-' + line.key" maxlength="60" autocomplete="off" [value]="line.weightSlipNo"
               (input)="patch(line.key, { weightSlipNo: $any($event.target).value })" />
           </div>
-          <div class="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 self-center text-sm tabular-nums md:col-span-6 md:justify-end">
+          <div class="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 self-center text-sm tabular-nums md:justify-end"
+            [class.md:col-span-6]="!inv().batchExpiryEnabled" [class.md:col-span-12]="inv().batchExpiryEnabled">
             @if (u && !u.isBase && baseQty(line) !== null) {
               <span class="bidi-ltr">= {{ fmt(baseQty(line)!) }} {{ baseCode(line) }}</span>
             }
@@ -188,7 +212,6 @@
       </div>
     </app-form-section>
 
-    <div class="grid gap-4 lg:grid-cols-2">
       <app-form-section title="Charges" [cols]="2" description="Spread over the lines into each batch's cost.">
         <div hlmField>
           <label hlmFieldLabel for="pur-freight">Freight</label>
@@ -210,8 +233,10 @@
           </app-select>
         </div>
       </app-form-section>
+    </div>
 
-      <app-form-section title="Payment" [cols]="2" description="Paid on the spot. The rest is owed to the vendor.">
+    <aside class="flex flex-col gap-4 xl:sticky xl:top-4" aria-label="Payment and total">
+      <app-form-section title="Payment & total" [cols]="1" description="Paid on the spot. The rest is owed to the vendor.">
         <div hlmField>
           <label hlmFieldLabel for="pur-paid">Paid now</label>
           <input hlmInput id="pur-paid" type="number" min="0" step="any" class="text-end tabular-nums" [value]="paidAmount() ?? ''"
@@ -228,22 +253,23 @@
             }
           </app-select>
         </div>
-        <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm tabular-nums md:col-span-2" data-testid="purchase-totals">
-          <dt class="text-muted-foreground">Subtotal</dt><dd class="text-end">{{ sums().subtotal | money }}</dd>
+        <dl class="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t pt-3 text-sm tabular-nums" data-testid="purchase-totals">
+          <dt class="text-muted-foreground">Subtotal · {{ lines().length }} {{ lines().length === 1 ? 'line' : 'lines' }}</dt><dd class="text-end">{{ sums().subtotal | money }}</dd>
           @if (sums().extra !== 0) {
             <dt class="text-muted-foreground">Charges less discount</dt><dd class="text-end">{{ sums().extra | money }}</dd>
           }
           @if (sums().tax) {
             <dt class="text-muted-foreground">Sales tax</dt><dd class="text-end" data-testid="purchase-tax">{{ sums().tax | money }}</dd>
           }
-          <dt class="font-medium">Bill total</dt><dd class="text-end font-medium" data-testid="purchase-total">{{ sums().total | money }}</dd>
+          <dt class="self-center text-base font-semibold">Bill total</dt>
+          <dd class="text-end text-lg font-semibold" data-testid="purchase-total">{{ sums().total | money }}</dd>
           @if (sums().paid > 0) {
-            <dt class="text-muted-foreground">Paid now</dt><dd class="text-end">{{ sums().paid | money }}</dd>
+            <dt class="text-muted-foreground">Paid now</dt><dd class="text-end">−{{ sums().paid | money }}</dd>
           }
           <dt class="font-medium">Owed to vendor</dt>
           <dd class="text-end font-medium" [class.text-destructive]="sums().balance < 0" data-testid="purchase-owed">{{ sums().balance | money }}</dd>
         </dl>
       </app-form-section>
-    </div>
+    </aside>
   </form>
 }

@@ -46,11 +46,19 @@ public static class MenuCatalog
         P("products.barcodes", "Barcode settings", "lucideBarcode", "/app/products/barcodes", Permissions.Barcodes.View,
             Permissions.Barcodes.Manage, Permissions.Settings.Manage),
         P("products.units", "Units of measure", "lucideRuler", "/app/products/units", Permissions.Products.View, Permissions.Products.Manage),
+        P("products.measurements", "Measurement designer", "lucideSlidersHorizontal", "/app/products/measurements", Permissions.Products.View,
+            Permissions.Products.Manage),
+        P("products.settings", "Inventory control", "lucideClipboardCheck", "/app/products/settings", Permissions.Products.View, Permissions.Settings.Manage),
+        P("products.form-designer", "Form designer", "lucideFileSpreadsheet", "/app/products/form-designer", Permissions.Products.View, Permissions.Settings.Manage),
+        P("stock.expiry", "Batch expiry", "lucideCalendarClock", "/app/stock/expiry", Permissions.Stock.View),
         P("stock.stores", "Stores", "lucideWarehouse", "/app/stock/stores", Permissions.Stock.View, Permissions.Stock.Manage),
 
+        P("production.orders", "Production orders", "lucideFactory", "/app/production/orders", Permissions.Production.View,
+            Permissions.Production.Manage, Permissions.Production.Post),
         P("sales.invoices", "Sales invoices", "lucideReceipt", "/app/sales/invoices", Permissions.Sales.View,
             Permissions.Sales.Manage, Permissions.Sales.Post),
         P("sales.receivables", "Receivables", "lucideCoins", "/app/sales/receivables", Permissions.Sales.View),
+        P("sales.price-policy", "Price policy", "lucideHandshake", "/app/sales/price-policy", Permissions.Sales.View, Permissions.Settings.Manage),
         P("sales.settings", "Sales rules", "lucideListChecks", "/app/sales/settings", Permissions.Sales.View, Permissions.Settings.Manage),
 
         P("accounts.chart", "Account tree", "lucideListTree", "/app/accounts/chart", Permissions.Accounts.View, Permissions.Accounts.Manage),
@@ -85,6 +93,8 @@ public static class MenuCatalog
             Permissions.Accounts.Manage),
         P("accounts.tax", "Sales tax", "lucidePercent", "/app/accounts/setup/tax", Permissions.Accounts.View, Permissions.Accounts.Manage),
 
+        // Every signed-in user: the page lists only the settings their permissions open (and their own ones).
+        new("admin.settings", "Settings", "lucideSettings", "/app/settings", null, [], Exact: true),
         P("admin.users", "Users", "lucideUsers", "/app/settings/users", Permissions.Users.View, Permissions.Users.Manage),
         P("admin.roles", "Roles", "lucideShieldCheck", "/app/settings/roles", Permissions.Roles.View, Permissions.Roles.Manage),
         P("admin.branches", "Branches", "lucideMapPinned", "/app/settings/branches", Permissions.Branches.View,
@@ -118,10 +128,12 @@ public static class MenuCatalog
             Page("stock.on-hand"), Page("stock.documents"), Page("products.items"), Page("products.print-labels"),
             // How products are described, in the order a new company sets them up.
             Folder("inventory-setup", "Product setup", "lucideTags",
-                "products.units", "products.catalog", "products.variants", "products.barcodes"),
-            Page("stock.stores"),
+                "products.units", "products.measurements", "products.catalog", "products.variants", "products.barcodes", "stock.stores"),
+            // The company's switches over the item form.
+            Folder("inventory-controls", "Inventory controls", "lucideFolder", "products.settings", "products.form-designer", "stock.expiry"),
         ]),
-        new("sales", "Sales", [Page("sales.invoices"), Page("sales.receivables"), Page("sales.settings")]),
+        new("production", "Production", [Page("production.orders")]),
+        new("sales", "Sales", [Page("sales.invoices"), Page("sales.receivables"), Page("sales.price-policy"), Page("sales.settings")]),
         new("accounts", "Accounts",
         [
             Folder("accounts-chart", "Chart of accounts", "lucideListTree",
@@ -139,7 +151,7 @@ public static class MenuCatalog
         ]),
         new("administration", "Administration",
             [
-                Page("admin.users"), Page("admin.roles"),
+                Page("admin.settings"), Page("admin.users"), Page("admin.roles"),
                 // How the company itself is set up: its branches, document numbers and prints.
                 Folder("admin-setup", "Company setup", "lucideServerCog", "admin.branches", "admin.numbering", "admin.print"),
                 Page("admin.audit"), Page("admin.sidebar"),

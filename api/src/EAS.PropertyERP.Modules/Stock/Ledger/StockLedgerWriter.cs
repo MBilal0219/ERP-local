@@ -19,7 +19,11 @@ public sealed class StockLedgerWriter(AppDbContext db, ITenantContext tenant, IC
 {
     private Guid TenantId => tenant.TenantId ?? throw new TenantContextMissingException();
 
-    /// <summary>Batches of one variant with stock left in a store, oldest first (the FIFO order). Null = the default variant.</summary>
+    /// <summary>
+    /// Batches of one variant with stock left in a store, in issue order. Null = the default variant. FIFO (oldest received
+    /// first); with batch expiry and "nearest expiry first" on, FEFO: dated batches nearest expiry first, then batches
+    /// without expiry, expired ones last (eas-accounts' INV_BatchFefo_Allocate).
+    /// </summary>
     public async Task<IReadOnlyList<BatchBalance>> BalancesAsync(Guid storeId, Guid productId, Guid? variantId, CancellationToken ct = default)
     {
         var variant = await db.VariantForLineAsync(productId, variantId, ct);
@@ -30,10 +34,37 @@ public sealed class StockLedgerWriter(AppDbContext db, ITenantContext tenant, IC
             .ToListAsync(ct);
         var ids = sums.Select(s => s.BatchId).ToList();
         var batches = await db.StockBatches.AsNoTracking().Where(b => ids.Contains(b.Id)).ToDictionaryAsync(b => b.Id, ct);
-        return sums.Select(s => (s, b: batches[s.BatchId]))
-            .OrderBy(x => x.b.ReceivedDate).ThenBy(x => x.b.CreatedAt).ThenBy(x => x.b.Id)
-            .Select(x => new BatchBalance(x.b.Id, x.b.BatchNo, x.b.ReceivedDate, x.b.UnitCost, x.s.Qty, x.s.Value))
+        var rules = await ExpiryRulesAsync(ct);
+        var today = BusinessDate.Of(clock.UtcNow);
+        var rows = sums.Select(s => (s, b: batches[s.BatchId]));
+        var ordered = rules.Fefo
+            ? rows.OrderBy(x => x.b.Expiry is not { } e ? 2 : e < today ? 3 : 1).ThenBy(x => x.b.Expiry).ThenBy(x => x.b.ReceivedDate)
+            : rows.OrderBy(x => 0).ThenBy(x => x.b.ReceivedDate);
+        return ordered.ThenBy(x => x.b.CreatedAt).ThenBy(x => x.b.Id)
+            .Select(x => new BatchBalance(x.b.Id, x.b.BatchNo, x.b.ReceivedDate, x.b.UnitCost, x.s.Qty, x.s.Value, x.b.Expiry))
             .ToList();
+    }
+
+    /// <summary>The batches an issue may take, in order: expired ones are left out while the company blocks them.</summary>
+    public async Task<IssuableStock> IssuableAsync(Guid storeId, Guid productId, Guid? variantId, CancellationToken ct = default)
+    {
+        var all = await BalancesAsync(storeId, productId, variantId, ct);
+        if (!(await ExpiryRulesAsync(ct)).Block) return new IssuableStock(all, 0);
+        var today = BusinessDate.Of(clock.UtcNow);
+        return new IssuableStock(all.Where(b => !(b.Expiry < today)).ToList(), all.Where(b => b.Expiry < today).Sum(b => b.Qty));
+    }
+
+    private async Task<(bool Fefo, bool Block)> ExpiryRulesAsync(CancellationToken ct)
+    {
+        var s = await db.InventorySettings.AsNoTracking().FirstOrDefaultAsync(ct) ?? new Core.Products.InventorySettings();
+        return (s.BatchExpiryEnabled && s.AutoSelectNearestExpiry, s.BatchExpiryEnabled && s.BlockExpiredBatches);
+    }
+
+    /// <summary>A service is sold, never stocked: no batch, no ledger row.</summary>
+    private async Task EnsureStockedAsync(Guid productId, CancellationToken ct)
+    {
+        var service = await db.Products.AsNoTracking().Where(p => p.Id == productId && p.Type == Core.Products.ProductType.Service).Select(p => p.Name).FirstOrDefaultAsync(ct);
+        if (service is not null) throw ProblemException.BadRequest(StockErrors.DocumentInvalid, $"{service} is a service: it has no stock.");
     }
 
     /// <summary>What an issue would take, without writing: one part per batch. Throws when the store has too little.</summary>
@@ -41,17 +72,20 @@ public sealed class StockLedgerWriter(AppDbContext db, ITenantContext tenant, IC
         Guid storeId, Guid productId, Guid? variantId, decimal baseQty, Guid? batchId, CancellationToken ct = default)
     {
         if (baseQty <= 0) throw ProblemException.BadRequest(StockErrors.DocumentInvalid, "The quantity must be above 0.");
-        var balances = await BalancesAsync(storeId, productId, variantId, ct);
+        var (balances, expired) = await IssuableAsync(storeId, productId, variantId, ct);
         if (batchId is { } chosen)
         {
-            if (!await db.StockBatches.AnyAsync(b => b.Id == chosen && b.ProductId == productId, ct))
-                throw ProblemException.BadRequest(StockErrors.BatchNotFound, "Choose a batch of this product.");
+            var batch = await db.StockBatches.AsNoTracking().FirstOrDefaultAsync(b => b.Id == chosen && b.ProductId == productId, ct)
+                ?? throw ProblemException.BadRequest(StockErrors.BatchNotFound, "Choose a batch of this product.");
+            if (expired > 0 && batch.Expiry < BusinessDate.Of(clock.UtcNow))
+                throw new ProblemException(409, StockErrors.Insufficient, $"Batch {batch.BatchNo} expired on {batch.Expiry:dd-MMM-yyyy}: it cannot be issued.");
             balances = balances.Where(b => b.BatchId == chosen).ToList();
         }
 
         var available = balances.Sum(b => b.Qty);
         if (available < baseQty)
-            throw new ProblemException(409, StockErrors.Insufficient, await ShortMessageAsync(storeId, productId, available, baseQty, batchId is not null, ct));
+            throw new ProblemException(409, StockErrors.Insufficient, await ShortMessageAsync(storeId, productId, available, baseQty, batchId is not null, ct)
+                + (expired > 0 && batchId is null ? $" {expired:0.###} more is expired and cannot be issued." : ""));
 
         var parts = new List<StockPart>();
         var left = baseQty;
@@ -72,6 +106,7 @@ public sealed class StockLedgerWriter(AppDbContext db, ITenantContext tenant, IC
     {
         if (r.BaseQty <= 0) throw ProblemException.BadRequest(StockErrors.DocumentInvalid, "The quantity must be above 0.");
         if (r.UnitCost < 0) throw ProblemException.BadRequest(StockErrors.DocumentInvalid, "The cost cannot be below 0.");
+        await EnsureStockedAsync(r.ProductId, ct);
         var store = await StoreAsync(r.StoreId, ct);
         await LockAsync(r.ProductId, ct);
         var variantId = await db.VariantForLineAsync(r.ProductId, r.VariantId, ct);
@@ -86,7 +121,7 @@ public sealed class StockLedgerWriter(AppDbContext db, ITenantContext tenant, IC
         var batch = new StockBatch
         {
             Id = Uuid.New(), ProductId = r.ProductId, VariantId = variantId, BatchNo = batchNo, SourceType = r.DocType, SourceId = r.DocId, ReceivedDate = r.Date,
-            UnitCost = unitCost, QtyIn = r.BaseQty, Expiry = r.Expiry, LastPurchasePrice = r.LastPurchasePrice, Notes = Clean(r.Notes), CreatedAt = clock.UtcNow,
+            UnitCost = unitCost, QtyIn = r.BaseQty, Expiry = r.Expiry, MfgDate = r.MfgDate, LastPurchasePrice = r.LastPurchasePrice, Notes = Clean(r.Notes), CreatedAt = clock.UtcNow,
         };
         db.StockBatches.Add(batch);
         db.StockLedger.Add(Row(store, r.ProductId, variantId, batch.Id, r.DocType, r.DocId, r.DocLineId, r.DocNo, r.Date, r.BaseQty, 0, unitCost, value, 0));
@@ -98,6 +133,7 @@ public sealed class StockLedgerWriter(AppDbContext db, ITenantContext tenant, IC
     public Task<IReadOnlyList<StockPart>> IssueAsync(StockIssue i, CancellationToken ct = default) => db.InTransactionAsync(async () =>
     {
         var store = await StoreAsync(i.StoreId, ct);
+        await EnsureStockedAsync(i.ProductId, ct);
         await LockAsync(i.ProductId, ct);
         var variantId = await db.VariantForLineAsync(i.ProductId, i.VariantId, ct);
         var parts = await PickAsync(i.StoreId, i.ProductId, variantId, i.BaseQty, i.BatchId, ct);

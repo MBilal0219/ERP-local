@@ -114,7 +114,8 @@ public static partial class LiveChangeMap
                 break;
             case ProductCategory or ProductFamily or ProductAttribute or ProductBranch or ProductUnit or ProductUnitPrice
                 or ProductBom or ProductBomLine or ProductBomLabour or ProductBomOverhead
-                or VariantAttribute or VariantAttributeValue or ProductVariant or ProductVariantValue:
+                or VariantAttribute or VariantAttributeValue or ProductVariant or ProductVariantValue
+                or MeasureCombination or MeasureCombinationLevel or InventorySettings or Core.Company.FormFieldSetting:
                 set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.ProductsChanged);
                 break;
             case CompanyProfile cp:
@@ -133,6 +134,9 @@ public static partial class LiveChangeMap
             case Store st:
                 set.Tenant(st.TenantId, LiveTopics.StoresChanged, st.Id);
                 break;
+            case StoreUser su:
+                set.Tenant(su.TenantId, LiveTopics.StoresChanged, su.StoreId);
+                break;
             case StockDocument sd:
                 set.Tenant(sd.TenantId, LiveTopics.StockChanged, sd.Id);
                 break;
@@ -148,10 +152,16 @@ public static partial class LiveChangeMap
             case SaleInvoice si:
                 set.Tenant(si.TenantId, LiveTopics.SalesChanged, si.Id);
                 break;
+            case Core.Production.ProductionOrder po:
+                set.Tenant(po.TenantId, LiveTopics.ProductionChanged, po.Id);
+                break;
+            case Core.Production.ProductionMaterial or Core.Production.ProductionIssue or Core.Production.ProductionScrap:
+                set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.ProductionChanged);
+                break;
             case SaleLine sl:
                 set.Tenant(sl.TenantId, LiveTopics.SalesChanged, sl.SaleInvoiceId);
                 break;
-            case SaleLineBatch or SalesSettings:
+            case SaleLineBatch or SalesSettings or PricePolicyVersion or PricePolicyRate:
                 set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.SalesChanged);
                 break;
             case DocumentSeriesCounter:

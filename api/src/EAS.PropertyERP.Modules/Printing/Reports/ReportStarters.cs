@@ -108,6 +108,51 @@ public static class ReportStarters
             new ReportBand(title * 0.6m + (subtitle ? 8 : 3), top), [new ReportSection("s1", "rows", head, row, [])], ReportBand.Empty(), ReportBand.Empty());
     }
 
+    /// <summary>
+    /// A product's profile (item master "Product info print"), portrait on the letterhead: name, SKU and Urdu name, its fields in
+    /// two columns of label / value (<c>p.f0</c>…, labels as typed text), the picture on the right, the units with their prices
+    /// (<c>units</c> list), and its barcode and system QR at the end.
+    /// </summary>
+    public static ReportTemplate ProductProfile(PaperSize paper, IReadOnlyList<string> labels, string? picture, bool letterhead)
+    {
+        var b = new B();
+        var margin = DefaultMargin(paper);
+        var width = ReportRules.Sheet(paper, PageOrientation.Portrait).W - 2 * margin;
+        var size = paper == PaperSize.A4 ? 8.5m : 7.5m;
+        var pic = picture is null ? 0 : Math.Round(width * 0.22m, 1);
+        var textW = width - pic - (pic > 0 ? 4 : 0);
+        var top = new List<ReportElement>
+        {
+            b.Field(0, 0, textW, 8, "p.name", 15, true),
+            b.Field(0, 8.5m, textW / 2, 5, "p.sku", 10, color: "#6B7280"),
+            b.Urdu(textW / 2, 7, textW / 2, 8, null, "p.nameUr", 13),
+        };
+        if (picture is not null) top.Add(new ReportElement("pic", ElementKind.Image, width - pic, 0, pic, pic, Image: picture));
+        var col = textW / 2;
+        var rowH = size * 0.62m;
+        for (var i = 0; i < labels.Count; i++)
+        {
+            var (x, y) = (i % 2 * col, 17 + i / 2 * rowH);
+            top.Add(b.Text(x, y, col * 0.42m, rowH, labels[i], size, true, color: "#6B7280"));
+            top.Add(b.Field(x + col * 0.42m, y, col * 0.56m, rowH, $"p.f{i}", size));
+        }
+        var topH = Math.Max(17 + (labels.Count + 1) / 2 * rowH, pic) + 6;
+        top.Add(b.Text(0, topH - 5, width, 5, "Units and prices", size + 1.5m, true));
+        var (head, row, _) = Columns(b,
+            [
+                new Col("Unit", "units.unit", width * 0.16m), new Col("One holds", "units.holds", width * 0.36m),
+                new Col("Retail", "units.retail", width * 0.16m, TextAlign.Right), new Col("Wholesale", "units.wholesale", width * 0.16m, TextAlign.Right),
+                new Col("Dealer", "units.dealer", width * 0.16m, TextAlign.Right),
+            ], 7.5m, 6.5m, size);
+        var bottom = new ReportBand(30,
+        [
+            new ReportElement("bc", ElementKind.Barcode, 0, 8, 70, 18, Text: "{{p.barcode}}"),
+            new ReportElement("qr", ElementKind.Qr, width - 22, 4, 22, 22, Text: "{{p.qr}}"),
+        ]);
+        return new ReportTemplate(NewId(), "Product profile", true, false, paper, PageOrientation.Portrait, margin, ReportTheme.Minimal, "#0F4C4C", letterhead,
+            new ReportBand(topH + 1, top), [new ReportSection("s1", "units", head, row, [])], bottom, ReportBand.Empty());
+    }
+
     public static string NewId() => "t" + Guid.NewGuid().ToString("N")[..10];
 
     // ---- Fitting a design to another paper ----

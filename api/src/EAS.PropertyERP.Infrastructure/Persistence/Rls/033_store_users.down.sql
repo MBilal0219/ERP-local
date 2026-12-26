@@ -1,0 +1,5 @@
+-- Undo 033.
+ALTER SECURITY POLICY security.TenantPolicy
+    DROP FILTER PREDICATE ON dbo.StoreUsers,
+    DROP BLOCK PREDICATE ON dbo.StoreUsers AFTER INSERT,
+    DROP BLOCK PREDICATE ON dbo.StoreUsers AFTER UPDATE;

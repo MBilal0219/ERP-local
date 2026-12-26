@@ -139,6 +139,8 @@ public class SalesSettings : ITenantOwned
     /// <summary>A line sold for less than its batch cost.</summary>
     public SaleRuleMode BelowCost { get; set; } = SaleRuleMode.Warn;
     public PriceList DefaultPriceList { get; set; } = PriceList.Retail;
+    /// <summary>Price policy: an invoice may change an item's policy rate (off: the policy rate is fixed).</summary>
+    public bool PolicyAllowManualRate { get; set; } = true;
     public DateTimeOffset? UpdatedAt { get; set; }
     public Guid? UpdatedByUserId { get; set; }
 }

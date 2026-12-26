@@ -63,4 +63,4 @@ public sealed record ReceivablesRow(
 
 public sealed record ReceivablesReport(DateOnly AsOf, IReadOnlyList<ReceivablesRow> Rows, decimal Total, decimal Advances);
 
-public sealed record SalesSettingsItem(SaleRuleMode CreditLimit, SaleRuleMode BelowCost, PriceList DefaultPriceList);
+public sealed record SalesSettingsItem(SaleRuleMode CreditLimit, SaleRuleMode BelowCost, PriceList DefaultPriceList, bool PolicyAllowManualRate = true);

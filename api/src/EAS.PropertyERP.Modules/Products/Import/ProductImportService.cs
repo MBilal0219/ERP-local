@@ -581,6 +581,7 @@ public sealed class ProductImportService(
             "finished" or "finishedgood" or "finishedgoods" => ProductType.Finished,
             "scrap" => ProductType.Scrap,
             "trading" or "tradinggood" or "tradinggoods" => ProductType.Trading,
+            "service" or "services" => ProductType.Service,
             _ => null,
         };
     }

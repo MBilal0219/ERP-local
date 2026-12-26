@@ -68,6 +68,11 @@ export class LabelPrintService {
     });
   }
 
+  /** Prints any page-sized component (the product info sheet, a QR card) on paper of this size, the same way labels print. */
+  printPage<T>(type: Type<T>, paper: { widthMm: number; heightMm: number }, setup: (ref: ComponentRef<T>) => void): Promise<void> {
+    return this.run(type, paper, setup);
+  }
+
   private async run<T>(type: Type<T>, paper: { widthMm: number; heightMm: number }, setup: (ref: ComponentRef<T>) => void): Promise<void> {
     if (this.busy) throw new Error('A print is already open.');
     this.busy = true;
@@ -115,7 +120,7 @@ export class LabelPrintService {
 /** Exact paper, no browser margins; on screen the labels stay out of sight, in print only they show. */
 function pageCss(widthMm: number, heightMm: number): string {
   return `
-@page { size: ${widthMm}mm ${heightMm}mm; margin: 0; }
+@page { size: ${widthMm}mm ${heightMm}mm; margin: 0; @top-center { content: ''; } @bottom-center { content: ''; } }
 @media screen { #${ROOT_ID} { position: fixed; left: -100000px; top: 0; pointer-events: none; } }
 @media print {
   html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; height: auto !important; overflow: visible !important; }

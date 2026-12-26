@@ -143,7 +143,11 @@ import { Purchase, PurchaseLine, PurchasingApi, purchaseStatus } from '../../dat
                         {{ l.unitCost | money: '' : false }} / {{ l.baseUnitCode }}
                       } @else { — }
                     </td>
-                    <td hlmTd class="bidi-ltr">{{ l.batchNo ?? '—' }}</td>
+                    <td hlmTd class="bidi-ltr">{{ l.batchNo ?? '—' }}
+                      @if (l.expiry || l.mfgDate) {
+                        <span class="text-muted-foreground block text-xs">{{ l.mfgDate ? 'Mfg ' + (l.mfgDate | appDate) : '' }}{{ l.mfgDate && l.expiry ? ' · ' : '' }}{{ l.expiry ? 'Exp ' + (l.expiry | appDate) : '' }}</span>
+                      }
+                    </td>
                   </tr>
                 }
               </tbody>

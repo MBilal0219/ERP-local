@@ -17,7 +17,7 @@ public sealed class SalesSettingsService(AppDbContext db, ITenantContext tenant,
     public async Task<SalesSettingsItem> GetAsync(CancellationToken ct = default)
     {
         var s = await db.SalesSettings.AsNoTracking().FirstOrDefaultAsync(ct) ?? new SalesSettings();
-        return new SalesSettingsItem(s.CreditLimit, s.BelowCost, s.DefaultPriceList);
+        return new SalesSettingsItem(s.CreditLimit, s.BelowCost, s.DefaultPriceList, s.PolicyAllowManualRate);
     }
 
     public Task<SalesSettingsItem> SaveAsync(SalesSettingsItem input, CancellationToken ct = default) => db.InTransactionAsync(async () =>
@@ -30,7 +30,7 @@ public sealed class SalesSettingsService(AppDbContext db, ITenantContext tenant,
             s = new SalesSettings { TenantId = TenantId };   // the key is the tenant: set it, or EF makes one up
             db.SalesSettings.Add(s);
         }
-        (s.CreditLimit, s.BelowCost, s.DefaultPriceList) = (input.CreditLimit, input.BelowCost, input.DefaultPriceList);
+        (s.CreditLimit, s.BelowCost, s.DefaultPriceList, s.PolicyAllowManualRate) = (input.CreditLimit, input.BelowCost, input.DefaultPriceList, input.PolicyAllowManualRate);
         (s.UpdatedAt, s.UpdatedByUserId) = (clock.UtcNow, tenant.UserId);
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.SalesSettingsChanged, TenantId, tenant.UserId ?? Guid.Empty, "SalesSettings", TenantId, input), ct);

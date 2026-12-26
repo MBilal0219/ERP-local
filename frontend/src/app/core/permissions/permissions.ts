@@ -13,6 +13,7 @@ export const Permissions = {
   Stock: { View: 'Stock.View', Manage: 'Stock.Manage', Post: 'Stock.Post' },
   Purchases: { View: 'Purchases.View', Manage: 'Purchases.Manage', Post: 'Purchases.Post' },
   Sales: { View: 'Sales.View', Manage: 'Sales.Manage', Post: 'Sales.Post' },
+  Production: { View: 'Production.View', Manage: 'Production.Manage', Post: 'Production.Post' },
   Menu: { Design: 'Menu.Design' },
   Settings: { Manage: 'Settings.Manage' },
   Audit: { View: 'Audit.View' },

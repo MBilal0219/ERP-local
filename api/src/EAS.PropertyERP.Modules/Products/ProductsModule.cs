@@ -14,6 +14,8 @@ public static class ProductsModule
     public static IServiceCollection AddProductsModule(this IServiceCollection services)
     {
         services.AddScoped<UnitService>();
+        services.AddScoped<Measurements.MeasureCombinationService>();
+        services.AddScoped<Settings.InventorySettingsService>();
         services.AddScoped<CatalogService>();
         services.AddScoped<ProductService>();
         services.AddScoped<BomService>();

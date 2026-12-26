@@ -14,9 +14,9 @@ namespace EAS.PropertyERP.Api.Modules.Stock;
 
 public sealed record StockLineRequest(
     Guid ProductId, Guid ProductUnitId, decimal Qty, decimal? Rate = null, Guid? BatchId = null, string? BatchNo = null, string? Notes = null,
-    Guid? VariantId = null)
+    Guid? VariantId = null, DateOnly? Expiry = null, DateOnly? MfgDate = null)
 {
-    public StockLineInput ToInput() => new(ProductId, ProductUnitId, Qty, Rate, BatchId, BatchNo, Notes, VariantId);
+    public StockLineInput ToInput() => new(ProductId, ProductUnitId, Qty, Rate, BatchId, BatchNo, Notes, VariantId, Expiry, MfgDate);
 }
 
 public sealed record PostOpeningRequest(Guid StoreId, DateOnly Date, string? Notes, IReadOnlyList<StockLineRequest> Lines)
@@ -116,6 +116,12 @@ public sealed class StockController(StockReportService reports, StockDocumentSer
     [HasPermission(Permissions.Stock.View)]
     public Task<IReadOnlyList<StockBatchRow>> Batches(Guid productId, [FromQuery] Guid? storeId, [FromQuery] bool includeEmpty = false, CancellationToken ct = default) =>
         reports.BatchesAsync(productId, storeId, includeEmpty, ct);
+
+    /// <summary>Open stock of dated batches by how long each has left: expired, near expiry or fine.</summary>
+    [HttpGet("expiry")]
+    [HasPermission(Permissions.Stock.View)]
+    public Task<IReadOnlyList<BatchExpiryRow>> Expiry([FromQuery] Guid? storeId, [FromQuery] int? withinDays, CancellationToken ct) =>
+        reports.ExpiryAsync(storeId, withinDays, ct);
 
     /// <summary>Stock of each variant of a product (colour × size picker); a store narrows it.</summary>
     [HttpGet("products/{productId:guid}/variants")]

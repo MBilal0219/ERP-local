@@ -80,9 +80,10 @@ public sealed class MenuCatalogTests
     {
         var menu = MenuResolver.Resolve(MenuCatalog.DefaultLayout, p => p is null || p == Permissions.Vouchers.View);
 
-        Assert.Equal(["Overview", "Accounts"], menu.Select(s => s.Label));
+        // Settings is for everyone (it lists only what each user may open), so Administration stays.
+        Assert.Equal(["Overview", "Accounts", "Administration"], menu.Select(s => s.Label));
         Assert.Equal(["Transactions", "Cash & bank"], menu[1].Items.Select(i => i.Label));
-        Assert.Equal(["dashboard", "accounts.vouchers", "accounts.cheques"], Leaves(menu).Select(l => l.Key));
+        Assert.Equal(["dashboard", "accounts.vouchers", "accounts.cheques", "admin.settings"], Leaves(menu).Select(l => l.Key));
     }
 
     [Fact(DisplayName = "Resolve: pages the layout neither places nor hides go to Other pages; hidden ones and unknown keys do not")]
@@ -97,7 +98,7 @@ public sealed class MenuCatalogTests
 
         Assert.Equal(["Money", MenuCatalog.OtherPagesLabel], menu.Select(s => s.Label));
         Assert.Equal("Customer payments", menu[0].Items.Single().Label);
-        Assert.Equal(["dashboard", "sales.invoices"], menu[1].Items.Select(i => i.Key));   // sales.settings is hidden
+        Assert.Equal(["dashboard", "sales.invoices", "sales.price-policy", "admin.settings"], menu[1].Items.Select(i => i.Key));   // sales.settings is hidden
     }
 }
 
@@ -133,7 +134,7 @@ public sealed class MeMenuTests(ApiFactory factory)
 
         var client = new AuthClient(factory.CreateApiClient());
         await client.LoginAsync(member.Email!);
-        Assert.Equal(["dashboard", "admin.audit"], Keys((await client.GetAsync("/api/auth/me")).Body));
+        Assert.Equal(["dashboard", "admin.settings", "admin.audit"], Keys((await client.GetAsync("/api/auth/me")).Body));
 
         await owner.PutAsync($"/api/roles/{roleId}", new { name = "Auditor", permissions = new[] { Permissions.Products.View } });
         var keys = Keys((await client.GetAsync("/api/auth/me")).Body);

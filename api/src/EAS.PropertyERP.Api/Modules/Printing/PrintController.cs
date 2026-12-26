@@ -155,6 +155,12 @@ public sealed class PrintController(PrintSettingsService settings, PrintService 
     [HasPermission(Permissions.Sales.View)]
     public async Task<IActionResult> SalePdf(Guid id, PrintRequest body, CancellationToken ct) => await PdfFile(await print.SaleAsync(id, body, true, ct), ct);
 
+    /// <summary>A product's profile on the letterhead (item master "Product info print").</summary>
+    [HttpPost("products/{id:guid}")]
+    [RequireModule(ErpModules.Products)]
+    [HasPermission(Permissions.Products.View)]
+    public Task<PrintedDocument> Product(Guid id, CancellationToken ct) => print.ProductAsync(id, ct);
+
     [HttpGet("ledger/options")]
     [RequireModule(ErpModules.Accounts)]
     [HasPermission(Permissions.AccountReports.View)]

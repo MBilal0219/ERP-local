@@ -15,7 +15,8 @@ namespace EAS.PropertyERP.Modules.Stock.Reports;
 /// preview a line uses to show which batches (and costs) it will take. Everything is summed from the stock ledger,
 /// in the branches the caller works in.
 /// </summary>
-public sealed class StockReportService(AppDbContext db, IBranchScope branches, CatalogService catalog, ProductService products, StockLedgerWriter ledger)
+public sealed class StockReportService(
+    AppDbContext db, IBranchScope branches, CatalogService catalog, ProductService products, StockLedgerWriter ledger, IClock clock)
 {
     /// <param name="byStore">One row per product and store; otherwise one row per product.</param>
     public async Task<StockBalanceReport> BalancesAsync(Guid? storeId, ProductType? type, string? search, bool byStore, bool includeZero, CancellationToken ct = default)
@@ -206,6 +207,45 @@ public sealed class StockReportService(AppDbContext db, IBranchScope branches, C
         {
             return new StockPickPreview(batches, available, [], 0, ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Open stock of dated batches with how long each has left (eas-accounts' BATCH_EXPIRY report): Expired, Near (within
+    /// Inventory control's near-expiry days) or Ok; nearest expiry first. A store narrows it; within = only up to that many days.
+    /// </summary>
+    public async Task<IReadOnlyList<BatchExpiryRow>> ExpiryAsync(Guid? storeId, int? withinDays, CancellationToken ct = default)
+    {
+        var near = (await db.InventorySettings.AsNoTracking().FirstOrDefaultAsync(ct))?.NearExpiryDays ?? 30;
+        var today = Accounts.BusinessDate.Of(clock.UtcNow);
+        var visible = (await branches.GetAsync(ct)).VisibleIds;
+        var dated = db.StockBatches.AsNoTracking().Where(b => b.Expiry != null).Select(b => b.Id);
+        var rows = db.StockLedger.AsNoTracking().Where(l => visible.Contains(l.BranchId) && dated.Contains(l.BatchId));
+        if (storeId is { } sid) rows = rows.Where(l => l.StoreId == sid);
+        var sums = await rows.GroupBy(l => new { l.BatchId, l.StoreId })
+            .Select(g => new { g.Key.BatchId, g.Key.StoreId, Qty = g.Sum(l => l.QtyIn - l.QtyOut), Value = g.Sum(l => l.ValueIn - l.ValueOut) })
+            .Where(x => x.Qty > 0)
+            .ToListAsync(ct);
+        var batchIds = sums.Select(s => s.BatchId).Distinct().ToList();
+        var batches = await db.StockBatches.AsNoTracking().Where(b => batchIds.Contains(b.Id)).ToDictionaryAsync(b => b.Id, ct);
+        var productIds = batches.Values.Select(b => b.ProductId).Distinct().ToList();
+        var items = await (from p in db.Products.AsNoTracking()
+                           join u in db.MeasureUnits on p.BaseUnitId equals u.Id
+                           where productIds.Contains(p.Id)
+                           select new { p.Id, p.Sku, p.Name, u.Code }).ToDictionaryAsync(x => x.Id, ct);
+        var stores = await db.Stores.AsNoTracking().ToDictionaryAsync(s => s.Id, s => s.Name, ct);
+        var labels = await db.VariantLabelsAsync(batches.Values.Select(b => b.VariantId), ct);
+        return sums.Select(s =>
+            {
+                var b = batches[s.BatchId];
+                var p = items[b.ProductId];
+                var days = b.Expiry!.Value.DayNumber - today.DayNumber;
+                var status = days < 0 ? "Expired" : days <= near ? "Near" : "Ok";
+                return new BatchExpiryRow(b.Id, b.BatchNo, b.ProductId, p.Sku, p.Name, labels.GetValueOrDefault(b.VariantId)?.Name, s.StoreId,
+                    stores.GetValueOrDefault(s.StoreId) ?? "", b.MfgDate, b.Expiry.Value, days, status, s.Qty, p.Code, s.Value);
+            })
+            .Where(r => withinDays is not { } w || r.DaysLeft <= w)
+            .OrderBy(r => r.Expiry).ThenBy(r => r.ProductName).ThenBy(r => r.StoreName)
+            .ToList();
     }
 
     /// <summary>The count sheet of a store: every product with stock there, at its book quantity.</summary>

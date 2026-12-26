@@ -82,6 +82,32 @@ export const PRODUCTS_ROUTES: Routes = [
     ],
   },
   {
+    path: 'form-designer',
+    data: { breadcrumb: 'Form designer' },
+    title: 'Form designer · EAS ERP',
+    loadComponent: () => import('./pages/form-designer/form-designer').then((m) => m.FormDesignerPage),
+  },
+  {
+    path: 'settings',
+    data: { breadcrumb: 'Inventory control' },
+    title: 'Inventory control · EAS ERP',
+    loadComponent: () => import('./pages/inventory-control/inventory-control').then((m) => m.InventoryControlPage),
+  },
+  {
+    path: 'measurements',
+    data: { breadcrumb: 'Measurement designer' },
+    children: [
+      {
+        path: '', title: 'Measurement designer · EAS ERP',
+        loadComponent: () => import('./pages/measurement-designer/measurement-designer').then((m) => m.MeasurementDesignerPage),
+      },
+      {
+        path: ':id', data: { breadcrumb: 'Combination' }, title: 'Measurement designer · EAS ERP',
+        loadComponent: () => import('./pages/measurement-designer/measurement-designer').then((m) => m.MeasurementDesignerPage),
+      },
+    ],
+  },
+  {
     path: 'units',
     data: { breadcrumb: 'Units of measure' },
     children: [

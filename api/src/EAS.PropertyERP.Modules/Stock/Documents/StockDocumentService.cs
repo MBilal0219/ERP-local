@@ -116,9 +116,12 @@ public sealed class StockDocumentService(
         var store = await stores.ForWriteAsync(c.StoreId, ct);
         await fiscal.EnsureOpenAsync(c.Date, ct);
         var lines = await ResolveLinesAsync(c.Lines, store.BranchId, allowZero: false, ct);
+        var expiryRequired = await db.InventorySettings.AnyAsync(s => s.BatchExpiryEnabled && s.ExpiryRequired, ct);
         foreach (var l in lines)
         {
             if (l.Input.Rate is not { } rate || rate < 0) throw Invalid($"{l.Product.Name}: enter the cost.");
+            if (expiryRequired && l.Product.IsBatchTracked && l.Input.Expiry is null) throw Invalid($"{l.Product.Name}: enter the batch expiry.");
+            if (l.Input.MfgDate is { } mfg && l.Input.Expiry is { } exp && mfg > exp) throw Invalid($"{l.Product.Name}: the manufacturing date is after the expiry.");
             if (l.Input.BatchId is not null) throw Invalid("Opening stock makes new batches; leave the batch empty.");
         }
         var doc = await NewDocumentAsync(StockDocumentKind.Opening, DocumentTypes.StockOpening, store, null, c.Date, c.Notes, lines, ct);
@@ -129,7 +132,8 @@ public sealed class StockDocumentService(
         {
             var value = Money(l.Input.Qty * l.Input.Rate!.Value);
             var part = await ledger.ReceiveAsync(new StockReceipt(store.Id, l.Product.Id, row.BaseQty, l.Input.Rate.Value / row.Factor, c.Date,
-                StockDocTypes.Opening, doc.Id, row.Id, doc.DocNo, l.Input.BatchNo, Notes: l.Input.Notes, Value: value, VariantId: row.VariantId), ct);
+                StockDocTypes.Opening, doc.Id, row.Id, doc.DocNo, l.Input.BatchNo, Expiry: l.Input.Expiry, MfgDate: l.Input.MfgDate, Notes: l.Input.Notes, Value: value,
+                VariantId: row.VariantId), ct);
             (row.UnitCost, row.Value, row.BatchId, row.BatchNo) = (part.UnitCost, part.Value, part.BatchId, part.BatchNo);
             values.Add((l.Product.Type, part.Value));
         }
@@ -149,7 +153,7 @@ public sealed class StockDocumentService(
     {
         if (c.FromStoreId == c.ToStoreId) throw Invalid("Choose two different stores.");
         var from = await stores.ForWriteAsync(c.FromStoreId, ct);
-        var to = await stores.ForWriteAsync(c.ToStoreId, ct);
+        var to = await stores.ForWriteAsync(c.ToStoreId, ct, worked: false);   // sending there needs no rights in it
         await fiscal.EnsureOpenAsync(c.Date, ct);
         var lines = await ResolveLinesAsync(c.Lines, from.BranchId, allowZero: false, ct);
         if (to.BranchId != from.BranchId)

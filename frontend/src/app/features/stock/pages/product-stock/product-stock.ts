@@ -100,7 +100,7 @@ const STOCK_DOC_TYPES = new Set(['OPENING', 'TRANSFER_OUT', 'TRANSFER_IN', 'ADJU
       <section hlmCard>
         <div hlmCardHeader>
           <h2 hlmCardTitle>Batches</h2>
-          <p hlmCardDescription>Each receipt is a batch at its own cost. Issues take the oldest batch first.</p>
+          <p hlmCardDescription>Each receipt is a batch at its own cost. Issues take the oldest batch first, or the nearest expiry first when Inventory control says so.</p>
           <div hlmCardAction>
             <div hlmField orientation="horizontal">
               <hlm-checkbox inputId="batches-empty" [checked]="includeEmpty()" (checkedChange)="includeEmpty.set($event === true)" />

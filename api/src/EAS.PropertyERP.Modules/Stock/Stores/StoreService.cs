@@ -1,6 +1,7 @@
 using EAS.PropertyERP.Core.Auditing;
 using EAS.PropertyERP.Core.Common;
 using EAS.PropertyERP.Core.Company;
+using EAS.PropertyERP.Core.Security;
 using EAS.PropertyERP.Core.Stock;
 using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Infrastructure.Persistence;
@@ -13,7 +14,7 @@ namespace EAS.PropertyERP.Modules.Stock.Stores;
 /// Stores of each branch (ERP module 07 step 1). A store with movements cannot be deleted or moved to another branch;
 /// close it instead. Lists show the stores of the branches the caller works in.
 /// </summary>
-public sealed class StoreService(AppDbContext db, ITenantContext tenant, IBranchScope branches, IAuditLogger audit, IClock clock)
+public sealed class StoreService(AppDbContext db, ITenantContext tenant, IBranchScope branches, IAuditLogger audit, IClock clock, IPermissionService permissions)
 {
     private Guid TenantId => tenant.TenantId ?? throw new TenantContextMissingException();
     private Guid ActorId => tenant.UserId ?? Guid.Empty;
@@ -29,8 +30,22 @@ public sealed class StoreService(AppDbContext db, ITenantContext tenant, IBranch
                 orderby b.IsHeadOffice descending, b.Name, s.SortOrder, s.Name
                 select new { s, BranchName = b.Name })
             .ToListAsync(ct);
-        return rows.Select(r => new StoreItem(r.s.Id, r.s.BranchId, r.BranchName, r.s.Name, r.s.Kind, r.s.SortOrder, r.s.IsActive, used.Contains(r.s.Id))).ToList();
+        var users = (await db.StoreUsers.AsNoTracking().ToListAsync(ct)).ToLookup(u => u.StoreId, u => u.UserId);
+        var manager = await IsManagerAsync(ct);
+        return rows
+            .Where(r => manager || !users[r.s.Id].Any() || users[r.s.Id].Contains(ActorId))   // others see only the stores they may work
+            .Select(r => new StoreItem(r.s.Id, r.s.BranchId, r.BranchName, r.s.Name, r.s.Kind, r.s.SortOrder, r.s.IsActive, used.Contains(r.s.Id),
+                users[r.s.Id].ToList()))
+            .ToList();
     }
+
+    /// <summary>Active members, for choosing who may work a store.</summary>
+    public async Task<IReadOnlyList<StoreUserOption>> UserOptionsAsync(CancellationToken ct = default) =>
+        await (from m in db.TenantMemberships.AsNoTracking()
+               join u in db.Users on m.UserId equals u.Id
+               where m.TenantId == TenantId && m.IsActive
+               orderby u.FullName
+               select new StoreUserOption(u.Id, u.FullName)).ToListAsync(ct);
 
     public async Task<StoreItem> GetAsync(Guid id, CancellationToken ct = default) =>
         (await ListAsync(ct)).FirstOrDefault(s => s.Id == id) ?? throw NotFound();
@@ -41,6 +56,7 @@ public sealed class StoreService(AppDbContext db, ITenantContext tenant, IBranch
         await ApplyAsync(store, c, inUse: false, ct);
         db.Stores.Add(store);
         await db.SaveChangesAsync(ct);
+        await SetUsersAsync(store.Id, c.UserIds, ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.StoreCreated, TenantId, ActorId, "Store", store.Id, Snapshot(store)), ct);
         return store.Id;
     }, ct);
@@ -51,6 +67,7 @@ public sealed class StoreService(AppDbContext db, ITenantContext tenant, IBranch
         var before = Snapshot(store);
         await ApplyAsync(store, c, await db.StockLedger.AnyAsync(l => l.StoreId == id, ct), ct);
         await db.SaveChangesAsync(ct);
+        await SetUsersAsync(id, c.UserIds, ct);
         await audit.WriteAsync(new AuditEntry(AuditActions.StoreUpdated, TenantId, ActorId, "Store", id, new { before, after = Snapshot(store) }), ct);
     }, ct);
 
@@ -66,13 +83,32 @@ public sealed class StoreService(AppDbContext db, ITenantContext tenant, IBranch
         await audit.WriteAsync(new AuditEntry(AuditActions.StoreDeleted, TenantId, ActorId, "Store", id, Snapshot(store)), ct);
     }, ct);
 
-    /// <summary>A store a document may move stock in or out of: visible, active, in an active branch the caller may write to.</summary>
-    public async Task<Store> ForWriteAsync(Guid id, CancellationToken ct = default)
+    /// <summary>
+    /// A store a document may move stock in or out of: visible, active, in an active branch the caller may write to, and one
+    /// the caller may work (Store users). worked: false = only receiving it (a transfer's destination).
+    /// </summary>
+    public async Task<Store> ForWriteAsync(Guid id, CancellationToken ct = default, bool worked = true)
     {
         var store = await db.Stores.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct) ?? throw NotFound();
         await branches.ResolveForWriteAsync(store.BranchId, ct);
         if (!store.IsActive) throw ProblemException.BadRequest(StockErrors.StoreInactive, $"{store.Name} is closed. Choose another store.");
+        if (worked && await db.StoreUsers.AnyAsync(u => u.StoreId == id, ct) && !await db.StoreUsers.AnyAsync(u => u.StoreId == id && u.UserId == ActorId, ct)
+            && !await IsManagerAsync(ct))
+            throw new ProblemException(403, StockErrors.StoreInvalid, $"You are not one of {store.Name}'s users. Ask a stock manager to add you in Stores.");
         return store;
+    }
+
+    private Task<bool> IsManagerAsync(CancellationToken ct) => permissions.HasAsync(TenantId, ActorId, Permissions.Stock.Manage, ct);
+
+    private async Task SetUsersAsync(Guid storeId, IReadOnlyList<Guid>? userIds, CancellationToken ct)
+    {
+        if (userIds is null) return;
+        var wanted = userIds.Distinct().ToList();
+        var members = await db.TenantMemberships.AsNoTracking().Where(m => m.TenantId == TenantId && m.IsActive && wanted.Contains(m.UserId)).CountAsync(ct);
+        if (members != wanted.Count) throw Invalid("Choose the store's users from the active users of this company.");
+        db.StoreUsers.RemoveRange(await db.StoreUsers.Where(u => u.StoreId == storeId).ToListAsync(ct));
+        db.StoreUsers.AddRange(wanted.Select(u => new StoreUser { TenantId = TenantId, StoreId = storeId, UserId = u }));
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>The four usual stores, for a branch that has none. Idempotent.</summary>

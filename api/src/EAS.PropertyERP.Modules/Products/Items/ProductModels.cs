@@ -4,11 +4,12 @@ namespace EAS.PropertyERP.Modules.Products.Items;
 
 public sealed record ProductAttributeItem(string Name, string Value);
 
-/// <summary>A row of the product list. RetailPrice: the base unit's retail price.</summary>
+/// <summary>A row of the product list. RetailPrice: the base unit's retail price. Barcodes: its active codes, so a scan finds the row.</summary>
 public sealed record ProductListItem(
     Guid Id, string Sku, string Name, string? NameUr, ProductType Type, Guid? CategoryId, string? CategoryPath, Guid? FamilyId, string? FamilyName,
     Guid BaseUnitId, string BaseUnitCode, decimal? WeightPerPieceG, string UnitsText, decimal? RetailPrice, bool IsActive, IReadOnlyList<Guid> BranchIds,
-    int VariantCount);
+    int VariantCount, string? Brand = null, Guid? PreferredVendorId = null, string? PreferredVendorName = null, bool IsBatchTracked = false,
+    bool ScanRequired = false, IReadOnlyList<string>? Barcodes = null);
 
 /// <summary>
 /// One unit of the product as the grid shows it. Code: the unit's short name or the packing's name.
@@ -24,7 +25,9 @@ public sealed record ProductDetail(
     Guid Id, string Sku, string Name, string? NameUr, ProductType Type, Guid? CategoryId, string? CategoryPath, Guid? FamilyId, string? FamilyName,
     Guid BaseUnitId, string BaseUnitCode, UnitGroup BaseGroup, decimal? WeightPerPieceG, bool IsBatchTracked, decimal? ReorderLevel, decimal? CostRate,
     string? Notes, bool IsActive, IReadOnlyList<ProductAttributeItem> Attributes, IReadOnlyList<Guid> BranchIds, IReadOnlyList<ProductUnitItem> Units,
-    IReadOnlyList<ProductVariantItem> Variants, decimal? TaxPercent = null);
+    IReadOnlyList<ProductVariantItem> Variants, decimal? TaxPercent = null, string? Brand = null, string? HsCode = null, decimal? MinimumLevel = null,
+    Guid? PreferredVendorId = null, string? PreferredVendorName = null, bool ScanRequired = false, string? ExternalQr = null, bool HasImage = false,
+    bool MultiVendorBatch = false, Guid? MeasureCombinationId = null, TaxCategory TaxCategory = TaxCategory.Standard, string? LevelUnitCode = null);
 
 /// <summary>One value of a variant: "Colour = Red".</summary>
 public sealed record VariantValueRef(Guid AttributeId, string Attribute, Guid ValueId, string Value);
@@ -45,13 +48,19 @@ public sealed record SaveProductUnit(
     ProductUnitKind Kind, Guid? UnitId, string? PackName, decimal? DefQty, string? DefRef, bool AllowLineOverride, bool IsActive,
     bool IsPurchaseDefault, bool IsSaleDefault, decimal? Retail, decimal? Wholesale, decimal? Dealer);
 
+/// <param name="Sku">Empty on a new product: it takes the next number of the product code series (ITM-00001).</param>
 /// <param name="CostRate">Cost of one base unit, by hand until purchases keep it.</param>
 /// <param name="BranchIds">Branches that use the product; empty = every branch.</param>
 /// <param name="Units">The unit grid. The base unit is added when missing.</param>
 public sealed record SaveProductCommand(
     string Sku, string Name, string? NameUr, ProductType Type, Guid? CategoryId, Guid? FamilyId, Guid BaseUnitId, decimal? WeightPerPieceG,
     bool IsBatchTracked, decimal? ReorderLevel, decimal? CostRate, string? Notes, bool IsActive, IReadOnlyList<ProductAttributeItem> Attributes,
-    IReadOnlyList<Guid> BranchIds, IReadOnlyList<SaveProductUnit> Units, decimal? TaxPercent = null);
+    IReadOnlyList<Guid> BranchIds, IReadOnlyList<SaveProductUnit> Units, decimal? TaxPercent = null, string? Brand = null, string? HsCode = null,
+    decimal? MinimumLevel = null, Guid? PreferredVendorId = null, bool ScanRequired = false, string? ExternalQr = null, bool MultiVendorBatch = false, Guid? MeasureCombinationId = null,
+    TaxCategory TaxCategory = TaxCategory.Standard, string? LevelUnitCode = null);
+
+/// <summary>A product picture as a data URL for img tags and prints.</summary>
+public sealed record ProductImageItem(string DataUrl, string ContentType, DateTimeOffset UpdatedAt);
 
 /// <summary>
 /// A quantity in one of the product's units, in its base unit (module 05: lines copy Factor and keep BaseQty).

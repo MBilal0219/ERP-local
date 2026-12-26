@@ -118,7 +118,7 @@ export class ProductBomPage {
   protected readonly activeVersion = computed(() => this.versions().find((v) => v.isActive) ?? null);
 
   protected readonly materialOptions = computed<EntityOption[]>(() =>
-    this.products().filter((p) => p.id !== this.id() && p.type !== 'Scrap')
+    this.products().filter((p) => p.id !== this.id() && p.type !== 'Scrap' && p.type !== 'Service')
       .map((p) => ({ id: p.id, label: p.name, hint: `${p.sku} · ${productTypeLabel(p.type)} · ${p.baseUnitCode}` })));
   protected readonly scrapOptions = computed(() => this.products().filter((p) => p.type === 'Scrap'));
 

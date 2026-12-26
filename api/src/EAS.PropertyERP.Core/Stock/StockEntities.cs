@@ -27,6 +27,17 @@ public class Store : ITenantOwned
 }
 
 /// <summary>
+/// A user who may work a store (eas-accounts' Store Users). A store with none is open to everyone in its branch; with some,
+/// only to them and to stock managers. What they may do there still comes from their roles.
+/// </summary>
+public class StoreUser : ITenantOwned
+{
+    public Guid TenantId { get; set; }
+    public Guid StoreId { get; set; }
+    public Guid UserId { get; set; }
+}
+
+/// <summary>
 /// A lot: every receipt of stock (opening, purchase, production output, scrap recovery, count gain) is one batch with its own
 /// cost per base unit. The sale price is never stored here: it comes from the price list, so old stock sold at today's
 /// price shows its true profit. A batch keeps its cost wherever it is moved.
@@ -49,6 +60,7 @@ public class StockBatch : ITenantOwned
     /// <summary>Base units received.</summary>
     public decimal QtyIn { get; set; }
     public DateOnly? Expiry { get; set; }
+    public DateOnly? MfgDate { get; set; }
     /// <summary>For reports: "bought at 1,950/kg, now 2,200/kg".</summary>
     public decimal? LastPurchasePrice { get; set; }
     public string? Notes { get; set; }
@@ -153,6 +165,8 @@ public static class StockDocTypes
     public const string ProductionIssue = "PROD_ISSUE";
     public const string ProductionOutput = "PROD_OUTPUT";
     public const string ScrapRecovery = "SCRAP_RECOVERY";
+    /// <summary>A cancelled production order: issued material back into its store, and its untouched goods and scrap out.</summary>
+    public const string ProductionCancel = "PROD_CANCEL";
     public const string Sale = "SALE";
     /// <summary>A cancelled sales invoice bringing its batches back into the store, at their own cost.</summary>
     public const string SaleCancel = "SALE_CANCEL";
