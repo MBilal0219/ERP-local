@@ -92,6 +92,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<ProductBomLabour> ProductBomLabour => Set<ProductBomLabour>();
     public DbSet<ProductBomOverhead> ProductBomOverheads => Set<ProductBomOverhead>();
     public DbSet<Store> Stores => Set<Store>();
+    public DbSet<StoreUser> StoreUsers => Set<StoreUser>();
     public DbSet<StockBatch> StockBatches => Set<StockBatch>();
     public DbSet<StockLedgerEntry> StockLedger => Set<StockLedgerEntry>();
     public DbSet<StockDocument> StockDocuments => Set<StockDocument>();

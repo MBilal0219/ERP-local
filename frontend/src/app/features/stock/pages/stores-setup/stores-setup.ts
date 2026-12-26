@@ -24,7 +24,7 @@ import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { SelectImports } from '../../../../shared/components/select/select';
 import { ResourceState } from '../../../../shared/util/resource-state';
-import { STORE_KINDS, Store, StockApi, StoreKind, storeKindLabel } from '../../data-access/stock.api';
+import { STORE_KINDS, Store, StockApi, StoreKind, storeKindLabel, StoreUserOption } from '../../data-access/stock.api';
 
 /**
  * Stock → Stores (module 07 step 1), laid out like Categories & families: the form on the left, the list on the right.
@@ -103,6 +103,20 @@ import { STORE_KINDS, Store, StockApi, StoreKind, storeKindLabel } from '../../d
               <hlm-checkbox inputId="store-active" formControlName="isActive" />
               <label hlmFieldLabel for="store-active">Active</label>
             </div>
+            @if (canManage() && users().length) {
+              <fieldset hlmFieldSet>
+                <legend hlmFieldLegend variant="label">Store users</legend>
+                <p hlmFieldDescription>Only these may post in this store. None ticked: everyone in the branch. Stock managers always may.</p>
+                <div class="flex max-h-48 flex-col gap-2 overflow-y-auto">
+                  @for (u of users(); track u.id) {
+                    <div hlmField orientation="horizontal">
+                      <hlm-checkbox [inputId]="'store-user-' + u.id" [checked]="userIds().has(u.id)" (checkedChange)="toggleUser(u.id)" />
+                      <label hlmFieldLabel [for]="'store-user-' + u.id">{{ u.name }}</label>
+                    </div>
+                  }
+                </div>
+              </fieldset>
+            }
           </form>
         </div>
       </section>
@@ -132,6 +146,8 @@ export class StoresSetupPage {
   protected readonly editing = signal<Store | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly pending = signal(false);
+  protected readonly users = signal<StoreUserOption[]>([]);
+  protected readonly userIds = signal<ReadonlySet<string>>(new Set());
   protected readonly updatedAt = liveRefresh([LiveTopics.stores, LiveTopics.branches], () => this.stores.refresh(this.api.stores()));
 
   protected readonly form = new FormGroup({
@@ -153,6 +169,7 @@ export class StoresSetupPage {
       valueGetter: ({ data }) => (data ? [
         data.isActive ? { text: 'Active', variant: 'success' } : { text: 'Closed', variant: 'neutral' },
         ...(data.inUse ? [{ text: 'Has stock', variant: 'info' }] : []),
+        ...(data.userIds.length ? [{ text: `${data.userIds.length} user${data.userIds.length === 1 ? '' : 's'}`, variant: 'neutral' }] : []),
       ] : []),
     },
     { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, cellRenderer: ActionsCell },
@@ -161,6 +178,7 @@ export class StoresSetupPage {
   constructor() {
     void this.reload();
     if (!this.canManage()) this.form.disable();
+    else firstValueFrom(this.api.storeUsers()).then((u) => this.users.set(u), (error) => toast.error('Could not load users', { description: problemMessage(error) }));
     effect(() => {
       const branch = this.branchStore.forNewRecords();
       untracked(() => {
@@ -177,6 +195,7 @@ export class StoresSetupPage {
     this.editing.set(null);
     this.error.set(null);
     this.form.reset({ branchId: this.branchStore.forNewRecords()?.id ?? '', name: '', kind: 'Raw', sortOrder: null, isActive: true });
+    this.userIds.set(new Set());
     if (this.canManage()) this.form.controls.branchId.enable();
   }
 
@@ -184,6 +203,7 @@ export class StoresSetupPage {
     this.editing.set(store);
     this.error.set(null);
     this.form.reset({ branchId: store.branchId, name: store.name, kind: store.kind, sortOrder: store.sortOrder, isActive: store.isActive });
+    this.userIds.set(new Set(store.userIds));
     if (store.inUse) this.form.controls.branchId.disable();
     else if (this.canManage()) this.form.controls.branchId.enable();
   }
@@ -195,6 +215,7 @@ export class StoresSetupPage {
     const body = {
       branchId: v.branchId || null, name: v.name.trim(), kind: v.kind,
       sortOrder: v.sortOrder === null || `${v.sortOrder}` === '' ? null : Number(v.sortOrder), isActive: v.isActive,
+      userIds: [...this.userIds()],
     };
     this.pending.set(true);
     this.error.set(null);
@@ -209,6 +230,14 @@ export class StoresSetupPage {
     } finally {
       this.pending.set(false);
     }
+  }
+
+  protected toggleUser(id: string): void {
+    this.userIds.update((s) => {
+      const next = new Set(s);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   }
 
   protected async remove(store: Store): Promise<void> {

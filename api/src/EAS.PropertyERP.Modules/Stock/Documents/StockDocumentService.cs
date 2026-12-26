@@ -153,7 +153,7 @@ public sealed class StockDocumentService(
     {
         if (c.FromStoreId == c.ToStoreId) throw Invalid("Choose two different stores.");
         var from = await stores.ForWriteAsync(c.FromStoreId, ct);
-        var to = await stores.ForWriteAsync(c.ToStoreId, ct);
+        var to = await stores.ForWriteAsync(c.ToStoreId, ct, worked: false);   // sending there needs no rights in it
         await fiscal.EnsureOpenAsync(c.Date, ct);
         var lines = await ResolveLinesAsync(c.Lines, from.BranchId, allowZero: false, ct);
         if (to.BranchId != from.BranchId)

@@ -134,6 +134,9 @@ public static partial class LiveChangeMap
             case Store st:
                 set.Tenant(st.TenantId, LiveTopics.StoresChanged, st.Id);
                 break;
+            case StoreUser su:
+                set.Tenant(su.TenantId, LiveTopics.StoresChanged, su.StoreId);
+                break;
             case StockDocument sd:
                 set.Tenant(sd.TenantId, LiveTopics.StockChanged, sd.Id);
                 break;

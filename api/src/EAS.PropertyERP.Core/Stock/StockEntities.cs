@@ -27,6 +27,17 @@ public class Store : ITenantOwned
 }
 
 /// <summary>
+/// A user who may work a store (eas-accounts' Store Users). A store with none is open to everyone in its branch; with some,
+/// only to them and to stock managers. What they may do there still comes from their roles.
+/// </summary>
+public class StoreUser : ITenantOwned
+{
+    public Guid TenantId { get; set; }
+    public Guid StoreId { get; set; }
+    public Guid UserId { get; set; }
+}
+
+/// <summary>
 /// A lot: every receipt of stock (opening, purchase, production output, scrap recovery, count gain) is one batch with its own
 /// cost per base unit. The sale price is never stored here: it comes from the price list, so old stock sold at today's
 /// price shows its true profit. A batch keeps its cost wherever it is moved.

@@ -4326,6 +4326,24 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.ToTable("Stores", (string)null);
                 });
 
+            modelBuilder.Entity("EAS.PropertyERP.Core.Stock.StoreUser", b =>
+                {
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("StoreId", "UserId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("StoreUsers", (string)null);
+                });
+
             modelBuilder.Entity("EAS.PropertyERP.Core.Tenancy.Organization", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5869,6 +5887,15 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "BranchId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EAS.PropertyERP.Core.Stock.StoreUser", b =>
+                {
+                    b.HasOne("EAS.PropertyERP.Core.Stock.Store", null)
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

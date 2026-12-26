@@ -19,6 +19,16 @@ internal sealed class StoreConfiguration : IEntityTypeConfiguration<Store>
     }
 }
 
+internal sealed class StoreUserConfiguration : IEntityTypeConfiguration<StoreUser>
+{
+    public void Configure(EntityTypeBuilder<StoreUser> b)
+    {
+        b.ToTable("StoreUsers");
+        b.HasKey(x => new { x.StoreId, x.UserId });
+        b.HasOne<Store>().WithMany().HasForeignKey(x => x.StoreId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class StockBatchConfiguration : IEntityTypeConfiguration<StockBatch>
 {
     public void Configure(EntityTypeBuilder<StockBatch> b)
