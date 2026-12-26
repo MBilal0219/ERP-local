@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ur-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Item master guide</title>
+<meta name="claude:search" content="A step-by-step guide, in Roman Urdu, to entering products in the EAS ERP item master: setup order, categories and sub categories, families, units and measurements (single, structured, dual), prices, opening stock, variants, barcodes, tax and batches. A training manual and how-to handbook with worked brass-works examples and a checklist for teaching clients.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a1b28);--soft:light-dark(#f5fafc,#0f2536);--line:light-dark(#d9e6ec,#1f3a4e);--ink:light-dark(#0b2230,#eef6f9);--mute:light-dark(#4a6272,#9db4c2);--pri:#0a9ec6;--band:light-dark(#0b2230,#06121c);--brass:light-dark(#a8731a,#e0b25a);--brassbg:light-dark(#fbf3e4,#2a2112)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,ui-sans-serif,system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1180px;margin-inline:auto}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 14px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(26px,3.2vw,36px);line-height:1.1;margin:0 0 10px;font-weight:700;letter-spacing:-.01em}
+h3{font-size:19px;line-height:1.3;margin:22px 0 6px;font-weight:600}
+p{margin:0 0 12px;max-width:72ch}
+.lead{font-size:18px;color:var(--mute)}
+a{color:var(--pri)}
+b,strong{font-weight:600}
+.ui{font-weight:600;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:0 6px;white-space:nowrap}
+.path{color:var(--mute);font-size:15px}
+.hero{background:var(--band);color:#eef6f9}
+.hero .lead{color:#b9d0dc}
+.hero .ui{background:#14374b;border-color:#24526b;color:#fff}
+.flow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-top:26px;list-style:none;padding:0}
+.flow li{background:#103145;border:1px solid #1f4c64;border-radius:12px;padding:14px 12px;position:relative}
+.flow li.must{border-color:var(--pri)}
+.flow .n{display:inline-flex;width:28px;height:28px;border-radius:50%;align-items:center;justify-content:center;background:var(--pri);color:#fff;font-weight:700;font-size:14px}
+.flow li:not(.must) .n{background:#2c5870}
+.flow .t{display:block;font-weight:600;margin:8px 0 2px;line-height:1.25}
+.flow .w{display:block;font-size:13.5px;color:#a9c3d0;line-height:1.4}
+.flow .tag{position:absolute;top:12px;right:12px;font-size:12px;color:#a9c3d0}
+.flow li.must .tag{color:#7fd6ee}
+@media(max-width:980px){.flow{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:620px){.flow{grid-template-columns:minmax(0,1fr)}}
+nav.toc{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.toc .scroll{display:flex;gap:6px;padding:10px max(5vw,16px);max-width:1280px;margin-inline:auto}
+nav.toc a{flex:none;text-decoration:none;color:var(--ink);font-size:14.5px;padding:8px 12px;border-radius:999px;border:1px solid var(--line);min-height:40px;display:inline-flex;align-items:center}
+nav.toc a:hover,nav.toc a:focus-visible{border-color:var(--pri);color:var(--pri)}
+@media(max-width:900px){nav.toc{position:static}}
+.scroll{overflow-x:auto}
+section.band:nth-of-type(even){background:var(--soft)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:820px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px}
+section.band:nth-of-type(odd) .card{background:var(--soft)}
+.card h3{margin-top:0}
+.note{background:var(--brassbg);border-left:4px solid var(--brass);border-radius:8px;padding:12px 16px;margin:14px 0;max-width:80ch}
+.note b:first-child{color:var(--brass)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0 6px}
+th,td{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+td:first-child{font-weight:600}
+.req{color:var(--brass);font-weight:600;white-space:nowrap}
+.tree{font-size:15.5px;line-height:1.5;margin:0;padding:0;list-style:none}
+.tree ul{list-style:none;margin:2px 0 2px 10px;padding-left:16px;border-left:2px solid var(--line)}
+.tree .d{font-weight:700}
+.tree .c{font-weight:600}
+.tree .s{color:var(--ink)}
+.tree .p{color:var(--mute);font-size:14px}
+.lvl{display:inline-block;font-size:12px;border-radius:999px;padding:0 8px;margin-left:6px;border:1px solid var(--line);color:var(--mute);font-weight:500}
+.stackbox{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.lay{border-radius:10px;padding:10px 14px;border:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.lay b{font-size:16px}
+.lay span{color:var(--mute);font-size:14.5px}
+.l1{background:light-dark(#dff2f8,#103145);margin-right:0}
+.l2{background:light-dark(#ecf7fb,#0d2a3b);margin-left:6%}
+.l3{background:var(--bg);margin-left:12%;border-color:var(--pri)}
+ol.steps{padding-left:22px;margin:8px 0 12px}
+ol.steps li{margin:4px 0;max-width:76ch}
+.formula{font-variant-numeric:tabular-nums;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:inline-block;margin:6px 0 10px}
+section.band:nth-of-type(even) .formula{background:var(--bg)}
+.small{font-size:14px;color:var(--mute)}
+footer{border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;white-space:normal;color:var(--mute);font-weight:500}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap">
+    <h1>Item master: data entry ki mukammal guide</h1>
+    <p class="lead">Product banane se pehle chand cheezein ek dafa set hoti hain. Neeche wali tarteeb follow karein; har product phir 1–2 minute mein ban jata hai. Is guide ke button aur field ke naam bilkul wahi hain jo app mein nazar aate hain.</p>
+    <p class="lead">Sidebar mein yeh sab <span class="ui">Inventory</span> ke andar hai: <span class="ui">Product setup</span> folder (setup pages), <span class="ui">Inventory controls</span> folder (company ke switches), aur <span class="ui">Products</span> (asal items).</p>
+    <ol class="flow" aria-label="Setup ki tarteeb">
+      <li class="must"><span class="n">1</span><span class="tag">lazmi</span><span class="t">Units of measure</span><span class="w">KG, Pcs, Dozen pehle se mojood. Sirf apna unit add karein.</span></li>
+      <li><span class="n">2</span><span class="tag">zarurat ho to</span><span class="t">Measurement designer</span><span class="w">Carton › Box › Pcs jaise template ek dafa.</span></li>
+      <li class="must"><span class="n">3</span><span class="tag">lazmi</span><span class="t">Categories & families</span><span class="w">Department › Category › Sub category.</span></li>
+      <li><span class="n">4</span><span class="tag">zarurat ho to</span><span class="t">Colours & sizes</span><span class="w">Colour, Size ki values.</span></li>
+      <li class="must"><span class="n">5</span><span class="tag">lazmi</span><span class="t">Stores</span><span class="w">Raw store, Factory floor, Finished store…</span></li>
+      <li><span class="n">6</span><span class="tag">ek nazar</span><span class="t">Inventory control</span><span class="w">Batch, expiry, picture, barcode on/off.</span></li>
+      <li class="must"><span class="n">7</span><span class="tag">lazmi</span><span class="t">Products</span><span class="w">Naam + base unit kaafi; baqi isi page par.</span></li>
+    </ol>
+    <p class="small" style="color:#a9c3d0;margin-top:14px">Products page ke upar <b>Setup guide</b> card yahi tarteeb dikhata hai aur har qadam par khud "Done" laga deta hai.</p>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Is guide ke hissay">
+  <div class="scroll">
+    <a href="#samjhein">Pehle samjhein</a>
+    <a href="#setup">Setup pages</a>
+    <a href="#categories">Categories</a>
+    <a href="#product">Product form</a>
+    <a href="#measurement">Multiple measurement</a>
+    <a href="#opening">Opening stock</a>
+    <a href="#variants">Variants & barcodes</a>
+    <a href="#rules">Tax, batch, rules</a>
+    <a href="#examples">Misaalein</a>
+    <a href="#ghaltiyan">Aam masail</a>
+    <a href="#training">Client training</a>
+  </div>
+</nav>
+
+<main>
+<section class="band" id="samjhein">
+  <div class="wrap">
+    <h2>Pehle 8 lafz samjh lein, baqi sab aasaan hai</h2>
+    <p>Har client ko pehle yeh lafz samjhayein. Poora item master inhi par khara hai.</p>
+    <div class="grid2">
+      <div class="card"><h3>Product (item)</h3><p>Jo cheez aap khareedte, banate, rakhte ya bechte hain: brass rod, gate valve, carton, chrome plating ka kaam.</p></div>
+      <div class="card"><h3>Type</h3><p>Product ka kirdaar: <b>Raw material</b> (khareed kar production mein), <b>Consumable</b> (khareed kar istemal), <b>Semi-finished</b> (adha bana hua, dobara production mein), <b>Finished good</b> (bana kar becha), <b>Scrap</b> (burada, chips), <b>Trading</b> (khareed kar waise hi becha), <b>Service</b> (sirf becha, stock nahi: job work, labour).</p></div>
+      <div class="card"><h3>Base (stock) unit</h3><p>Sab se chhota unit jis mein stock gina jata hai. Rod aur scrap ka <b>KG</b>, valve ka <b>Pcs</b>, liquid ka <b>Liter</b>. Har doosra unit isi mein badalta hai. Yeh soch kar chunein: baad mein stock aur report isi mein aayengi.</p></div>
+      <div class="card"><h3>Unit aur packing</h3><p><b>Unit</b> units list se aata hai (MON = 40 KG, Dozen = 12 Pcs). <b>Packing</b> sirf is product ka apna hota hai (Box = 10 Pcs, Sheet = 4.2 KG, Bundle = 25 Pcs).</p></div>
+      <div class="card"><h3>Department › Category › Sub category</h3><p>Products ki almari ke khane. Lists, filters aur reports inhi se group hoti hain. Teen level tak: <i>Finished Goods › Sanitary › Valves</i>.</p></div>
+      <div class="card"><h3>Family</h3><p>Ek hi design jo kai sizes mein alag product ke taur par banta hai: "Gate valve" family mein 1/2" aur 3/4" alag products. Family category bhi khud laga deti hai.</p></div>
+      <div class="card"><h3>Variant</h3><p>Ek hi product ke rang ya size, har ek ka apna SKU, stock, qeemat aur barcode: Bib cock › Chrome, Gold, Antique brass.</p></div>
+      <div class="card"><h3>Batch aur store</h3><p><b>Store</b> woh jagah jahan maal para hai. <b>Batch</b> ek lot ka number (heat no., lot no.) jis ki apni cost aur expiry hoti hai; pata rehta hai kaun sa lot bika.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="setup">
+  <div class="wrap">
+    <h2>Setup pages: ek dafa set karein, har product mein kaam aayein</h2>
+    <p>Har page par yeh likha hai: kahan milega, kya bharna hai, aur kyun.</p>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Page</th><th>Kahan</th><th>Kya bharein</th><th>Kyun / kahan kaam aata hai</th></tr></thead>
+      <tbody>
+        <tr><td>Units of measure</td><td class="path">Inventory › Product setup</td><td>Aksar kuch nahi. Weight, Volume, Length, Count ke units (Gram, KG, MON, Liter, Gaz, Pcs, Dozen, Gross…) pehle se hain. Naya unit tab banayein jab aap ka unit list mein na ho, aur use isi group ke kisi unit se define karein: <i>1 Bundle = 25 Pcs</i>.</td><td>Product ke units grid mein chunne ke liye. Group ke andar khud conversion hota hai (MON → KG).</td></tr>
+        <tr><td>Measurement designer</td><td class="path">Inventory › Product setup</td><td>Template ka naam, mode (Single / Dual / Structured) aur levels: <i>Carton to Piece: 1 Carton = 12 Box, 1 Box = 10 Pcs</i>. Ek template ko <b>Default</b> bhi bana sakte hain.</td><td>Product form par ek pick se saare units aa jate hain, har product mein dobara nahi bharne parte.</td></tr>
+        <tr><td>Categories & families</td><td class="path">Inventory › Product setup</td><td><b>Under</b> khaali chhorein to department banta hai; kisi ke neeche rakhein to category, us ke neeche sub category. Families tab mein family ka naam aur us ki category.</td><td>Product form ke Department / Category / Sub category dropdown, products list ke filter, reports. <a href="#categories">Tafseel neeche</a>.</td></tr>
+        <tr><td>Colours & sizes</td><td class="path">Inventory › Product setup</td><td>Attribute (Colour, Size, Finish) aur us ki values (Chrome, Gold; 1/2", 3/4"). Har value ka chhota code (CHR, 12) SKU banane mein kaam aata hai.</td><td>Product ke variants banane ke liye. Sirf tab zaroori jab ek product kai rang/size mein ho.</td></tr>
+        <tr><td>Barcode settings</td><td class="path">Inventory › Product setup</td><td>Barcode ki qism aur label templates.</td><td>Product aur variant ke barcode, label print.</td></tr>
+        <tr><td>Stores</td><td class="path">Inventory › Product setup</td><td>Har branch ki jagahen: Raw store, Factory floor, Finished store, Scrap yard. Chahein to <b>Store users</b> tick karein: phir sirf woh log (aur stock managers) us store mein entry kar sakte hain.</td><td>Opening stock, purchase, sale, transfer har entry kisi store mein hoti hai. Store ke baghair opening stock nahi ban sakta.</td></tr>
+        <tr><td>Inventory control</td><td class="path">Inventory › Inventory controls</td><td>Switches: Colours & sizes, Item picture, Alternate barcodes, Batch expiry, Expiry required, Nearest expiry first (FEFO), Stop expired batches, Near expiry (days).</td><td>Item form mein kaun se hissay dikhen, aur batches kis tarteeb se niklen. Off karne se sirf hissa chhupta hai, data mehfooz rehta hai.</td></tr>
+        <tr><td>Form designer</td><td class="path">Inventory › Inventory controls</td><td>Field ka naam badlein, chhupayein, lazmi ya lock karein.</td><td>Lock field product save hone ke baad nahi badalta; server bhi rok deta hai.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="categories">
+  <div class="wrap">
+    <h2>Category aur sub category ka kaam: maal ko khanon mein rakhna</h2>
+    <p>Category stock ya qeemat par asar nahi daalti. Is ka kaam hai <b>dhoondna aur group karna</b>: products list mein filter, reports mein total, aur naye bande ko pata chalta hai ke cheez kahan rakhi hai.</p>
+    <div class="grid2">
+      <div class="card">
+        <h3>Misaal ka tree</h3>
+        <ul class="tree">
+          <li><span class="d">Raw Material</span><span class="lvl">department</span>
+            <ul>
+              <li><span class="c">Brass</span><span class="lvl">category</span>
+                <ul><li><span class="s">Rods</span><span class="lvl">sub category</span> <span class="p">· Brass rod 8, 12, 16 mm</span></li>
+                    <li><span class="s">Sheets</span> <span class="p">· Brass sheet 1 mm</span></li></ul></li>
+              <li><span class="c">Chemicals</span> <span class="p">· Polishing compound</span></li>
+            </ul></li>
+          <li><span class="d">Work in Process</span> <span class="p">· Gate valve body (turned)</span></li>
+          <li><span class="d">Finished Goods</span>
+            <ul>
+              <li><span class="c">Sanitary</span>
+                <ul><li><span class="s">Valves</span> <span class="p">· Gate valve heavy</span></li>
+                    <li><span class="s">Taps</span> <span class="p">· Bib cock</span></li></ul></li>
+              <li><span class="c">Hardware</span>
+                <ul><li><span class="s">Door fittings</span> <span class="p">· Mortise handle set</span></li>
+                    <li><span class="s">Mora mechanisms</span></li></ul></li>
+            </ul></li>
+          <li><span class="d">Packing Material</span> › <span class="c">Cartons</span></li>
+          <li><span class="d">Scrap</span> <span class="p">· Brass chips, Brass dust</span></li>
+          <li><span class="d">Trading Goods</span> › <span class="c">Plumbing accessories</span></li>
+          <li><span class="d">Services</span> › <span class="c">Job work</span></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Qaide</h3>
+        <ol class="steps">
+          <li>Teen level tak: department, category, sub category.</li>
+          <li>Product kisi bhi level par lag sakta hai. Scrap ko sirf department kaafi hai; valve ko sub category tak le jayein.</li>
+          <li>Filter mein upar wala level neeche walon ko shamil karta hai: <i>Finished Goods</i> chunein to valves, taps, handles sab aa jate hain.</li>
+          <li>Jis category mein product, family ya sub category ho, woh delete nahi hoti. Us ko <b>Active</b> se off kar dein.</li>
+          <li><b>Sort order</b> se list mein tarteeb badalti hai (10, 20, 30…).</li>
+          <li>Departments kam rakhein (5–8). Zyada khane = zyada uljhan.</li>
+        </ol>
+      </div>
+    </div>
+    <h3>Category, family aur variant mein farq</h3>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Cheez</th><th>Kab use karein</th><th>Misaal</th><th>Stock / qeemat</th></tr></thead>
+      <tbody>
+        <tr><td>Category</td><td>Har product ko kisi khane mein rakhna</td><td>Finished Goods › Sanitary › Valves</td><td>Koi asar nahi, sirf group</td></tr>
+        <tr><td>Family</td><td>Ek design ke sizes alag products hon, har ek ka apna units/BOM</td><td>Gate valve family: GV-050 alag product</td><td>Har product ka apna</td></tr>
+        <tr><td>Variant</td><td>Ek hi product ke rang/size, baqi sab same</td><td>Gate valve heavy › 1/2", 3/4", 1"</td><td>Har variant ka apna stock, SKU, qeemat, barcode</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="note"><b>Aasaan pehchan:</b> agar sizes ka BOM, units ya packing alag hai to family (alag products). Agar sirf rang/size aur qeemat badalti hai to variants (ek product).</div>
+  </div>
+</section>
+
+<section class="band" id="product">
+  <div class="wrap">
+    <h2>Product form: card ba card kya bharna hai</h2>
+    <p><span class="ui">Inventory › Products › New product</span>. Bayen taraf (ya chhoti screen par upar) section list hai; har section ke sath ✓ ya laal nishan batata hai ke woh theek hai ya nahi. Neeche wali bar mein <b>Create product</b> hai; ghalti ho to "1 section needs a fix" par click karein, seedha wahan le jayega.</p>
+    <div class="note"><b>Sirf do cheezein lazmi:</b> Name aur Base (stock) unit. Baqi sab baad mein bhi bhar sakte hain.</div>
+
+    <h3>1. Basics</h3>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Field</th><th>Kya likhein</th><th>Kyun</th><th>Lazmi?</th></tr></thead>
+      <tbody>
+        <tr><td>Name</td><td>Poora naam size ke sath: <i>Gate valve heavy 1/2"</i></td><td>Har document aur print par yahi aata hai</td><td class="req">Haan</td></tr>
+        <tr><td>Name in Urdu</td><td>Urdu naam</td><td>Urdu prints aur labels</td><td>Nahi</td></tr>
+        <tr><td>SKU</td><td>Khaali chhorein to agla number (ITM-00001) khud lagta hai; ya apna code: ROD-16</td><td>Chhota code jis se search aur scan hota hai</td><td>Nahi (naye par)</td></tr>
+        <tr><td>Type</td><td>Raw / Consumable / Semi-finished / Finished / Scrap / Trading / Service</td><td>Service ka stock nahi banta; type se form ke hissay badalte hain</td><td class="req">Haan (default Finished)</td></tr>
+        <tr><td>Brand</td><td>Banane wale ka naam</td><td>Labels par aur search mein</td><td>Nahi</td></tr>
+        <tr><td>Family</td><td>Agar yeh kisi design ka ek size hai</td><td>Category bhi family se aa jati hai</td><td>Nahi</td></tr>
+        <tr><td>Department / Category / Sub category</td><td>Upar se neeche chunein; har dropdown pichhle ke hisaab se bharta hai</td><td>Filter aur reports</td><td>Nahi, magar zaroor lagayein</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>2. Stock unit</h3>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Field</th><th>Kya likhein</th><th>Kyun</th><th>Lazmi?</th></tr></thead>
+      <tbody>
+        <tr><td>Base (stock) unit</td><td>Sab se chhota unit: KG, Pcs, Liter, Gaz</td><td>Stock isi mein rehta hai; doosre units isi mein badalte hain</td><td class="req">Haan</td></tr>
+        <tr><td>Levels in</td><td>Minimum aur reorder kis unit mein likhne hain (MON, Box, Dozen)</td><td>"8 MON" likhna "320 KG" se aasaan</td><td>Nahi</td></tr>
+        <tr><td>Minimum / Reorder</td><td>Minimum: is se kam ho to stock short. Reorder: is par khareedne ka waqt</td><td>Stock dashboard ki "low stock" list</td><td>Nahi (minimum reorder se zyada nahi ho sakta)</td></tr>
+        <tr><td>Weight per piece (g)</td><td>Ek piece ka wazan grams mein</td><td>Pcs wala item KG mein bhi bik/khareed sake (aur KG wala Pcs mein)</td><td>Nahi</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>3. Measurement & prices</h3>
+    <p>Yahan product ke saare units, packings aur qeematein hain. Poori tafseel <a href="#measurement">Multiple measurement</a> mein hai. Mukhtasar:</p>
+    <ol class="steps">
+      <li><b>Measurement</b> dropdown se template chunein (agar banaya hai), ya "Set by hand" rakh kar mode chunein: Single / Dual / Structured.</li>
+      <li><b>Add unit</b> (units list se: MON, Dozen) ya <b>Add packing / Add level</b> (apna: Box, Sheet) dabayein.</li>
+      <li><b>One holds</b> mein likhein ek mein kitne hain; <b>In KG/Pcs</b> column khud hisaab dikhata hai.</li>
+      <li><b>Use on documents</b> ka tick hata dein to woh unit sirf hisaab ke liye rahega, documents par nahi chunega.</li>
+      <li>Price table mein Retail, Wholesale, Dealer qeemat. Kisi unit ki qeemat khaali chhorein to base qeemat × us ki miqdaar khud lagti hai.</li>
+      <li><b>Default purchase unit</b> aur <b>Default sale unit</b>: nayi purchase/sale line isi unit se shuru hogi.</li>
+    </ol>
+
+    <h3>4. Opening stock (sirf naye product par)</h3>
+    <p>Pehle se para hua maal. <a href="#opening">Tafseel neeche</a>.</p>
+
+    <h3>5. Vendor & tracking</h3>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Field</th><th>Kya chunein</th><th>Kyun</th></tr></thead>
+      <tbody>
+        <tr><td>Vendor mode</td><td>Single vendor, ya Multi-vendor batch</td><td>Multi-vendor: har vendor ka lot alag batch, scan se andar/bahar</td></tr>
+        <tr><td>Preferred vendor</td><td>Aam taur par jis se khareedte hain</td><td>Purchase aur filter mein madad</td></tr>
+        <tr><td>Track batches</td><td>Rod (heat no.), chemical (expiry), tape (lot)</td><td>Har lot ka number, cost aur expiry alag; pata rehta hai kaun sa lot bika</td></tr>
+        <tr><td>Scan required</td><td>Jahan ghalat item uthne ka khatra ho</td><td>Sale/purchase line sirf barcode scan se lagegi</td></tr>
+        <tr><td>Used by branches</td><td>Kai branches hon to tick karein</td><td>Kuch tick nahi = har branch</td></tr>
+        <tr><td>Active</td><td>(Saved product par) Band karna ho to untick</td><td>Inactive par naye documents nahi bante, purana record rehta hai</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>6. Cost & tax</h3>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Field</th><th>Kya likhein</th><th>Kyun</th></tr></thead>
+      <tbody>
+        <tr><td>Cost rate</td><td>Base unit ki cost (per KG / per Pcs)</td><td>BOM ki costing jab tak purchases se cost na aaye; opening rate ka suggestion</td></tr>
+        <tr><td>Tax category</td><td>Standard / Zero-rated (export) / Exempt</td><td>Sale invoice par tax lagega ya nahi</td></tr>
+        <tr><td>Tax %</td><td>Sirf agar company rate se alag ho (17%)</td><td>Khaali = company ka sales tax rate</td></tr>
+        <tr><td>H.S. code</td><td>Customs tariff code: 7407.2100</td><td>Tax invoice par print</td></tr>
+        <tr><td>Bill of materials</td><td>(Finished / Semi-finished) Create BOM</td><td>Banane ki cost aur production mein material</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>7. Picture & QR, Colours & sizes, Barcodes, Specifications, Notes</h3>
+    <p><b>Picture</b>: PNG/JPEG/WebP, 512 KB tak. <b>System QR</b> save ke baad khud banta hai. <b>External QR</b>: maker ka QR. <b>Colours & sizes</b> aur <b>Barcodes</b> product save hone ke baad nazar aate hain (<a href="#variants">tafseel</a>). <b>Specifications</b>: thread, finish, pressure jaisi baatein jo khareedar poochta hai. <b>Notes</b>: andar ki yaadasht.</p>
+  </div>
+</section>
+
+<section class="band" id="measurement">
+  <div class="wrap">
+    <h2>Ek product, kai measurement: teen tareeqay</h2>
+    <p>Stock hamesha <b>base unit</b> mein rehta hai. Baqi units sirf likhne ka tareeqa hain; app khud base mein badal deta hai. Pehle tay karein product kaise khareeda aur becha jata hai, phir mode chunein.</p>
+    <div class="grid3">
+      <div class="card"><h3>Single</h3><p>Ek hi unit: khareed, stock, bikri sab usi mein.</p><p class="small">Misaal: Chrome plating job work (Pcs), Gate valve body (Pcs).</p></div>
+      <div class="card"><h3>Structured</h3><p>Pakki tehein, har teh neeche wali ki itni rakhti hai.</p><p class="small">Misaal: 1 Carton = 12 Box, 1 Box = 10 Pcs. Ya KG + MON, Pcs + Dozen + Gross.</p></div>
+      <div class="card"><h3>Dual</h3><p>Har line par ginti × size likha jata hai, kyunki har piece ka size alag hota hai.</p><p class="small">Misaal: 10 Sheet × 4.2 KG; 20 than × 70 gaz = 1,400 gaz.</p></div>
+    </div>
+
+    <h3>Misaal 1: Gate valve (Structured, Carton › Box › Pcs)</h3>
+    <div class="stackbox" aria-label="Carton, box aur piece ki tehein">
+      <div class="lay l1"><b>1 Carton</b><span>= 12 Box = 120 Pcs</span></div>
+      <div class="lay l2"><b>1 Box</b><span>= 10 Pcs</span></div>
+      <div class="lay l3"><b>1 Pcs</b><span>base unit: stock isi mein</span></div>
+    </div>
+    <ol class="steps">
+      <li><b>Base (stock) unit</b>: Pcs.</li>
+      <li><b>Measurement</b> dropdown se "Carton to Piece" template chunein. Box aur Carton khud aa jayenge. Template na ho to <b>Structured</b> tab chunein aur <b>Add level</b> do dafa dabayein.</li>
+      <li>Box: <b>One holds</b> 10, of Pcs. Carton: One holds 12, of Box. <b>In Pcs</b> column 10 aur 120 dikhayega.</li>
+      <li>Qeemat sirf Pcs ki bharein (Retail 950). Box ki khaali chhorein to 9,500 khud lagega; alag rate ho to bhar dein.</li>
+      <li>Default purchase unit: Carton (vendor carton mein deta hai). Default sale unit: Pcs ya Box.</li>
+      <li>Levels in: Box (reorder "20 Box" likhna aasaan).</li>
+    </ol>
+    <div class="formula">Purchase: 5 Carton → stock mein 5 × 120 = <b>600 Pcs</b> · Sale: 3 Box → stock se 30 Pcs kam</div>
+
+    <h3>Misaal 2: Brass rod (Structured, KG + MON)</h3>
+    <ol class="steps">
+      <li>Base unit: KG. <b>Add unit</b> se MON chunein; units list se 40 KG khud aata hai.</li>
+      <li>Is product ka MON alag ho (jaise 37.324 KG) to <b>One holds</b> mein apni miqdaar likh dein; warna "As in units list" rehne dein. Yeh sirf un units par hota hai jin ko units list mein item override ki ijazat ho.</li>
+      <li>Levels in: MON, Minimum 10 MON, Reorder 20 MON.</li>
+    </ol>
+    <div class="formula">Purchase: 12 MON @ 55,800 → stock 480 KG @ 1,395 per KG</div>
+
+    <h3>Misaal 3: Brass sheet (Dual, Sheet × KG)</h3>
+    <ol class="steps">
+      <li>Base unit: KG. <b>Dual</b> tab chunein, <b>Add packing</b>: naam "Sheet", One holds 4.2 KG (aam wazan).</li>
+      <li>"usual size · per line" likha aayega: matlab har purchase/sale line par asal wazan likh sakte hain (4.1, 4.35…).</li>
+      <li>Qeemat per KG rehti hai; line ka total = sheets × har sheet ka wazan × rate.</li>
+    </ol>
+    <div class="formula">Purchase: 40 Sheet × 4.2 KG = <b>168 KG</b> stock</div>
+
+    <h3>Misaal 4: Pcs item ko KG mein bhi bechna</h3>
+    <p>Mora mechanism Pcs mein rakha hai magar kuch customer KG mein lete hain. <b>Weight per piece (g)</b> mein 42 likhein; phir KG unit add karne par app 1 KG ≈ 23.8 Pcs ka hisaab "by weight" likh kar dikhata hai.</p>
+
+    <div class="note"><b>Yaad rakhein:</b> base unit soch kar chunein. Stock aur cost isi mein bante hain, aur jab product par lein-dein ho jaye to units grid ki bunyaad badalna mushkil hai.</div>
+  </div>
+</section>
+
+<section class="band" id="opening">
+  <div class="wrap">
+    <h2>Opening stock: jo maal pehle se para hai</h2>
+    <div class="grid2">
+      <div>
+        <ol class="steps">
+          <li>Naye product ke form par <b>Opening stock</b> card mein <b>Enter opening stock</b> switch on karein.</li>
+          <li><b>Date</b>: jis din se system shuru kar rahe hain.</li>
+          <li><b>Store</b>, <b>Quantity</b> (base unit mein), <b>Rate</b> (per base unit; khaali ho to cost rate ka suggestion).</li>
+          <li>Batch wale product par <b>Batch no.</b>; expiry on ho to <b>Mfg date</b> aur <b>Expiry</b>.</li>
+          <li>Doosre store ya doosre batch ke liye <b>Another store or batch</b>. Har store ka alag opening document banta hai.</li>
+          <li>Dual (than × gaz) product par <b>Thans</b> mein har than ki lambai comma se: 70, 72.5, 68. Quantity khud jud jati hai.</li>
+          <li><b>Create product</b> dabate hi product aur opening dono post ho jate hain.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>Dhyan dein</h3>
+        <p>Opening sirf <b>naye</b> product ke form par hai. Baad mein opening dalni ho to <span class="ui">Inventory › Stock documents</span> se opening document banayein.</p>
+        <p><b>Service</b> type par opening card nahi aata, kyunki service ka stock nahi hota.</p>
+        <p>Store na ho to card batata hai "add one in Stores". Pehle store banayein.</p>
+        <p>Rate sahi bharein: yahi maal ki shuruati cost hai aur accounts mein opening value banti hai.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="variants">
+  <div class="wrap">
+    <h2>Variants aur barcodes: product save karne ke baad</h2>
+    <div class="grid2">
+      <div class="card">
+        <h3>Colours & sizes (variants)</h3>
+        <ol class="steps">
+          <li>Pehle <span class="ui">Colours & sizes</span> page par Colour/Size aur values bana lein.</li>
+          <li>Product ek dafa save karein. Form par <b>Colours & sizes</b> card aa jayega.</li>
+          <li><b>Varies by</b> mein attribute chunein (Size, ya Colour + Size; zyada se zyada teen).</li>
+          <li>Phir woh values tick karein jo yeh product aata hai (1/2", 3/4", 1"). Har jod ka variant banta hai: GVH-050, GVH-075, GVH-100.</li>
+          <li>Har variant ka SKU, wazan, cost, Retail/Wholesale/Dealer bharein. Khaali field product ki value leta hai. Aakhir mein <b>Save variants</b>.</li>
+          <li>Jis variant ka stock ya document ban gaya, us ka rang/size nahi badalta; use off karein.</li>
+          <li>Stock, opening, sale aur purchase har variant ki alag hoti hai.</li>
+        </ol>
+        <p class="small">Card na dikhe to <span class="ui">Inventory control</span> mein "Colours & sizes" on karein.</p>
+      </div>
+      <div class="card">
+        <h3>Barcodes</h3>
+        <ol class="steps">
+          <li>Saved product par <b>Barcodes</b> card mein variant aur unit chunein (Pcs, ya poore Carton ka barcode).</li>
+          <li>Code khaali chhorein to app khud number banata hai; maker ka barcode ho to likh dein aur "Supplier's" tick karein.</li>
+          <li>Label <span class="ui">Print labels</span> page se, ya product ke upar <b>Print labels</b> button se.</li>
+        </ol>
+        <p class="small">Card na dikhe to Inventory control mein "Alternate barcodes" on karein.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="rules">
+  <div class="wrap">
+    <h2>Tax, batch aur expiry ke qaide</h2>
+    <div class="grid3">
+      <div class="card"><h3>Tax</h3><p>Standard par company ka rate lagta hai, ya product ka apna Tax %. Zero-rated aur Exempt par tax nahi lagta. Sale invoice yahi uthata hai.</p></div>
+      <div class="card"><h3>Batch expiry</h3><p>Inventory control mein <b>Batch expiry</b> on ho to opening aur purchase par Mfg/Expiry dates aati hain. <b>Expiry required</b> on ho to batch wale item ka naya batch expiry ke baghair save nahi hota.</p></div>
+      <div class="card"><h3>Kaun sa batch pehle</h3><p><b>Nearest expiry first (FEFO)</b>: jo pehle expire ho woh pehle nikle. Off ho to jo pehle aaya woh pehle (FIFO). <b>Stop expired batches</b>: expired maal kabhi nahi nikalta.</p></div>
+    </div>
+    <p style="margin-top:16px"><b>Near expiry (days)</b> (default 30): itne din mein expire hone wale batch <span class="ui">Batch expiry</span> report mein "Near" dikhte hain, aur stock users ko roz ek dafa bell mein yaad-dihani aati hai.</p>
+    <p><b>Price policy</b> (<span class="ui">Sales › Price policy</span>): kisi customer ke liye tareekh wise apni qeematein. Sale invoice us tareekh ki policy ki qeemat khud bharta hai.</p>
+  </div>
+</section>
+
+<section class="band" id="examples">
+  <div class="wrap">
+    <h2>Test database ke 12 demo products: har qisam ki misaal</h2>
+    <p>Yeh products local test company mein bane hue hain. Client ko dikhane ke liye inhi ko khol kar samjhayein.</p>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>SKU · Product</th><th>Type</th><th>Category</th><th>Measurement</th><th>Khaas baat</th></tr></thead>
+      <tbody>
+        <tr><td>ROD-16 · Brass rod 16 mm</td><td>Raw</td><td>Raw Material › Brass › Rods</td><td>KG + MON</td><td>Batch (heat no.), reorder MON mein, 2 batch opening</td></tr>
+        <tr><td>SHT-1MM · Brass sheet 1 mm</td><td>Raw</td><td>Raw Material › Brass › Sheets</td><td>Dual: Sheet ≈ 4.2 KG</td><td>Har line par wazan</td></tr>
+        <tr><td>CHEM-POL · Polishing compound</td><td>Consumable</td><td>Raw Material › Chemicals</td><td>Liter + Drum</td><td>Batch expiry; ek batch "Near" expiry</td></tr>
+        <tr><td>GVB-050 · Gate valve body</td><td>Semi-finished</td><td>Work in Process</td><td>Single (Pcs)</td><td>Weight per piece 185 g, Exempt</td></tr>
+        <tr><td>GVH · Gate valve heavy</td><td>Finished</td><td>Finished Goods › Sanitary › Valves</td><td>Carton › Box › Pcs</td><td>Size variants, family, barcodes, scan required</td></tr>
+        <tr><td>BIB · Bib cock long body</td><td>Finished</td><td>Finished Goods › Sanitary › Taps</td><td>Pcs + Dozen</td><td>Colour variants, Zero-rated</td></tr>
+        <tr><td>DHS-M · Mortise door handle set</td><td>Finished</td><td>Finished Goods › Hardware › Door fittings</td><td>Pcs + Set (2) + Dozen</td><td>Set mein bikta, apna 17% tax, Urdu naam</td></tr>
+        <tr><td>MM-S-050 · Mora mechanism standard</td><td>Finished</td><td>Finished Goods › Hardware › Mora mechanisms</td><td>Pcs + Dozen + Gross</td><td>Wholesale aur dealer rate</td></tr>
+        <tr><td>CTN-M · Carton 5-ply medium</td><td>Consumable</td><td>Packing Material › Cartons</td><td>Pcs + Bundle (25)</td><td>Bundle mein khareed</td></tr>
+        <tr><td>SCR-DUST · Brass dust (burada)</td><td>Scrap</td><td>Scrap</td><td>KG + MON</td><td>Sirf department level</td></tr>
+        <tr><td>PTFE-12 · PTFE thread seal tape</td><td>Trading</td><td>Trading Goods › Plumbing accessories</td><td>Pcs + Dozen + Gross</td><td>Multi-vendor batch</td></tr>
+        <tr><td>SVC-CHR · Chrome plating job work</td><td>Service</td><td>Services › Job work</td><td>Single (Pcs)</td><td>Stock nahi, 16% tax</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="ghaltiyan">
+  <div class="wrap">
+    <h2>Aam masail aur un ka hal</h2>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Masla</th><th>Wajah</th><th>Hal</th></tr></thead>
+      <tbody>
+        <tr><td>Category delete nahi ho rahi</td><td>Us mein products, families ya sub categories hain</td><td>Active se off karein, ya pehle products doosri category mein le jayein</td></tr>
+        <tr><td>Product delete nahi ho raha</td><td>Us ka stock movement, purchase ya sale ho chuka hai, ya kisi BOM mein material hai</td><td>Active untick karein; record mehfooz rehta hai</td></tr>
+        <tr><td>Department dropdown khaali</td><td>Abhi koi department nahi bana</td><td>Field ke neeche "Categories" link se banayein</td></tr>
+        <tr><td>Opening stock card nahi dikh raha</td><td>Product pehle se saved hai, ya type Service hai</td><td>Stock documents se opening banayein</td></tr>
+        <tr><td>Colours & sizes / Barcodes card nahi</td><td>Product save nahi hua, ya Inventory control mein switch off</td><td>Pehle save karein; phir switch check karein</td></tr>
+        <tr><td>Field badal nahi raha (locked)</td><td>Form designer mein lock hai</td><td>Settings wala user Form designer mein lock hataye</td></tr>
+        <tr><td>Store mein entry ki ijazat nahi</td><td>Store par Store users lage hain aur aap un mein nahi</td><td>Stock manager Stores page par aap ko tick kare</td></tr>
+        <tr><td>Expired batch sale mein nahi aa raha</td><td>Stop expired batches on hai</td><td>Sahi hai; expired maal alag karein</td></tr>
+        <tr><td>Minimum par laal ghalti</td><td>Minimum reorder se zyada hai</td><td>Minimum chhota karein</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="training">
+  <div class="wrap">
+    <h2>Client ko 30 minute mein kaise samjhayein</h2>
+    <div class="grid2">
+      <ol class="steps">
+        <li><b>5 min · Lafz:</b> "Pehle samjhein" wale 8 lafz, khaas taur par base unit aur category.</li>
+        <li><b>5 min · Setup:</b> Products page ka Setup guide card dikhayein; Units list kholen, phir Categories mein client ke apne 4–5 departments banwayein.</li>
+        <li><b>5 min · Stores:</b> Client ki asal jagahon ke stores banwayein.</li>
+        <li><b>10 min · Teen product khud banwayein:</b>
+          <ul>
+            <li>Ek Raw (KG + MON, opening ke sath)</li>
+            <li>Ek Finished (Carton › Box › Pcs, prices)</li>
+            <li>Ek Service (sirf naam, unit, rate)</li>
+          </ul></li>
+        <li><b>5 min · Check:</b> Products list mein category filter lagayein; <span class="ui">Stock on hand</span> mein opening dekhein.</li>
+      </ol>
+      <div class="card">
+        <h3>Training ke baad client ke paas hona chahiye</h3>
+        <ul>
+          <li>Apne departments aur categories ka tree</li>
+          <li>Saare stores</li>
+          <li>Har type ka kam az kam ek product</li>
+          <li>Pata ho ke opening rate hi shuruati cost hai</li>
+          <li>Pata ho ke delete ki jagah "Active off" karna hai</li>
+        </ul>
+        <p class="small">Bahut saare products hon to <span class="ui">Products › Import from Excel</span> se ek saath daal sakte hain.</p>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="band">
+  <div class="wrap small">EAS ERP · Item master guide · Button aur field ke naam app ke mutabiq. App mein koi naam badle to yeh guide bhi update karein.</div>
+</footer>
+</body>
+</html>
