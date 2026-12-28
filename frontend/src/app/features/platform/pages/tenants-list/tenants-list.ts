@@ -17,10 +17,11 @@ import { liveRefresh } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 /** EAS Platform → Tenants (M01 §7): list, open detail, edit, delete. Create/edit happen on their own pages. */
 @Component({
   selector: 'app-tenants-list-page',
-  imports: [LivePulse, RouterLink, HlmButtonImports, DataGrid, PageHeader],
+  imports: [ShortcutKey, LivePulse, RouterLink, HlmButtonImports, DataGrid, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tenants-list.html',
 })

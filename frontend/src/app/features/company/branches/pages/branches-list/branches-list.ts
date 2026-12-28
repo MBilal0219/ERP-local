@@ -16,15 +16,16 @@ import { PageHeader } from '../../../../../shared/components/page-header/page-he
 import { ResourceState } from '../../../../../shared/util/resource-state';
 import { Branch, BranchesApi } from '../../data-access/branches.api';
 
+import { ShortcutKey } from '../../../../../core/shortcuts/shortcuts';
 /** Settings → Branches. */
 @Component({
   selector: 'app-branches-list-page',
-  imports: [RouterLink, HlmButtonImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
+  imports: [ShortcutKey, RouterLink, HlmButtonImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Branches" description="Every shop, factory or warehouse. Users see only the branches they are tied to.">
       <app-live-pulse [at]="updatedAt()" />
-      <a hlmBtn routerLink="/app/settings/branches/new" *hasPermission="Permissions.Branches.Manage">New branch</a>
+      <a appShortcut="alt+n" hlmBtn routerLink="/app/settings/branches/new" *hasPermission="Permissions.Branches.Manage">New branch</a>
     </app-page-header>
     <app-data-grid [rows]="branches.data()" [columns]="columns" [loading]="branches.loading()" [error]="branches.error()"
       [context]="gridContext" [rowId]="rowId" emptyTitle="No branches" (retry)="reload()" (rowClicked)="open($event)" />

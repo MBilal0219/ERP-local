@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, HostListener, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideChevronDown, lucideChevronUp, lucidePlus, lucideTrash2, lucideTriangleAlert } from '@ng-icons/lucide';
@@ -39,6 +39,7 @@ import { CodeScan } from '../../../products/components/code-scan/code-scan';
 import { ProductLookup } from '../../../products/data-access/products.api';
 import { hasVariants, scanTitle, variantFactor, variantOf, variantOptions, variantPrice } from '../../../products/data-access/variants';
 import { DraftSaleLine, lineAmounts, newSaleLine, round } from './sale-lines';
+import { ShortcutKey, useShortcuts } from '../../../../core/shortcuts/shortcuts';
 
 type SaleTo = 'credit' | 'walkin';
 
@@ -56,7 +57,7 @@ type SaleTo = 'credit' | 'walkin';
   selector: 'app-sale-form-page',
   imports: [
     RouterLink, NgIcon, AnimateIcon, HlmAlertImports, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports,
-    HlmToggleGroupImports, SelectImports, AppDatePicker, CodeScan, EmptyState, EntitySelect, FormErrorAlert, FormSection, MoneyPipe, PageHeader,
+    HlmToggleGroupImports, SelectImports, AppDatePicker, CodeScan, EmptyState, EntitySelect, FormErrorAlert, FormSection, ShortcutKey, MoneyPipe, PageHeader,
   ],
   providers: [provideIcons({ lucideChevronDown, lucideChevronUp, lucidePlus, lucideTrash2, lucideTriangleAlert })],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -224,6 +225,9 @@ export class SaleFormPage {
   private previewSeq = 0;
 
   constructor() {
+    // Alt+S sells, Alt+R takes back (eas-accounts' keys): new and scanned lines follow; an empty last line switches too.
+    const mode = (m: 'sale' | 'return') => () => (this.isReturnDoc() ? false : this.setEntryMode(m));
+    useShortcuts([{ keys: 'alt+s', label: 'New lines are sales', run: mode('sale') }, { keys: 'alt+r', label: 'New lines are returns', run: mode('return') }]);
     effect(() => {
       const id = this.id();
       const ret = this.isReturnDoc();
@@ -334,16 +338,6 @@ export class SaleFormPage {
   }
 
   // ------------------------------------------------------------------ goods back
-
-  /** Alt+S sells, Alt+R takes back (eas-accounts' keys): new and scanned lines follow; an empty last line switches too. */
-  @HostListener('window:keydown', ['$event'])
-  protected onKey(event: KeyboardEvent): void {
-    if (!event.altKey || event.ctrlKey || event.metaKey || this.isReturnDoc()) return;
-    const key = event.key.toLowerCase();
-    if (key !== 'r' && key !== 's') return;
-    event.preventDefault();
-    this.setEntryMode(key === 'r' ? 'return' : 'sale');
-  }
 
   protected setEntryMode(value: unknown): void {
     if (value !== 'sale' && value !== 'return') return;

@@ -28,13 +28,14 @@ import { formatSide, headRows, typeLabel } from '../../util/accounts.util';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 /**
  * /app/accounts/chart/sub-accounts?head=… — the accounts under one head (or all of them), with their balances. Like
  * eas-accounts' Sub Accounts: choose the head, see its accounts, open a statement, add the next one.
  */
 @Component({
   selector: 'app-sub-accounts-page',
-  imports: [NgScrollbar, HlmScrollAreaImports, 
+  imports: [ShortcutKey, NgScrollbar, HlmScrollAreaImports, 
     RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmDropdownMenuImports, HlmInputImports, HlmSkeletonImports,
     HlmTableImports, EmptyState, EntitySelect, LivePulse, PageHeader, StatusBadge,
   ],
@@ -44,7 +45,7 @@ import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
     <app-page-header title="Sub accounts" description="The accounts money is posted to, filed under their heads. Dr = they owe you / you hold it.">
       <app-live-pulse [at]="updatedAt()" />
       @if (canManage()) {
-        <a hlmBtn routerLink="/app/accounts/chart/sub-accounts/new" [queryParams]="headId() ? { head: headId() } : {}">New sub account</a>
+        <a appShortcut="alt+n" hlmBtn routerLink="/app/accounts/chart/sub-accounts/new" [queryParams]="headId() ? { head: headId() } : {}">New sub account</a>
       }
     </app-page-header>
 

@@ -30,6 +30,7 @@ import { ReportPicker } from '../report-picker';
 import { ReportListItem, ReportsApi } from '../reports.api';
 import { PAPERS, paperLabel } from '../reports.model';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 type Tab = 'reports' | 'letterhead';
 
 /**
@@ -39,7 +40,7 @@ type Tab = 'reports' | 'letterhead';
  */
 @Component({
   selector: 'app-reports-library-page',
-  imports: [
+  imports: [ShortcutKey, 
     DatePipe, NgIcon, RouterLink, HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmDropdownMenuImports, HlmInputImports, HlmSkeletonImports,
     HlmTableImports, HlmTabsImports, EmptyState, FormErrorAlert, LivePulse, PageHeader, SelectImports, LetterheadEditor, ListPaperPicker, ReportPicker,
   ],

@@ -21,6 +21,7 @@ import { HEAD_MIN_LEVEL, headRows, NATURE_LABELS, typeLabel } from '../../util/a
 import { FormSection } from '../../../../shared/components/form-section/form-section';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 const MAX_LEVEL = 8;
 
 /**
@@ -29,7 +30,7 @@ const MAX_LEVEL = 8;
  */
 @Component({
   selector: 'app-head-form-page',
-  imports: [PageHeader, FormSection, 
+  imports: [ShortcutKey, PageHeader, FormSection, 
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, SelectImports,
     HlmSkeletonImports, HlmSpinnerImports, EntitySelect, FormErrorAlert, StatusBadge,
   ],

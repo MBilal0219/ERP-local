@@ -21,15 +21,16 @@ import { AccountsApi } from '../../data-access/accounts.api';
 import { Party, PartyType } from '../../data-access/accounts.models';
 import { formatSide, PARTY_TYPES, partyLabel } from '../../util/accounts.util';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 /** /app/accounts/chart/parties — customers, vendors, employees … with their live balance. */
 @Component({
   selector: 'app-parties-list-page',
-  imports: [SelectImports, RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
+  imports: [ShortcutKey, SelectImports, RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Parties" description="Customers, vendors, employees and everyone else you owe or who owes you. Dr = they owe you.">
       <app-live-pulse [at]="updatedAt()" />
-      <a hlmBtn routerLink="/app/accounts/chart/parties/new" [queryParams]="role() ? { type: role() } : {}" *hasPermission="Permissions.Parties.Manage">New party</a>
+      <a appShortcut="alt+n" hlmBtn routerLink="/app/accounts/chart/parties/new" [queryParams]="role() ? { type: role() } : {}" *hasPermission="Permissions.Parties.Manage">New party</a>
     </app-page-header>
     <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="parties.loading()" [error]="parties.error()" [context]="gridContext"
       [rowId]="rowId" emptyTitle="No parties" emptyDescription="Add a customer or vendor; its ledger account is created with it."

@@ -26,6 +26,7 @@ import { today } from '../../../accounts/util/accounts.util';
 import { ProductListItem, ProductsApi } from '../../../products/data-access/products.api';
 import { PricePolicyDetail, PricePolicyVersion, SalesApi } from '../../data-access/sales.api';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 interface RateRow {
   key: number;
   productId: string;
@@ -42,7 +43,7 @@ const row = (productId = '', rate: number | null = null): RateRow => ({ key: nex
  */
 @Component({
   selector: 'app-price-policy-page',
-  imports: [
+  imports: [ShortcutKey, 
     NgIcon, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports, AppDatePicker, AppDatePipe, EmptyState, EntitySelect,
     FormErrorAlert, FormSection, PageHeader,
   ],
@@ -51,14 +52,14 @@ const row = (productId = '', rate: number | null = null): RateRow => ({ key: nex
   template: `
     <app-page-header title="Price policy" description="Agreed item rates per customer, by date. The version in force on an invoice's date fills its rates.">
       @if (canManage() && customerId()) {
-        <button hlmBtn type="button" variant="outline" [disabled]="busy()" (click)="newVersion()" data-testid="policy-new">
+        <button appShortcut="alt+n" hlmBtn type="button" variant="outline" [disabled]="busy()" (click)="newVersion()" data-testid="policy-new">
           <ng-icon hlm name="lucidePlus" size="sm" />
           New version
         </button>
         @if (editingId()) {
           <button hlmBtn type="button" variant="outline" [disabled]="busy()" (click)="remove()" data-testid="policy-delete">Delete</button>
         }
-        <button hlmBtn type="button" [disabled]="busy()" (click)="save()" data-testid="policy-save">
+        <button appShortcut="mod+s" hlmBtn type="button" [disabled]="busy()" (click)="save()" data-testid="policy-save">
           @if (saving()) {
             <hlm-spinner />
           }

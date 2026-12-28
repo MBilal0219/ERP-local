@@ -1,7 +1,7 @@
 <app-page-header title="Chart of accounts" description="Every rupee goes into one account; groups add them up. Balances are for the branches you see.">
   <app-live-pulse [at]="updatedAt()" />
   <ng-container *hasPermission="Permissions.Accounts.Manage">
-    <a hlmBtn variant="outline" routerLink="/app/accounts/chart/new" [queryParams]="{ kind: 'group' }">New group</a>
+    <a appShortcut="alt+n" hlmBtn variant="outline" routerLink="/app/accounts/chart/new" [queryParams]="{ kind: 'group' }">New group</a>
     <a hlmBtn routerLink="/app/accounts/chart/sub-accounts/new">New account</a>
   </ng-container>
 </app-page-header>

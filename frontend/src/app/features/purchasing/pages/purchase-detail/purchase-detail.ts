@@ -33,6 +33,7 @@ import { today } from '../../../accounts/util/accounts.util';
 import { formatQty } from '../../../products/data-access/units.api';
 import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus } from '../../data-access/purchasing.api';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 /**
  * /app/purchasing/purchases/:id, /grns/:id, /bills/:id and /returns/:id — a purchase, GRN, bill or return: its lines (at landed cost,
  * with the batches they made, the GRN lines billed, or the lines sent back), its vouchers, what is still owed, for a GRN the bills it
@@ -40,7 +41,7 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
  */
 @Component({
   selector: 'app-purchase-detail-page',
-  imports: [
+  imports: [ShortcutKey, 
     RouterLink, NgScrollbar, NgIcon, HlmButtonImports, HlmCardImports, HlmDialogImports, HlmDropdownMenuImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
     AppDatePicker, AppDatePipe, EmptyState, FormErrorAlert, LivePulse, MoneyPipe, PageHeader, StatusBadge,
   ],
@@ -71,7 +72,7 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
         }
         @if (p.status === 'Draft' && canManage()) {
           <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="remove(p)" data-testid="purchase-delete">Delete</button>
-          <a hlmBtn variant="outline" [routerLink]="[k.base, p.id, 'edit']" data-testid="purchase-edit">Edit</a>
+          <a appShortcut="mod+e" hlmBtn variant="outline" [routerLink]="[k.base, p.id, 'edit']" data-testid="purchase-edit">Edit</a>
           @if (canPost()) {
             <button hlmBtn type="button" [disabled]="busy()" (click)="post(p)" data-testid="purchase-post">
               @if (busy()) {

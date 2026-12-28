@@ -25,10 +25,11 @@ import { formatQty } from '../../../products/data-access/units.api';
 import { PURCHASE_KINDS, PurchaseOrder, purchaseStatus, PurchasingApi } from '../../data-access/purchasing.api';
 import { orderProgress } from '../orders-list/orders-list';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 /** /app/purchasing/orders/:id — an order: each line ordered, received and still to come, and the GRNs that received it. */
 @Component({
   selector: 'app-order-detail-page',
-  imports: [
+  imports: [ShortcutKey, 
     RouterLink, NgScrollbar, HlmButtonImports, HlmCardImports, HlmSkeletonImports, HlmTableImports,
     AppDatePipe, EmptyState, FormErrorAlert, LivePulse, MoneyPipe, PageHeader, StatusBadge,
   ],
@@ -46,7 +47,7 @@ import { orderProgress } from '../orders-list/orders-list';
         @if (canManage()) {
           @if (o.canChange) {
             <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="remove(o)" data-testid="order-delete">Delete</button>
-            <a hlmBtn variant="outline" [routerLink]="['/app/purchasing/orders', o.id, 'edit']" data-testid="order-edit">Edit</a>
+            <a appShortcut="mod+e" hlmBtn variant="outline" [routerLink]="['/app/purchasing/orders', o.id, 'edit']" data-testid="order-edit">Edit</a>
           }
           <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="setClosed(o, o.status === 'Open')" data-testid="order-close">
             {{ o.status === 'Open' ? 'Close order' : 'Open again' }}

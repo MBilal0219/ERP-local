@@ -21,12 +21,13 @@ import { formatQty } from '../../data-access/units.api';
 import { ProductPrintService } from '../../data-access/product-print.service';
 import { ProductsSetupGuide } from '../../components/setup-guide/setup-guide';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 const GUIDE_KEY = 'eas.products.setup-guide';
 
 /** /app/products/items — every product and variant with its units and base retail price. */
 @Component({
   selector: 'app-products-list-page',
-  imports: [RouterLink, HlmButtonImports, HlmInputImports, SelectImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader, ProductsSetupGuide],
+  imports: [ShortcutKey, RouterLink, HlmButtonImports, HlmInputImports, SelectImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader, ProductsSetupGuide],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Products" description="Raw material, finished goods, scrap and more, each with its units and prices.">
@@ -35,7 +36,7 @@ const GUIDE_KEY = 'eas.products.setup-guide';
         <button hlmBtn variant="ghost" type="button" (click)="setGuide(true)" data-testid="products-guide-open">Setup guide</button>
       }
       <a hlmBtn variant="outline" routerLink="/app/products/items/import" *hasPermission="Permissions.Products.Manage">Import from Excel</a>
-      <a hlmBtn routerLink="/app/products/items/new" *hasPermission="Permissions.Products.Manage">New product</a>
+      <a appShortcut="alt+n" hlmBtn routerLink="/app/products/items/new" *hasPermission="Permissions.Products.Manage">New product</a>
     </app-page-header>
     @if (canManage() && showGuide()) {
       <app-products-setup-guide class="mb-4" [productCount]="products.data()?.length ?? null" (hidden)="setGuide(false)" />

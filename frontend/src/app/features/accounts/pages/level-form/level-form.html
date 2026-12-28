@@ -1,7 +1,7 @@
 <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); save()" novalidate>
   <app-page-header [title]="node() ? 'Edit ' + node()!.name : 'New ' + roleLabels[role()].toLowerCase()" [description]="roleHint()">
     <button hlmBtn variant="outline" type="button" (click)="back()">Cancel</button>
-    <button hlmBtn type="button" [disabled]="pending() || !nodes()" (click)="save()">
+    <button appShortcut="mod+s" hlmBtn type="button" [disabled]="pending() || !nodes()" (click)="save()">
       @if (pending()) {
         <hlm-spinner />
       }

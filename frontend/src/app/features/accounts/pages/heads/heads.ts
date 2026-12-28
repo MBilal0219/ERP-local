@@ -27,6 +27,7 @@ import { formatSide, HeadRow, headRows, NATURE_LABELS, typeLabel } from '../../u
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 const NATURES: AccountNature[] = ['Asset', 'Liability', 'Equity', 'Income', 'Expense'];
 
 /**
@@ -35,7 +36,7 @@ const NATURES: AccountNature[] = ['Asset', 'Liability', 'Equity', 'Income', 'Exp
  */
 @Component({
   selector: 'app-heads-page',
-  imports: [NgScrollbar, HlmScrollAreaImports, 
+  imports: [ShortcutKey, NgScrollbar, HlmScrollAreaImports, 
     RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmDropdownMenuImports, HlmInputImports, HlmSkeletonImports,
     HlmTableImports, HasPermissionDirective, EmptyState, LivePulse, PageHeader, StatusBadge,
   ],
@@ -44,7 +45,7 @@ const NATURES: AccountNature[] = ['Asset', 'Liability', 'Equity', 'Income', 'Exp
   template: `
     <app-page-header title="Account heads" description="Sub accounts are created under a head. Its kind decides what goes there: customers, vendors, banks, expenses…">
       <app-live-pulse [at]="updatedAt()" />
-      <a hlmBtn routerLink="/app/accounts/chart/heads/new" *hasPermission="Permissions.Accounts.Manage">New head</a>
+      <a appShortcut="alt+n" hlmBtn routerLink="/app/accounts/chart/heads/new" *hasPermission="Permissions.Accounts.Manage">New head</a>
     </app-page-header>
 
     <div class="flex flex-wrap items-center gap-2">

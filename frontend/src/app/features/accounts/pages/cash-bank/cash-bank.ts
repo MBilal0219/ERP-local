@@ -30,6 +30,7 @@ import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 import { AnimateIcon } from '../../../../shared/components/animated-icon/animate-icon';
 import { toastError } from '../../../../core/http/error-toast.interceptor';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 /**
  * /app/accounts/cash-bank — module 04. Cash boxes and bank accounts are ordinary sub accounts of type Cash / Bank
  * (as in eas-accounts); this page lists them with balances and bank details, adds new ones through the sub account
@@ -37,7 +38,7 @@ import { toastError } from '../../../../core/http/error-toast.interceptor';
  */
 @Component({
   selector: 'app-cash-bank-page',
-  imports: [AnimateIcon, NgScrollbar, HlmScrollAreaImports, 
+  imports: [ShortcutKey, AnimateIcon, NgScrollbar, HlmScrollAreaImports, 
     NgTemplateOutlet, RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmSkeletonImports, HlmTableImports,
     HasPermissionDirective, EmptyState, EntitySelect, LivePulse, PageHeader, StatusBadge,
   ],
@@ -48,7 +49,7 @@ import { toastError } from '../../../../core/http/error-toast.interceptor';
       <app-live-pulse [at]="updatedAt()" />
       <ng-container *hasPermission="Permissions.Accounts.Manage">
         @if (cashHead(); as h) {
-          <a hlmBtn variant="outline" routerLink="/app/accounts/chart/sub-accounts/new" [queryParams]="{ head: h.id }">New cash account</a>
+          <a appShortcut="alt+n" hlmBtn variant="outline" routerLink="/app/accounts/chart/sub-accounts/new" [queryParams]="{ head: h.id }">New cash account</a>
         }
         @if (bankHead(); as h) {
           <a hlmBtn routerLink="/app/accounts/chart/sub-accounts/new" [queryParams]="{ head: h.id }">New bank account</a>

@@ -17,10 +17,11 @@ import { liveRefresh } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 /** Organization screen: company + contact details and the tenants it owns. Edit / delete from here. */
 @Component({
   selector: 'app-organization-detail-page',
-  imports: [LivePulse, RouterLink, HlmButtonImports, HlmSkeletonImports, DataGrid, EmptyState, PageHeader, OrganizationFacts],
+  imports: [ShortcutKey, LivePulse, RouterLink, HlmButtonImports, HlmSkeletonImports, DataGrid, EmptyState, PageHeader, OrganizationFacts],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './organization-detail.html',
 })

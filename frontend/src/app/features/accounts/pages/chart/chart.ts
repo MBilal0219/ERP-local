@@ -28,13 +28,14 @@ import { formatSide, typeLabel, visibleRows } from '../../util/accounts.util';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 /** Deepest level an account can sit on (server: AccountNode.MaxLevel). */
 const MAX_LEVEL = 8;
 
 /** /app/accounts/chart — the tree with a balance on every node; live on postings and chart changes. */
 @Component({
   selector: 'app-chart-page',
-  imports: [NgScrollbar, HlmScrollAreaImports, 
+  imports: [ShortcutKey, NgScrollbar, HlmScrollAreaImports, 
     RouterLink, NgIcon, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmDropdownMenuImports, HlmInputImports, HlmSkeletonImports,
     HlmTableImports, HasPermissionDirective, EmptyState, LivePulse, PageHeader, StatusBadge,
   ],

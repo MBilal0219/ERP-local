@@ -9,6 +9,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSidebarImports, HlmSidebarService } from '@spartan-ng/helm/sidebar';
 import { LiveState } from '../../live/live.models';
 import { AppSearch } from '../app-search/app-search';
+import { ShortcutHelp } from '../../shortcuts/shortcut-help';
 import { ThemeToggle } from '../../theme/theme-toggle/theme-toggle';
 import { SidebarNav } from '../app-sidebar/sidebar-nav/sidebar-nav';
 import { SidebarOrg } from '../app-sidebar/sidebar-org/sidebar-org';
@@ -32,7 +33,7 @@ import { AnimateIcon } from '../../../shared/components/animated-icon/animate-ic
  */
 @Component({
   selector: 'app-shell',
-  imports: [AnimateIcon, HlmButtonImports, NgScrollbar, HlmScrollAreaImports, NgIcon, HlmSeparatorImports, HlmSidebarImports, AppSearch, SidebarNav, SidebarOrg, SidebarUser, BranchSwitcher, Breadcrumbs, LiveStatus, NotificationBell, ThemeToggle],
+  imports: [AnimateIcon, HlmButtonImports, NgScrollbar, HlmScrollAreaImports, NgIcon, HlmSeparatorImports, HlmSidebarImports, AppSearch, ShortcutHelp, SidebarNav, SidebarOrg, SidebarUser, BranchSwitcher, Breadcrumbs, LiveStatus, NotificationBell, ThemeToggle],
   providers: [provideIcons({ lucidePanelLeft })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',

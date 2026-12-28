@@ -6,7 +6,7 @@
   <app-page-header [title]="o.name" description="Customer organization — details and the tenants it owns.">
     <app-live-pulse [at]="updatedAt()" />
     <a hlmBtn variant="outline" routerLink="/platform/organizations">Back</a>
-    <a hlmBtn variant="outline" [routerLink]="['/platform/organizations', o.id, 'edit']">Edit</a>
+    <a appShortcut="mod+e" hlmBtn variant="outline" [routerLink]="['/platform/organizations', o.id, 'edit']">Edit</a>
     <button hlmBtn variant="destructive" type="button" (click)="remove(o)">Delete</button>
   </app-page-header>
 
@@ -15,7 +15,7 @@
   <section class="flex flex-col gap-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="text-base font-semibold">Tenants</h2>
-      <a hlmBtn size="sm" routerLink="/platform/tenants/new" [queryParams]="newTenantQuery()">New tenant</a>
+      <a appShortcut="alt+n" hlmBtn size="sm" routerLink="/platform/tenants/new" [queryParams]="newTenantQuery()">New tenant</a>
     </div>
     <app-data-grid [exportable]="false"
       [rows]="o.tenants"

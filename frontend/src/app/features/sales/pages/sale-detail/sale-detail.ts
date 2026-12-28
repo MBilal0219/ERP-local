@@ -30,10 +30,11 @@ import { today } from '../../../accounts/util/accounts.util';
 import { formatQty } from '../../../products/data-access/units.api';
 import { SALE_KINDS, Sale, SaleLine, SalesApi, saleStatus } from '../../data-access/sales.api';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 /** /app/sales/invoices/:id and /app/sales/returns/:id — a sale invoice or a sales return: its lines with cost and profit, the batches they took, its vouchers, and what is still to come in. */
 @Component({
   selector: 'app-sale-detail-page',
-  imports: [
+  imports: [ShortcutKey, 
     RouterLink, NgScrollbar, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
     AppDatePicker, AppDatePipe, EmptyState, FormErrorAlert, LivePulse, MoneyPipe, PageHeader, PrintActions, StatusBadge,
   ],
@@ -56,7 +57,7 @@ import { SALE_KINDS, Sale, SaleLine, SalesApi, saleStatus } from '../../data-acc
         }
         @if (s.status === 'Draft' && canManage()) {
           <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="remove(s)" data-testid="sale-delete">Delete</button>
-          <a hlmBtn variant="outline" [routerLink]="[k.base, s.id, 'edit']" data-testid="sale-edit">Edit</a>
+          <a appShortcut="mod+e" hlmBtn variant="outline" [routerLink]="[k.base, s.id, 'edit']" data-testid="sale-edit">Edit</a>
           @if (canPost()) {
             <button hlmBtn type="button" [disabled]="busy()" (click)="post(s)" data-testid="sale-post">
               @if (busy()) {

@@ -43,6 +43,7 @@ import { ProductLookup } from '../../../products/data-access/products.api';
 import { hasVariants, scanTitle, variantCost, variantFactor, variantOf, variantOptions } from '../../../products/data-access/variants';
 import { DraftPurchaseLine, lineAmounts, newPurchaseLine, round, spread } from './purchase-lines';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 /**
  * One form for the four purchasing documents, told apart by the route's `kind`:
  * <ul>
@@ -58,7 +59,7 @@ import { DraftPurchaseLine, lineAmounts, newPurchaseLine, round, spread } from '
  */
 @Component({
   selector: 'app-purchase-form-page',
-  imports: [
+  imports: [ShortcutKey, 
     HlmTableImports, HlmDropdownMenuImports, AppDatePipe,
     CodeScan, VariantGrid,
     RouterLink, NgIcon, AnimateIcon, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, SelectImports,

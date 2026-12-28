@@ -12,14 +12,14 @@
     [description]="isReturnDoc() ? 'Goods come back into the batches they were sold from, at that cost, rate and tax; the customer is credited.'
       : 'Goods leave the store oldest batch first (nearest expiry first when Inventory control says so), at their cost. Profit shows as you type.'">
     <button hlmBtn variant="outline" type="button" (click)="cancel()">Cancel</button>
-    <button hlmBtn variant="outline" type="button" [disabled]="pending() !== null" (click)="save(false)" data-testid="save-draft">
+    <button appShortcut="mod+s" hlmBtn variant="outline" type="button" [disabled]="pending() !== null" (click)="save(false)" data-testid="save-draft">
       @if (pending() === 'draft') {
         <hlm-spinner />
       }
       Save draft
     </button>
     @if (canPost()) {
-      <button hlmBtn type="submit" form="sale-form" [disabled]="pending() !== null || preview()?.blocked" data-testid="save-post">
+      <button appShortcut="mod+enter" hlmBtn type="submit" form="sale-form" [disabled]="pending() !== null || preview()?.blocked" data-testid="save-post">
         @if (pending() === 'post') {
           <hlm-spinner />
         }

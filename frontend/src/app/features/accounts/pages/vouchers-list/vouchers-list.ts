@@ -27,12 +27,13 @@ import { AccountsApi } from '../../data-access/accounts.api';
 import { VoucherRow } from '../../data-access/accounts.models';
 import { CHEQUE_VOUCHERS, formatAmount, VOUCHER_KINDS, VOUCHER_TYPES, voucherLabel } from '../../util/accounts.util';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 const PAGE_SIZE = 50;
 
 /** /app/accounts/transactions/vouchers — every voucher of the visible branches (the day book). */
 @Component({
   selector: 'app-vouchers-list-page',
-  imports: [
+  imports: [ShortcutKey, 
     NgIcon, HlmButtonImports, HlmDropdownMenuImports, HlmInputImports, SelectImports, HasPermissionDirective, DataGrid, DateRange,
     LivePulse, PageHeader, Pager,
   ],
@@ -42,7 +43,7 @@ const PAGE_SIZE = 50;
     <app-page-header title="Vouchers" description="Receipts, payments, transfers and journal entries. Posted vouchers are reversed, never edited.">
       <app-live-pulse [at]="updatedAt()" />
       <ng-container *hasPermission="Permissions.Vouchers.Create">
-        <button hlmBtn type="button" [hlmDropdownMenuTrigger]="menu" align="end">New voucher <ng-icon name="lucideChevronDown" /></button>
+        <button appShortcut="alt+n" hlmBtn type="button" [hlmDropdownMenuTrigger]="menu" align="end">New voucher <ng-icon name="lucideChevronDown" /></button>
         <ng-template #menu>
           <hlm-dropdown-menu class="w-72">
             @for (k of kinds; track k.type) {

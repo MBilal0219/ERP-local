@@ -1,6 +1,6 @@
 <app-page-header title="Tenants" description="Workspaces of customer organizations. You manage their bubble — not their data.">
   <app-live-pulse [at]="updatedAt()" />
-  <a hlmBtn routerLink="/platform/tenants/new">New tenant</a>
+  <a appShortcut="alt+n" hlmBtn routerLink="/platform/tenants/new">New tenant</a>
 </app-page-header>
 
 <app-data-grid [exportable]="false"

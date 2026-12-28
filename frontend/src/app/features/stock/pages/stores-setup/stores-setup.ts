@@ -26,6 +26,7 @@ import { SelectImports } from '../../../../shared/components/select/select';
 import { ResourceState } from '../../../../shared/util/resource-state';
 import { STORE_KINDS, Store, StockApi, StoreKind, storeKindLabel, StoreUserOption } from '../../data-access/stock.api';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 /**
  * Stock → Stores (module 07 step 1), laid out like Categories & families: the form on the left, the list on the right.
  * Every branch starts with Raw store, Factory floor, Finished store and Scrap yard. A store with movements can be closed,
@@ -33,7 +34,7 @@ import { STORE_KINDS, Store, StockApi, StoreKind, storeKindLabel, StoreUserOptio
  */
 @Component({
   selector: 'app-stores-setup-page',
-  imports: [
+  imports: [ShortcutKey, 
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports,
     SelectImports, DataGrid, FormErrorAlert, LivePulse, PageHeader,
   ],
@@ -42,7 +43,7 @@ import { STORE_KINDS, Store, StockApi, StoreKind, storeKindLabel, StoreUserOptio
     <app-page-header title="Stores" description="Where stock is kept in each branch: raw store, factory floor, finished store, scrap yard.">
       <app-live-pulse [at]="updatedAt()" />
       @if (canManage()) {
-        <button hlmBtn variant="outline" type="button" (click)="startNew()">New store</button>
+        <button appShortcut="alt+n" hlmBtn variant="outline" type="button" (click)="startNew()">New store</button>
         <button hlmBtn type="submit" form="store-form" [disabled]="pending()">
           @if (pending()) {
             <hlm-spinner />
