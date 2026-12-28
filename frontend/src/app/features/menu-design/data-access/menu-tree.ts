@@ -16,7 +16,7 @@ export interface MenuRow {
   key?: string;
   /** Section / folder name, or a page's own name (null = the catalog's). */
   label: string | null;
-  /** Folder icon, or a page's own icon (null = the catalog's). */
+  /** Section or folder icon, or a page's own icon (null = the catalog's; a section may have none). */
   icon: string | null;
 }
 
@@ -35,7 +35,7 @@ export function toRows(layout: MenuLayout): MenuRow[] {
     }
   };
   for (const s of layout.sections) {
-    rows.push({ uid: s.id, kind: 'section', depth: 0, label: s.label, icon: null });
+    rows.push({ uid: s.id, kind: 'section', depth: 0, label: s.label, icon: s.icon ?? null });
     for (const item of s.items) node(item, 1);
   }
   return rows;
@@ -47,7 +47,7 @@ export function toLayout(rows: MenuRow[], hidden: string[]): MenuLayout {
   let folder: MenuLayoutNode | null = null;
   for (const r of rows) {
     if (r.kind === 'section') {
-      sections.push({ id: r.uid, label: r.label ?? '', items: [] });
+      sections.push({ id: r.uid, label: r.label ?? '', items: [], ...(r.icon ? { icon: r.icon } : {}) });
       folder = null;
     } else if (r.kind === 'folder') {
       folder = { type: 'folder', id: r.uid, label: r.label ?? '', icon: r.icon ?? 'lucideFolder', items: [] };
@@ -190,7 +190,7 @@ export function addPage(rows: MenuRow[], key: string, parentUid: string | null):
 }
 
 export function addSection(rows: MenuRow[], label: string): MenuRow[] {
-  return [...rows, { uid: newId('s'), kind: 'section', depth: 0, label, icon: null }];
+  return [...rows, { uid: newId('s'), kind: 'section', depth: 0, label, icon: 'lucideFolder' }];
 }
 
 export function addFolder(rows: MenuRow[], sectionUid: string, label: string, icon = 'lucideFolder'): TreeResult {

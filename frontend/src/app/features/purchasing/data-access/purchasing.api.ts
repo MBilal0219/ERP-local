@@ -358,6 +358,11 @@ export class PurchasingApi {
     return this.http.post<Purchase>(`${BASE}/purchases/${id}/cancel`, { date, reason });
   }
 
+  /** Back to a draft to correct it; posting again keeps its number. */
+  unpost(id: string): Observable<Purchase> {
+    return this.http.post<Purchase>(`${BASE}/purchases/${id}/unpost`, {});
+  }
+
   /** Posted GRN lines of the vendor no bill has taken yet. */
   unbilled(vendorId: string): Observable<UnbilledGrnLine[]> {
     return this.http.get<UnbilledGrnLine[]>(`${BASE}/grns/unbilled`, { params: { vendorId } });

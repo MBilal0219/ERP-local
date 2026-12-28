@@ -185,7 +185,10 @@ export class PurchasesListPage {
     void this.router.navigate([PURCHASE_KINDS[p.kind].base, p.id]);
   }
 
-  /** A draft is edited or deleted; a posted purchase is cancelled on its page (stock and vouchers go back), never changed in place. */
+  /**
+   * View, edit and delete sit on every row. A draft is edited or deleted; a posted one is unposted first to edit (vouchers reversed,
+   * stock out, same number), and "deleted" by cancelling it on its page. A cancelled one is only viewed.
+   */
   private actionsFor(x: PurchaseListItem): RowAction[] {
     const base = PURCHASE_KINDS[x.kind].base;
     const actions: RowAction[] = [{ label: 'View', run: () => this.open(x) }];
@@ -196,10 +199,32 @@ export class PurchasesListPage {
       actions.push({ label: 'Edit', run: () => void this.router.navigate([base, x.id, 'edit']) });
       actions.push({ label: 'Delete', destructive: true, run: () => void this.remove(x) });
     }
+    if (x.status === 'Posted' && this.canPost() && this.canManage()) {
+      actions.push({ label: 'Unpost and edit', run: () => void this.unpostToEdit(x) });
+    }
     if (x.status === 'Posted' && this.canPost()) {
       actions.push({ label: 'Cancel…', destructive: true, run: () => void this.router.navigate([base, x.id], { fragment: 'cancel' }) });
     }
     return actions;
+  }
+
+  private async unpostToEdit(x: PurchaseListItem): Promise<void> {
+    const m = PURCHASE_KINDS[x.kind];
+    const ok = await this.confirm.ask({
+      title: `Unpost ${x.purchaseNo} to edit it?`,
+      description: x.kind === 'Bill'
+        ? 'Its vouchers are reversed and it becomes a draft again, with the same number. Post it again when it is right.'
+        : 'Its vouchers are reversed and its stock taken out; it becomes a draft again, with the same number. Post it again when it is right.',
+      confirmLabel: 'Unpost',
+    });
+    if (!ok) return;
+    try {
+      await firstValueFrom(this.api.unpost(x.id));
+      toast.success(`${x.purchaseNo} is a draft again`);
+      void this.router.navigate([m.base, x.id, 'edit']);
+    } catch (error) {
+      toastError(error);
+    }
   }
 
   private async remove(x: PurchaseListItem): Promise<void> {

@@ -169,6 +169,15 @@ public sealed class PurchasesController(PurchaseService purchases, PayablesServi
         return await purchases.GetAsync(id, ct);
     }
 
+    /// <summary>Back to a draft to correct it; posting it again keeps its number.</summary>
+    [HttpPost("purchases/{id:guid}/unpost")]
+    [HasPermission(Permissions.Purchases.Post)]
+    public async Task<PurchaseDetail> Unpost(Guid id, CancellationToken ct)
+    {
+        await purchases.UnpostAsync(id, ct);
+        return await purchases.GetAsync(id, ct);
+    }
+
     [HttpGet("payables")]
     [HasPermission(Permissions.Purchases.View)]
     public Task<PayablesReport> Payables([FromQuery] DateOnly? asOf, [FromQuery] string? search, CancellationToken ct) =>

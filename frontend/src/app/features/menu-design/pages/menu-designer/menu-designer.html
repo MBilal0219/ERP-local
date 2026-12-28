@@ -176,7 +176,7 @@
               [style.padding-inline-start.px]="row.depth * indent + 4"
               (click)="selectedUid.set(row.uid)" (dblclick)="editable() && startRename(row.uid)">
               <ng-icon cdkDragHandle name="lucideGripVertical" size="14" class="text-muted-foreground shrink-0 cursor-grab opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100" [class.invisible]="!editable()" />
-              @if (row.kind !== 'section') { <ng-icon [name]="iconOf(row)" size="16" class="shrink-0" /> }
+              @if (row.kind !== 'section' || row.icon) { <ng-icon [name]="iconOf(row)" size="16" class="shrink-0" /> }
               @if (renamingUid() === row.uid) {
                 <input hlmInput [id]="'rename-' + row.uid" class="h-7 flex-1 px-2" [value]="labelOf(row)" [attr.maxlength]="cat.maxLabelLength"
                   [attr.aria-label]="'Name of ' + labelOf(row)"
@@ -254,12 +254,13 @@
                   <p hlmFieldDescription>Page name: {{ page.label }}</p>
                 }
               </div>
-              @if (sel.kind !== 'section') {
-                <div hlmField>
-                  <label hlmFieldLabel for="prop-icon">Icon</label>
-                  <app-icon-picker inputId="prop-icon" [value]="iconOf(sel)" (valueChange)="setIcon(sel.uid, $event)" />
-                </div>
-              }
+              <div hlmField>
+                <label hlmFieldLabel for="prop-icon">Icon</label>
+                <app-icon-picker inputId="prop-icon" [value]="iconOf(sel)" [disabled]="!editable()" (valueChange)="setIcon(sel.uid, $event)" />
+                @if (sel.kind === 'section' && !sel.icon) {
+                  <p hlmFieldDescription>No icon yet. The sidebar shows a section as its small heading either way.</p>
+                }
+              </div>
               @if (sel.kind !== 'section' && editable()) {
                 <div hlmField>
                   <label hlmFieldLabel for="prop-move">Move to</label>

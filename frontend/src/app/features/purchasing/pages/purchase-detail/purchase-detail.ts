@@ -57,6 +57,9 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
         @if (canPrint()) {
           <a hlmBtn variant="outline" routerLink="/app/products/print-labels" [queryParams]="{ source: 'purchase', id: p.id }" data-testid="purchase-labels">Print labels</a>
         }
+        @if (p.status === 'Posted' && p.canCancel && canManage() && canPost()) {
+          <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="unpost(p)" data-testid="purchase-unpost">Unpost and edit</button>
+        }
         @if (p.status === 'Draft' && canManage()) {
           <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="remove(p)" data-testid="purchase-delete">Delete</button>
           <a hlmBtn variant="outline" [routerLink]="[k.base, p.id, 'edit']" data-testid="purchase-edit">Edit</a>
@@ -126,10 +129,10 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
                   <th hlmTh>Product</th>
                   <th hlmTh class="text-end">Quantity</th>
                   <th hlmTh class="text-end">Rate</th>
-                  <th hlmTh class="text-end">Discount</th>
+                  @if (p.kind !== 'Grn') { <th hlmTh class="text-end">Discount</th> }
                   <th hlmTh class="text-end">Amount</th>
                   @if (p.taxTotal) { <th hlmTh class="text-end">Tax</th> }
-                  <th hlmTh class="text-end">Charges</th>
+                  @if (p.kind !== 'Grn') { <th hlmTh class="text-end">Charges</th> }
                   <th hlmTh class="text-end">Cost / unit</th>
                   <th hlmTh>Batch</th>
                 </tr>
@@ -147,16 +150,20 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
                     </td>
                     <td hlmTd class="bidi-ltr text-end tabular-nums">{{ qtyText(l) }}</td>
                     <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.rate | money: '' : false }}</td>
+                    @if (p.kind !== 'Grn') {
                     <td hlmTd class="bidi-ltr text-end tabular-nums">
                       @if (l.discountAmount) {
                         {{ l.discountAmount | money: '' : false }}{{ l.discountPercent ? ' (' + l.discountPercent + '%)' : '' }}
                       } @else { — }
                     </td>
+                    }
                     <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.amount | money: '' : false }}</td>
                     @if (p.taxTotal) {
                       <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.taxAmount | money: '' : false }}{{ l.taxAmount ? ' (' + l.taxPercent + '%)' : '' }}</td>
                     }
-                    <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.landedShare ? (l.landedShare | money: '' : false) : '—' }}</td>
+                    @if (p.kind !== 'Grn') {
+                      <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.landedShare ? (l.landedShare | money: '' : false) : '—' }}</td>
+                    }
                     <td hlmTd class="bidi-ltr text-end tabular-nums">
                       @if (l.unitCost !== null) {
                         {{ l.unitCost | money: '' : false }} / {{ l.baseUnitCode }}
@@ -296,9 +303,9 @@ export class PurchaseDetailPage {
   protected async post(p: Purchase): Promise<void> {
     const amount = p.total.toLocaleString('en-PK');
     const description = {
-      Direct: `Brings the stock into ${p.storeName} at landed cost and adds ${amount} to ${p.vendorName}'s account. It cannot be edited after.`,
+      Direct: `Brings the stock into ${p.storeName} at landed cost and adds ${amount} to ${p.vendorName}'s account. To correct it later, unpost it.`,
       Grn: `Brings the stock into ${p.storeName} at the GRN rates (${amount}). ${p.vendorName} is owed nothing until the bill is posted.`,
-      Bill: `Adds ${amount} to ${p.vendorName}'s account for the goods on its GRNs. No stock moves. It cannot be edited after.`,
+      Bill: `Adds ${amount} to ${p.vendorName}'s account for the goods on its GRNs. No stock moves. To correct it later, unpost it.`,
     }[p.kind];
     const ok = await this.confirm.ask({ title: `Post this ${PURCHASE_KINDS[p.kind].noun}?`, description, confirmLabel: 'Post' });
     if (ok) await this.run(this.api.post(p.id), (r) => `${r.purchaseNo} posted${r.kind === 'Bill' ? '' : ' into stock'}`);
@@ -313,6 +320,20 @@ export class PurchaseDetailPage {
       destructive: true,
     });
     if (ok) await this.run(this.api.cancel(p.id, this.cancelDate(), this.cancelReason().trim()), (r) => `${r.purchaseNo} cancelled`);
+  }
+
+  /** Back to a draft (vouchers reversed, stock out, same number), then straight to its form. */
+  protected async unpost(p: Purchase): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: `Unpost ${p.purchaseNo} to edit it?`,
+      description: p.kind === 'Bill'
+        ? 'Its vouchers are reversed and it becomes a draft again, with the same number. Post it again when it is right.'
+        : 'Its vouchers are reversed and its stock taken out; it becomes a draft again, with the same number. Post it again when it is right.',
+      confirmLabel: 'Unpost',
+    });
+    if (!ok) return;
+    await this.run(this.api.unpost(p.id), (r) => `${r.purchaseNo} is a draft again`);
+    if (this.doc.data()?.status === 'Draft') await this.router.navigate([PURCHASE_KINDS[p.kind].base, p.id, 'edit']);
   }
 
   protected async remove(p: Purchase): Promise<void> {

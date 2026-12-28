@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideChevronDown, lucideChevronUp, lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
+import { lucideCheck, lucideChevronDown, lucideChevronUp, lucideEllipsis, lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -9,6 +9,9 @@ import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
+import { AppDatePipe } from '../../../../shared/pipes/app-date.pipe';
 import { problemMessage } from '../../../../core/http/problem';
 import { liveRefresh } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
@@ -35,7 +38,7 @@ import {
   LandedCostBasis, Purchase, PURCHASE_KINDS, PurchaseKind, PurchaseLine, PurchaseOrder, PurchasingApi, SavePurchase, SavePurchaseOrder, UnbilledGrnLine,
 } from '../../data-access/purchasing.api';
 import { CodeScan } from '../../../products/components/code-scan/code-scan';
-import { VariantGrid, VariantQty } from '../../../products/components/variant-grid/variant-grid';
+import { VariantGrid, VariantQty, VariantRate } from '../../../products/components/variant-grid/variant-grid';
 import { ProductLookup } from '../../../products/data-access/products.api';
 import { hasVariants, scanTitle, variantCost, variantFactor, variantOf, variantOptions } from '../../../products/data-access/variants';
 import { DraftPurchaseLine, lineAmounts, newPurchaseLine, round, spread } from './purchase-lines';
@@ -54,11 +57,12 @@ import { DraftPurchaseLine, lineAmounts, newPurchaseLine, round, spread } from '
 @Component({
   selector: 'app-purchase-form-page',
   imports: [
+    HlmTableImports, HlmDropdownMenuImports, AppDatePipe,
     CodeScan, VariantGrid,
     RouterLink, NgIcon, AnimateIcon, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, SelectImports,
     AppDatePicker, EmptyState, EntitySelect, FormErrorAlert, FormSection, MoneyPipe, PageHeader,
   ],
-  providers: [provideIcons({ lucideChevronDown, lucideChevronUp, lucidePlus, lucideTrash2 })],
+  providers: [provideIcons({ lucideCheck, lucideChevronDown, lucideChevronUp, lucideEllipsis, lucidePlus, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './purchase-form.html',
 })
@@ -145,7 +149,12 @@ export class PurchaseFormPage {
   protected readonly landedBasis = signal<LandedCostBasis>('Value');
   protected readonly paidAmount = signal<number | null>(null);
   protected readonly paidFromId = signal('');
-  protected readonly lines = signal<DraftPurchaseLine[]>([newPurchaseLine()]);
+  protected readonly lines = signal<DraftPurchaseLine[]>([]);
+  /** The line being typed in the entry row above the table (eas-accounts style): Add puts it in the table; Edit brings a row back here. */
+  protected readonly entry = signal<DraftPurchaseLine>(newPurchaseLine());
+  /** The table row the entry is editing, or null for a new line. */
+  protected readonly editingKey = signal<number | null>(null);
+  protected readonly entryTried = signal(false);
 
   protected readonly submitted = signal(false);
   protected readonly pending = signal<'draft' | 'post' | null>(null);
@@ -302,7 +311,60 @@ export class PurchaseFormPage {
   // ------------------------------------------------------------------ lines
 
   protected patch(key: number, change: Partial<DraftPurchaseLine>): void {
+    if (key === this.entry().key) return this.entry.update((l) => ({ ...l, ...change }));
     this.lines.update((list) => list.map((l) => (l.key === key ? { ...l, ...change } : l)));
+  }
+
+  private lineOf(key: number | null): DraftPurchaseLine | null {
+    return key === this.entry().key ? this.entry() : (this.lines().find((l) => l.key === key) ?? null);
+  }
+
+  /** The entry row into the table (or back onto the row it edits). False, with its problem shown, when it is not complete. */
+  protected addEntry(): boolean {
+    const line = this.entry();
+    this.entryTried.set(true);
+    if (this.lineProblem(line)) return false;
+    const editing = this.editingKey();
+    this.lines.update((list) => (editing === null ? [...list, line] : list.map((l) => (l.key === editing ? { ...line, key: editing } : l))));
+    this.clearEntry();
+    setTimeout(() => document.getElementById(`line-product-${this.entry().key}`)?.focus());
+    return true;
+  }
+
+  protected clearEntry(): void {
+    this.entry.set(newPurchaseLine());
+    this.editingKey.set(null);
+    this.entryTried.set(false);
+  }
+
+  /** A table row back into the entry row to change it; Add puts it back in its place. */
+  protected editLine(key: number): void {
+    const line = this.lines().find((l) => l.key === key);
+    if (!line) return;
+    this.entry.set({ ...line, key: newPurchaseLine().key });   // own key: the row keeps its own until Add
+    this.editingKey.set(key);
+    this.entryTried.set(false);
+    setTimeout(() => document.getElementById(`line-qty-${this.entry().key}`)?.focus());
+  }
+
+  protected lineAmount(line: DraftPurchaseLine): number {
+    return lineAmounts(line).amount;
+  }
+
+  /** Total quantity in the table, only when every line is in the same unit (else adding them means nothing). */
+  protected readonly qtyTotal = computed(() => {
+    const lines = this.lines();
+    const codes = new Set(lines.map((l) => this.unit(l)?.code ?? ''));
+    if (codes.size !== 1 || codes.has('')) return '';
+    return `${this.fmt(lines.reduce((s, l) => s + (l.qty ?? 0), 0))} ${[...codes][0]}`;
+  });
+
+  protected productName(line: DraftPurchaseLine): string {
+    return this.details().get(line.productId)?.name ?? this.products().find((p) => p.id === line.productId)?.name ?? '';
+  }
+
+  protected variantName(line: DraftPurchaseLine): string {
+    return line.variantId ? (this.variantOptionsOf(line).find((o) => o.id === line.variantId)?.label ?? '') : '';
   }
 
   protected num(event: Event): number | null {
@@ -310,20 +372,16 @@ export class PurchaseFormPage {
     return Number.isFinite(value) && value >= 0 ? value : null;
   }
 
-  protected add(): void {
-    this.lines.update((list) => [...list, newPurchaseLine()]);
-  }
-
   protected remove(key: number): void {
-    if (this.isBill()) return this.lines.update((list) => list.filter((l) => l.key !== key));
-    this.lines.update((list) => (list.length > 1 ? list.filter((l) => l.key !== key) : [newPurchaseLine()]));
+    if (this.editingKey() === key) this.clearEntry();
+    this.lines.update((list) => list.filter((l) => l.key !== key));
   }
 
   protected async pickProduct(key: number, productId: string | null): Promise<void> {
     this.patch(key, { productId: productId ?? '', variantId: '', productUnitId: '' });
     if (!productId) return;
     const product = await this.ensureProduct(productId);
-    const line = this.lines().find((l) => l.key === key);
+    const line = this.lineOf(key);
     if (!product || line?.productId !== productId) return;
     // Item master "Scan required": the line takes it only from its barcode.
     if (product.scanRequired) {
@@ -362,37 +420,60 @@ export class PurchaseFormPage {
     const same = this.lines().find((l) => l.productId === hit.productId && l.variantId === variantId && l.productUnitId === unit?.id);
     if (same) return this.patch(same.key, { qty: (same.qty ?? 0) + 1 });
     const rate = unit ? (variantCost(product, unit, variantOf(product, variantId)) ?? product.costRate) : product.costRate;
-    this.place([newPurchaseLine({ productId: hit.productId, variantId, productUnitId: unit?.id ?? '', qty: 1, rate: rate ?? null })]);
+    this.lines.update((list) => [...list, newPurchaseLine({ productId: hit.productId, variantId, productUnitId: unit?.id ?? '', qty: 1, rate: rate ?? null })]);
     toast.success(scanTitle(hit));
   }
 
   /** The line whose colour × size grid is open. */
   protected readonly gridKey = signal<number | null>(null);
-  protected readonly gridLine = computed(() => this.lines().find((l) => l.key === this.gridKey()) ?? null);
+  protected readonly gridLine = computed(() => this.lineOf(this.gridKey()));
 
   /** One line per colour / size typed in the grid, in place of the line it was opened from. */
+  /** Lines in the table of the grid's product and unit: the grid opens filled with them. */
+  private readonly gridSame = computed(() => {
+    const g = this.gridLine();
+    return g ? (l: DraftPurchaseLine) => l.productId === g.productId && l.productUnitId === g.productUnitId && !l.grnLineId : null;
+  });
+  protected readonly gridCurrent = computed<VariantQty[]>(() => {
+    const same = this.gridSame();
+    return same ? this.lines().filter((l) => same(l) && l.variantId && l.qty).map((l) => ({ variantId: l.variantId, qty: l.qty!, rate: l.rate })) : [];
+  });
+
+  /** Where each colour's rate starts: a rate typed on the line wins, then the colour's own cost, then the product's. */
+  protected readonly gridRates = (variantId: string): VariantRate => {
+    const line = this.gridLine();
+    const product = line ? this.details().get(line.productId) : undefined;
+    const unit = line ? this.unit(line) : null;
+    if (!line || !product || !unit) return { rate: line?.rate ?? null, source: '' };
+    const defaults = [variantCost(product, unit, null), variantCost(product, unit, variantOf(product, line.variantId))];
+    if (line.rate !== null && !defaults.includes(line.rate)) return { rate: line.rate, source: 'Typed on the line' };
+    const variant = variantOf(product, variantId);
+    if (variant?.costRate !== null && variant?.costRate !== undefined) return { rate: variantCost(product, unit, variant), source: 'Its own cost (item master)' };
+    if (product.costRate !== null && product.costRate !== undefined) return { rate: variantCost(product, unit, variant), source: 'Product cost (item master)' };
+    return { rate: line.rate, source: line.rate === null ? 'No cost in the item master: type it' : 'Typed on the line' };
+  };
+
+  /** The grid's quantities in place of the lines of that product and unit: changed ones keep their lot and notes, a blank one goes. */
   protected gridAdded(rows: VariantQty[]): void {
     const line = this.gridLine();
+    const same = this.gridSame();
     this.gridKey.set(null);
-    const product = line ? this.details().get(line.productId) : undefined;
-    if (!line || !product) return;
-    const unit = this.unit(line);
-    const { key, ...rest } = line;
-    const lines = rows.map((r, i) => {
-      const next = newPurchaseLine({
-        ...rest, variantId: r.variantId, qty: r.qty, rate: unit ? (variantCost(product, unit, variantOf(product, r.variantId)) ?? line.rate) : line.rate,
-      });
-      return i === 0 ? { ...next, key } : next;
+    if (!line || !same || !this.details().get(line.productId)) return;
+    const existing = this.lines().filter(same);
+    const { key: _key, ...rest } = line;
+    const fresh = rows.filter((r) => !existing.some((l) => l.variantId === r.variantId)).length;
+    const next = rows.map((r) => {
+      const old = existing.find((l) => l.variantId === r.variantId);
+      // a typed lot no is one batch: it cannot go on several colours at once
+      return old ? { ...old, qty: r.qty, rate: r.rate ?? old.rate } : newPurchaseLine({ ...rest, variantId: r.variantId, qty: r.qty, rate: r.rate ?? null, batchNo: fresh > 1 ? '' : rest.batchNo });
     });
-    this.lines.update((list) => list.flatMap((l) => (l.key === line.key ? lines : [l])));
-  }
-
-  /** New lines: the empty last line takes the first. */
-  private place(lines: DraftPurchaseLine[]): void {
     this.lines.update((list) => {
-      const last = list[list.length - 1];
-      return last && !last.productId ? [...list.slice(0, -1), { ...lines[0], key: last.key }, ...lines.slice(1)] : [...list, ...lines];
+      const first = list.findIndex(same);
+      const kept = list.filter((l) => !same(l));
+      const at = first < 0 ? kept.length : list.slice(0, first).filter((l) => !same(l)).length;
+      return [...kept.slice(0, at), ...next, ...kept.slice(at)];
     });
+    if (line.key === this.entry().key || existing.some((l) => l.key === this.editingKey())) this.clearEntry();
   }
 
   protected unitsOf(line: DraftPurchaseLine): ProductUnit[] {
@@ -451,8 +532,10 @@ export class PurchaseFormPage {
     this.submitted.set(true);
     this.error.set(null);
     if (!this.vendorId() || !this.storeId() || !this.date()) return this.error.set('Choose the vendor and the store, and enter the date.');
+    // A line still in the entry row counts once it is complete; half typed, it stops the save.
+    if (!this.isBill() && this.entry().productId && !this.addEntry()) return this.error.set('Finish the line being entered, or clear it.');
     const lines = this.lines();
-    if (!lines.length) return this.error.set('Add the GRN lines this bill is for.');
+    if (!lines.length) return this.error.set(this.isBill() ? 'Add the GRN lines this bill is for.' : 'Add at least one product.');
     const bad = lines.findIndex((l) => this.lineProblem(l) !== null);
     if (bad >= 0) return this.error.set(`Line ${bad + 1}: ${this.lineProblem(lines[bad])}`);
     const s = this.sums();
@@ -506,7 +589,8 @@ export class PurchaseFormPage {
   // ------------------------------------------------------------------ loading
 
   private reset(): void {
-    this.lines.set(this.isBill() ? [] : [newPurchaseLine()]);
+    this.lines.set([]);
+    this.clearEntry();
     this.sourceOrder.set(null);
     this.submitted.set(false);
     this.error.set(null);
@@ -587,7 +671,7 @@ export class PurchaseFormPage {
         productId: l.productId, variantId: this.details().get(l.productId)?.variants.find((v) => v.id === l.variantId)?.isDefault === false ? l.variantId : '',
         productUnitId: l.productUnitId, qty: receive ? l.remainingQty : l.qty, rate: l.rate, notes: receive ? '' : (l.notes ?? ''),
         orderLineId: receive ? l.id : '',
-      })) : [newPurchaseLine()]);
+      })) : []);
     } catch (error) {
       this.loadError.set(problemMessage(error));
     } finally {

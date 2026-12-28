@@ -217,6 +217,14 @@ public sealed class PurchaseService(
     public Task DeleteAsync(Guid id, CancellationToken ct = default) => db.InTransactionAsync(async () =>
     {
         var p = await DraftForWriteAsync(id, ct);
+        if (p.PurchaseNo is not null)   // unposted once: its number and reversed vouchers stay on record, so it is closed as cancelled
+        {
+            p.Status = PurchaseStatus.Cancelled;
+            (p.CancelDate, p.CancelReason, p.UpdatedAt) = (p.Date, "Deleted after it was unposted", clock.UtcNow);
+            await db.SaveChangesAsync(ct);
+            await AuditAsync(AuditActions.PurchaseCancelled, p, ct);
+            return;
+        }
         db.Purchases.Remove(p);
         await db.SaveChangesAsync(ct);
         await AuditAsync(AuditActions.PurchaseDeleted, p, ct);
@@ -235,8 +243,11 @@ public sealed class PurchaseService(
         var resolved = p.Kind == PurchaseKind.Bill ? await ResolveBillLinesAsync(inputs, p, ct) : await ResolveLinesAsync(inputs, store.BranchId, ct);
         if (p.Kind != PurchaseKind.Bill) await CheckOrderLinesAsync(p.Lines, vendor.Id, store.BranchId, ct);
 
-        var number = await series.NextAsync(p.Kind == PurchaseKind.Grn ? DocumentTypes.GoodsReceipt : DocumentTypes.Purchase, store.BranchId, p.Date, ct);
-        (p.Number, p.PurchaseNo) = (number.Number, number.Text);
+        if (p.PurchaseNo is null)   // an unposted document keeps its number when posted again
+        {
+            var number = await series.NextAsync(p.Kind == PurchaseKind.Grn ? DocumentTypes.GoodsReceipt : DocumentTypes.Purchase, store.BranchId, p.Date, ct);
+            (p.Number, p.PurchaseNo) = (number.Number, number.Text);
+        }
         try
         {
             await db.SaveChangesAsync(ct);
@@ -314,12 +325,43 @@ public sealed class PurchaseService(
     public Task CancelAsync(Guid id, DateOnly date, string reason, CancellationToken ct = default) => db.InTransactionAsync(async () =>
     {
         if (string.IsNullOrWhiteSpace(reason)) throw Invalid("Say why it is cancelled.");
+        var p = await PostedForUndoAsync(id, date, ct);
+        await UndoPostingAsync(p, date, $"Purchase {p.PurchaseNo} cancelled: {reason.Trim()}", unpost: false, ct);
+        p.Status = PurchaseStatus.Cancelled;
+        (p.CancelDate, p.CancelReason, p.UpdatedAt) = (date, reason.Trim(), clock.UtcNow);
+        await db.SaveChangesAsync(ct);
+        await AuditAsync(AuditActions.PurchaseCancelled, p, ct);
+    }, ct);
+
+    /// <summary>
+    /// Back to a draft to correct it, keeping its number: vouchers are reversed on its own date and its stock taken out again, as a
+    /// cancel would. Refused on the same grounds as a cancel (stock used, GRN on a bill).
+    /// </summary>
+    public Task UnpostAsync(Guid id, CancellationToken ct = default) => db.InTransactionAsync(async () =>
+    {
+        var p = await db.Purchases.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw NotFound();
+        p = await PostedForUndoAsync(id, p.Date, ct);
+        await UndoPostingAsync(p, p.Date, $"Purchase {p.PurchaseNo} unposted to correct it", unpost: true, ct);
+        p.Status = PurchaseStatus.Draft;
+        (p.JournalEntryId, p.PaymentEntryId, p.PostedAt, p.PostedByUserId, p.UpdatedAt) = (null, null, null, null, clock.UtcNow);
+        await db.SaveChangesAsync(ct);
+        await AuditAsync(AuditActions.PurchaseUnposted, p, ct);
+    }, ct);
+
+    private async Task<Purchase> PostedForUndoAsync(Guid id, DateOnly date, CancellationToken ct)
+    {
         await AccountsLock.AcquireAsync(db, TenantId, $"purchase:{id:N}", ct);
         var p = await db.Purchases.Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw NotFound();
         await branches.EnsureAllowedAsync(p.BranchId, ct);
-        if (p.Status != PurchaseStatus.Posted) throw Invalid("Only a posted purchase can be cancelled.");
+        if (p.Status != PurchaseStatus.Posted) throw Invalid("Only a posted purchase can be cancelled or unposted.");
         if (date < p.Date) throw Invalid("The cancel date cannot be before the purchase date.");
         await fiscal.EnsureOpenAsync(date, ct);
+        return p;
+    }
+
+    /// <summary>Takes back what posting did. A cancel issues the stock out (history kept); an unpost removes its rows and batches so posting again can make them anew.</summary>
+    private async Task UndoPostingAsync(Purchase p, DateOnly date, string narration, bool unpost, CancellationToken ct)
+    {
 
         if (p.Kind == PurchaseKind.Grn)
         {
@@ -339,18 +381,28 @@ public sealed class PurchaseService(
             throw new ProblemException(409, PurchasingErrors.InUse,
                 "Some of this purchase's stock has already been used or moved, so it cannot be cancelled. Enter a purchase return instead.");
 
+        if (unpost)
+        {
+            var batchIds = p.Lines.Select(l => l.BatchId!.Value).ToList();   // UntouchedAsync: every line has its batch
+            await db.StockLedger.Where(l => l.DocId == p.Id && l.DocType == StockDocTypes.Grn).ExecuteDeleteAsync(ct);
+            foreach (var line in p.Lines)
+            {
+                if (line.BatchNo == $"{p.PurchaseNo}/{line.LineNo}") line.BatchNo = null;   // an auto lot no is made again on posting
+                (line.BatchId, line.UnitCost) = (null, null);
+            }
+            await db.SaveChangesAsync(ct);
+            await db.StockBatches.Where(b => batchIds.Contains(b.Id)).ExecuteDeleteAsync(ct);
+        }
+        else
+        {
         foreach (var line in p.Lines.OrderBy(l => l.LineNo))
             await ledger.IssueAsync(new StockIssue(p.StoreId, line.ProductId, line.BaseQty, date, StockDocTypes.GrnCancel, p.Id, line.Id, p.PurchaseNo,
                 line.BatchId, line.VariantId), ct);
         }
-        if (p.PaymentEntryId is { } pay) await posting.ReverseAsync(pay, date, $"Purchase {p.PurchaseNo} cancelled: {reason.Trim()}", ct);
-        if (p.JournalEntryId is { } je) await posting.ReverseAsync(je, date, $"Purchase {p.PurchaseNo} cancelled: {reason.Trim()}", ct);
-
-        p.Status = PurchaseStatus.Cancelled;
-        (p.CancelDate, p.CancelReason, p.UpdatedAt) = (date, reason.Trim(), clock.UtcNow);
-        await db.SaveChangesAsync(ct);
-        await AuditAsync(AuditActions.PurchaseCancelled, p, ct);
-    }, ct);
+        }
+        if (p.PaymentEntryId is { } pay) await posting.ReverseAsync(pay, date, narration, ct);
+        if (p.JournalEntryId is { } je) await posting.ReverseAsync(je, date, narration, ct);
+    }
 
     // ------------------------------------------------------------------ helpers
 

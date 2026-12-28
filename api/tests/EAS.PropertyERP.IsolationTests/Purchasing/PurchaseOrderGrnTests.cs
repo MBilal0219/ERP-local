@@ -65,6 +65,18 @@ public sealed class PurchaseOrderGrnTests(ApiFactory factory)
         async Task<decimal> Closing(Guid account) => Math.Abs(Dec((await owner.GetAsync($"/api/accounts/ledger/{account}?from={Today}&to={Today}")).Body, "closing"));
         Assert.Equal((672000m, 0m), (await Closing(mappings["GRNI"]), await Closing(vendorAccount)));
 
+        // Unpost to correct: back to a draft with its number, stock and GRNI out; posted again it comes back the same.
+        var grnNo = grn.Body.GetProperty("purchaseNo").GetString();
+        var unposted = await owner.PostAsync($"/api/purchasing/purchases/{grnId}/unpost", new { });
+        Assert.True(unposted.Status == 200, unposted.Body.ToString());
+        Assert.Equal(("Draft", grnNo), (unposted.Body.GetProperty("status").GetString(), unposted.Body.GetProperty("purchaseNo").GetString()));
+        Assert.Empty((await owner.GetAsync($"/api/stock/products/{rod}/batches")).Body.EnumerateArray());
+        Assert.Equal(0m, await Closing(mappings["GRNI"]));
+        var reposted = await owner.PostAsync($"/api/purchasing/purchases/{grnId}/post", new { });
+        Assert.True(reposted.Status == 200, reposted.Body.ToString());
+        Assert.Equal(grnNo, reposted.Body.GetProperty("purchaseNo").GetString());
+        Assert.Equal((480m, 672000m), (Dec((await owner.GetAsync($"/api/stock/products/{rod}/batches")).Body[0], "qty"), await Closing(mappings["GRNI"])));
+
         // The order shows 480 received, 20 to come, and cannot be changed now.
         var po = (await owner.GetAsync($"/api/purchasing/orders/{orderId}")).Body;
         Assert.Equal((480m, 20m), (Dec(po.GetProperty("lines")[0], "receivedQty"), Dec(po.GetProperty("lines")[0], "remainingQty")));
@@ -93,6 +105,14 @@ public sealed class PurchaseOrderGrnTests(ApiFactory factory)
         Assert.Empty((await owner.GetAsync($"/api/purchasing/grns/unbilled?vendorId={vendor}")).Body.EnumerateArray());
         Assert.Equal("purchase_in_use", (await owner.PostAsync($"/api/purchasing/purchases/{grnId}/cancel", new { date = Today, reason = "Wrong" })).Code);
         Assert.Equal(1, (await owner.GetAsync($"/api/purchasing/purchases?kind=Grn")).Body[0].GetProperty("billedLines").GetInt32());
+        Assert.Equal("purchase_in_use", (await owner.PostAsync($"/api/purchasing/purchases/{grnId}/unpost", new { })).Code);
+
+        // The bill unposted: the vendor owes nothing, the GRN waits again under the draft; posted again, the same number.
+        Assert.Equal(200, (await owner.PostAsync($"/api/purchasing/purchases/{billId}/unpost", new { })).Status);
+        Assert.Equal((672000m, 0m), (await Closing(mappings["GRNI"]), await Closing(vendorAccount)));
+        var billAgain = await owner.PostAsync($"/api/purchasing/purchases/{billId}/post", new { });
+        Assert.Equal(bill.Body.GetProperty("purchaseNo").GetString(), billAgain.Body.GetProperty("purchaseNo").GetString());
+        Assert.Equal(678800m, await Closing(vendorAccount));
 
         // 4. Cancel the bill (no stock moves), then the GRN: stock and the books back to nothing.
         Assert.Equal(200, (await owner.PostAsync($"/api/purchasing/purchases/{billId}/cancel", new { date = Today, reason = "Wrong rate" })).Status);
