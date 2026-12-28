@@ -164,6 +164,8 @@ public static class StockDocTypes
     public const string PurchaseReturn = "PURCHASE_RETURN";
     /// <summary>A cancelled purchase return bringing its goods back into the same batches.</summary>
     public const string PurchaseReturnCancel = "PURCH_RETURN_CANCEL";   // DocType holds 20
+    /// <summary>A posted purchase or GRN line weighed again: its batch's quantity changes, its value does not.</summary>
+    public const string WeightFix = "WEIGHT_FIX";
     public const string ProductionIssue = "PROD_ISSUE";
     public const string ProductionOutput = "PROD_OUTPUT";
     public const string ScrapRecovery = "SCRAP_RECOVERY";

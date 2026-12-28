@@ -1,9 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideEllipsis } from '@ng-icons/lucide';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
@@ -37,9 +41,10 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
 @Component({
   selector: 'app-purchase-detail-page',
   imports: [
-    RouterLink, NgScrollbar, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
+    RouterLink, NgScrollbar, NgIcon, HlmButtonImports, HlmCardImports, HlmDialogImports, HlmDropdownMenuImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
     AppDatePicker, AppDatePipe, EmptyState, FormErrorAlert, LivePulse, MoneyPipe, PageHeader, StatusBadge,
   ],
+  providers: [provideIcons({ lucideEllipsis })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (doc.error(); as message) {
@@ -154,6 +159,7 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
                   @if (hasCharges(p)) { <th hlmTh class="text-end">Charges</th> }
                   <th hlmTh class="text-end">Cost / unit</th>
                   <th hlmTh>Batch</th>
+                  @if (canReweigh(p)) { <th hlmTh class="w-10"><span class="sr-only">Actions</span></th> }
                 </tr>
               </thead>
               <tbody hlmTBody>
@@ -167,7 +173,11 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
                       }
                       <span class="text-muted-foreground block text-xs bidi-ltr">{{ l.variantName ? l.variantSku : l.sku }}{{ l.weightSlipNo ? ' · slip ' + l.weightSlipNo : '' }}{{ l.notes ? ' · ' + l.notes : '' }}{{ l.orderNo ? ' · on ' + l.orderNo : '' }}{{ l.grnNo ? ' · ' + l.grnNo : '' }}{{ l.returnOfNo ? ' · from ' + l.returnOfNo : '' }}{{ l.grnRate !== null && l.grnRate !== l.rate ? ' · GRN rate ' + l.grnRate : '' }}</span>
                     </td>
-                    <td hlmTd class="bidi-ltr text-end tabular-nums">{{ qtyText(l) }}</td>
+                    <td hlmTd class="bidi-ltr text-end tabular-nums">{{ qtyText(l) }}
+                      @if (l.weighedBaseQty != null && l.weighedBaseQty !== l.baseQty) {
+                        <span class="text-muted-foreground block text-xs" data-testid="purchase-line-weighed">Weighed {{ fmt(l.weighedBaseQty) }} {{ l.baseUnitCode }}</span>
+                      }
+                    </td>
                     <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.rate | money: '' : false }}</td>
                     @if (hasCharges(p)) {
                     <td hlmTd class="bidi-ltr text-end tabular-nums">
@@ -193,6 +203,20 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
                         <span class="text-muted-foreground block text-xs">{{ l.mfgDate ? 'Mfg ' + (l.mfgDate | appDate) : '' }}{{ l.mfgDate && l.expiry ? ' · ' : '' }}{{ l.expiry ? 'Exp ' + (l.expiry | appDate) : '' }}</span>
                       }
                     </td>
+                    @if (canReweigh(p)) {
+                      <td hlmTd class="text-end">
+                        @if (l.batchNo) {
+                          <button hlmBtn variant="ghost" size="icon-sm" type="button" [hlmDropdownMenuTrigger]="lineMenu" align="end" [attr.aria-label]="'Actions for line ' + l.lineNo">
+                            <ng-icon name="lucideEllipsis" />
+                          </button>
+                          <ng-template #lineMenu>
+                            <hlm-dropdown-menu class="w-52">
+                              <button hlmDropdownMenuItem (triggered)="openReweigh(l)" data-testid="purchase-line-reweigh">Correct weight…</button>
+                            </hlm-dropdown-menu>
+                          </ng-template>
+                        }
+                      </td>
+                    }
                   </tr>
                 }
               </tbody>
@@ -270,6 +294,39 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
     } @else {
       <hlm-skeleton class="h-48 w-full" />
     }
+
+    <hlm-dialog [state]="reweighLine() ? 'open' : 'closed'" (stateChanged)="$event === 'closed' && reweighLine.set(null)">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-md">
+        @if (reweighLine(); as l) {
+          <hlm-dialog-header>
+            <h3 hlmDialogTitle class="text-lg font-semibold pe-8 break-words">Correct the weight of {{ l.productName }}</h3>
+            <p hlmDialogDescription>
+              The lot {{ l.batchNo }} is set to the new weight. The bill and {{ doc.data()?.vendorName }}'s account do not change; the cost a {{ l.baseUnitCode }} of what is left follows.
+            </p>
+          </hlm-dialog-header>
+          <div class="grid gap-4">
+            <div hlmField>
+              <label hlmFieldLabel for="reweigh-qty">Weight now ({{ l.unitCode }})</label>
+              <input hlmInput id="reweigh-qty" type="number" min="0" step="any" class="text-end tabular-nums" autocomplete="off"
+                [value]="reweighQty()" (input)="reweighQty.set($any($event.target).value)" data-testid="reweigh-qty" />
+              <p hlmFieldDescription class="bidi-ltr">Now {{ fmt((l.weighedBaseQty ?? l.baseQty) / l.factor) }} {{ l.unitCode }} · billed {{ fmt(l.qty) }} {{ l.unitCode }}</p>
+            </div>
+            <div hlmField>
+              <label hlmFieldLabel for="reweigh-reason">Reason</label>
+              <input hlmInput id="reweigh-reason" maxlength="300" autocomplete="off" placeholder="e.g. scale slip no."
+                [value]="reweighReason()" (input)="reweighReason.set($any($event.target).value)" />
+            </div>
+          </div>
+          <hlm-dialog-footer>
+            <button hlmBtn variant="outline" type="button" (click)="reweighLine.set(null)">Cancel</button>
+            <button hlmBtn type="button" [disabled]="busy() || !(+reweighQty() > 0)" (click)="reweigh(l)" data-testid="reweigh-save">
+              @if (busy()) { <hlm-spinner /> }
+              Save weight
+            </button>
+          </hlm-dialog-footer>
+        }
+      </hlm-dialog-content>
+    </hlm-dialog>
   `,
 })
 export class PurchaseDetailPage {
@@ -294,6 +351,11 @@ export class PurchaseDetailPage {
   protected readonly error = signal<string | null>(null);
   protected readonly cancelDate = signal(today());
   protected readonly cancelReason = signal('');
+  protected readonly reweighLine = signal<PurchaseLine | null>(null);
+  protected readonly reweighQty = signal<string>('');
+  protected readonly reweighReason = signal('');
+  /** A posted purchase or GRN brought the stock in, so its lots can be weighed again. */
+  protected readonly canReweigh = (p: Purchase) => p.status === 'Posted' && (p.kind === 'Direct' || p.kind === 'Grn') && this.canPost();
 
   protected readonly status = (p: Purchase) => purchaseStatus(p.status);
   protected readonly kinds = PURCHASE_KINDS;
@@ -367,6 +429,26 @@ export class PurchaseDetailPage {
     if (!ok) return;
     await this.run(this.api.unpost(p.id), (r) => `${r.purchaseNo} is a draft again`);
     if (this.doc.data()?.status === 'Draft') await this.router.navigate([PURCHASE_KINDS[p.kind].base, p.id, 'edit']);
+  }
+
+  protected openReweigh(l: PurchaseLine): void {
+    this.reweighQty.set(String(this.fmt((l.weighedBaseQty ?? l.baseQty) / l.factor)).replace(/,/g, ''));
+    this.reweighReason.set('');
+    this.reweighLine.set(l);
+  }
+
+  protected async reweigh(l: PurchaseLine): Promise<void> {
+    this.busy.set(true);
+    try {
+      const result = await firstValueFrom(this.api.reweigh(this.id(), l.id, +this.reweighQty(), this.reweighReason().trim() || null));
+      this.doc.data.set(result);
+      this.reweighLine.set(null);
+      toast.success(`${l.productName}: weight corrected`);
+    } catch (error) {
+      toast.error(problemMessage(error));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected async remove(p: Purchase): Promise<void> {

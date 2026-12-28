@@ -143,6 +143,36 @@ public sealed class StockLedgerWriter(AppDbContext db, ITenantContext tenant, IC
         return parts;
     }, ct);
 
+    /// <summary>
+    /// A batch weighed again: its quantity in the store changes by <paramref name="delta"/> base units at no value, so what is left of
+    /// it costs its remaining value over the new quantity from now on. Issues already made keep their cost, so the stock account and
+    /// the ledger still agree and no voucher is needed. Returns the batch's new cost per base unit.
+    /// </summary>
+    public Task<decimal> ReweighAsync(Guid storeId, Guid batchId, decimal delta, DateOnly date, string docType, Guid docId, Guid? docLineId, string? docNo,
+        CancellationToken ct = default) => db.InTransactionAsync(async () =>
+    {
+        var store = await StoreAsync(storeId, ct);
+        var batch = await db.StockBatches.FirstOrDefaultAsync(b => b.Id == batchId, ct)
+            ?? throw ProblemException.BadRequest(StockErrors.BatchNotFound, "Batch not found.");
+        await LockAsync(batch.ProductId, ct);
+        var sums = await db.StockLedger.AsNoTracking().Where(l => l.BatchId == batchId).GroupBy(l => 1)
+            .Select(g => new { Qty = g.Sum(l => l.QtyIn - l.QtyOut), Value = g.Sum(l => l.ValueIn - l.ValueOut), Here = g.Sum(l => l.StoreId == storeId ? l.QtyIn - l.QtyOut : 0) })
+            .FirstOrDefaultAsync(ct);
+        var (qty, value, here) = (sums?.Qty ?? 0, sums?.Value ?? 0, sums?.Here ?? 0);
+        if (delta < 0 && -delta > here)
+            throw new ProblemException(409, StockErrors.Insufficient,
+                $"Only {here:0.###} of batch {batch.BatchNo} is left in {store.Name}: what already went out cannot be weighed again.");
+        var left = qty + delta;
+        if (left <= 0 && value != 0)
+            throw new ProblemException(409, StockErrors.Insufficient,
+                $"Nothing of batch {batch.BatchNo} would be left to carry its value of {value:N2}. Record the shortage with a stock count instead.");
+        var unitCost = left > 0 ? Math.Round(value / left, 4, MidpointRounding.AwayFromZero) : batch.UnitCost;
+        db.StockLedger.Add(Row(store, batch.ProductId, batch.VariantId, batch.Id, docType, docId, docLineId, docNo, date, Math.Max(delta, 0), Math.Max(-delta, 0), unitCost, 0, 0));
+        batch.UnitCost = unitCost;   // what the next issue takes per base unit
+        await db.SaveChangesAsync(ct);
+        return unitCost;
+    }, ct);
+
     /// <summary>The other half of a transfer: the same batches, at the same cost, arrive in another store. Each batch keeps its variant.</summary>
     public Task MoveInAsync(
         Guid storeId, Guid productId, IReadOnlyList<StockPart> parts, DateOnly date, string docType, Guid docId, Guid? docLineId, string? docNo,

@@ -235,6 +235,8 @@ public sealed class PurchaseService(
                                                                where returnOfIds.Contains(sl.Id)
                                                                select new { sl.Id, s.PurchaseNo }).ToDictionaryAsync(x => x.Id, x => x.PurchaseNo, ct);
 
+        var weighed = await WeighedDeltasAsync(p, ct);
+
         var variants = await db.VariantLabelsAsync(p.Lines.Select(l => l.VariantId), ct);
         var lines = p.Lines.OrderBy(l => l.LineNo).Select(l =>
         {
@@ -245,7 +247,8 @@ public sealed class PurchaseService(
                 l.WeightSlipNo, l.Notes, v.Id, v.Sku, v.Name, l.TaxPercent, l.TaxAmount, l.Expiry, l.MfgDate,
                 l.OrderLineId, l.OrderLineId is { } ol ? orderNos.GetValueOrDefault(ol) : null,
                 l.GrnLineId, l.GrnLineId is { } gl ? grnLines.GetValueOrDefault(gl)?.PurchaseNo : null, l.GrnLineId is { } g2 ? grnLines.GetValueOrDefault(g2)?.Rate : null,
-                l.ReturnOfLineId, l.ReturnOfLineId is { } rl ? returnOfNos.GetValueOrDefault(rl) : null);
+                l.ReturnOfLineId, l.ReturnOfLineId is { } rl ? returnOfNos.GetValueOrDefault(rl) : null,
+                weighed.TryGetValue(l.Id, out var w) ? l.BaseQty + w : null);
         }).ToList();
 
         return new PurchaseDetail(p.Id, p.Status, p.PurchaseNo, p.Date, p.VendorPartyId, vendor.Name, vendor.LedgerAccountId, p.VendorBillNo, p.DueDate,
@@ -472,7 +475,7 @@ public sealed class PurchaseService(
         await ledger.LockProductsAsync(p.Lines.Select(l => l.ProductId), ct);
         if (!await UntouchedAsync(p, ct))
             throw new ProblemException(409, PurchasingErrors.InUse,
-                "Some of this purchase's stock has already been used or moved, so it cannot be cancelled. Enter a purchase return instead.");
+                "Some of this purchase's stock has already been used, moved or weighed again, so it cannot be cancelled or unposted. Enter a purchase return instead.");
 
         if (unpost)
         {
@@ -496,6 +499,45 @@ public sealed class PurchaseService(
         if (p.PaymentEntryId is { } pay) await posting.ReverseAsync(pay, date, narration, ct);
         if (p.JournalEntryId is { } je) await posting.ReverseAsync(je, date, narration, ct);
     }
+
+    // ------------------------------------------------------------------ weight fix
+
+    /// <summary>
+    /// A posted purchase or GRN line weighed again (eas-accounts' weight fix: "1,600 kg entered, 1,602 on the scale"), also after some
+    /// of it was used. The bill, the vendor and the line's amount stay as they are; its batch takes the new quantity, and what is left
+    /// of it costs the same money over the new weight. Below what already went out is refused.
+    /// </summary>
+    /// <param name="newQty">The true weight in the line's unit.</param>
+    public Task ReweighAsync(Guid id, Guid lineId, decimal newQty, string? reason, CancellationToken ct = default) => db.InTransactionAsync(async () =>
+    {
+        await AccountsLock.AcquireAsync(db, TenantId, $"purchase:{id:N}", ct);
+        var p = await db.Purchases.Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw NotFound();
+        await branches.EnsureAllowedAsync(p.BranchId, ct);
+        if (p.Status != PurchaseStatus.Posted) throw Invalid("Only a posted purchase is weighed again. Change a draft's quantity on its form.");
+        if (p.Kind is not (PurchaseKind.Direct or PurchaseKind.Grn)) throw Invalid("Weigh the goods on the GRN or purchase they came in on.");
+        var line = p.Lines.FirstOrDefault(l => l.Id == lineId) ?? throw NotFound();
+        if (line.BatchId is not { } batchId) throw Invalid("This line has no stock batch.");
+        if (newQty <= 0) throw Invalid("The new weight must be above 0.");
+        var newBase = Math.Round(newQty * line.Factor, ProductService.BaseQtyDecimals, MidpointRounding.AwayFromZero);
+        var now = line.BaseQty + (await WeighedDeltasAsync(p, ct)).GetValueOrDefault(line.Id);
+        if (newBase == now) throw Invalid("That is the weight it has now.");
+
+        var unitCost = await ledger.ReweighAsync(p.StoreId, batchId, newBase - now, BusinessDate.Of(clock.UtcNow), StockDocTypes.WeightFix, p.Id, line.Id,
+            p.PurchaseNo, ct);
+        line.UnitCost = unitCost;
+        p.UpdatedAt = clock.UtcNow;
+        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync(new AuditEntry(AuditActions.PurchaseReweighed, TenantId, ActorId, "Purchase", p.Id,
+            new { p.PurchaseNo, line = line.LineNo, from = now, to = newBase, unitCost, reason = Clean(reason) }), ct);
+    }, ct);
+
+    /// <summary>Per line weighed again: how many base units its weight fixes added (or took off, below 0).</summary>
+    private async Task<Dictionary<Guid, decimal>> WeighedDeltasAsync(Purchase p, CancellationToken ct) =>
+        await db.StockLedger.AsNoTracking()
+            .Where(l => l.DocId == p.Id && l.DocType == StockDocTypes.WeightFix && l.DocLineId != null)
+            .GroupBy(l => l.DocLineId!.Value)
+            .Select(g => new { g.Key, Delta = g.Sum(l => l.QtyIn - l.QtyOut) })
+            .ToDictionaryAsync(x => x.Key, x => x.Delta, ct);
 
     // ------------------------------------------------------------------ helpers
 
