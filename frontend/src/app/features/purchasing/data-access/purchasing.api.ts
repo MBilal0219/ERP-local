@@ -134,6 +134,8 @@ export interface PurchaseLine {
   /** Return line: the purchase or bill line it sends back. */
   returnOfLineId: string | null;
   returnOfNo: string | null;
+  /** Posted purchase / GRN line weighed again after posting: its weight now, in the base unit; null = never. */
+  weighedBaseQty?: number | null;
 }
 
 /** A posted purchase or bill line of the vendor with some left to send back (`returned` counts draft returns too). */
@@ -395,6 +397,11 @@ export class PurchasingApi {
   /** Back to a draft to correct it; posting again keeps its number. */
   unpost(id: string): Observable<Purchase> {
     return this.http.post<Purchase>(`${BASE}/purchases/${id}/unpost`, {});
+  }
+
+  /** Weight fix: the lot now holds qty (in the line's unit); the bill and the vendor stay, the lot's cost a unit follows. */
+  reweigh(id: string, lineId: string, qty: number, reason: string | null): Observable<Purchase> {
+    return this.http.post<Purchase>(`${BASE}/purchases/${id}/lines/${lineId}/reweigh`, { qty, reason });
   }
 
   /** Posted GRN lines of the vendor no bill has taken yet. */

@@ -32,7 +32,7 @@ public sealed record PurchaseLineItem(
     decimal LandedShare, decimal? UnitCost, string? BatchNo, Guid? BatchId, string? WeightSlipNo, string? Notes, Guid VariantId, string VariantSku,
     string? VariantName, decimal TaxPercent = 0, decimal TaxAmount = 0, DateOnly? Expiry = null, DateOnly? MfgDate = null,
     Guid? OrderLineId = null, string? OrderNo = null, Guid? GrnLineId = null, string? GrnNo = null, decimal? GrnRate = null,
-    Guid? ReturnOfLineId = null, string? ReturnOfNo = null);
+    Guid? ReturnOfLineId = null, string? ReturnOfNo = null, decimal? WeighedBaseQty = null);
 
 /// <param name="CanCancel">Posted and none of its stock has been used yet.</param>
 public sealed record PurchaseDetail(

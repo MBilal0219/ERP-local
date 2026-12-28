@@ -31,6 +31,9 @@ public sealed record SavePurchaseRequest(
 
 public sealed record CancelPurchaseRequest(DateOnly Date, string Reason);
 
+/// <param name="Qty">The true weight in the line's unit.</param>
+public sealed record ReweighRequest(decimal Qty, string? Reason);
+
 public sealed class PurchaseLineRequestValidator : AbstractValidator<PurchaseLineRequest>
 {
     public PurchaseLineRequestValidator()
@@ -189,6 +192,16 @@ public sealed class PurchasesController(PurchaseService purchases, PayablesServi
     public async Task<PurchaseDetail> Unpost(Guid id, CancellationToken ct)
     {
         await purchases.UnpostAsync(id, ct);
+        return await purchases.GetAsync(id, ct);
+    }
+
+    /// <summary>A posted purchase or GRN line weighed again: its batch takes the new weight, the bill stays.</summary>
+    [HttpPost("purchases/{id:guid}/lines/{lineId:guid}/reweigh")]
+    [HasPermission(Permissions.Purchases.Post)]
+    public async Task<PurchaseDetail> Reweigh(Guid id, Guid lineId, ReweighRequest body, CancellationToken ct)
+    {
+        if (body.Reason is { Length: > 300 }) throw ProblemException.BadRequest(PurchasingErrors.Invalid, "The reason can be up to 300 characters.");
+        await purchases.ReweighAsync(id, lineId, body.Qty, body.Reason, ct);
         return await purchases.GetAsync(id, ct);
     }
 
