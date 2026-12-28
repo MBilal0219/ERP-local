@@ -3,7 +3,8 @@ namespace EAS.PropertyERP.Core.Navigation;
 /// <summary>An arrangement of the page catalog (ERP module 02b). Saved as JSON by the designer; <see cref="Hidden"/> = left out on purpose.</summary>
 public sealed record MenuLayout(IReadOnlyList<MenuLayoutSection> Sections, IReadOnlyList<string> Hidden);
 
-public sealed record MenuLayoutSection(string Id, string Label, IReadOnlyList<MenuLayoutNode> Items);
+/// <param name="Icon">The module's icon beside its name; null on layouts saved before sections had one.</param>
+public sealed record MenuLayoutSection(string Id, string Label, IReadOnlyList<MenuLayoutNode> Items, string? Icon = null);
 
 /// <summary>
 /// A page (<see cref="Key"/> of a catalog page; <see cref="Label"/>/<see cref="Icon"/> only when renamed) or a folder
@@ -22,7 +23,7 @@ public sealed record MenuLayoutNode(string Type, string? Id, string? Key, string
 }
 
 /// <summary>The sidebar one user sees: what the client draws, already filtered. Same shape as the client's MenuGroup.</summary>
-public sealed record MenuSectionView(string Label, IReadOnlyList<MenuItemView> Items);
+public sealed record MenuSectionView(string Label, IReadOnlyList<MenuItemView> Items, string? Icon = null);
 
 /// <param name="Key">The catalog page; null for a folder.</param>
 /// <param name="Children">The pages of a folder; null for a page.</param>
@@ -53,7 +54,7 @@ public static class MenuResolver
         }
 
         var sections = layout.Sections
-            .Select(s => new MenuSectionView(s.Label, s.Items.Select(View).OfType<MenuItemView>().ToList()))
+            .Select(s => new MenuSectionView(s.Label, s.Items.Select(View).OfType<MenuItemView>().ToList(), s.Icon))
             .Where(s => s.Items.Count > 0)
             .ToList();
 

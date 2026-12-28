@@ -20,7 +20,7 @@ export interface PrintPromptsContext {
   host: { class: 'flex flex-col gap-4' },
   template: `
     <div hlmDialogHeader>
-      <h3 hlmDialogTitle>{{ ctx.title }}</h3>
+      <h3 hlmDialogTitle class="text-lg font-semibold">{{ ctx.title }}</h3>
       <p hlmDialogDescription>These print on the document. Leave one empty to leave it out.</p>
     </div>
     <form class="flex flex-col gap-3" (submit)="$event.preventDefault(); done()">

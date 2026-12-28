@@ -81,8 +81,9 @@ public sealed class MenuCatalogTests
         var menu = MenuResolver.Resolve(MenuCatalog.DefaultLayout, p => p is null || p == Permissions.Vouchers.View);
 
         // Settings is for everyone (it lists only what each user may open), so Administration stays.
-        Assert.Equal(["Overview", "Accounts", "Administration"], menu.Select(s => s.Label));
-        Assert.Equal(["Transactions", "Cash & bank"], menu[1].Items.Select(i => i.Label));
+        Assert.Equal(["Overview", "Accounts & finance", "Administration"], menu.Select(s => s.Label));
+        Assert.Equal(["Financial transactions", "Cash & bank"], menu[1].Items.Select(i => i.Label));
+        Assert.Equal("lucideLandmark", menu[1].Icon);   // the module's icon reaches the client
         Assert.Equal(["dashboard", "accounts.vouchers", "accounts.cheques", "admin.settings"], Leaves(menu).Select(l => l.Key));
     }
 

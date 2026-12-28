@@ -99,7 +99,7 @@ import { LabelData, LabelsApi, LabelStarter, LabelTemplate, targetLabel } from '
     <hlm-dialog [state]="picking() ? 'open' : 'closed'" (stateChanged)="$event === 'closed' && picking.set(false)">
       <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-4xl">
         <hlm-dialog-header>
-          <h3 hlmDialogTitle class="pe-6">New label template</h3>
+          <h3 hlmDialogTitle class="text-lg font-semibold pe-6">New label template</h3>
           <p hlmDialogDescription>Pick a ready design to start from; you can change everything on it.</p>
         </hlm-dialog-header>
         <div class="grid max-h-[65vh] gap-3 overflow-auto sm:grid-cols-2 lg:grid-cols-3" data-testid="starter-list">

@@ -99,6 +99,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<StockDocumentLine> StockDocumentLines => Set<StockDocumentLine>();
     public DbSet<Core.Purchasing.Purchase> Purchases => Set<Core.Purchasing.Purchase>();
     public DbSet<Core.Purchasing.PurchaseLine> PurchaseLines => Set<Core.Purchasing.PurchaseLine>();
+    public DbSet<Core.Purchasing.PurchaseOrder> PurchaseOrders => Set<Core.Purchasing.PurchaseOrder>();
+    public DbSet<Core.Purchasing.PurchaseOrderLine> PurchaseOrderLines => Set<Core.Purchasing.PurchaseOrderLine>();
     public DbSet<Core.Production.ProductionOrder> ProductionOrders => Set<Core.Production.ProductionOrder>();
     public DbSet<Core.Production.ProductionMaterial> ProductionMaterials => Set<Core.Production.ProductionMaterial>();
     public DbSet<Core.Production.ProductionIssue> ProductionIssues => Set<Core.Production.ProductionIssue>();

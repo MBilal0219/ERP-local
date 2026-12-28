@@ -18,6 +18,8 @@ export interface MenuItem {
 
 export interface MenuGroup {
   label: string;
+  /** The module's icon (designer and search); the sidebar keeps the group heading as plain small text. */
+  icon?: string | null;
   items: MenuItem[];
 }
 

@@ -17,6 +17,17 @@ export interface DraftPurchaseLine {
   mfgDate: string;
   weightSlipNo: string;
   notes: string;
+  /** GRN: the purchase order line it receives against ('' = none). */
+  orderLineId: string;
+  /** Bill: the GRN line it bills ('' = none); its qty, unit and lot are fixed. */
+  grnLineId: string;
+  /** Return: the purchase or bill line it sends back ('' = none); unit and lot are fixed, the qty up to `grn.left`. */
+  returnOfLineId: string;
+  /**
+   * Bill / return: the source line (GRN line, or purchase line sent back), shown in place of the product pickers.
+   * Return only: `left` to send back, and `factor` to its base unit.
+   */
+  grn: { no: string; product: string; qtyText: string; rate: number; baseQty: number; baseUnitCode: string; storeId: string; left?: number; factor?: number; unitCode?: string } | null;
 }
 
 let nextKey = 1;
@@ -24,7 +35,7 @@ let nextKey = 1;
 export function newPurchaseLine(init: Partial<DraftPurchaseLine> = {}): DraftPurchaseLine {
   return {
     key: nextKey++, productId: '', variantId: '', productUnitId: '', qty: null, rate: null, discount: null, discountIsAmount: false, batchNo: '', expiry: '', mfgDate: '', weightSlipNo: '',
-    notes: '', ...init,
+    notes: '', orderLineId: '', grnLineId: '', returnOfLineId: '', grn: null, ...init,
   };
 }
 

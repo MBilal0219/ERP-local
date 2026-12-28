@@ -106,6 +106,7 @@ public static partial class MenuLayoutRules
         {
             Id(section.Id, $"Section \"{section.Label}\"");
             Label(section.Label, "A section");
+            Icon(section.Icon, $"Section \"{section.Label}\"");
             if (section.Items.Count > MaxItemsPerList) problems.Add($"\"{section.Label}\" holds more than {MaxItemsPerList} items.");
             foreach (var item in section.Items)
             {

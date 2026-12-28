@@ -10,7 +10,7 @@ namespace EAS.PropertyERP.Modules.Accounts.Mappings;
 public sealed record AccountMappingItem(string Key, string Label, string Group, bool IsHead, Guid? AccountId, string? AccountCode, string? AccountName);
 
 /// <summary>Which account each automatic posting uses. Modules call <see cref="ResolveAsync"/>; nothing is hard-coded.</summary>
-public sealed class AccountMappingService(AppDbContext db, ITenantContext tenant, IAuditLogger audit)
+public sealed class AccountMappingService(AppDbContext db, ITenantContext tenant, IAuditLogger audit, Chart.ChartSeeder chart)
 {
     private Guid TenantId => tenant.TenantId ?? throw new TenantContextMissingException();
 
@@ -32,13 +32,23 @@ public sealed class AccountMappingService(AppDbContext db, ITenantContext tenant
     public async Task<AccountNode> ResolveAsync(string key, CancellationToken ct = default)
     {
         var definition = AccountMappingKeys.Find(key) ?? throw new InvalidOperationException($"Unknown mapping key {key}.");
-        return await (
-                   from m in db.AccountMappings
-                   join a in db.AccountNodes on new { m.TenantId, m.AccountId } equals new { a.TenantId, AccountId = a.Id }
-                   where m.Key == key
-                   select a).FirstOrDefaultAsync(ct)
+        var mapped = Mapped(key);
+        var account = await mapped.FirstOrDefaultAsync(ct);
+        // A key added to the template after the company's chart was made: top the chart up once (adds only what is missing).
+        if (account is null && !await db.AccountMappings.AnyAsync(m => m.Key == key, ct))
+        {
+            await chart.SeedAsync(tenant.UserId ?? Guid.Empty, ct);
+            account = await mapped.FirstOrDefaultAsync(ct);
+        }
+        return account
                ?? throw ProblemException.BadRequest(AccountsErrors.MappingMissing, $"Choose an account for \"{definition.Label}\" in Account mappings.");
     }
+
+    private IQueryable<AccountNode> Mapped(string key) =>
+        from m in db.AccountMappings
+        join a in db.AccountNodes on new { m.TenantId, m.AccountId } equals new { a.TenantId, AccountId = a.Id }
+        where m.Key == key
+        select a;
 
     public async Task SetAsync(string key, Guid accountId, CancellationToken ct = default)
     {

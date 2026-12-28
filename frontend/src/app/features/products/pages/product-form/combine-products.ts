@@ -38,7 +38,7 @@ export function guessValue(name: string, attribute: VariantAttribute): string {
     <hlm-dialog [state]="open() ? 'open' : 'closed'" (stateChanged)="$event === 'closed' && closed.emit()">
       <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-4xl">
         <hlm-dialog-header>
-          <h3 hlmDialogTitle class="pe-6">Combine products into {{ product().name }}</h3>
+          <h3 hlmDialogTitle class="text-lg font-semibold pe-6">Combine products into {{ product().name }}</h3>
           <p hlmDialogDescription>
             Each product you tick becomes a colour or size of this one. Its SKU, stock, batches and documents move here; then it is deleted.
           </p>

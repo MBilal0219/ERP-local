@@ -5,7 +5,7 @@ import {
 
 const LAYOUT: MenuLayout = {
   sections: [
-    { id: 's1', label: 'Sales', items: [{ type: 'page', key: 'sales.invoices' }, { type: 'page', key: 'sales.receivables', label: 'Customer payments' }] },
+    { id: 's1', label: 'Sales', icon: 'lucideShoppingCart', items: [{ type: 'page', key: 'sales.invoices' }, { type: 'page', key: 'sales.receivables', label: 'Customer payments' }] },
     {
       id: 's2', label: 'Accounts', items: [
         { type: 'folder', id: 'f1', label: 'Cash & bank', icon: 'lucideLandmark', items: [{ type: 'page', key: 'accounts.cheques' }, { type: 'page', key: 'accounts.cash-bank' }] },
@@ -20,6 +20,12 @@ const shape = (rows: { uid: string; depth: number }[]) => rows.map((r) => `${'  
 
 describe('menu tree', () => {
   const rows = toRows(LAYOUT);
+
+  it('keeps a section icon, and leaves it off a section that has none', () => {
+    const back = toLayout(rows, LAYOUT.hidden);
+    expect(back.sections[0].icon).toBe('lucideShoppingCart');
+    expect('icon' in back.sections[1]).toBe(false);
+  });
 
   it('round-trips a layout through rows', () => {
     expect(shape(rows)).toEqual(['s1', '  p:sales.invoices', '  p:sales.receivables', 's2', '  f1', '    p:accounts.cheques', '    p:accounts.cash-bank', '  p:accounts.ledger']);

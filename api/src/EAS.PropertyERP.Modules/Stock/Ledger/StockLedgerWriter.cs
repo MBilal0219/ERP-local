@@ -69,10 +69,10 @@ public sealed class StockLedgerWriter(AppDbContext db, ITenantContext tenant, IC
 
     /// <summary>What an issue would take, without writing: one part per batch. Throws when the store has too little.</summary>
     public async Task<IReadOnlyList<StockPart>> PickAsync(
-        Guid storeId, Guid productId, Guid? variantId, decimal baseQty, Guid? batchId, CancellationToken ct = default)
+        Guid storeId, Guid productId, Guid? variantId, decimal baseQty, Guid? batchId, CancellationToken ct = default, bool allowExpired = false)
     {
         if (baseQty <= 0) throw ProblemException.BadRequest(StockErrors.DocumentInvalid, "The quantity must be above 0.");
-        var (balances, expired) = await IssuableAsync(storeId, productId, variantId, ct);
+        var (balances, expired) = allowExpired ? new IssuableStock(await BalancesAsync(storeId, productId, variantId, ct), 0) : await IssuableAsync(storeId, productId, variantId, ct);
         if (batchId is { } chosen)
         {
             var batch = await db.StockBatches.AsNoTracking().FirstOrDefaultAsync(b => b.Id == chosen && b.ProductId == productId, ct)
@@ -136,7 +136,7 @@ public sealed class StockLedgerWriter(AppDbContext db, ITenantContext tenant, IC
         await EnsureStockedAsync(i.ProductId, ct);
         await LockAsync(i.ProductId, ct);
         var variantId = await db.VariantForLineAsync(i.ProductId, i.VariantId, ct);
-        var parts = await PickAsync(i.StoreId, i.ProductId, variantId, i.BaseQty, i.BatchId, ct);
+        var parts = await PickAsync(i.StoreId, i.ProductId, variantId, i.BaseQty, i.BatchId, ct, i.AllowExpired);
         foreach (var p in parts)
             db.StockLedger.Add(Row(store, i.ProductId, variantId, p.BatchId, i.DocType, i.DocId, i.DocLineId, i.DocNo, i.Date, 0, p.Qty, p.UnitCost, 0, p.Value));
         await db.SaveChangesAsync(ct);

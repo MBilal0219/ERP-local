@@ -21,6 +21,7 @@ public static class NotificationCatalog
         ["SalesSettings"] = new("sales rules", Permissions.Sales.View, _ => "/app/sales/settings"),
         ["PricePolicyVersion"] = new("price policy", Permissions.Sales.View, _ => "/app/sales/price-policy"),
         ["Purchase"] = new("purchase", Permissions.Purchases.View, id => $"/app/purchasing/purchases/{id}"),
+        ["PurchaseOrder"] = new("purchase order", Permissions.Purchases.View, id => $"/app/purchasing/orders/{id}"),
         ["StockDocument"] = new("stock document", Permissions.Stock.View, id => $"/app/stock/documents/{id}"),
         ["Store"] = new("store", Permissions.Stock.View, _ => "/app/stock/stores"),
         ["Product"] = new("product", Permissions.Products.View, id => $"/app/products/items/{id}"),
@@ -102,7 +103,7 @@ public static class NotificationCatalog
         return new string(chars.ToArray());
     }
 
-    private static readonly string[] NumberKeys = ["InvoiceNo", "PurchaseNo", "DocNo", "VoucherNo", "ChequeNo", "Sku", "Code"];
+    private static readonly string[] NumberKeys = ["InvoiceNo", "PurchaseNo", "OrderNo", "DocNo", "VoucherNo", "ChequeNo", "Sku", "Code"];
     private static readonly string[] NameKeys = ["Name", "FullName", "Email", "Title"];
 
     /// <summary>"INV-2627-00004", "TAP · Mixer tap"; and a money total when the record has one.</summary>

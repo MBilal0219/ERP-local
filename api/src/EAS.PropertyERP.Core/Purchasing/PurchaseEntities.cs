@@ -12,6 +12,19 @@ public enum PurchaseStatus
     Cancelled = 3,
 }
 
+/// <summary>What a purchase document is: goods and bill together, the goods only, or the bill of goods already received.</summary>
+public enum PurchaseKind
+{
+    /// <summary>Goods received and the vendor's bill on one document: stock in at landed cost, vendor credited.</summary>
+    Direct = 1,
+    /// <summary>Goods received note: stock in at the agreed rate, credited to "goods received, not billed" until its bill comes.</summary>
+    Grn = 2,
+    /// <summary>The vendor's bill of posted GRN lines: no stock, the vendor credited, any rate difference to purchase price differences.</summary>
+    Bill = 3,
+    /// <summary>Goods sent back to the vendor from posted purchase or bill lines: stock out of the same batch, the vendor debited (a debit note).</summary>
+    Return = 4,
+}
+
 /// <summary>How freight, other charges and the bill discount are spread over the lines' batch cost.</summary>
 public enum LandedCostBasis
 {
@@ -33,6 +46,7 @@ public class Purchase : ITenantOwned
     public Guid StoreId { get; set; }
     public Guid VendorPartyId { get; set; }
     public PurchaseStatus Status { get; set; } = PurchaseStatus.Draft;
+    public PurchaseKind Kind { get; set; } = PurchaseKind.Direct;
     /// <summary>Given when posted; drafts have none.</summary>
     public int? Number { get; set; }
     public string? PurchaseNo { get; set; }
@@ -43,6 +57,10 @@ public class Purchase : ITenantOwned
     /// <summary>Transport receipt (bilty) and vehicle, as on eas-accounts' purchase bill.</summary>
     public string? BiltyNo { get; set; }
     public string? VehicleNo { get; set; }
+    /// <summary>Gate entry of the goods, the driver and the transport company (GRN and return).</summary>
+    public string? GatePassNo { get; set; }
+    public string? DriverName { get; set; }
+    public string? Transporter { get; set; }
     public string? Notes { get; set; }
 
     /// <summary>Sum of the lines' amounts (after line discounts).</summary>
@@ -108,6 +126,64 @@ public class PurchaseLine : ITenantOwned
     public DateOnly? Expiry { get; set; }
     public DateOnly? MfgDate { get; set; }
     public Guid? BatchId { get; set; }
+    /// <summary>GRN line: the purchase order line it receives against.</summary>
+    public Guid? OrderLineId { get; set; }
+    /// <summary>Bill line: the GRN line it bills (qty, unit and batch come from it).</summary>
+    public Guid? GrnLineId { get; set; }
+    /// <summary>Return line: the posted purchase or bill line it sends back (unit, colour / size and batch come from it).</summary>
+    public Guid? ReturnOfLineId { get; set; }
     public string? WeightSlipNo { get; set; }
+    public string? Notes { get; set; }
+}
+
+public enum PurchaseOrderStatus
+{
+    /// <summary>Waiting for goods.</summary>
+    Open = 1,
+    /// <summary>No more goods expected (all received, or the rest not wanted). Can be opened again.</summary>
+    Closed = 2,
+}
+
+/// <summary>
+/// What was ordered from a vendor (module 08). Moves no stock and posts no voucher; GRNs receive against its lines,
+/// and what is still to come is worked out from them. Changed or deleted only while nothing has been received on it.
+/// </summary>
+public class PurchaseOrder : ITenantOwned
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid BranchId { get; set; }
+    /// <summary>Where the goods are to be delivered; a GRN may still take them into another store of the branch.</summary>
+    public Guid StoreId { get; set; }
+    public Guid VendorPartyId { get; set; }
+    public PurchaseOrderStatus Status { get; set; } = PurchaseOrderStatus.Open;
+    public int Number { get; set; }
+    public string OrderNo { get; set; } = "";
+    public DateOnly Date { get; set; }
+    public DateOnly? ExpectedDate { get; set; }
+    public string? Notes { get; set; }
+    /// <summary>Sum of qty × rate of the lines.</summary>
+    public decimal Total { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public Guid CreatedByUserId { get; set; }
+    public DateTimeOffset? UpdatedAt { get; set; }
+    public List<PurchaseOrderLine> Lines { get; set; } = [];
+}
+
+public class PurchaseOrderLine : ITenantOwned
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid OrderId { get; set; }
+    public int LineNo { get; set; }
+    public Guid ProductId { get; set; }
+    public Guid VariantId { get; set; }
+    public Guid ProductUnitId { get; set; }
+    public decimal Qty { get; set; }
+    public decimal Factor { get; set; }
+    public decimal BaseQty { get; set; }
+    /// <summary>Agreed price per line unit; the GRN starts from it.</summary>
+    public decimal Rate { get; set; }
+    public decimal Amount { get; set; }
     public string? Notes { get; set; }
 }

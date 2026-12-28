@@ -11,6 +11,24 @@ Purchase order (optional) -> Goods receipt (GRN) -> Purchase invoice / bill -> V
 ```
 For a small shop GRN and bill can be one screen ("Purchase") with a status DRAFT -> POSTED.
 
+### Built 2026-12-28: order → GRN → bill
+- **Purchase order** (`PurchaseOrders`, `PO-{FY}-`): vendor, deliver-to store, date, expected date, lines with agreed rate.
+  Numbered on save; no stock, no voucher. Edited or deleted while no GRN (not even a draft) names it; closed when the
+  rest is not wanted, opened again any time. Received and still-to-come per line come from posted GRN / purchase lines
+  that name the order line (more than ordered is allowed).
+- **GRN** = a purchase of kind `Grn` (`GRN-{FY}-`): lines with lot, expiry and weight slip, optionally against an open
+  order of the same vendor and branch. Post: stock in at the line rate; voucher **GRV** Dr stock / Cr **Goods received,
+  not billed** (`GRNI`). No charges, discount, tax or payment on a GRN. Cancel only while its stock is untouched and no
+  live bill has its lines.
+- **Bill** = a purchase of kind `Bill`: posted GRN lines of one vendor and branch; qty, unit and lot come from the GRN
+  line, the bill types rate and discount, plus freight, charges, bill discount, tax and paid now. Each GRN line is on one
+  live (draft or posted) bill at most. Post: no stock; voucher **PUV** Dr GRNI for the GRN value, Dr input tax, the rest
+  (rate change and charges less discount) to **Purchase price differences**, Cr the vendor for the total. Batches are
+  never revalued. Cancel reverses the vouchers and frees the GRN lines.
+- New accounts `GRNI_AC` (other payables) and `PURCHASE_PRICE_DIFF_AC` (cost of sales) reach existing companies the first
+  time a posting asks for them (the chart is topped up).
+- Later: purchase returns (11), PO print, partial billing of a GRN line.
+
 ## Screen: Purchase
 Header: vendor (party, type VENDOR), date, vendor bill no, branch, store, payment terms.
 Lines: product, unit (KG for rods), qty, rate, discount, line amount; weight slip no. Extras: freight,

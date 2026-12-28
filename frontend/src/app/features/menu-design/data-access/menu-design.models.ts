@@ -15,6 +15,8 @@ export interface MenuLayoutSection {
   id: string;
   label: string;
   items: MenuLayoutNode[];
+  /** The module's icon; optional, layouts saved before it have none. */
+  icon?: string | null;
 }
 
 export interface MenuLayout {
