@@ -24,6 +24,9 @@ export interface DraftSaleLine {
 
 let nextKey = 1;
 
+/** Nothing typed yet: the entry bar's line is left out of the invoice. */
+export const isBlankLine = (l: DraftSaleLine) => !l.productId && !l.src && l.qty === null && l.rate === null;
+
 export function newSaleLine(init: Partial<DraftSaleLine> = {}): DraftSaleLine {
   return {
     key: nextKey++, productId: '', variantId: '', productUnitId: '', qty: null, rate: null, rateTyped: false, discount: null, discountIsAmount: false, batchId: '',

@@ -262,68 +262,99 @@ public static class ReportStarters
         ReportBand footer, bool letterhead = true, string accent = "#0F4C4C") =>
         new(NewId(), name, true, false, paper, PageOrientation.Portrait, DefaultMargin(paper), theme, accent, letterhead, top, [section], bottom, footer);
 
-    /// <summary>Sale invoice, A4: bill-to and invoice facts, items with the Urdu name beside the English, totals, words, signatures.</summary>
+    /// <summary>
+    /// Sale invoice, A4 (after the eas-accounts invoice): the shop's name and address on the left, the title and invoice facts
+    /// on the right over a heavy rule; Bill to and Document reference boxes; the items; remarks and words beside the totals,
+    /// the grand total between two rules; signatures. Colours come from the report's accent. A5 and B5 are this, fitted.
+    /// </summary>
     private static ReportTemplate Invoice()
     {
         var b = new B();
+        const string ink = "#1F2A2A", grey = "#6B7280", boxFill = "#F7F9F9", boxLine = "#D5DBDB";
         var top = new List<ReportElement>
         {
-            b.Field(0, 1, 90, 8, "doc.title", 16, true),   // "Sales invoice" or "Sales return"
-            b.Field(100, 2, 90, 6, "doc.status", 11, true, TextAlign.Right, color: "#B42318"),
-            b.Text(0, 12, 60, 4, "BILL TO", 7.5m, true, color: "#6B7280"),
-            b.Field(0, 16.5m, 100, 6, "customer.name", 11, true),
-            b.Urdu(0, 23, 100, 8, null, "customer.nameUr", 11, TextAlign.Left),
-            b.Field(0, 31, 100, 4.5m, "customer.address", 8.5m),
-            b.Field(0, 35.5m, 100, 4.5m, "customer.phone", 8.5m, prefix: "Phone: "),
+            b.Field(0, 0, 115, 9, "company.name", 17, true),
+            b.Urdu(0, 9, 115, 7, null, "company.nameUr", 10, TextAlign.Left),
+            b.Field(0, 16, 115, 4, "company.tagline", 7.5m, color: grey),
+            b.Field(0, 20, 115, 4, "company.address", 8, color: grey),
+            b.Field(0, 24, 115, 4, "company.phone", 8, prefix: "Phone: ", color: grey),
+            b.Field(0, 28, 115, 4, "company.ntn", 8, prefix: "NTN: ", color: grey, showIf: "company.ntn"),
+            b.Field(115, 0, 75, 8, "doc.title", 15, true, TextAlign.Right, format: FieldFormat.Upper, color: "#0F4C4C"),
+            b.Field(115, 8.5m, 75, 5, "doc.status", 9, true, TextAlign.Right, color: "#B42318", showIf: "doc.status"),
+            b.Line(0, 34, 190, 1.2m, ink),
         };
-        decimal y = 12;
-        foreach (var (label, field) in new[]
-                 {
-                     ("Invoice no.", "doc.number"), ("Date", "doc.date"), ("Due date", "doc.dueDate"), ("Payment", "doc.payment"),
-                     ("Reference", "doc.reference"), ("Bilty / vehicle", "doc.bilty"),
-                 })
+        decimal y = 14;
+        foreach (var (label, field) in new[] { ("Invoice no.", "doc.number"), ("Date", "doc.date"), ("Due date", "doc.dueDate"), ("Payment", "doc.payment") })
         {
-            top.AddRange(b.Pair(120, y, 30, 40, label, field, 8.5m, field == "doc.number", field is "doc.reference" or "doc.bilty" or "doc.dueDate" ? field : null));
+            top.AddRange(b.Pair(125, y, 28, 37, label, field, 8.5m, field == "doc.number"));
+            y += 5;
+        }
+        top.AddRange(
+        [
+            b.Box(0, 37, 93, 24, boxFill, 0.3m, boxLine, 1.5m),
+            b.Text(3, 39, 87, 4, "BILL TO", 7, true, color: grey),
+            b.Field(3, 43.5m, 87, 5, "customer.name", 10, true),
+            b.Field(3, 49, 87, 4, "customer.address", 8),
+            b.Field(3, 53.5m, 87, 4, "customer.phone", 8, prefix: "Contact: "),
+            b.Box(97, 37, 93, 24, boxFill, 0.3m, boxLine, 1.5m),
+            b.Text(100, 39, 87, 4, "DOCUMENT REFERENCE", 7, true, color: grey),
+        ]);
+        y = 43.5m;
+        foreach (var (label, field) in new[] { ("Customer ref", "doc.reference"), ("Bilty / vehicle", "doc.bilty"), ("Store", "doc.store") })
+        {
+            top.AddRange(b.Pair(100, y, 28, 59, label, field, 8));
             y += 5;
         }
         var (head, row, _) = Columns(b,
             [
-                new Col("#", "items.no", 9), new Col("Item", "", 84), new Col("Qty", "items.qty", 19, TextAlign.Right), new Col("Unit", "items.unit", 14),
-                new Col("Rate", "items.rate", 22, TextAlign.Right), new Col("Disc.", "items.discount", 17, TextAlign.Right),
-                new Col("Amount", "items.amount", 25, TextAlign.Right),
+                new Col("#", "items.no", 9), new Col("Item / description", "", 79), new Col("Qty", "items.qty", 18, TextAlign.Right), new Col("Unit", "items.unit", 14),
+                new Col("Rate", "items.rate", 22, TextAlign.Right), new Col("Disc.", "items.discount", 20, TextAlign.Right),
+                new Col("Total", "items.amount", 28, TextAlign.Right),
             ], 8, 9, 8.5m,
             [
-                b.Field(10, 1.2m, 50, 4.5m, "items.name", 8.5m, true),
-                b.Field(10, 5, 50, 3.5m, "items.sku", 6.5m, color: "#6B7280"),
-                b.Urdu(61, 0.6m, 31, 7.4m, null, "items.nameUr", 8.5m),
+                b.Field(10, 1.2m, 77, 4.5m, "items.name", 8.5m, true),
+                b.Field(10, 5, 40, 3.5m, "items.sku", 6.5m, color: grey),
+                b.Urdu(50, 4.4m, 37, 4.6m, null, "items.nameUr", 7.5m),
             ]);
         var bottom = new List<ReportElement>
         {
-            b.Text(0, 3, 100, 4, "AMOUNT IN WORDS", 7, true, color: "#6B7280"),
-            b.Field(0, 7, 105, 9, "doc.total", 8.5m, format: FieldFormat.Words),
-            b.Field(0, 17, 105, 10, "doc.notes", 8, prefix: "Note: ", showIf: "doc.notes"),
-            b.Text(0, 28, 105, 9, "Goods once sold will not be taken back. Please check the goods on delivery.", 7.5m, color: "#6B7280"),
+            b.Text(0, 3, 100, 4, "AMOUNT IN WORDS", 7, true, color: grey),
+            b.Field(0, 7, 100, 9, "doc.total", 8.5m, format: FieldFormat.Words),
+            b.Text(0, 18, 100, 4, "REMARKS", 7, true, color: grey),
+            b.Field(0, 22, 100, 10, "doc.notes", 8),
+            b.Text(0, 34, 100, 9, "Goods once sold will not be taken back. Please check the goods on delivery.", 7.5m, color: grey),
         };
+        // Every line always prints: a hidden one would leave a gap (bands keep their places).
         y = 3;
-        foreach (var (label, field, bold) in new[]
+        foreach (var (label, field, big) in new[]
                  {
                      ("Subtotal", "doc.subtotal", false), ("Discount", "doc.discount", false), ("Freight", "doc.freight", false), ("Sales tax", "doc.tax", false),
-                     ("Grand total", "doc.total", true), ("Received", "doc.received", false), ("Balance", "doc.balance", false),
+                     ("Invoice total", "doc.total", true), ("Received", "doc.received", false), ("Balance", "doc.balance", false),
                      ("Previous balance", "doc.previousBalance", false), ("Total due", "doc.totalDue", true),
                  })
         {
-            var optional = field is "doc.discount" or "doc.freight" or "doc.tax" or "doc.received" or "doc.previousBalance" ? field : null;
-            if (bold) bottom.Add(b.Box(118, y - 1, 72, 6, "#EEF4F3"));
-            bottom.AddRange(b.Pair(120, y, 38, 31, label, field, bold ? 9.5m : 8.5m, bold, optional));
-            y += 5.5m;
+            if (big)
+            {
+                y += 1.5m;
+                bottom.Add(b.Line(110, y - 1.3m, 80, 1, ink));
+                bottom.AddRange(b.Pair(112, y, 40, 38, label, field, 10, true));
+                bottom.Add(b.Line(110, y + 5, 80, 1, ink));
+                y += 7.5m;
+            }
+            else
+            {
+                bottom.AddRange(b.Pair(112, y, 40, 38, label, field, 8.5m));
+                y += 5;
+            }
         }
+        y = Math.Max(y, 44);
         bottom.Add(b.Line(0, y + 16, 55));
         bottom.Add(b.Text(0, y + 17, 55, 4, "Received by", 8, align: TextAlign.Center));
         bottom.Add(b.Line(135, y + 16, 55));
         bottom.Add(b.Text(135, y + 17, 55, 4, "Authorised signature", 8, align: TextAlign.Center));
-        var footer = new ReportBand(6, [b.Field(0, 1, 100, 4, "printed", 7.5m, prefix: "Printed ", color: "#6B7280", dateFormat: "dd-MMM-yyyy HH:mm"), b.PageNumber(110, 1, 80, TextAlign.Right)]);
-        return Make("A4 invoice", PaperSize.A4, ReportTheme.Modern, new ReportBand(42, top), new ReportSection("s1", "items", head, row, []),
-            new ReportBand(y + 22, bottom), footer);
+        var footer = new ReportBand(6, [b.Field(0, 1, 100, 4, "printed", 7.5m, prefix: "Printed ", color: grey, dateFormat: "dd-MMM-yyyy HH:mm"), b.PageNumber(110, 1, 80, TextAlign.Right)]);
+        return Make("A4 invoice", PaperSize.A4, ReportTheme.Modern, new ReportBand(64, top), new ReportSection("s1", "items", head, row, []),
+            new ReportBand(y + 22, bottom), footer, letterhead: false);
     }
 
     /// <summary>Sale invoice on an 80 mm roll: the shop's name on top, two lines per item, totals, a thank-you and a QR.</summary>

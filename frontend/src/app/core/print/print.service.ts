@@ -57,6 +57,12 @@ const toMm = (px: number) => (px * 25.4) / 96;
  * user's action (one opened after the data call is blocked as a pop-up), then filled with the server's HTML. A thermal
  * roll's page is made as long as its content before printing.
  */
+/** The preview window's own buttons; hidden on paper. */
+const PREVIEW_BAR = `<style>@media print{#eas-print-bar{display:none!important}}#eas-print-bar{position:sticky;top:0;z-index:10;display:flex;gap:8px;justify-content:flex-end;
+padding:8px 12px;background:#fff;border-bottom:1px solid #e5e7eb;font:14px system-ui,sans-serif}#eas-print-bar button{padding:6px 14px;border-radius:8px;
+border:1px solid #d1d5db;background:#fff;cursor:pointer}#eas-print-bar button.primary{background:var(--eas-primary);border-color:var(--eas-primary);color:#fff}</style>
+<div id="eas-print-bar"><button type="button" id="eas-print-close">Close</button><button type="button" class="primary" id="eas-print-again">Print</button></div>`;
+
 @Injectable({ providedIn: 'root' })
 export class PrintService {
   private readonly http = inject(HttpClient);
@@ -83,7 +89,10 @@ export class PrintService {
     return win;
   }
 
-  /** Writes the document, waits for its fonts and pictures, sizes a thermal roll, then prints and closes the window. */
+  /**
+   * Writes the document, waits for its fonts and pictures, sizes a thermal roll, then prints. The window stays open
+   * (Cancel in the print dialog leaves the preview showing), with Print / Close buttons that do not print.
+   */
   async fill(win: Window, doc: PrintedDocument): Promise<void> {
     win.document.open();
     win.document.write(doc.html);
@@ -97,7 +106,11 @@ export class PrintService {
       style.textContent = rollRule(width, toMm(height));
       win.document.head.appendChild(style);
     }
-    win.addEventListener('afterprint', () => win.close());
+    win.document.body.insertAdjacentHTML('afterbegin', PREVIEW_BAR);
+    // The app's theme colour (the window has none of the app's styles).
+    win.document.body.style.setProperty('--eas-primary', getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || 'black');
+    win.document.getElementById('eas-print-again')?.addEventListener('click', () => win.print());
+    win.document.getElementById('eas-print-close')?.addEventListener('click', () => win.close());
     win.focus();
     win.print();
   }
