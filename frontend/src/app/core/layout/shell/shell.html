@@ -23,12 +23,13 @@
     <ng-scrollbar hlm #scroller orientation="vertical" class="min-h-0 flex-1 rounded-none">
       <!-- Sticky strip on the canvas: the page scrolls under it, so cards slide behind the bar instead of being cut at its edge. -->
       <div class="bg-canvas after:from-canvas sticky top-0 z-20 shrink-0 px-4 pt-2 pb-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-linear-to-b after:to-transparent md:ps-0 print:hidden">
-        <header class="bg-card shadow-card flex h-14 items-center gap-2 rounded-2xl border px-3">
+        <!-- Brand bar (owner 2026-12-28): a gradient of the theme's primary; in dark mode only a tint, since dark primary is bright. -->
+        <header class="from-primary-hover via-primary to-primary/80 text-primary-foreground shadow-card dark:from-primary/30 dark:via-primary/15 dark:to-primary/5 dark:text-foreground flex h-14 items-center gap-2 rounded-2xl bg-linear-to-r px-3 dark:border">
           <!-- spartan's hlmSidebarTrigger draws its own icon; the same ghost icon button here, so the icon can play. -->
           <button hlmBtn variant="ghost" size="icon-sm" type="button" data-sidebar="trigger" aria-label="Toggle navigation" (click)="sidebar.toggleSidebar()">
             <ng-icon animate name="lucidePanelLeft" class="rtl:rotate-180" />
           </button>
-          <div class="me-1 flex h-4" aria-hidden="true"><hlm-separator orientation="vertical" /></div>
+          <div class="me-1 flex h-4" aria-hidden="true"><hlm-separator orientation="vertical" class="bg-primary-foreground/30" /></div>
           @if (!platform()) {
             <app-branch-switcher />
           }
