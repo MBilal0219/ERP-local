@@ -35,6 +35,8 @@ public static class ReportStarters
                 Fit(Invoice(), PaperSize.A5, PageOrientation.Portrait) with { Name = "A5 invoice", Theme = ReportTheme.Classic, Accent = "#1F2A2A" },
                 Receipt() with { Name = "80 mm receipt" },
                 Fit(Receipt(), PaperSize.Thermal58, PageOrientation.Portrait) with { Name = "58 mm receipt", Active = false },
+                // Last, so the ids above (t1–t4) stay what printed documents already name.
+                Fit(Invoice(), PaperSize.B5, PageOrientation.Portrait) with { Name = "B5 invoice", Active = false },
             ],
             ReportSources.Voucher =>
             [
@@ -325,48 +327,63 @@ public static class ReportStarters
     }
 
     /// <summary>Sale invoice on an 80 mm roll: the shop's name on top, two lines per item, totals, a thank-you and a QR.</summary>
+    /// <summary>
+    /// Sale receipt, 80 mm (the POS slip): logo and name in the middle, the bill's facts as label / value lines, items as
+    /// Product · Qty · Total, the totals with TOTAL large, a thank-you line and a QR to check the bill.
+    /// </summary>
     private static ReportTemplate Receipt()
     {
         var b = new B();
         const decimal w = 74;
         var top = new List<ReportElement>
         {
-            b.Field(0, 0, w, 6, "company.name", 12, true, TextAlign.Center),
-            b.Urdu(0, 6, w, 7, null, "company.nameUr", 9, TextAlign.Center),
-            b.Field(0, 13, w, 4, "company.address", 7, align: TextAlign.Center),
-            b.Field(0, 17, w, 4, "company.phone", 7, align: TextAlign.Center, prefix: "Ph: "),
-            b.Line(0, 22, w, 0.75m, null, StrokeStyle.Dashed),
-            b.Text(0, 23.5m, w, 5, "SALES INVOICE", 9, true, TextAlign.Center),
-            b.Field(0, 29, 37, 4, "doc.number", 7.5m, true),
-            b.Field(37, 29, 37, 4, "doc.date", 7.5m, align: TextAlign.Right),
-            b.Field(0, 33, w, 4, "customer.name", 7.5m, prefix: "Customer: "),
+            b.Logo(31, 0, 12, 10),
+            b.Field(0, 10.5m, w, 6, "company.name", 12, true, TextAlign.Center),
+            b.Urdu(0, 16.5m, w, 6.5m, null, "company.nameUr", 9, TextAlign.Center),
+            b.Field(0, 23, w, 4, "company.address", 7, align: TextAlign.Center),
+            b.Field(0, 27, w, 4, "company.phone", 7, align: TextAlign.Center, prefix: "Ph: "),
+            b.Line(0, 32, w, 0.75m, null, StrokeStyle.Dashed),
+            b.Field(0, 33.5m, w, 5, "doc.title", 9.5m, true, TextAlign.Center, format: FieldFormat.Upper),
+            b.Field(0, 38.5m, w, 4, "doc.status", 8, true, TextAlign.Center, color: "#B42318", showIf: "doc.status"),
         };
-        var head = new ReportBand(5, [b.Text(0, 0.8m, 40, 3.5m, "Item", 7, true), b.Text(40, 0.8m, 34, 3.5m, "Amount", 7, true, TextAlign.Right)]);
-        var row = new ReportBand(8.5m,
+        decimal y = 43;
+        foreach (var (label, field) in new[] { ("Bill no.", "doc.number"), ("Date", "doc.date"), ("Customer", "customer.name"), ("Payment", "doc.payment") })
+        {
+            top.AddRange(b.Pair(0, y, 24, 50, label, field, 7.5m, field == "doc.number"));
+            y += 4;
+        }
+        var head = new ReportBand(5,
         [
-            b.Field(0, 0.5m, w, 4, "items.name", 7.5m, true),
-            b.Text(0, 4.3m, 48, 3.6m, "{{items.qty|qty}} {{items.unit}} x {{items.rate|money}}", 7),
-            b.Field(48, 4.3m, 26, 3.6m, "items.amount", 7.5m, true, TextAlign.Right),
+            b.Text(0, 0.8m, 44, 3.5m, "Product", 7, true), b.Text(44, 0.8m, 12, 3.5m, "Qty", 7, true, TextAlign.Center),
+            b.Text(56, 0.8m, 18, 3.5m, "Total", 7, true, TextAlign.Right),
+        ]);
+        // Rows do not grow: the name gets two lines, the rate sits under them.
+        var row = new ReportBand(11,
+        [
+            b.Field(0, 0.5m, 44, 7, "items.name", 7.5m, true),
+            b.Text(0, 7.3m, 44, 3.4m, "@ {{items.rate|money}} / {{items.unit}}", 6.5m, color: "#6B7280"),
+            b.Text(44, 0.5m, 12, 4, "{{items.qty|qty}}", 7.5m, align: TextAlign.Center),
+            b.Field(56, 0.5m, 18, 4, "items.amount", 7.5m, true, TextAlign.Right),
         ]);
         var bottom = new List<ReportElement> { b.Line(0, 1, w, 0.75m, null, StrokeStyle.Dashed) };
-        decimal y = 2.5m;
-        foreach (var (label, field, bold) in new[]
+        decimal by = 2.5m;
+        // Every line always prints: a hidden one would leave a gap (bands keep their places).
+        foreach (var (label, field, big) in new[]
                  {
                      ("Subtotal", "doc.subtotal", false), ("Discount", "doc.discount", false), ("Freight", "doc.freight", false), ("Sales tax", "doc.tax", false),
-                     ("TOTAL", "doc.total", true), ("Received", "doc.received", false), ("Balance", "doc.balance", false),
+                     ("TOTAL", "doc.total", true), ("Paid", "doc.received", false), ("Balance", "doc.balance", false),
                  })
         {
-            bottom.AddRange(b.Pair(20, y, 26, 28, label, field, bold ? 9 : 7.5m, bold, field is "doc.discount" or "doc.freight" or "doc.tax" or "doc.received" ? field : null));
-            y += bold ? 5 : 4;
+            bottom.AddRange(b.Pair(0, by, 40, 34, label, field, big ? 10 : 7.5m, big));
+            by += big ? 6 : 4;
         }
-        bottom.Add(b.Line(0, y + 1, w, 0.75m, null, StrokeStyle.Dashed));
-        bottom.Add(b.Text(0, y + 2.5m, w, 4, "Thank you for your business", 7.5m, align: TextAlign.Center));
-        bottom.Add(b.Qr(25, y + 7.5m, 24, "{{company.name}} {{doc.number}} {{doc.total|money}}"));
-        return Make("80 mm receipt", PaperSize.Thermal80, ReportTheme.Compact, new ReportBand(38, top), new ReportSection("s1", "items", head, row, []),
-            new ReportBand(y + 33, bottom), ReportBand.Empty(), letterhead: false);
+        bottom.Add(b.Line(0, by + 1, w, 0.75m, null, StrokeStyle.Dashed));
+        bottom.Add(b.Text(0, by + 2.5m, w, 4, "Thank you for your business", 7.5m, align: TextAlign.Center));
+        bottom.Add(b.Qr(25, by + 7.5m, 24, "{{company.name}} {{doc.number}} {{doc.total|money}}"));
+        return Make("80 mm receipt", PaperSize.Thermal80, ReportTheme.Compact, new ReportBand(y + 3, top), new ReportSection("s1", "items", head, row, []),
+            new ReportBand(by + 33, bottom), ReportBand.Empty(), letterhead: false);
     }
 
-    /// <summary>Voucher, A4: number, date and narration, the lines with debit and credit, totals, words and three signatures.</summary>
     private static ReportTemplate Voucher()
     {
         var b = new B();

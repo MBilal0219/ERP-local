@@ -91,7 +91,7 @@ import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
         </div>
       </app-form-section>
       @if (canManage()) {
-        <app-form-section title="Printing" description="The invoice report: its A4, A5 and receipt templates, designed in Reports & print." [cols]="1">
+        <app-form-section title="Printing" description="The invoice report: A4, A5, B5 and 80 / 58 mm receipt, designed in Reports & print." [cols]="1">
           <app-report-picker kind="SaleInvoice" label="Invoices print with" />
         </app-form-section>
       }
