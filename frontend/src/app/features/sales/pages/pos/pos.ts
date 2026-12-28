@@ -1,0 +1,459 @@
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideArrowLeft, lucideLayoutGrid, lucideMinus, lucidePlus, lucideShoppingCart, lucideTrash2 } from '@ng-icons/lucide';
+import { toast } from '@spartan-ng/brain/sonner';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
+import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
+import { firstValueFrom } from 'rxjs';
+import { toastError } from '../../../../core/http/error-toast.interceptor';
+import { problemMessage } from '../../../../core/http/problem';
+import { liveRefresh } from '../../../../core/live/live-refresh';
+import { LiveTopics } from '../../../../core/live/live.models';
+import { PrintService } from '../../../../core/print/print.service';
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
+import { EntityOption, EntitySelect } from '../../../../shared/components/entity-select/entity-select';
+import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
+import { AccountsApi } from '../../../accounts/data-access/accounts.api';
+import { CashBankAccount, Party } from '../../../accounts/data-access/accounts.models';
+import { today } from '../../../accounts/util/accounts.util';
+import { CodeScan } from '../../../products/components/code-scan/code-scan';
+import { Product, ProductCategory, ProductListItem, ProductLookup, ProductsApi, ProductVariant } from '../../../products/data-access/products.api';
+import { activeVariants, variantOf, variantPrice } from '../../../products/data-access/variants';
+import { StockApi, Store } from '../../../stock/data-access/stock.api';
+import { PriceList, ReturnableSaleLine, SaleListItem, SalePreview, SalesApi, SaveSale } from '../../data-access/sales.api';
+import { round } from '../sale-form/sale-lines';
+
+/** One bill line. A line coming back names the invoice line it was sold on when one has some left (`src`). */
+interface PosLine {
+  key: number;
+  productId: string;
+  /** '' = a plain product (its default variant). */
+  variantId: string;
+  productUnitId: string;
+  name: string;
+  unitCode: string;
+  qty: number;
+  rate: number;
+  isReturn: boolean;
+  src: ReturnableSaleLine | null;
+}
+
+let nextKey = 1;
+const ALL = '';
+
+/**
+ * /app/sales/pos — the touch screen for the counter: tap a category, tap products (or scan a code) into the bill, take payment and
+ * print the receipt. The same sale invoice as the table form (/app/sales/invoices/new): Hold saves it as a draft, Pay saves and posts it.
+ * The Return tab adds lines coming back (from the customer's newest invoice line with some left, else without an invoice when Sales
+ * rules allow it), so an exchange is one bill.
+ */
+@Component({
+  selector: 'app-pos-page',
+  imports: [RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmSpinnerImports, HlmToggleGroupImports, CodeScan, EntitySelect, MoneyPipe, ShortcutKey],
+  providers: [provideIcons({ lucideArrowLeft, lucideLayoutGrid, lucideMinus, lucidePlus, lucideShoppingCart, lucideTrash2 })],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './pos.html',
+  host: { class: 'flex flex-col gap-3' },
+})
+export class PosPage {
+  private readonly api = inject(SalesApi);
+  private readonly productsApi = inject(ProductsApi);
+  private readonly stockApi = inject(StockApi);
+  private readonly accountsApi = inject(AccountsApi);
+  private readonly printer = inject(PrintService);
+
+  protected readonly products = signal<ProductListItem[]>([]);
+  protected readonly categories = signal<ProductCategory[]>([]);
+  protected readonly details = signal<ReadonlyMap<string, Product>>(new Map());
+  protected readonly stores = signal<Store[]>([]);
+  protected readonly customers = signal<Party[]>([]);
+  protected readonly cashBank = signal<CashBankAccount[]>([]);
+  protected readonly held = signal<SaleListItem[]>([]);
+
+  protected readonly storeId = signal('');
+  protected readonly customerId = signal('');
+  protected readonly priceList = signal<PriceList>('Retail');
+  protected readonly allowNoInvoice = signal(true);
+  protected readonly category = signal(ALL);
+  protected readonly search = signal('');
+  /** A product with colours / sizes: the grid shows them until one is tapped. */
+  protected readonly picking = signal<Product | null>(null);
+  protected readonly mode = signal<'sale' | 'return'>('sale');
+  protected readonly lines = signal<PosLine[]>([]);
+  /** The held draft this bill was resumed from: Pay updates and posts it. */
+  protected readonly heldId = signal<string | null>(null);
+  protected readonly returnable = signal<ReturnableSaleLine[]>([]);
+  protected readonly preview = signal<SalePreview | null>(null);
+
+  protected readonly paying = signal(false);
+  protected readonly accountId = signal('');
+  /** '' = on credit (a customer only). */
+  protected readonly method = signal<string>('');
+  protected readonly tendered = signal('');
+  protected readonly showHeld = signal(false);
+  protected readonly busy = signal<'hold' | 'pay' | null>(null);
+
+  protected readonly walkIn = computed(() => !this.customerId());
+  protected readonly store = computed(() => this.stores().find((s) => s.id === this.storeId()) ?? null);
+  protected readonly storeOptions = computed<EntityOption[]>(() => this.stores().filter((s) => s.isActive).map((s) => ({ id: s.id, label: s.name, hint: s.branchName })));
+  protected readonly customerOptions = computed<EntityOption[]>(() =>
+    this.customers().filter((c) => c.isActive).map((c) => ({ id: c.id, label: c.name, hint: [c.code, c.city].filter(Boolean).join(' · ') })));
+  protected readonly accounts = computed(() => this.cashBank().filter((a) => a.isActive && !a.isFrozen));
+
+  /** Products the store's branch sells. */
+  private readonly sellable = computed(() => {
+    const branch = this.store()?.branchId;
+    return this.products().filter((p) => p.isActive && (!branch || p.branchIds.length === 0 || p.branchIds.includes(branch)));
+  });
+  /** Categories that hold something to sell, with their count. */
+  protected readonly rail = computed(() => {
+    const counts = new Map<string, number>();
+    for (const p of this.sellable()) if (p.categoryId) counts.set(p.categoryId, (counts.get(p.categoryId) ?? 0) + 1);
+    const cats = this.categories().filter((c) => counts.has(c.id)).map((c) => ({ id: c.id, name: c.name, count: counts.get(c.id)! }));
+    return [{ id: ALL, name: 'All items', count: this.sellable().length }, ...cats];
+  });
+  protected readonly tiles = computed(() => {
+    const cat = this.category();
+    const q = this.search().trim().toLowerCase();
+    return this.sellable().filter((p) => (cat === ALL || p.categoryId === cat)
+      && (!q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (p.barcodes ?? []).includes(q)));
+  });
+  protected readonly variantTiles = computed(() => activeVariants(this.picking()));
+
+  /** The server's totals when its preview is in (tax by date and product), else the lines' own. */
+  protected readonly sums = computed(() => {
+    const sub = round(this.lines().reduce((s, l) => s + (l.isReturn ? -1 : 1) * l.qty * l.rate, 0), 2);
+    const p = this.preview();
+    const total = p?.total ?? sub;
+    return { subtotal: p?.subtotal ?? sub, tax: p?.taxTotal ?? 0, total, refund: total < 0 };
+  });
+  protected readonly tenderedAmount = computed(() => Number(this.tendered() || 0));
+  protected readonly change = computed(() => round(Math.max(0, this.tenderedAmount() - Math.abs(this.sums().total)), 2));
+
+  private previewTimer: ReturnType<typeof setTimeout> | undefined;
+  private previewSeq = 0;
+
+  constructor() {
+    effect(() => {
+      const body = this.body(0);
+      clearTimeout(this.previewTimer);
+      const seq = ++this.previewSeq;
+      if (!body) return this.preview.set(null);
+      const id = untracked(this.heldId);
+      this.previewTimer = setTimeout(() => this.api.preview(body, id).subscribe({
+        next: (r) => seq === this.previewSeq && this.preview.set(r),
+        error: () => seq === this.previewSeq && this.preview.set(null),
+      }), 300);
+    });
+    effect(() => {
+      const party = this.customerId() || null;
+      const except = this.heldId();
+      untracked(() => this.api.returnable(party, except).subscribe({ next: (r) => this.returnable.set(r), error: () => this.returnable.set([]) }));
+    });
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.previewTimer));
+    liveRefresh([LiveTopics.products, LiveTopics.units], () => void this.loadProducts());
+    liveRefresh([LiveTopics.parties], () => void this.loadCustomers());
+    void this.loadProducts();
+    void this.loadCustomers();
+    void this.loadSetup();
+    void this.loadHeld();
+  }
+
+  // ------------------------------------------------------------------ picking
+
+  protected pickCategory(id: string): void {
+    this.category.set(id);
+    this.picking.set(null);
+  }
+
+  protected async tap(p: ProductListItem): Promise<void> {
+    const product = await this.ensureProduct(p.id);
+    if (!product) return;
+    if (product.scanRequired) {
+      toast.error(`${product.name} is added by scanning its barcode`);
+      return;
+    }
+    if (activeVariants(product).length) return this.picking.set(product);
+    this.add(product, '', null);
+  }
+
+  protected pickVariant(v: ProductVariant): void {
+    const product = this.picking();
+    if (!product) return;
+    this.picking.set(null);
+    this.add(product, v.id, null);
+  }
+
+  protected async scanned(hit: ProductLookup): Promise<void> {
+    const product = await this.ensureProduct(hit.productId);
+    if (product) this.add(product, hit.isDefault ? '' : hit.variantId, hit.productUnitId ?? null);
+  }
+
+  /** One more on the same line, else a new line: sold, or coming back on the Return tab. */
+  private add(product: Product, variantId: string, unitId: string | null): void {
+    const unit = (unitId ? product.units.find((u) => u.id === unitId) : undefined)
+      ?? product.units.find((u) => u.isActive && u.isSaleDefault) ?? product.units.find((u) => u.isBase);
+    if (!unit) return;
+    const back = this.mode() === 'return';
+    const src = back ? this.returnable().find((r) => r.productId === product.id && (!variantId || r.variantId === variantId) && this.leftOf(r) >= 1) ?? null : null;
+    if (back && !src && !this.allowNoInvoice()) {
+      toast.error(`No invoice of ${product.name} is left to take back`, { description: 'Sales rules allow returns only from an invoice.' });
+      return;
+    }
+    const unitOf = src?.productUnitId ?? unit.id;
+    const same = this.lines().find((l) => l.isReturn === back && l.productId === product.id && l.variantId === variantId && l.productUnitId === unitOf
+      && (l.src?.lineId ?? null) === (src?.lineId ?? null));
+    if (same) return this.step(same, 1);
+    const rate = src?.rate ?? variantPrice(product, unit, variantOf(product, variantId), this.priceList());
+    if (rate === null) {
+      toast.error(`${product.name} has no ${this.priceList().toLowerCase()} price`, { description: 'Set it on the product, or sell it from the table form.' });
+      return;
+    }
+    const variant = variantId ? variantOf(product, variantId) : null;
+    this.lines.update((all) => [...all, {
+      key: nextKey++, productId: product.id, variantId, productUnitId: unitOf, unitCode: src?.unitCode ?? unit.code,
+      name: variant ? `${product.name} · ${variant.name ?? variant.sku}` : product.name, qty: 1, rate, isReturn: back, src,
+    }]);
+  }
+
+  protected step(line: PosLine, by: number): void {
+    const qty = round(line.qty + by, 3);
+    if (by > 0 && line.src && this.leftOf(line.src, line.key) < qty) {
+      toast.error(`Only ${this.leftOf(line.src, line.key)} ${line.unitCode} of ${line.src.invoiceNo} is left to come back`);
+      return;
+    }
+    this.lines.update((all) => (qty <= 0 ? all.filter((l) => l.key !== line.key) : all.map((l) => (l.key === line.key ? { ...l, qty } : l))));
+  }
+
+  protected removeLine(line: PosLine): void {
+    this.lines.update((all) => all.filter((l) => l.key !== line.key));
+  }
+
+  /** What is left to come back on an invoice line, in its unit, less what other lines of this bill take. */
+  private leftOf(src: ReturnableSaleLine, exceptKey: number | null = null): number {
+    const here = this.lines().filter((l) => l.src?.lineId === src.lineId && l.key !== exceptKey).reduce((s, l) => s + l.qty, 0);
+    return round((src.baseQty - src.returned) / src.factor - here, 3);
+  }
+
+  /** The server's stock check for line `index`: what the store has when it is short. */
+  protected shortOf(index: number): number | null {
+    const p = this.preview()?.lines.find((l) => l.lineNo === index + 1);
+    return p?.short ? p.available : null;
+  }
+
+  protected setMode(value: unknown): void {
+    if (value === 'sale' || value === 'return') this.mode.set(value);
+  }
+
+  protected clear(): void {
+    this.lines.set([]);
+    this.heldId.set(null);
+    this.customerId.set('');
+    this.paying.set(false);
+    this.mode.set('sale');
+  }
+
+  // ------------------------------------------------------------------ hold and pay
+
+  /** The invoice for the server; `received` from the pay pad (a walk-in always pays the whole total, set by the server). */
+  private body(received: number): SaveSale | null {
+    const lines = this.lines();
+    if (!lines.length || !this.storeId()) return null;
+    const walkIn = this.walkIn();
+    return {
+      kind: 'Invoice', customerPartyId: walkIn ? null : this.customerId(), walkInName: null, walkInPhone: null,
+      storeId: this.storeId(), date: today(), priceList: this.priceList(), dueDate: null,
+      customerRef: null, biltyNo: null, vehicleNo: null, notes: null, discount: 0, freight: 0,
+      receivedAmount: walkIn ? 0 : received, receivedAccountId: walkIn || received !== 0 ? this.accountId() || null : null,
+      lines: lines.map((l) => ({
+        productId: l.productId, variantId: l.variantId || null, productUnitId: l.productUnitId, qty: l.qty, rate: l.rate,
+        isReturn: l.isReturn, returnOfLineId: l.src?.lineId ?? null,
+      })),
+    };
+  }
+
+  protected openPay(): void {
+    if (!this.lines().length) return;
+    this.tendered.set('');
+    this.method.set(this.accountId());   // cash first; a customer may pick On credit
+    this.paying.set(true);
+  }
+
+  protected pickMethod(id: string): void {
+    this.method.set(id);
+    if (id) this.accountId.set(id);
+  }
+
+  protected key(k: string): void {
+    this.tendered.update((t) => (k === 'back' ? t.slice(0, -1) : k === '.' && t.includes('.') ? t : (t + k).slice(0, 9)));
+  }
+
+  protected exact(): void {
+    this.tendered.set(String(Math.abs(this.sums().total)));
+  }
+
+  protected async hold(): Promise<void> {
+    const body = this.body(0);
+    if (!body || this.busy()) return;
+    if (this.walkIn()) body.receivedAccountId = this.accountId() || null;
+    this.busy.set('hold');
+    try {
+      const id = this.heldId();
+      if (id) await firstValueFrom(this.api.update(id, body));
+      else await firstValueFrom(this.api.create(body, false));
+      toast.success('Bill held', { description: 'Resume it from Held bills.' });
+      this.clear();
+      void this.loadHeld();
+    } catch (error) {
+      toastError(error);
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
+  protected async pay(): Promise<void> {
+    if (this.busy()) return;
+    const total = Math.abs(this.sums().total);
+    const onCredit = !this.method();
+    if (onCredit && this.walkIn()) return void toast.error('A walk-in pays now: choose cash or bank, or choose a customer for credit.');
+    const received = onCredit ? 0 : round(Math.min(this.tenderedAmount() || total, total), 2);
+    const body = this.body(this.sums().refund ? -received : received);
+    if (!body) return;
+    if (!onCredit) body.receivedAccountId = this.method();
+    this.busy.set('pay');
+    try {
+      const id = this.heldId();
+      const sale = id
+        ? (await firstValueFrom(this.api.update(id, body)), await firstValueFrom(this.api.post(id)))
+        : await firstValueFrom(this.api.create(body, true));
+      const change = this.change();
+      toast.success(`${sale.invoiceNo} posted`, { description: change > 0 ? `Give back ${change.toLocaleString()} change.` : undefined });
+      this.clear();
+      void this.loadHeld();
+      void this.printReceipt(sale.id);
+    } catch (error) {
+      toastError(error);
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
+  /** The receipt template (80 mm, else 58 mm), else the report's default. */
+  private async printReceipt(id: string): Promise<void> {
+    try {
+      const options = await firstValueFrom(this.printer.options('sales'));
+      const receipt = options.templates.find((t) => t.paper === 'Thermal80') ?? options.templates.find((t) => t.paper === 'Thermal58');
+      if ((await this.printer.print({ doc: 'sales', id }, { templateId: receipt?.id ?? null, values: {} })) === 'blocked')
+        toast.error('The browser blocked the print window. Allow pop-ups for this site.');
+    } catch (error) {
+      toast.error('Could not print the receipt', { description: problemMessage(error) });
+    }
+  }
+
+  protected async resume(item: SaleListItem): Promise<void> {
+    this.showHeld.set(false);
+    try {
+      const s = await firstValueFrom(this.api.invoice(item.id));
+      await Promise.all(s.lines.map((l) => this.ensureProduct(l.productId)));
+      const sources = s.lines.some((l) => l.returnOfLineId) ? await firstValueFrom(this.api.returnable(s.customerPartyId, s.id)) : [];
+      this.customerId.set(s.customerPartyId ?? '');
+      this.storeId.set(s.storeId);
+      this.priceList.set(s.priceList);
+      if (s.receivedAccountId) this.accountId.set(s.receivedAccountId);
+      this.lines.set(s.lines.map((l) => ({
+        key: nextKey++, productId: l.productId, variantId: l.variantName ? l.variantId : '', productUnitId: l.productUnitId, unitCode: l.unitCode,
+        name: l.variantName ? `${l.productName} · ${l.variantName}` : l.productName, qty: l.qty, rate: l.rate, isReturn: l.isReturn,
+        src: l.returnOfLineId ? sources.find((r) => r.lineId === l.returnOfLineId) ?? null : null,
+      })));
+      this.heldId.set(s.id);
+      this.paying.set(false);
+    } catch (error) {
+      toast.error('Could not open the held bill', { description: problemMessage(error) });
+    }
+  }
+
+  protected async dropHeld(item: SaleListItem): Promise<void> {
+    try {
+      await firstValueFrom(this.api.remove(item.id));
+      if (this.heldId() === item.id) this.clear();
+      toast.success('Held bill deleted');
+      void this.loadHeld();
+    } catch (error) {
+      toastError(error);
+    }
+  }
+
+  // ------------------------------------------------------------------ loading
+
+  private async loadHeld(): Promise<void> {
+    try {
+      this.held.set(await firstValueFrom(this.api.invoices({ status: 'Draft', kind: 'Invoice' })));
+    } catch {
+      this.held.set([]);
+    }
+  }
+
+  private async loadProducts(): Promise<void> {
+    try {
+      const [products, categories] = await Promise.all([firstValueFrom(this.productsApi.list(false)), firstValueFrom(this.productsApi.categories())]);
+      this.products.set(products);
+      this.categories.set(categories.filter((c) => c.isActive));
+      this.details.set(new Map());
+    } catch (error) {
+      toast.error('Could not read the products', { description: problemMessage(error) });
+    }
+  }
+
+  private async loadCustomers(): Promise<void> {
+    try {
+      this.customers.set(await firstValueFrom(this.accountsApi.parties('Customer')));
+    } catch {
+      this.customers.set([]);   // walk-in only
+    }
+  }
+
+  private async loadSetup(): Promise<void> {
+    try {
+      const stores = await firstValueFrom(this.stockApi.stores());
+      this.stores.set(stores);
+      const first = stores.find((s) => s.isActive && s.kind === 'Finished') ?? stores.find((s) => s.isActive);
+      if (first && !this.storeId()) this.storeId.set(first.id);
+    } catch (error) {
+      toast.error('Could not read the stores', { description: problemMessage(error) });
+    }
+    try {
+      const settings = await firstValueFrom(this.api.settings());
+      this.priceList.set(settings.defaultPriceList);
+      this.allowNoInvoice.set(settings.returnWithoutInvoice);
+    } catch {
+      // Retail, and returns as the server decides
+    }
+    try {
+      const accounts = (await firstValueFrom(this.accountsApi.cashBank())).accounts;
+      this.cashBank.set(accounts);
+      const cash = accounts.find((a) => a.isActive && !a.isFrozen && a.type === 'Cash');
+      if (cash) this.accountId.set(cash.id);
+    } catch {
+      this.cashBank.set([]);   // without cash & bank rights: credit only
+    }
+  }
+
+  private async ensureProduct(id: string): Promise<Product | null> {
+    const known = this.details().get(id);
+    if (known) return known;
+    try {
+      const product = await firstValueFrom(this.productsApi.get(id));
+      this.details.update((m) => new Map(m).set(id, product));
+      return product;
+    } catch (error) {
+      toast.error('Could not read the product', { description: problemMessage(error) });
+      return null;
+    }
+  }
+
+  protected readonly keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'back'];
+  protected readonly initials = (name: string) => name.split(/\s+/).slice(0, 2).map((w) => w[0] ?? '').join('').toUpperCase();
+}

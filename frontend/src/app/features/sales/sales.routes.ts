@@ -33,6 +33,13 @@ export const SALES_ROUTES: Routes = [
   ...kindRoutes('invoices', 'Invoice', 'Sales invoices', 'sale', 'Invoice'),
   ...kindRoutes('returns', 'Return', 'Sales returns', 'sales return', 'Return'),
   {
+    path: 'pos',
+    data: { breadcrumb: 'Point of sale' },
+    title: 'Point of sale · EAS ERP',
+    canActivate: [permissionGuard(Permissions.Sales.Manage)],
+    loadComponent: () => import('./pages/pos/pos').then((m) => m.PosPage),
+  },
+  {
     path: 'receivables',
     data: { breadcrumb: 'Receivables' },
     title: 'Receivables · EAS ERP',

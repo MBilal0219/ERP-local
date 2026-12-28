@@ -11,6 +11,9 @@
   <app-page-header [title]="id() ? 'Edit ' + (isReturnDoc() ? 'sales return' : 'sale') : k().newTitle"
     [description]="isReturnDoc() ? 'Goods come back into the batches they were sold from, at that cost, rate and tax; the customer is credited.'
       : 'Goods leave the store oldest batch first (nearest expiry first when Inventory control says so), at their cost. Profit shows as you type.'">
+    @if (!id() && !isReturnDoc()) {
+      <a hlmBtn variant="outline" routerLink="/app/sales/pos" data-testid="sale-to-pos">POS screen</a>
+    }
     <button hlmBtn variant="outline" type="button" (click)="cancel()">Cancel</button>
     <button appShortcut="mod+s" hlmBtn variant="outline" type="button" [disabled]="pending() !== null" (click)="save(false)" data-testid="save-draft">
       @if (pending() === 'draft') {
