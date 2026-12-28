@@ -8,9 +8,10 @@ public sealed record StockReceipt(
     string? BatchNo = null, DateOnly? Expiry = null, decimal? LastPurchasePrice = null, string? Notes = null, decimal? Value = null, Guid? VariantId = null, DateOnly? MfgDate = null);
 
 /// <summary>Stock going out of a store: FIFO (oldest batch first) of the variant, or only the chosen batch. VariantId null = the default variant.</summary>
+/// <param name="AllowExpired">Expired stock may go too (goods sent back to their vendor), even while the company blocks issuing it.</param>
 public sealed record StockIssue(
     Guid StoreId, Guid ProductId, decimal BaseQty, DateOnly Date, string DocType, Guid DocId, Guid? DocLineId, string? DocNo, Guid? BatchId = null,
-    Guid? VariantId = null);
+    Guid? VariantId = null, bool AllowExpired = false);
 
 /// <summary>One batch's share of a movement: its quantity at that batch's cost.</summary>
 public sealed record StockPart(Guid BatchId, string BatchNo, DateOnly ReceivedDate, decimal Qty, decimal UnitCost, decimal Value);

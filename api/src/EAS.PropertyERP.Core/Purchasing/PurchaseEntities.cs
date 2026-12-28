@@ -21,6 +21,8 @@ public enum PurchaseKind
     Grn = 2,
     /// <summary>The vendor's bill of posted GRN lines: no stock, the vendor credited, any rate difference to purchase price differences.</summary>
     Bill = 3,
+    /// <summary>Goods sent back to the vendor from posted purchase or bill lines: stock out of the same batch, the vendor debited (a debit note).</summary>
+    Return = 4,
 }
 
 /// <summary>How freight, other charges and the bill discount are spread over the lines' batch cost.</summary>
@@ -55,6 +57,10 @@ public class Purchase : ITenantOwned
     /// <summary>Transport receipt (bilty) and vehicle, as on eas-accounts' purchase bill.</summary>
     public string? BiltyNo { get; set; }
     public string? VehicleNo { get; set; }
+    /// <summary>Gate entry of the goods, the driver and the transport company (GRN and return).</summary>
+    public string? GatePassNo { get; set; }
+    public string? DriverName { get; set; }
+    public string? Transporter { get; set; }
     public string? Notes { get; set; }
 
     /// <summary>Sum of the lines' amounts (after line discounts).</summary>
@@ -124,6 +130,8 @@ public class PurchaseLine : ITenantOwned
     public Guid? OrderLineId { get; set; }
     /// <summary>Bill line: the GRN line it bills (qty, unit and batch come from it).</summary>
     public Guid? GrnLineId { get; set; }
+    /// <summary>Return line: the posted purchase or bill line it sends back (unit, colour / size and batch come from it).</summary>
+    public Guid? ReturnOfLineId { get; set; }
     public string? WeightSlipNo { get; set; }
     public string? Notes { get; set; }
 }

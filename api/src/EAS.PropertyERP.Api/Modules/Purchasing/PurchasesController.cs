@@ -13,19 +13,20 @@ namespace EAS.PropertyERP.Api.Modules.Purchasing;
 public sealed record PurchaseLineRequest(
     Guid ProductId, Guid ProductUnitId, decimal Qty, decimal Rate, decimal? DiscountPercent = null, decimal? DiscountAmount = null,
     string? BatchNo = null, string? WeightSlipNo = null, string? Notes = null, Guid? VariantId = null, DateOnly? Expiry = null, DateOnly? MfgDate = null,
-    Guid? OrderLineId = null, Guid? GrnLineId = null)
+    Guid? OrderLineId = null, Guid? GrnLineId = null, Guid? ReturnOfLineId = null)
 {
     public PurchaseLineInput ToInput() => new(ProductId, ProductUnitId, Qty, Rate, DiscountPercent, DiscountAmount, BatchNo, WeightSlipNo, Notes, VariantId, Expiry, MfgDate,
-        OrderLineId, GrnLineId);
+        OrderLineId, GrnLineId, ReturnOfLineId);
 }
 
 public sealed record SavePurchaseRequest(
     Guid VendorPartyId, Guid StoreId, DateOnly Date, string? VendorBillNo, DateOnly? DueDate, string? BiltyNo, string? VehicleNo, string? Notes,
     decimal Discount, decimal Freight, decimal OtherCharges, LandedCostBasis LandedBasis, decimal PaidAmount, Guid? PaidFromAccountId,
-    IReadOnlyList<PurchaseLineRequest> Lines, PurchaseKind Kind = PurchaseKind.Direct)
+    IReadOnlyList<PurchaseLineRequest> Lines, PurchaseKind Kind = PurchaseKind.Direct, string? GatePassNo = null, string? DriverName = null,
+    string? Transporter = null)
 {
     public SavePurchaseCommand ToCommand() => new(VendorPartyId, StoreId, Date, VendorBillNo, DueDate, BiltyNo, VehicleNo, Notes, Discount, Freight,
-        OtherCharges, LandedBasis, PaidAmount, PaidFromAccountId, Lines.Select(l => l.ToInput()).ToList(), Kind);
+        OtherCharges, LandedBasis, PaidAmount, PaidFromAccountId, Lines.Select(l => l.ToInput()).ToList(), Kind, GatePassNo, DriverName, Transporter);
 }
 
 public sealed record CancelPurchaseRequest(DateOnly Date, string Reason);
@@ -34,9 +35,9 @@ public sealed class PurchaseLineRequestValidator : AbstractValidator<PurchaseLin
 {
     public PurchaseLineRequestValidator()
     {
-        // A bill line takes product, unit and qty from its GRN line.
-        RuleFor(x => x.ProductId).NotEmpty().WithMessage("Choose a product on every line.").When(x => x.GrnLineId is null);
-        RuleFor(x => x.ProductUnitId).NotEmpty().WithMessage("Choose a unit on every line.").When(x => x.GrnLineId is null);
+        // A bill line takes product, unit and qty from its GRN line; a return line its product and unit from the line it sends back.
+        RuleFor(x => x.ProductId).NotEmpty().WithMessage("Choose a product on every line.").When(x => x.GrnLineId is null && x.ReturnOfLineId is null);
+        RuleFor(x => x.ProductUnitId).NotEmpty().WithMessage("Choose a unit on every line.").When(x => x.GrnLineId is null && x.ReturnOfLineId is null);
         RuleFor(x => x.Qty).GreaterThan(0).WithMessage("Every line needs a quantity above 0.").LessThanOrEqualTo(999_999_999m).When(x => x.GrnLineId is null);
         RuleFor(x => x.Rate).InclusiveBetween(0, 999_999_999m);
         RuleFor(x => x.DiscountPercent).InclusiveBetween(0, 100).When(x => x.DiscountPercent is not null);
@@ -57,6 +58,9 @@ public sealed class SavePurchaseRequestValidator : AbstractValidator<SavePurchas
         RuleFor(x => x.VendorBillNo).MaximumLength(60);
         RuleFor(x => x.BiltyNo).MaximumLength(60);
         RuleFor(x => x.VehicleNo).MaximumLength(30);
+        RuleFor(x => x.GatePassNo).MaximumLength(40);
+        RuleFor(x => x.DriverName).MaximumLength(80);
+        RuleFor(x => x.Transporter).MaximumLength(80);
         RuleFor(x => x.Notes).MaximumLength(500);
         RuleFor(x => x.Discount).InclusiveBetween(0, 999_999_999m);
         RuleFor(x => x.Freight).InclusiveBetween(0, 999_999_999m);
@@ -108,6 +112,16 @@ public sealed class PurchasesController(PurchaseService purchases, PayablesServi
     [HttpGet("grns/unbilled")]
     [HasPermission(Permissions.Purchases.View)]
     public Task<IReadOnlyList<UnbilledGrnLine>> Unbilled([FromQuery] Guid vendorId, CancellationToken ct) => purchases.UnbilledGrnLinesAsync(vendorId, ct);
+
+    [HttpGet("purchases/returnable")]
+    [HasPermission(Permissions.Purchases.View)]
+    public Task<IReadOnlyList<ReturnableLine>> Returnable([FromQuery] Guid vendorId, [FromQuery] Guid? exceptId, CancellationToken ct) =>
+        purchases.ReturnableLinesAsync(vendorId, exceptId, ct);
+
+    [HttpGet("purchases/last-rates")]
+    [HasPermission(Permissions.Purchases.View)]
+    public Task<IReadOnlyList<LastPurchaseRate>> LastRates([FromQuery] Guid vendorId, [FromQuery] Guid productId, CancellationToken ct) =>
+        purchases.LastRatesAsync(vendorId, productId, ct);
 
     [HttpGet("purchases/{id:guid}")]
     [HasPermission(Permissions.Purchases.View)]

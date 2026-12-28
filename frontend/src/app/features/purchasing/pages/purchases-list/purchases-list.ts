@@ -59,6 +59,8 @@ import { PURCHASE_KINDS, PURCHASE_STATUSES, PurchaseKind, PurchaseListItem, purc
       <span gridSummary class="flex gap-4">
         @if (kind() === 'Grn') {
           <span>Not billed <b class="text-foreground">{{ unbilledCount() }}</b></span>
+        } @else if (kind() === 'Return') {
+          <span>Sent back <b class="text-foreground">{{ returnedValue() | money }}</b></span>
         } @else {
           <span>Owed on these <b class="text-foreground">{{ owed() | money }}</b></span>
         }
@@ -96,7 +98,13 @@ export class PurchasesListPage {
       emptyTitle: 'No purchase bills yet',
       emptyDescription: 'When a vendor’s bill comes, open its GRN and choose Make bill, or start a new bill and pick the GRN lines.',
     },
+    Return: {
+      description: 'Goods sent back to vendors from posted purchases and bills: out of stock, and taken off what each vendor is owed.',
+      emptyTitle: 'No purchase returns yet',
+      emptyDescription: 'When goods go back to a vendor, start a return and pick the lines of the purchase or bill they came on.',
+    },
   })[this.kind()]);
+  protected readonly returnedValue = computed(() => (this.rows() ?? []).filter((p) => p.status === 'Posted').reduce((s, p) => s + p.total, 0));
   protected readonly unbilledCount = computed(() =>
     (this.rows() ?? []).filter((p) => p.status === 'Posted' && (p.billedLines ?? 0) < p.lineCount).length);
 
@@ -115,7 +123,8 @@ export class PurchasesListPage {
 
   protected readonly rowId = ({ data }: { data: PurchaseListItem }) => data.id;
   protected readonly updatedAt = liveRefresh([LiveTopics.purchases, LiveTopics.parties, LiveTopics.vouchers], () => this.list.refresh(this.query()));
-  protected readonly columns = computed<ColDef<PurchaseListItem>[]>(() => (this.kind() === 'Grn' ? this.grnColumns : this.billColumns));
+  protected readonly columns = computed<ColDef<PurchaseListItem>[]>(() =>
+    ({ Grn: this.grnColumns, Return: this.returnColumns })[this.kind() as string] ?? this.billColumns);
   private readonly grnColumns: ColDef<PurchaseListItem>[] = [
     { headerName: 'Number', field: 'purchaseNo', minWidth: 140, maxWidth: 180, cellClass: 'bidi-ltr font-medium', valueFormatter: ({ value }) => value ?? 'Draft' },
     { headerName: 'Date', field: 'date', minWidth: 110, maxWidth: 140, valueFormatter: ({ value }) => (value ? formatAppDate(value) : '') },
@@ -168,6 +177,18 @@ export class PurchasesListPage {
     { headerName: 'Due', field: 'dueDate', minWidth: 110, maxWidth: 140, valueFormatter: ({ value }) => (value ? formatAppDate(value) : '—') },
     { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, cellRenderer: ActionsCell },
   ];
+  private readonly returnColumns: ColDef<PurchaseListItem>[] = [
+    this.billColumns[0], this.billColumns[1], this.billColumns[2],
+    { ...this.billColumns[3], headerName: 'Debit note' },
+    {
+      headerName: 'Status', colId: 'status', minWidth: 110, maxWidth: 140, cellRenderer: BadgeCell, sortable: false,
+      valueGetter: ({ data }) => (data ? [{ text: purchaseStatus(data.status).label, variant: purchaseStatus(data.status).variant }] : []),
+    },
+    this.billColumns[5],
+    { headerName: 'Lines', field: 'lineCount', type: 'rightAligned', minWidth: 80, maxWidth: 100, cellClass: 'text-end tabular-nums' },
+    this.billColumns[6],
+    this.billColumns[9],
+  ];
 
   constructor() {
     effect(() => {
@@ -195,6 +216,9 @@ export class PurchasesListPage {
     if (x.kind === 'Grn' && x.status === 'Posted' && (x.billedLines ?? 0) < x.lineCount && this.canManage()) {
       actions.push({ label: 'Make bill', run: () => void this.router.navigate([PURCHASE_KINDS.Bill.base, 'new'], { queryParams: { grn: x.id } }) });
     }
+    if ((x.kind === 'Direct' || x.kind === 'Bill') && x.status === 'Posted' && this.canManage()) {
+      actions.push({ label: 'Return goods', run: () => void this.router.navigate([PURCHASE_KINDS.Return.base, 'new'], { queryParams: { from: x.id } }) });
+    }
     if (x.status === 'Draft' && this.canManage()) {
       actions.push({ label: 'Edit', run: () => void this.router.navigate([base, x.id, 'edit']) });
       actions.push({ label: 'Delete', destructive: true, run: () => void this.remove(x) });
@@ -214,7 +238,9 @@ export class PurchasesListPage {
       title: `Unpost ${x.purchaseNo} to edit it?`,
       description: x.kind === 'Bill'
         ? 'Its vouchers are reversed and it becomes a draft again, with the same number. Post it again when it is right.'
-        : 'Its vouchers are reversed and its stock taken out; it becomes a draft again, with the same number. Post it again when it is right.',
+        : x.kind === 'Return'
+          ? 'Its voucher is reversed and the goods come back into stock; it becomes a draft again, with the same number. Post it again when it is right.'
+          : 'Its vouchers are reversed and its stock taken out; it becomes a draft again, with the same number. Post it again when it is right.',
       confirmLabel: 'Unpost',
     });
     if (!ok) return;

@@ -3355,12 +3355,20 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("DriverName")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
                     b.Property<DateOnly?>("DueDate")
                         .HasColumnType("date");
 
                     b.Property<decimal>("Freight")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("GatePassNo")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
 
                     b.Property<Guid?>("JournalEntryId")
                         .HasColumnType("uniqueidentifier");
@@ -3424,6 +3432,10 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("Total")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Transporter")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("datetimeoffset");
@@ -3542,6 +3554,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<Guid?>("ReturnOfLineId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<decimal>("TaxAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -3577,6 +3592,8 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "ProductId");
 
                     b.HasIndex("TenantId", "ProductUnitId");
+
+                    b.HasIndex("TenantId", "ReturnOfLineId");
 
                     b.HasIndex("TenantId", "VariantId");
 
@@ -5796,6 +5813,12 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("EAS.PropertyERP.Core.Purchasing.PurchaseLine", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ReturnOfLineId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("EAS.PropertyERP.Core.Products.ProductVariant", null)
                         .WithMany()

@@ -37,6 +37,8 @@ public static class MenuCatalog
             Permissions.Purchases.Manage, Permissions.Purchases.Post),
         P("purchasing.purchases", "Purchases", "lucideShoppingBag", "/app/purchasing/purchases", Permissions.Purchases.View,
             Permissions.Purchases.Manage, Permissions.Purchases.Post),
+        P("purchasing.returns", "Purchase returns", "lucideUndo2", "/app/purchasing/returns", Permissions.Purchases.View,
+            Permissions.Purchases.Manage, Permissions.Purchases.Post),
         P("purchasing.payables", "Payables", "lucideCreditCard", "/app/purchasing/payables", Permissions.Purchases.View),
 
         P("stock.on-hand", "Stock on hand", "lucideBoxes", "/app/stock/on-hand", Permissions.Stock.View),
@@ -130,7 +132,8 @@ public static class MenuCatalog
         new("sales", "Sales", [Page("sales.invoices"), Page("sales.price-policy"), Page("sales.settings")], "lucideShoppingCart"),
         // Order → receive → bill; Purchases is goods and bill on one screen, for a shop that needs no order.
         new("purchasing", "Purchasing",
-            [Page("purchasing.orders"), Page("purchasing.grns"), Page("purchasing.bills"), Page("purchasing.purchases")], "lucideShoppingBasket"),
+            [Page("purchasing.orders"), Page("purchasing.grns"), Page("purchasing.bills"), Page("purchasing.purchases"),
+                Page("purchasing.returns")], "lucideShoppingBasket"),
         // Daily stock work; what describes a product lives in Masters.
         new("inventory", "Inventory",
             [Page("stock.on-hand"), Page("stock.expiry"), Page("stock.documents"), Page("stock.stores"), Page("products.settings"),

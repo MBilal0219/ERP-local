@@ -30,8 +30,9 @@ import { formatQty } from '../../../products/data-access/units.api';
 import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus } from '../../data-access/purchasing.api';
 
 /**
- * /app/purchasing/purchases/:id, /grns/:id and /bills/:id — a purchase, GRN or bill: its lines (at landed cost, with the batches
- * they made, or the GRN lines billed), its vouchers, what is still owed, and for a GRN the bills it is on.
+ * /app/purchasing/purchases/:id, /grns/:id, /bills/:id and /returns/:id — a purchase, GRN, bill or return: its lines (at landed cost,
+ * with the batches they made, the GRN lines billed, or the lines sent back), its vouchers, what is still owed, for a GRN the bills it
+ * is on, and for a purchase or bill the returns of its goods.
  */
 @Component({
   selector: 'app-purchase-detail-page',
@@ -54,7 +55,10 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
         @if (p.kind === 'Grn' && p.status === 'Posted' && canManage()) {
           <a hlmBtn variant="outline" [routerLink]="[kinds.Bill.base, 'new']" [queryParams]="{ grn: p.id }" data-testid="grn-make-bill">Make bill</a>
         }
-        @if (canPrint()) {
+        @if ((p.kind === 'Direct' || p.kind === 'Bill') && p.status === 'Posted' && canManage()) {
+          <a hlmBtn variant="outline" [routerLink]="[kinds.Return.base, 'new']" [queryParams]="{ from: p.id }" data-testid="purchase-return-goods">Return goods</a>
+        }
+        @if (canPrint() && p.kind !== 'Return') {
           <a hlmBtn variant="outline" routerLink="/app/products/print-labels" [queryParams]="{ source: 'purchase', id: p.id }" data-testid="purchase-labels">Print labels</a>
         }
         @if (p.status === 'Posted' && p.canCancel && canManage() && canPost()) {
@@ -68,7 +72,7 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
               @if (busy()) {
                 <hlm-spinner />
               }
-              {{ p.kind === 'Bill' ? 'Post bill' : 'Post into stock' }}
+              {{ p.kind === 'Bill' ? 'Post bill' : p.kind === 'Return' ? 'Post return' : 'Post into stock' }}
             </button>
           }
         }
@@ -87,15 +91,18 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
           </h2>
           <p hlmCardDescription>
             {{ p.date | appDate }} · {{ p.branchName }} · {{ p.storeName }}
-            @if (p.vendorBillNo) { · {{ p.kind === 'Grn' ? 'challan' : 'bill' }} {{ p.vendorBillNo }} }
+            @if (p.vendorBillNo) { · {{ p.kind === 'Grn' ? 'challan' : p.kind === 'Return' ? 'debit note' : 'bill' }} {{ p.vendorBillNo }} }
+            @if (p.gatePassNo) { · gate pass {{ p.gatePassNo }} }
+            @if (p.transporter) { · {{ p.transporter }} }
             @if (p.biltyNo) { · bilty {{ p.biltyNo }} }
             @if (p.vehicleNo) { · vehicle {{ p.vehicleNo }} }
+            @if (p.driverName) { · driver {{ p.driverName }} }
             @if (p.dueDate) { · due {{ p.dueDate | appDate }} }
           </p>
           <div class="flex flex-wrap gap-x-6 gap-y-1 text-sm">
             <a class="underline" [routerLink]="['/app/accounts/transactions/ledger', p.vendorAccountId]">Vendor ledger</a>
             @if (p.journalEntryId) {
-              <span>{{ p.kind === 'Grn' ? 'Goods received voucher' : 'Purchase voucher' }} <a class="bidi-ltr font-medium underline" [routerLink]="['/app/accounts/transactions/vouchers', p.journalEntryId]">{{ p.voucherNo }}</a></span>
+              <span>{{ voucherLabel[p.kind] }} <a class="bidi-ltr font-medium underline" [routerLink]="['/app/accounts/transactions/vouchers', p.journalEntryId]">{{ p.voucherNo }}</a></span>
             }
             @if (p.paymentEntryId) {
               <span>Payment <a class="bidi-ltr font-medium underline" [routerLink]="['/app/accounts/transactions/vouchers', p.paymentEntryId]">{{ p.paymentVoucherNo }}</a></span>
@@ -110,6 +117,14 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
                 }
               } @else {
                 <span class="text-muted-foreground">Not billed yet: the stock is in, nothing is owed to the vendor until its bill is posted.</span>
+              }
+            </p>
+          }
+          @if (liveReturns(p).length) {
+            <p class="text-sm" data-testid="purchase-returns">
+              Goods sent back on
+              @for (r of liveReturns(p); track r.id; let last = $last) {
+                <a class="bidi-ltr font-medium underline" [routerLink]="[kinds.Return.base, r.id]">{{ r.purchaseNo ?? 'a draft return' }}</a>{{ last ? '' : ', ' }}
               }
             </p>
           }
@@ -129,10 +144,10 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
                   <th hlmTh>Product</th>
                   <th hlmTh class="text-end">Quantity</th>
                   <th hlmTh class="text-end">Rate</th>
-                  @if (p.kind !== 'Grn') { <th hlmTh class="text-end">Discount</th> }
+                  @if (hasCharges(p)) { <th hlmTh class="text-end">Discount</th> }
                   <th hlmTh class="text-end">Amount</th>
                   @if (p.taxTotal) { <th hlmTh class="text-end">Tax</th> }
-                  @if (p.kind !== 'Grn') { <th hlmTh class="text-end">Charges</th> }
+                  @if (hasCharges(p)) { <th hlmTh class="text-end">Charges</th> }
                   <th hlmTh class="text-end">Cost / unit</th>
                   <th hlmTh>Batch</th>
                 </tr>
@@ -146,11 +161,11 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
                       @if (l.variantName) {
                         <span class="text-muted-foreground ms-1 text-sm">· {{ l.variantName }}</span>
                       }
-                      <span class="text-muted-foreground block text-xs bidi-ltr">{{ l.variantName ? l.variantSku : l.sku }}{{ l.weightSlipNo ? ' · slip ' + l.weightSlipNo : '' }}{{ l.notes ? ' · ' + l.notes : '' }}{{ l.orderNo ? ' · on ' + l.orderNo : '' }}{{ l.grnNo ? ' · ' + l.grnNo : '' }}{{ l.grnRate !== null && l.grnRate !== l.rate ? ' · GRN rate ' + l.grnRate : '' }}</span>
+                      <span class="text-muted-foreground block text-xs bidi-ltr">{{ l.variantName ? l.variantSku : l.sku }}{{ l.weightSlipNo ? ' · slip ' + l.weightSlipNo : '' }}{{ l.notes ? ' · ' + l.notes : '' }}{{ l.orderNo ? ' · on ' + l.orderNo : '' }}{{ l.grnNo ? ' · ' + l.grnNo : '' }}{{ l.returnOfNo ? ' · from ' + l.returnOfNo : '' }}{{ l.grnRate !== null && l.grnRate !== l.rate ? ' · GRN rate ' + l.grnRate : '' }}</span>
                     </td>
                     <td hlmTd class="bidi-ltr text-end tabular-nums">{{ qtyText(l) }}</td>
                     <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.rate | money: '' : false }}</td>
-                    @if (p.kind !== 'Grn') {
+                    @if (hasCharges(p)) {
                     <td hlmTd class="bidi-ltr text-end tabular-nums">
                       @if (l.discountAmount) {
                         {{ l.discountAmount | money: '' : false }}{{ l.discountPercent ? ' (' + l.discountPercent + '%)' : '' }}
@@ -161,7 +176,7 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
                     @if (p.taxTotal) {
                       <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.taxAmount | money: '' : false }}{{ l.taxAmount ? ' (' + l.taxPercent + '%)' : '' }}</td>
                     }
-                    @if (p.kind !== 'Grn') {
+                    @if (hasCharges(p)) {
                       <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.landedShare ? (l.landedShare | money: '' : false) : '—' }}</td>
                     }
                     <td hlmTd class="bidi-ltr text-end tabular-nums">
@@ -193,7 +208,7 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
             @if (p.taxTotal) {
               <dt class="text-muted-foreground">Sales tax</dt><dd class="text-end">{{ p.taxTotal | money }}</dd>
             }
-            <dt class="font-medium">{{ p.kind === 'Grn' ? 'Value received' : 'Bill total' }}</dt><dd class="text-end font-medium">{{ p.total | money }}</dd>
+            <dt class="font-medium">{{ p.kind === 'Grn' ? 'Value received' : p.kind === 'Return' ? 'Return total' : 'Bill total' }}</dt><dd class="text-end font-medium">{{ p.total | money }}</dd>
             @if (p.paidAmount) {
               <dt class="text-muted-foreground">Paid now{{ p.paidFromName ? ' · ' + p.paidFromName : '' }}</dt><dd class="text-end">{{ p.paidAmount | money }}</dd>
             }
@@ -210,7 +225,11 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
           <div hlmCardHeader>
             <h2 hlmCardTitle>Cancel this {{ k.noun }}</h2>
             <p hlmCardDescription>
-              @if (p.kind === 'Bill') {
+              @if (liveReturns(p).length) {
+                Goods of it are on a return. Cancel or delete that return first.
+              } @else if (p.kind === 'Return') {
+                Brings the goods back into {{ p.storeName }}, into the same batches, and reverses its voucher.
+              } @else if (p.kind === 'Bill') {
                 Reverses its voucher and any payment with it; its GRN lines can then be billed again. No stock moves.
               } @else if (p.canCancel) {
                 Takes the stock back out of {{ p.storeName }} and reverses its vouchers.
@@ -275,6 +294,12 @@ export class PurchaseDetailPage {
   protected readonly status = (p: Purchase) => purchaseStatus(p.status);
   protected readonly kinds = PURCHASE_KINDS;
   protected readonly liveBills = (p: Purchase) => (p.bills ?? []).filter((b) => b.status !== 'Cancelled');
+  protected readonly liveReturns = (p: Purchase) => (p.returns ?? []).filter((r) => r.status !== 'Cancelled');
+  /** Discount and charges are typed on a purchase or bill; a GRN and a return have none. */
+  protected readonly hasCharges = (p: Purchase) => p.kind === 'Direct' || p.kind === 'Bill';
+  protected readonly voucherLabel: Record<Purchase['kind'], string> = {
+    Direct: 'Purchase voucher', Grn: 'Goods received voucher', Bill: 'Purchase voucher', Return: 'Purchase return voucher',
+  };
   protected readonly fmt = (v: number) => formatQty(Math.round(v * 1000) / 1000);
   private readonly todayIso = computed(() => today());
 
@@ -306,15 +331,17 @@ export class PurchaseDetailPage {
       Direct: `Brings the stock into ${p.storeName} at landed cost and adds ${amount} to ${p.vendorName}'s account. To correct it later, unpost it.`,
       Grn: `Brings the stock into ${p.storeName} at the GRN rates (${amount}). ${p.vendorName} is owed nothing until the bill is posted.`,
       Bill: `Adds ${amount} to ${p.vendorName}'s account for the goods on its GRNs. No stock moves. To correct it later, unpost it.`,
+      Return: `Sends the goods out of ${p.storeName} and takes ${amount} off what ${p.vendorName} is owed. To correct it later, unpost it.`,
     }[p.kind];
     const ok = await this.confirm.ask({ title: `Post this ${PURCHASE_KINDS[p.kind].noun}?`, description, confirmLabel: 'Post' });
-    if (ok) await this.run(this.api.post(p.id), (r) => `${r.purchaseNo} posted${r.kind === 'Bill' ? '' : ' into stock'}`);
+    if (ok) await this.run(this.api.post(p.id), (r) => `${r.purchaseNo} posted${{ Bill: '', Return: ': goods out of stock' }[r.kind as string] ?? ' into stock'}`);
   }
 
   protected async cancel(p: Purchase): Promise<void> {
     const ok = await this.confirm.ask({
       title: `Cancel ${p.purchaseNo}?`,
-      description: p.kind === 'Bill' ? 'Its vouchers are reversed and its GRN lines can be billed again.' : 'Its stock goes back out and its vouchers are reversed.',
+      description: p.kind === 'Bill' ? 'Its vouchers are reversed and its GRN lines can be billed again.'
+        : p.kind === 'Return' ? 'The goods come back into stock and its voucher is reversed.' : 'Its stock goes back out and its vouchers are reversed.',
       confirmLabel: `Cancel ${PURCHASE_KINDS[p.kind].noun}`,
       cancelLabel: 'Keep it',
       destructive: true,
@@ -328,7 +355,9 @@ export class PurchaseDetailPage {
       title: `Unpost ${p.purchaseNo} to edit it?`,
       description: p.kind === 'Bill'
         ? 'Its vouchers are reversed and it becomes a draft again, with the same number. Post it again when it is right.'
-        : 'Its vouchers are reversed and its stock taken out; it becomes a draft again, with the same number. Post it again when it is right.',
+        : p.kind === 'Return'
+          ? 'Its voucher is reversed and the goods come back into stock; it becomes a draft again, with the same number. Post it again when it is right.'
+          : 'Its vouchers are reversed and its stock taken out; it becomes a draft again, with the same number. Post it again when it is right.',
       confirmLabel: 'Unpost',
     });
     if (!ok) return;

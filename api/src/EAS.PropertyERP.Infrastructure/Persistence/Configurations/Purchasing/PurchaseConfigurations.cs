@@ -21,6 +21,9 @@ internal sealed class PurchaseConfiguration : IEntityTypeConfiguration<Purchase>
         b.Property(x => x.VendorBillNo).HasMaxLength(60);
         b.Property(x => x.BiltyNo).HasMaxLength(60);
         b.Property(x => x.VehicleNo).HasMaxLength(30);
+        b.Property(x => x.GatePassNo).HasMaxLength(40);
+        b.Property(x => x.DriverName).HasMaxLength(80);
+        b.Property(x => x.Transporter).HasMaxLength(80);
         b.Property(x => x.Notes).HasMaxLength(500);
         b.Property(x => x.CancelReason).HasMaxLength(300);
         foreach (var p in new[] { nameof(Purchase.Subtotal), nameof(Purchase.Discount), nameof(Purchase.Freight), nameof(Purchase.OtherCharges),
@@ -66,6 +69,7 @@ internal sealed class PurchaseLineConfiguration : IEntityTypeConfiguration<Purch
         b.HasOne<StockBatch>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BatchId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<PurchaseOrderLine>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.OrderLineId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<PurchaseLine>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.GrnLineId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<PurchaseLine>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ReturnOfLineId }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

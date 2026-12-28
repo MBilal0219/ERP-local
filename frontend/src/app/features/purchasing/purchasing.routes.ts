@@ -45,6 +45,7 @@ export const PURCHASING_ROUTES: Routes = [
   kindRoutes('grns', 'Grn', 'Goods received', 'GRN', purchasePages),
   kindRoutes('bills', 'Bill', 'Purchase bills', 'bill', purchasePages),
   kindRoutes('purchases', 'Direct', 'Purchases', 'purchase', purchasePages),
+  kindRoutes('returns', 'Return', 'Purchase returns', 'purchase return', purchasePages),
   {
     path: 'payables',
     data: { breadcrumb: 'Payables' },

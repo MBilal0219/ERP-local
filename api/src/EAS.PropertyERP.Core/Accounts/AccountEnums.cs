@@ -51,6 +51,8 @@ public static class VoucherTypes
     public const string Purchase = "PUV";
     /// <summary>A posted GRN: Dr stock / Cr goods received, not billed (module 08).</summary>
     public const string GoodsReceived = "GRV";
+    /// <summary>A posted purchase return (debit note): Dr the vendor / Cr stock, input tax and any price difference (module 08).</summary>
+    public const string PurchaseReturn = "PRV";
     /// <summary>A posted sales invoice: Dr customer (or cash) / Cr sales, and Dr cost of goods sold / Cr stock (module 10).</summary>
     public const string Sale = "SIV";
 

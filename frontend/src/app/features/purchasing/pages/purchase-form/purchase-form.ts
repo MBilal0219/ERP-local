@@ -11,7 +11,7 @@ import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
-import { AppDatePipe } from '../../../../shared/pipes/app-date.pipe';
+import { AppDatePipe, formatAppDate } from '../../../../shared/pipes/app-date.pipe';
 import { problemMessage } from '../../../../core/http/problem';
 import { liveRefresh } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
@@ -35,7 +35,7 @@ import { Product, ProductListItem, ProductsApi, ProductUnit, productTypeLabel } 
 import { formatQty } from '../../../products/data-access/units.api';
 import { StockApi, Store } from '../../../stock/data-access/stock.api';
 import {
-  LandedCostBasis, Purchase, PURCHASE_KINDS, PurchaseKind, PurchaseLine, PurchaseOrder, PurchasingApi, SavePurchase, SavePurchaseOrder, UnbilledGrnLine,
+  LandedCostBasis, LastPurchaseRate, Purchase, PURCHASE_KINDS, PurchaseKind, PurchaseLine, PurchaseOrder, PurchasingApi, ReturnableLine, SavePurchase, SavePurchaseOrder, UnbilledGrnLine,
 } from '../../data-access/purchasing.api';
 import { CodeScan } from '../../../products/components/code-scan/code-scan';
 import { VariantGrid, VariantQty, VariantRate } from '../../../products/components/variant-grid/variant-grid';
@@ -51,6 +51,8 @@ import { DraftPurchaseLine, lineAmounts, newPurchaseLine, round, spread } from '
  * <li>Grn (/grns): goods only, with lot and expiry; from a purchase order (?order=) its lines still to come.</li>
  * <li>Bill (/bills): posted GRN lines of one vendor (?grn= starts from one GRN): only rate and discount are typed, plus the
  * charges, tax and payment.</li>
+ * <li>Return (/returns): lines of the vendor's posted purchases and bills sent back (?from= starts from one), qty and rate typed;
+ * stock goes out of the same batch.</li>
  * <li>Order (/orders): products, quantity and agreed rate; numbered on save, no stock.</li>
  * </ul>
  */
@@ -85,10 +87,15 @@ export class PurchaseFormPage {
   readonly order = input<string | null>(null);
   /** ?grn= on a new bill: start from that GRN's unbilled lines. */
   readonly grn = input<string | null>(null);
+  /** ?from= on a new return: start from that purchase or bill's lines. */
+  readonly from = input<string | null>(null);
 
   protected readonly isOrder = computed(() => this.kind() === 'Order');
   protected readonly isGrn = computed(() => this.kind() === 'Grn');
   protected readonly isBill = computed(() => this.kind() === 'Bill');
+  protected readonly isReturn = computed(() => this.kind() === 'Return');
+  /** Documents with sales tax on them (the server's preview works it out). */
+  private readonly hasTax = computed(() => this.hasMoney() || this.isReturn());
   /** Documents with money on them: charges, tax and what was paid. */
   protected readonly hasMoney = computed(() => this.kind() === 'Direct' || this.kind() === 'Bill');
   /** Documents that bring stock in: lot, expiry and weight slip on each line. */
@@ -103,7 +110,21 @@ export class PurchaseFormPage {
     Grn: 'What came in, as counted and weighed. Stock comes in at the rate below; the bill follows.',
     Bill: 'The vendor’s bill for goods on GRNs. A rate unlike the GRN’s goes to purchase price differences.',
     Order: 'What you ask the vendor for. No stock moves until a GRN receives it.',
+    Return: 'Goods going back to the vendor from posted purchases and bills: out of the same batch, and taken off what you owe.',
   })[this.kind()]);
+  /** Return: the vendor's purchase and bill lines with some left to send back. */
+  protected readonly returnable = signal<ReturnableLine[]>([]);
+  protected readonly returnSources = computed<EntityOption[]>(() => {
+    const taken = new Set(this.lines().map((l) => l.returnOfLineId));
+    const bySource = new Map<string, { no: string; date: string; count: number }>();
+    for (const r of this.returnable()) {
+      if (taken.has(r.line.id)) continue;
+      const s = bySource.get(r.purchaseId) ?? { no: r.purchaseNo, date: r.date, count: 0 };
+      s.count++;
+      bySource.set(r.purchaseId, s);
+    }
+    return [...bySource].map(([id, s]) => ({ id, label: s.no, hint: `${s.date} · ${s.count} ${s.count === 1 ? 'line' : 'lines'} left to return` }));
+  });
   /** Bill: the vendor's GRN lines no bill has taken yet. */
   protected readonly unbilled = signal<UnbilledGrnLine[]>([]);
   protected readonly unbilledGrns = computed<EntityOption[]>(() => {
@@ -138,10 +159,14 @@ export class PurchaseFormPage {
   protected readonly vendorBillNo = signal('');
   protected readonly biltyNo = signal('');
   protected readonly vehicleNo = signal('');
+  protected readonly gatePassNo = signal('');
+  protected readonly driverName = signal('');
+  protected readonly transporter = signal('');
   protected readonly notes = signal('');
   /** Transport and notes stay folded until asked for, or while any of them is filled (an edited purchase). */
   protected readonly more = signal(false);
-  protected readonly detailsFilled = computed(() => !!(this.biltyNo() || this.vehicleNo() || this.notes()));
+  protected readonly detailsFilled = computed(() =>
+    !!(this.biltyNo() || this.vehicleNo() || this.gatePassNo() || this.driverName() || this.transporter() || this.notes()));
   protected readonly moreShown = computed(() => this.more() || this.detailsFilled());
   protected readonly discount = signal<number | null>(null);
   protected readonly freight = signal<number | null>(null);
@@ -201,6 +226,7 @@ export class PurchaseFormPage {
       kind: this.kind() as PurchaseKind,
       vendorPartyId: this.vendorId(), storeId: this.storeId(), date: this.date(), dueDate: this.dueDate() || null,
       vendorBillNo: this.vendorBillNo().trim() || null, biltyNo: this.biltyNo().trim() || null, vehicleNo: this.vehicleNo().trim() || null,
+      gatePassNo: this.gatePassNo().trim() || null, driverName: this.driverName().trim() || null, transporter: this.transporter().trim() || null,
       notes: this.notes().trim() || null, discount: money ? (this.discount() ?? 0) : 0, freight: money ? (this.freight() ?? 0) : 0,
       otherCharges: money ? (this.otherCharges() ?? 0) : 0,
       landedBasis: this.landedBasis(), paidAmount: paid, paidFromAccountId: paid > 0 ? this.paidFromId() : null,
@@ -208,7 +234,7 @@ export class PurchaseFormPage {
         productId: l.productId, variantId: l.variantId || null, productUnitId: l.productUnitId, qty: l.qty!, rate: l.rate!,
         discountPercent: l.discountIsAmount ? null : l.discount, discountAmount: l.discountIsAmount ? (l.discount ?? 0) : null,
         batchNo: l.batchNo.trim() || null, expiry: l.expiry || null, mfgDate: l.mfgDate || null, weightSlipNo: l.weightSlipNo.trim() || null, notes: l.notes.trim() || null,
-        orderLineId: l.orderLineId || null, grnLineId: l.grnLineId || null,
+        orderLineId: l.orderLineId || null, grnLineId: l.grnLineId || null, returnOfLineId: l.returnOfLineId || null,
       })),
     };
   });
@@ -234,11 +260,13 @@ export class PurchaseFormPage {
       const kind = this.kind();
       const order = this.order();
       const grn = this.grn();
+      const from = this.from();
       untracked(() => {
         if (id) return void (kind === 'Order' ? this.loadOrder(id, false) : this.loadPurchase(id));
         this.reset();
         if (order && kind === 'Grn') void this.loadOrder(order, true);
         if (grn && kind === 'Bill') void this.startBill(grn);
+        if (from && kind === 'Return') void this.startReturn(from);
       });
     });
     effect(() => {
@@ -251,7 +279,7 @@ export class PurchaseFormPage {
       const body = this.body();
       clearTimeout(this.previewTimer);
       const seq = ++this.previewSeq;
-      if (!body || !this.hasMoney()) return this.taxTotal.set(body ? 0 : null);
+      if (!body || !this.hasTax()) return this.taxTotal.set(body ? 0 : null);
       this.previewTimer = setTimeout(() => void this.runPreview(body, seq), 400);
     });
     inject(DestroyRef).onDestroy(() => clearTimeout(this.previewTimer));
@@ -275,6 +303,49 @@ export class PurchaseFormPage {
     if (this.isBill()) {
       this.lines.set([]);   // a bill is of one vendor's GRNs
       void this.loadUnbilled();
+    }
+    if (this.isReturn()) {
+      this.lines.set([]);   // a return is of one vendor's purchases
+      void this.loadReturnable();
+    }
+  }
+
+  /** Return: every line of the chosen purchase or bill with some left, at what is left; change the quantities to what goes back. */
+  protected addReturnSource(purchaseId: string | null): void {
+    if (!purchaseId) return;
+    const taken = new Set(this.lines().map((l) => l.returnOfLineId));
+    const rows = this.returnable().filter((r) => r.purchaseId === purchaseId && !taken.has(r.line.id));
+    if (!rows.length) return;
+    const store = rows[0].storeId;
+    if (this.lines().length && this.lines()[0].grn?.storeId !== store) {
+      toast.error(`${rows[0].purchaseNo} came into ${rows[0].storeName}`, { description: 'One return sends goods back from one store. Make another return for it.' });
+      return;
+    }
+    this.storeId.set(store);
+    this.lines.update((list) => [...list, ...rows.map((r) => returnLine(r))]);
+  }
+
+  private async loadReturnable(exceptId: string | null = null): Promise<void> {
+    const vendor = this.vendorId();
+    if (!vendor) return this.returnable.set([]);
+    try {
+      const rows = await firstValueFrom(this.api.returnable(vendor, exceptId));
+      if (vendor === this.vendorId()) this.returnable.set(rows);
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    }
+  }
+
+  /** A new return from one purchase or bill: its vendor, and its lines with some left. */
+  private async startReturn(purchaseId: string): Promise<void> {
+    try {
+      const p = await firstValueFrom(this.api.purchase(purchaseId));
+      this.vendorId.set(p.vendorPartyId);
+      await this.loadReturnable();
+      this.addReturnSource(purchaseId);
+      if (!this.lines().length) this.error.set(`Everything on ${p.purchaseNo} is already sent back.`);
+    } catch (error) {
+      this.error.set(problemMessage(error));
     }
   }
 
@@ -377,10 +448,32 @@ export class PurchaseFormPage {
     this.lines.update((list) => list.filter((l) => l.key !== key));
   }
 
+  /** The vendor's last posted rates, per `${vendor}:${product}`: a new line starts at them (order, GRN, purchase). */
+  private readonly lastRates = signal<ReadonlyMap<string, LastPurchaseRate[]>>(new Map());
+
+  private async ensureLastRates(productId: string): Promise<void> {
+    const vendor = this.vendorId();
+    const key = `${vendor}:${productId}`;
+    if (!vendor || this.isBill() || this.isReturn() || this.lastRates().has(key)) return;
+    try {
+      const rates = await firstValueFrom(this.api.lastRates(vendor, productId));
+      this.lastRates.update((m) => new Map(m).set(key, rates));
+    } catch {
+      // no last rate: the item master's cost stays the default
+    }
+  }
+
+  /** The vendor's last rate of this product in this colour / size and unit, if it was bought from them before. */
+  protected lastRate(line: Pick<DraftPurchaseLine, 'productId' | 'variantId' | 'productUnitId'>): LastPurchaseRate | null {
+    const product = this.details().get(line.productId);
+    const variantId = line.variantId || product?.variants.find((v) => v.isDefault)?.id;
+    return this.lastRates().get(`${this.vendorId()}:${line.productId}`)?.find((r) => r.variantId === variantId && r.productUnitId === line.productUnitId) ?? null;
+  }
+
   protected async pickProduct(key: number, productId: string | null): Promise<void> {
     this.patch(key, { productId: productId ?? '', variantId: '', productUnitId: '' });
     if (!productId) return;
-    const product = await this.ensureProduct(productId);
+    const [product] = await Promise.all([this.ensureProduct(productId), this.ensureLastRates(productId)]);
     const line = this.lineOf(key);
     if (!product || line?.productId !== productId) return;
     // Item master "Scan required": the line takes it only from its barcode.
@@ -390,7 +483,8 @@ export class PurchaseFormPage {
       return;
     }
     const unit = product.units.find((u) => u.isActive && u.isPurchaseDefault) ?? product.units.find((u) => u.isBase);
-    this.patch(key, { productUnitId: unit?.id ?? '', rate: line.rate ?? product.costRate ?? null });
+    const last = unit ? this.lastRate({ productId, variantId: '', productUnitId: unit.id })?.rate : undefined;
+    this.patch(key, { productUnitId: unit?.id ?? '', rate: line.rate ?? last ?? product.costRate ?? null });
   }
 
   protected hasVariants(line: DraftPurchaseLine): boolean {
@@ -401,13 +495,13 @@ export class PurchaseFormPage {
     return variantOptions(this.details().get(line.productId));
   }
 
-  /** A colour / size: its own cost fills the rate when the rate is still the product's. */
+  /** A colour / size: the vendor's last rate of it, else its own cost, fills the rate while the rate is still a default one. */
   protected pickVariant(line: DraftPurchaseLine, variantId: string | null): void {
     const product = this.details().get(line.productId);
     const unit = this.unit(line);
-    const before = product && unit ? variantCost(product, unit, variantOf(product, line.variantId)) : null;
+    const before = product && unit ? (this.lastRate(line)?.rate ?? variantCost(product, unit, variantOf(product, line.variantId))) : null;
     const next = { ...line, variantId: variantId ?? '' };
-    const after = product && unit ? variantCost(product, unit, variantOf(product, next.variantId)) : null;
+    const after = product && unit ? (this.lastRate(next)?.rate ?? variantCost(product, unit, variantOf(product, next.variantId))) : null;
     this.patch(line.key, { variantId: next.variantId, rate: line.rate === null || line.rate === before || line.rate === product?.costRate ? (after ?? line.rate) : line.rate });
   }
 
@@ -439,14 +533,16 @@ export class PurchaseFormPage {
     return same ? this.lines().filter((l) => same(l) && l.variantId && l.qty).map((l) => ({ variantId: l.variantId, qty: l.qty!, rate: l.rate })) : [];
   });
 
-  /** Where each colour's rate starts: a rate typed on the line wins, then the colour's own cost, then the product's. */
+  /** Where each colour's rate starts: a rate typed on the line wins, then the vendor's last rate, then the colour's own cost, then the product's. */
   protected readonly gridRates = (variantId: string): VariantRate => {
     const line = this.gridLine();
     const product = line ? this.details().get(line.productId) : undefined;
     const unit = line ? this.unit(line) : null;
     if (!line || !product || !unit) return { rate: line?.rate ?? null, source: '' };
-    const defaults = [variantCost(product, unit, null), variantCost(product, unit, variantOf(product, line.variantId))];
+    const defaults = [variantCost(product, unit, null), variantCost(product, unit, variantOf(product, line.variantId)), this.lastRate(line)?.rate ?? null];
     if (line.rate !== null && !defaults.includes(line.rate)) return { rate: line.rate, source: 'Typed on the line' };
+    const last = this.lastRate({ productId: line.productId, variantId, productUnitId: unit.id });
+    if (last) return { rate: last.rate, source: `Last bought ${formatAppDate(last.date)}` };
     const variant = variantOf(product, variantId);
     if (variant?.costRate !== null && variant?.costRate !== undefined) return { rate: variantCost(product, unit, variant), source: 'Its own cost (item master)' };
     if (product.costRate !== null && product.costRate !== undefined) return { rate: variantCost(product, unit, variant), source: 'Product cost (item master)' };
@@ -489,6 +585,7 @@ export class PurchaseFormPage {
   }
 
   protected baseQty(line: DraftPurchaseLine): number | null {
+    if (line.returnOfLineId && line.grn) return line.qty === null ? null : round(line.qty * (line.grn.factor ?? 1), 3);
     if (line.grn) return line.grn.baseQty;
     const unit = this.unit(line);
     const product = this.details().get(line.productId);
@@ -504,6 +601,11 @@ export class PurchaseFormPage {
   }
 
   protected lineProblem(line: DraftPurchaseLine): string | null {
+    if (line.returnOfLineId && line.grn) {
+      if (line.qty === null || line.qty <= 0) return 'Enter the quantity sent back.';
+      if (line.qty > (line.grn.left ?? 0)) return `Only ${this.fmt(line.grn.left ?? 0)} ${line.grn.unitCode ?? ''} left to send back.`;
+      return line.rate === null ? 'Enter the rate.' : null;
+    }
     if (line.grn) return line.rate === null ? 'Enter the rate.' : null;
     if (!line.productId) return 'Choose a product.';
     if (!line.variantId && this.hasVariants(line)) return 'Choose the colour or size.';
@@ -533,9 +635,11 @@ export class PurchaseFormPage {
     this.error.set(null);
     if (!this.vendorId() || !this.storeId() || !this.date()) return this.error.set('Choose the vendor and the store, and enter the date.');
     // A line still in the entry row counts once it is complete; half typed, it stops the save.
-    if (!this.isBill() && this.entry().productId && !this.addEntry()) return this.error.set('Finish the line being entered, or clear it.');
+    if (!this.isBill() && !this.isReturn() && this.entry().productId && !this.addEntry()) return this.error.set('Finish the line being entered, or clear it.');
     const lines = this.lines();
-    if (!lines.length) return this.error.set(this.isBill() ? 'Add the GRN lines this bill is for.' : 'Add at least one product.');
+    if (!lines.length) {
+      return this.error.set(this.isBill() ? 'Add the GRN lines this bill is for.' : this.isReturn() ? 'Add the purchase lines going back.' : 'Add at least one product.');
+    }
     const bad = lines.findIndex((l) => this.lineProblem(l) !== null);
     if (bad >= 0) return this.error.set(`Line ${bad + 1}: ${this.lineProblem(lines[bad])}`);
     const s = this.sums();
@@ -557,7 +661,8 @@ export class PurchaseFormPage {
       } else {
         saved = await firstValueFrom(this.api.create(body, post));
       }
-      toast.success(post ? `${saved.purchaseNo} posted${body.kind === 'Bill' ? '' : ' into stock'}` : 'Draft saved');
+      const posted = { Bill: '', Return: ': goods out of stock, the vendor debited' }[body.kind as string] ?? ' into stock';
+      toast.success(post ? `${saved.purchaseNo} posted${posted}` : 'Draft saved');
       await this.router.navigate([base, saved.id]);
     } catch (error) {
       this.error.set(problemMessage(error));
@@ -613,6 +718,10 @@ export class PurchaseFormPage {
         this.vendorId.set(p.vendorPartyId);
         await this.loadUnbilled();
       }
+      if (p.kind === 'Return') {
+        this.vendorId.set(p.vendorPartyId);
+        await this.loadReturnable(p.id);
+      }
       await Promise.all(p.lines.map((l) => this.ensureProduct(l.productId)));
       this.vendorId.set(p.vendorPartyId);
       this.storeId.set(p.storeId);
@@ -621,6 +730,9 @@ export class PurchaseFormPage {
       this.vendorBillNo.set(p.vendorBillNo ?? '');
       this.biltyNo.set(p.biltyNo ?? '');
       this.vehicleNo.set(p.vehicleNo ?? '');
+      this.gatePassNo.set(p.gatePassNo ?? '');
+      this.driverName.set(p.driverName ?? '');
+      this.transporter.set(p.transporter ?? '');
       this.notes.set(p.notes ?? '');
       this.discount.set(p.discount || null);
       this.freight.set(p.freight || null);
@@ -628,7 +740,10 @@ export class PurchaseFormPage {
       this.landedBasis.set(p.landedBasis);
       this.paidAmount.set(p.paidAmount || null);
       this.paidFromId.set(p.paidFromAccountId ?? '');
-      this.lines.set(p.lines.map((l) => p.kind === 'Bill' ? { ...billLine({ grnId: '', grnNo: l.grnNo ?? '', date: p.date, storeId: p.storeId, storeName: p.storeName, line: l }), rate: l.rate,
+      const sources = new Map(this.returnable().map((r) => [r.line.id, r]));
+      this.lines.set(p.lines.map((l) => p.kind === 'Return' ? returnLine(sources.get(l.returnOfLineId ?? '') ?? {
+          purchaseId: '', purchaseNo: l.returnOfNo ?? '', date: p.date, storeId: p.storeId, storeName: p.storeName, returned: 0, line: { ...l, id: l.returnOfLineId ?? '' },
+        }, l.qty, l.rate) : p.kind === 'Bill' ? { ...billLine({ grnId: '', grnNo: l.grnNo ?? '', date: p.date, storeId: p.storeId, storeName: p.storeName, line: l }), rate: l.rate,
         discount: l.discountPercent ? l.discountPercent : l.discountAmount || null, discountIsAmount: !l.discountPercent && l.discountAmount > 0 } : newPurchaseLine({
         productId: l.productId, orderLineId: l.orderLineId ?? '', variantId: this.details().get(l.productId)?.variants.find((v) => v.id === l.variantId)?.isDefault === false ? l.variantId : '',
         productUnitId: l.productUnitId, qty: l.qty, rate: l.rate,
@@ -758,6 +873,23 @@ export class PurchaseFormPage {
       this.nextNo.set({ error: problemMessage(error) });
     }
   }
+}
+
+/**
+ * A return line from a purchase or bill line: unit and lot fixed, all that is left to start from (or the draft's own qty), at the
+ * line's rate after its discount.
+ */
+function returnLine(r: ReturnableLine, qty?: number, rate?: number): DraftPurchaseLine {
+  const l: PurchaseLine = r.line;
+  const left = round(l.qty - r.returned, 3);
+  const net = l.qty ? round(l.amount / l.qty, 4) : l.rate;
+  return newPurchaseLine({
+    productId: l.productId, variantId: l.variantId, productUnitId: l.productUnitId, qty: qty ?? left, rate: rate ?? net, returnOfLineId: l.id, batchNo: l.batchNo ?? '',
+    grn: {
+      no: r.purchaseNo, product: l.variantName ? `${l.productName} · ${l.variantName}` : l.productName, qtyText: `${formatQty(left)} ${l.unitCode}`, rate: net,
+      baseQty: l.baseQty, baseUnitCode: l.baseUnitCode, storeId: r.storeId, left, factor: l.factor, unitCode: l.unitCode,
+    },
+  });
 }
 
 /** A bill line from a GRN line: qty, unit and lot fixed, its GRN rate to start from. */

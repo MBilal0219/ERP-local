@@ -6,14 +6,15 @@ import { ProductType } from '../../products/data-access/products.api';
 /** api: Core/Purchasing/PurchaseEntities.cs. */
 export type PurchaseStatus = 'Draft' | 'Posted' | 'Cancelled';
 export type LandedCostBasis = 'Value' | 'Quantity';
-/** Direct: goods and bill on one screen. Grn: goods only. Bill: the vendor's bill of posted GRN lines. */
-export type PurchaseKind = 'Direct' | 'Grn' | 'Bill';
+/** Direct: goods and bill on one screen. Grn: goods only. Bill: the vendor's bill of posted GRN lines. Return: goods sent back to the vendor. */
+export type PurchaseKind = 'Direct' | 'Grn' | 'Bill' | 'Return';
 
 /** Where each kind lives and what it is called. Every kind opens on the same detail and form pages. */
 export const PURCHASE_KINDS: Record<PurchaseKind, { base: string; title: string; noun: string; series: string }> = {
   Direct: { base: '/app/purchasing/purchases', title: 'Purchases', noun: 'purchase', series: 'PUR' },
   Grn: { base: '/app/purchasing/grns', title: 'Goods received (GRN)', noun: 'GRN', series: 'GRN' },
   Bill: { base: '/app/purchasing/bills', title: 'Purchase bills', noun: 'bill', series: 'PUR' },
+  Return: { base: '/app/purchasing/returns', title: 'Purchase returns', noun: 'return', series: 'PRT' },
 };
 
 export const PURCHASE_STATUSES: { value: PurchaseStatus; label: string; variant: 'neutral' | 'success' | 'warning' }[] = [
@@ -43,6 +44,8 @@ export interface PurchaseLineInput {
   orderLineId?: string | null;
   /** Bill: the GRN line billed (its qty, unit and lot are used). */
   grnLineId?: string | null;
+  /** Return: the posted purchase or bill line sent back (its unit, colour / size and batch are used). */
+  returnOfLineId?: string | null;
 }
 
 export interface SavePurchase {
@@ -54,6 +57,9 @@ export interface SavePurchase {
   dueDate: string | null;
   biltyNo: string | null;
   vehicleNo: string | null;
+  gatePassNo: string | null;
+  driverName: string | null;
+  transporter: string | null;
   notes: string | null;
   discount: number;
   freight: number;
@@ -125,6 +131,29 @@ export interface PurchaseLine {
   grnNo: string | null;
   /** Bill line: the rate on its GRN. */
   grnRate: number | null;
+  /** Return line: the purchase or bill line it sends back. */
+  returnOfLineId: string | null;
+  returnOfNo: string | null;
+}
+
+/** A posted purchase or bill line of the vendor with some left to send back (`returned` counts draft returns too). */
+export interface ReturnableLine {
+  purchaseId: string;
+  purchaseNo: string;
+  date: string;
+  storeId: string;
+  storeName: string;
+  line: PurchaseLine;
+  returned: number;
+}
+
+/** The vendor's latest posted rate of a product in one colour / size and unit. */
+export interface LastPurchaseRate {
+  variantId: string;
+  productUnitId: string;
+  rate: number;
+  date: string;
+  purchaseNo: string | null;
 }
 
 /** A posted GRN line no bill has taken yet. */
@@ -229,6 +258,9 @@ export interface Purchase {
   dueDate: string | null;
   biltyNo: string | null;
   vehicleNo: string | null;
+  gatePassNo: string | null;
+  driverName: string | null;
+  transporter: string | null;
   notes: string | null;
   branchId: string;
   branchName: string;
@@ -259,6 +291,8 @@ export interface Purchase {
   kind: PurchaseKind;
   /** GRN: the bills its lines are on. */
   bills: { id: string; purchaseNo: string | null; status: PurchaseStatus }[] | null;
+  /** Purchase or bill: the returns that send its lines back. */
+  returns: { id: string; purchaseNo: string | null; status: PurchaseStatus }[] | null;
 }
 
 export interface PayableBill {
@@ -366,6 +400,16 @@ export class PurchasingApi {
   /** Posted GRN lines of the vendor no bill has taken yet. */
   unbilled(vendorId: string): Observable<UnbilledGrnLine[]> {
     return this.http.get<UnbilledGrnLine[]>(`${BASE}/grns/unbilled`, { params: { vendorId } });
+  }
+
+  /** Posted purchase and bill lines of the vendor with some left to send back; `exceptId`: the draft return being edited. */
+  returnable(vendorId: string, exceptId?: string | null): Observable<ReturnableLine[]> {
+    return this.http.get<ReturnableLine[]>(`${BASE}/purchases/returnable`, { params: exceptId ? { vendorId, exceptId } : { vendorId } });
+  }
+
+  /** The vendor's latest posted rates of a product, per colour / size and unit. */
+  lastRates(vendorId: string, productId: string): Observable<LastPurchaseRate[]> {
+    return this.http.get<LastPurchaseRate[]>(`${BASE}/purchases/last-rates`, { params: { vendorId, productId } });
   }
 
   orders(filter: { status?: PurchaseOrderStatus | null; vendorId?: string | null } = {}): Observable<PurchaseOrderListItem[]> {
