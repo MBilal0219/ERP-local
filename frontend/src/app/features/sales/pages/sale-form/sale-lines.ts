@@ -1,5 +1,5 @@
 import { ProductUnit } from '../../../products/data-access/products.api';
-import { PriceList } from '../../data-access/sales.api';
+import { PriceList, ReturnableSaleLine } from '../../data-access/sales.api';
 
 /** One line being typed. Discount: a percent, or money when `discountIsAmount`. batchId '' = FIFO. */
 export interface DraftSaleLine {
@@ -16,6 +16,10 @@ export interface DraftSaleLine {
   discountIsAmount: boolean;
   batchId: string;
   notes: string;
+  /** The goods come back (an R line). */
+  isReturn: boolean;
+  /** Return line: the invoice line they were sold on (null = without invoice); product, unit and rate come from it. */
+  src: ReturnableSaleLine | null;
 }
 
 let nextKey = 1;
@@ -23,7 +27,7 @@ let nextKey = 1;
 export function newSaleLine(init: Partial<DraftSaleLine> = {}): DraftSaleLine {
   return {
     key: nextKey++, productId: '', variantId: '', productUnitId: '', qty: null, rate: null, rateTyped: false, discount: null, discountIsAmount: false, batchId: '',
-    notes: '', ...init,
+    notes: '', isReturn: false, src: null, ...init,
   };
 }
 

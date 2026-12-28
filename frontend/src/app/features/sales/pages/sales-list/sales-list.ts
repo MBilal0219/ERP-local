@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
 import { firstValueFrom } from 'rxjs';
@@ -22,22 +22,27 @@ import { formatAppDate } from '../../../../shared/pipes/app-date.pipe';
 import { formatMoney, MoneyPipe } from '../../../../shared/pipes/money.pipe';
 import { ResourceState } from '../../../../shared/util/resource-state';
 import { today } from '../../../accounts/util/accounts.util';
-import { SALE_STATUSES, SaleListItem, saleStatus, SaleStatus, SalesApi } from '../../data-access/sales.api';
+import { SALE_KINDS, SALE_STATUSES, SaleKind, SaleListItem, saleStatus, SaleStatus, SalesApi } from '../../data-access/sales.api';
 
 const amount = ({ value }: { value: number | null | undefined }) => (value === null || value === undefined ? '—' : formatMoney(value, '', false));
 
-/** /app/sales/invoices — every sale invoice: drafts to finish, posted ones with profit and what is still to come in, cancelled ones. */
+/**
+ * /app/sales/invoices — every sale invoice: drafts to finish, posted ones with profit and what is still to come in, cancelled ones.
+ * /app/sales/returns — the same for sales returns (goods back, the customer credited).
+ */
 @Component({
   selector: 'app-sales-list-page',
   imports: [SelectImports, RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, MoneyPipe, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page-header title="Sales invoices" description="Goods sold out of stock, the profit on each invoice, and what customers still owe on it.">
+    <app-page-header [title]="k().title" [description]="isReturn() ? 'Goods customers sent back: into the batches they were sold from, at their cost, and the customer credited.'
+      : 'Goods sold out of stock, the profit on each invoice, and what customers still owe on it.'">
       <app-live-pulse [at]="updatedAt()" />
-      <a hlmBtn routerLink="/app/sales/invoices/new" *hasPermission="Permissions.Sales.Manage">New sale</a>
+      <a hlmBtn [routerLink]="[k().base, 'new']" *hasPermission="Permissions.Sales.Manage" data-testid="sales-new">{{ k().newTitle }}</a>
     </app-page-header>
-    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
-      emptyTitle="No sales yet" emptyDescription="Make an invoice: the goods leave stock at their cost and the customer's account shows what they owe."
+    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns()" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
+      [emptyTitle]="k().empty" [emptyDescription]="isReturn() ? 'Open a posted invoice and choose Return goods, or start a new return here.'
+        : 'Make an invoice: the goods leave stock at their cost and the customer’s account shows what they owe.'"
       (retry)="reload()" (rowClicked)="open($event)" (selectionChange)="chosen.set($event)">
       <div gridFilters class="contents">
         <input hlmInput type="search" class="w-full sm:w-64" placeholder="Search customer, number…" aria-label="Search sales"
@@ -53,8 +58,12 @@ const amount = ({ value }: { value: number | null | undefined }) => (value === n
         <button gridBulk hlmBtn variant="destructive" size="sm" type="button" (click)="removeDrafts()">Delete {{ chosenDrafts().length }} draft{{ chosenDrafts().length === 1 ? '' : 's' }}</button>
       }
       <span gridSummary class="flex gap-4">
-        <span>Profit <b class="text-foreground">{{ profit() | money }}</b></span>
-        <span>To receive <b class="text-foreground">{{ owed() | money }}</b></span>
+        @if (isReturn()) {
+          <span>Credited <b class="text-foreground">{{ credited() | money }}</b></span>
+        } @else {
+          <span>Profit <b class="text-foreground">{{ profit() | money }}</b></span>
+          <span>To receive <b class="text-foreground">{{ owed() | money }}</b></span>
+        }
       </span>
     </app-data-grid>
   `,
@@ -64,6 +73,10 @@ export class SalesListPage {
   private readonly router = inject(Router);
   private readonly confirm = inject(ConfirmService);
   private readonly permissions = inject(PermissionService);
+  /** From the route: invoices or returns. */
+  readonly saleKind = input<SaleKind>('Invoice');
+  protected readonly k = computed(() => SALE_KINDS[this.saleKind()]);
+  protected readonly isReturn = computed(() => this.saleKind() === 'Return');
   protected readonly canManage = this.permissions.can(Permissions.Sales.Manage);
   private readonly canPost = this.permissions.can(Permissions.Sales.Post);
   protected readonly chosen = signal<SaleListItem[]>([]);
@@ -83,10 +96,17 @@ export class SalesListPage {
   });
   protected readonly owed = computed(() => (this.rows() ?? []).reduce((s, x) => s + (x.outstanding ?? 0), 0));
   protected readonly profit = computed(() => (this.rows() ?? []).reduce((s, x) => s + (x.profit ?? 0), 0));
+  protected readonly credited = computed(() => (this.rows() ?? []).filter((x) => x.status === 'Posted').reduce((s, x) => s - x.total, 0));
 
   protected readonly rowId = ({ data }: { data: SaleListItem }) => data.id;
   protected readonly updatedAt = liveRefresh([LiveTopics.sales, LiveTopics.parties, LiveTopics.vouchers], () => this.list.refresh(this.query()));
-  protected readonly columns: ColDef<SaleListItem>[] = [
+  /** A return list has no profit or receivable columns: it shows what each one credited. */
+  protected readonly columns = computed<ColDef<SaleListItem>[]>(() => {
+    if (!this.isReturn()) return this.allColumns;
+    return this.allColumns.filter((c) => !['profit', 'outstanding', 'dueDate'].includes(c.field as string)).map((c) => c.field === 'total'
+      ? { ...c, headerName: 'Credited', valueFormatter: (p) => amount({ value: p.value === null || p.value === undefined ? p.value : -p.value }) } : c);
+  });
+  private readonly allColumns: ColDef<SaleListItem>[] = [
     { headerName: 'Number', field: 'invoiceNo', minWidth: 140, maxWidth: 180, cellClass: 'bidi-ltr font-medium', valueFormatter: ({ value }) => value ?? 'Draft' },
     { headerName: 'Date', field: 'date', minWidth: 110, maxWidth: 140, valueFormatter: ({ value }) => (value ? formatAppDate(value) : '') },
     { headerName: 'Customer', field: 'customerName', minWidth: 180 },
@@ -116,8 +136,10 @@ export class SalesListPage {
   constructor() {
     effect(() => {
       this.status();
+      this.saleKind();
       untracked(() => void this.reload());
     });
+
   }
 
   protected reload(): Promise<void> {
@@ -125,18 +147,21 @@ export class SalesListPage {
   }
 
   protected open(s: SaleListItem): void {
-    void this.router.navigate(['/app/sales/invoices', s.id]);
+    void this.router.navigate([SALE_KINDS[s.kind].base, s.id]);
   }
 
   /** A draft is edited or deleted; a posted sale is cancelled on its page (stock and vouchers go back), never changed in place. */
   private actionsFor(x: SaleListItem): RowAction[] {
     const actions: RowAction[] = [{ label: 'View', run: () => this.open(x) }];
     if (x.status === 'Draft' && this.canManage()) {
-      actions.push({ label: 'Edit', run: () => void this.router.navigate(['/app/sales/invoices', x.id, 'edit']) });
+      actions.push({ label: 'Edit', run: () => void this.router.navigate([SALE_KINDS[x.kind].base, x.id, 'edit']) });
       actions.push({ label: 'Delete', destructive: true, run: () => void this.remove(x) });
     }
+    if (x.status === 'Posted' && x.kind === 'Invoice' && this.canManage()) {
+      actions.push({ label: 'Return goods', run: () => void this.router.navigate([SALE_KINDS.Return.base, 'new'], { queryParams: { from: x.id } }) });
+    }
     if (x.status === 'Posted' && this.canPost()) {
-      actions.push({ label: 'Cancel…', destructive: true, run: () => void this.router.navigate(['/app/sales/invoices', x.id], { fragment: 'cancel' }) });
+      actions.push({ label: 'Cancel…', destructive: true, run: () => void this.router.navigate([SALE_KINDS[x.kind].base, x.id], { fragment: 'cancel' }) });
     }
     return actions;
   }
@@ -173,6 +198,6 @@ export class SalesListPage {
   }
 
   private query() {
-    return this.api.invoices({ status: this.status() });
+    return this.api.invoices({ status: this.status(), kind: this.saleKind() });
   }
 }

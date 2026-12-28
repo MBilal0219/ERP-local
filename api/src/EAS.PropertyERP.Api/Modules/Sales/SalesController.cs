@@ -12,18 +12,18 @@ namespace EAS.PropertyERP.Api.Modules.Sales;
 
 public sealed record SaleLineRequest(
     Guid ProductId, Guid ProductUnitId, decimal Qty, decimal Rate, decimal? DiscountPercent = null, decimal? DiscountAmount = null,
-    Guid? BatchId = null, string? Notes = null, Guid? VariantId = null)
+    Guid? BatchId = null, string? Notes = null, Guid? VariantId = null, bool IsReturn = false, Guid? ReturnOfLineId = null)
 {
-    public SaleLineInput ToInput() => new(ProductId, ProductUnitId, Qty, Rate, DiscountPercent, DiscountAmount, BatchId, Notes, VariantId);
+    public SaleLineInput ToInput() => new(ProductId, ProductUnitId, Qty, Rate, DiscountPercent, DiscountAmount, BatchId, Notes, VariantId, IsReturn, ReturnOfLineId);
 }
 
 public sealed record SaveSaleRequest(
     Guid? CustomerPartyId, string? WalkInName, string? WalkInPhone, Guid StoreId, DateOnly Date, PriceList PriceList, DateOnly? DueDate,
     string? CustomerRef, string? BiltyNo, string? VehicleNo, string? Notes, decimal Discount, decimal Freight, decimal ReceivedAmount,
-    Guid? ReceivedAccountId, IReadOnlyList<SaleLineRequest> Lines)
+    Guid? ReceivedAccountId, IReadOnlyList<SaleLineRequest> Lines, SaleKind Kind = SaleKind.Invoice)
 {
     public SaveSaleCommand ToCommand() => new(CustomerPartyId, WalkInName, WalkInPhone, StoreId, Date, PriceList, DueDate, CustomerRef, BiltyNo,
-        VehicleNo, Notes, Discount, Freight, ReceivedAmount, ReceivedAccountId, Lines.Select(l => l.ToInput()).ToList());
+        VehicleNo, Notes, Discount, Freight, ReceivedAmount, ReceivedAccountId, Lines.Select(l => l.ToInput()).ToList(), Kind);
 }
 
 public sealed record CancelSaleRequest(DateOnly Date, string Reason);
@@ -32,8 +32,10 @@ public sealed class SaleLineRequestValidator : AbstractValidator<SaleLineRequest
 {
     public SaleLineRequestValidator()
     {
-        RuleFor(x => x.ProductId).NotEmpty().WithMessage("Choose a product on every line.");
-        RuleFor(x => x.ProductUnitId).NotEmpty().WithMessage("Choose a unit on every line.");
+        // A line back against its invoice takes the product and unit from that line.
+        RuleFor(x => x.ProductId).NotEmpty().WithMessage("Choose a product on every line.").When(x => x.ReturnOfLineId is null);
+        RuleFor(x => x.ProductUnitId).NotEmpty().WithMessage("Choose a unit on every line.").When(x => x.ReturnOfLineId is null);
+        RuleFor(x => x.ReturnOfLineId).Null().When(x => !x.IsReturn).WithMessage("Only a return line names an invoice line.");
         RuleFor(x => x.Qty).GreaterThan(0).WithMessage("Every line needs a quantity above 0.").LessThanOrEqualTo(999_999_999m);
         RuleFor(x => x.Rate).InclusiveBetween(0, 999_999_999m);
         RuleFor(x => x.DiscountPercent).InclusiveBetween(0, 100).When(x => x.DiscountPercent is not null);
@@ -49,6 +51,7 @@ public sealed class SaveSaleRequestValidator : AbstractValidator<SaveSaleRequest
         RuleFor(x => x.StoreId).NotEmpty().WithMessage("Choose the store it goes out of.");
         RuleFor(x => x.Date).NotEmpty().WithMessage("Enter the date.");
         RuleFor(x => x.PriceList).IsInEnum();
+        RuleFor(x => x.Kind).IsInEnum();
         RuleFor(x => x.WalkInName).MaximumLength(150);
         RuleFor(x => x.WalkInPhone).MaximumLength(30);
         RuleFor(x => x.CustomerRef).MaximumLength(60);
@@ -57,7 +60,7 @@ public sealed class SaveSaleRequestValidator : AbstractValidator<SaveSaleRequest
         RuleFor(x => x.Notes).MaximumLength(500);
         RuleFor(x => x.Discount).InclusiveBetween(0, 999_999_999m);
         RuleFor(x => x.Freight).InclusiveBetween(0, 999_999_999m);
-        RuleFor(x => x.ReceivedAmount).InclusiveBetween(0, 999_999_999m);
+        RuleFor(x => x.ReceivedAmount).InclusiveBetween(-999_999_999m, 999_999_999m);   // below 0 = paid back on a credit
         RuleFor(x => x.Lines).NotEmpty().WithMessage("Add at least one product.")
             .Must(l => l is null || l.Count <= SaleService.MaxLines).WithMessage($"At most {SaleService.MaxLines} lines.");
         RuleForEach(x => x.Lines).SetValidator(new SaleLineRequestValidator());
@@ -92,8 +95,15 @@ public sealed class SalesController(SaleService sales, ReceivablesService receiv
     [HttpGet("invoices")]
     [HasPermission(Permissions.Sales.View)]
     public Task<IReadOnlyList<SaleListItem>> List(
-        [FromQuery] SaleStatus? status, [FromQuery] Guid? customerId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct) =>
-        sales.ListAsync(status, customerId, from, to, ct);
+        [FromQuery] SaleStatus? status, [FromQuery] Guid? customerId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] SaleKind? kind,
+        CancellationToken ct) =>
+        sales.ListAsync(status, customerId, from, to, ct, kind);
+
+    /// <summary>Posted invoice lines goods can still come back on: the customer's, or (walk-in) found by invoice no.</summary>
+    [HttpGet("invoices/returnable")]
+    [HasPermission(Permissions.Sales.View)]
+    public Task<IReadOnlyList<ReturnableSaleLine>> Returnable([FromQuery] Guid? customerId, [FromQuery] string? search, [FromQuery] Guid? exceptId,
+        CancellationToken ct) => sales.ReturnableAsync(customerId, search, exceptId, ct);
 
     [HttpGet("invoices/{id:guid}")]
     [HasPermission(Permissions.Sales.View)]
@@ -102,7 +112,7 @@ public sealed class SalesController(SaleService sales, ReceivablesService receiv
     /// <summary>What posting would do: each line's FIFO cost and profit, short stock, below cost, the credit limit. Writes nothing.</summary>
     [HttpPost("invoices/preview")]
     [HasPermission(Permissions.Sales.Manage)]
-    public Task<SalePreview> Preview(SaveSaleRequest body, CancellationToken ct) => sales.PreviewAsync(body.ToCommand(), ct);
+    public Task<SalePreview> Preview(SaveSaleRequest body, [FromQuery] Guid? id, CancellationToken ct) => sales.PreviewAsync(body.ToCommand(), ct, id);
 
     /// <summary>Save a draft; <c>post=true</c> also posts it (needs Sales.Post too).</summary>
     [HttpPost("invoices")]

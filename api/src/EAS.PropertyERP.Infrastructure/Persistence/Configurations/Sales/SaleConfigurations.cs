@@ -13,8 +13,9 @@ internal sealed class SaleInvoiceConfiguration : IEntityTypeConfiguration<SaleIn
     public void Configure(EntityTypeBuilder<SaleInvoice> b)
     {
         b.ToTable("SaleInvoices", t => t.HasCheckConstraint("CK_SaleInvoices_Money",
-            "[Subtotal] >= 0 AND [Discount] >= 0 AND [Freight] >= 0 AND [Total] >= 0 AND [ReceivedAmount] >= 0 AND [ReceivedAmount] <= [Total]"));
+            "[Discount] >= 0 AND [Freight] >= 0 AND (([Total] >= 0 AND [ReceivedAmount] >= 0 AND [ReceivedAmount] <= [Total]) OR ([Total] < 0 AND [ReceivedAmount] <= 0 AND [ReceivedAmount] >= [Total]))"));
         b.Property(x => x.Status).HasConversion<int>();
+        b.Property(x => x.Kind).HasConversion<int>();
         b.Property(x => x.PriceList).HasConversion<int>();
         b.Property(x => x.InvoiceNo).HasMaxLength(40);
         b.Property(x => x.WalkInName).HasMaxLength(150);
@@ -62,6 +63,7 @@ internal sealed class SaleLineConfiguration : IEntityTypeConfiguration<SaleLine>
         b.HasOne<ProductVariant>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.VariantId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<ProductUnit>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ProductUnitId }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<StockBatch>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.BatchId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<SaleLine>().WithMany().HasTenantForeignKey(x => new { x.TenantId, x.ReturnOfLineId }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

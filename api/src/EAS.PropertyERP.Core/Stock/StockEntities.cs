@@ -175,6 +175,8 @@ public static class StockDocTypes
     /// <summary>A cancelled sales invoice bringing its batches back into the store, at their own cost.</summary>
     public const string SaleCancel = "SALE_CANCEL";
     public const string SaleReturn = "SALE_RETURN";
+    /// <summary>A cancelled sale whose return lines take their goods out of the batches again.</summary>
+    public const string SaleReturnCancel = "SALE_RET_CANCEL";
     public const string ScrapSale = "SCRAP_SALE";
     public const string TransferOut = "TRANSFER_OUT";
     public const string TransferIn = "TRANSFER_IN";

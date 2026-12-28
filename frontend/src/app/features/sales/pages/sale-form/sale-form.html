@@ -1,14 +1,16 @@
 @if (loadError(); as e) {
-  <app-page-header title="Edit sale" />
-  <app-empty-state icon="lucideCircleAlert" title="This invoice cannot be changed" [description]="e" />
+  <app-page-header [title]="'Edit ' + k().noun" />
+  <app-empty-state icon="lucideCircleAlert" [title]="'This ' + k().noun + ' cannot be changed'" [description]="e" />
 } @else if (loading()) {
-  <app-page-header title="Edit sale" />
+  <app-page-header [title]="'Edit ' + k().noun" />
   <div class="flex flex-col gap-4">
     <hlm-skeleton class="h-40 w-full" />
     <hlm-skeleton class="h-64 w-full" />
   </div>
 } @else {
-  <app-page-header [title]="id() ? 'Edit sale' : 'New sale'" description="Goods leave the store oldest batch first (nearest expiry first when Inventory control says so), at their cost. Profit shows as you type.">
+  <app-page-header [title]="id() ? 'Edit ' + (isReturnDoc() ? 'sales return' : 'sale') : k().newTitle"
+    [description]="isReturnDoc() ? 'Goods come back into the batches they were sold from, at that cost, rate and tax; the customer is credited.'
+      : 'Goods leave the store oldest batch first (nearest expiry first when Inventory control says so), at their cost. Profit shows as you type.'">
     <button hlmBtn variant="outline" type="button" (click)="cancel()">Cancel</button>
     <button hlmBtn variant="outline" type="button" [disabled]="pending() !== null" (click)="save(false)" data-testid="save-draft">
       @if (pending() === 'draft') {
@@ -29,9 +31,9 @@
   <!-- Summary beside the entry on wide screens (sticky, always in view while adding lines), under it on smaller ones. -->
   <form id="sale-form" class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]" (submit)="$event.preventDefault(); save(true)" novalidate>
     <div class="flex min-w-0 flex-col gap-4">
-    <app-form-error-alert [message]="error()" title="Could not save the invoice" />
+    <app-form-error-alert [message]="error()" [title]="'Could not save the ' + k().noun" />
 
-    <app-form-section title="Invoice" [cols]="3">
+    <app-form-section [title]="isReturnDoc() ? 'Sales return' : 'Invoice'" [cols]="3">
       @if (nextNo(); as n) {
         <div sectionAction class="flex items-center gap-2 text-sm">
           @if (n.text) {
@@ -43,7 +45,7 @@
         </div>
       }
       <div hlmField>
-        <span hlmFieldLabel id="sale-kind-label">Sale to</span>
+        <span hlmFieldLabel id="sale-kind-label">{{ isReturnDoc() ? 'Back from' : 'Sale to' }}</span>
         <hlm-toggle-group type="single" variant="outline" aria-labelledby="sale-kind-label" [value]="kind()" (valueChange)="setKind($event)"
           data-testid="sale-kind">
           <button hlmToggleGroupItem value="credit" type="button">Customer</button>
@@ -79,7 +81,7 @@
         </div>
       }
       <div hlmField [attr.data-invalid]="(submitted() && !storeId()) || null">
-        <label hlmFieldLabel for="sale-store">From store</label>
+        <label hlmFieldLabel for="sale-store">{{ isReturnDoc() ? 'Into store' : 'From store' }}</label>
         <app-select selectId="sale-store" [value]="storeId()" (valueChange)="setStore($event)">
           @for (s of activeStores(); track s.id) {
             <app-option [value]="s.id">{{ storeLabel(s) }}</app-option>
@@ -105,7 +107,7 @@
           <p hlmFieldDescription data-testid="sale-policy-hint">{{ h }}</p>
         }
       </div>
-      @if (!walkIn()) {
+      @if (!walkIn() && !isReturnDoc()) {
         <div hlmField>
           <label hlmFieldLabel for="sale-due">Due date <span class="text-muted-foreground font-normal">(optional)</span></label>
           <app-date-picker inputId="sale-due" [value]="dueDate()" [min]="date()" (valueChange)="dueDate.set($event)" />
@@ -145,31 +147,51 @@
       }
     </app-form-section>
 
-    <app-form-section [cols]="1" title="Products" description="The rate comes from the price list; type over it for this invoice. Batch: automatic unless you pick one. Services take no stock.">
-      <app-code-scan sectionAction testId="sale-scan" (found)="scanned($event)" />
+    <app-form-section [cols]="1" [title]="isReturnDoc() ? 'Goods coming back' : 'Products'"
+      [description]="isReturnDoc() ? 'Choose the invoice line each one was sold on: it comes back at that rate, discount and tax, into its own batches.'
+        : 'The rate comes from the price list; type over it for this invoice. Batch: automatic unless you pick one. Goods coming back: Return (Alt+R).'">
+      <div sectionAction class="flex flex-wrap items-center gap-2">
+        @if (!isReturnDoc()) {
+          <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="New lines are" [value]="entryMode()" (valueChange)="setEntryMode($event)"
+            data-testid="sale-entry-mode">
+            <button hlmToggleGroupItem value="sale" type="button" title="Sale (Alt+S)">Sale</button>
+            <button hlmToggleGroupItem value="return" type="button" title="Return (Alt+R)">Return</button>
+          </hlm-toggle-group>
+        }
+        <app-code-scan testId="sale-scan" (found)="scanned($event)" />
+      </div>
       @for (line of lines(); track line.key; let i = $index) {
         @let u = unit(line);
         @let row = sums().rows[i];
         @let pv = previewOf(i);
         @let problem = submitted() ? lineProblem(line) : null;
-        <div class="grid items-end gap-3 rounded-lg border p-3 md:grid-cols-12" [attr.data-testid]="'sale-line-' + i">
+        <div class="grid items-end gap-3 rounded-lg border p-3 md:grid-cols-12" [class]="line.isReturn ? 'border-destructive/40 bg-destructive/5' : ''"
+          [attr.data-testid]="'sale-line-' + i" [attr.data-return]="line.isReturn || null">
           @let hv = hasVariants(line);
-          <div hlmField [class]="hv ? 'md:col-span-2' : 'md:col-span-4'" [attr.data-invalid]="(submitted() && !line.productId) || null">
+          <div hlmField [class]="hv ? 'md:col-span-2' : 'md:col-span-4'" [attr.data-invalid]="(submitted() && !line.productId && !line.src) || null">
             <label hlmFieldLabel [for]="'line-product-' + line.key">Product</label>
-            <app-entity-select [inputId]="'line-product-' + line.key" noun="product" placeholder="Choose a product…" searchPlaceholder="Search products…"
-              [options]="productOptions()" [value]="line.productId || null" [invalid]="submitted() && !line.productId" (valueChange)="pickProduct(line.key, $event)" />
+            @if (line.src) {
+              <input hlmInput [id]="'line-product-' + line.key" readonly [value]="line.src.productName" />
+            } @else {
+              <app-entity-select [inputId]="'line-product-' + line.key" noun="product" placeholder="Choose a product…" searchPlaceholder="Search products…"
+                [options]="productOptions()" [value]="line.productId || null" [invalid]="submitted() && !line.productId" (valueChange)="pickProduct(line.key, $event)" />
+            }
           </div>
           @if (hv) {
-            <div hlmField class="md:col-span-2" [attr.data-invalid]="(submitted() && !line.variantId) || null">
+            <div hlmField class="md:col-span-2" [attr.data-invalid]="(submitted() && !line.variantId && !line.src) || null">
               <label hlmFieldLabel [for]="'line-variant-' + line.key">Colour / size</label>
-              <app-entity-select [inputId]="'line-variant-' + line.key" noun="variant" placeholder="Choose…" searchPlaceholder="Search colours and sizes…"
-                [options]="variantOptionsOf(line)" [value]="line.variantId || null" [invalid]="submitted() && !line.variantId"
-                (valueChange)="pickVariant(line, $event)" [attr.data-testid]="'sale-line-variant-' + i" />
+              @if (line.src) {
+                <input hlmInput [id]="'line-variant-' + line.key" readonly [value]="line.src.variantName ?? '—'" />
+              } @else {
+                <app-entity-select [inputId]="'line-variant-' + line.key" noun="variant" placeholder="Choose…" searchPlaceholder="Search colours and sizes…"
+                  [options]="variantOptionsOf(line)" [value]="line.variantId || null" [invalid]="submitted() && !line.variantId"
+                  (valueChange)="pickVariant(line, $event)" [attr.data-testid]="'sale-line-variant-' + i" />
+              }
             </div>
           }
           <div hlmField class="md:col-span-1">
             <label hlmFieldLabel [for]="'line-unit-' + line.key">Unit</label>
-            <app-select [selectId]="'line-unit-' + line.key" [value]="line.productUnitId" [disabled]="!line.productId" (valueChange)="pickUnit(line, $event)">
+            <app-select [selectId]="'line-unit-' + line.key" [value]="line.productUnitId" [disabled]="!line.productId || !!line.src" (valueChange)="pickUnit(line, $event)">
               @for (x of unitsOf(line); track x.id) {
                 <app-option [value]="x.id">{{ x.code }}</app-option>
               }
@@ -183,17 +205,22 @@
           <div hlmField class="md:col-span-2" [attr.data-invalid]="(submitted() && line.rate === null) || null">
             <label hlmFieldLabel [for]="'line-rate-' + line.key">
               Rate / {{ u?.code || 'unit' }}
-              @if (line.rateTyped && line.productUnitId) {
+              @if (line.src) {
+                <span class="text-muted-foreground ms-auto text-xs font-normal">As sold</span>
+              } @else if (line.rateTyped && line.productUnitId) {
                 <button type="button" class="text-muted-foreground ms-auto text-xs font-normal underline" (click)="resetRate(line)">{{ inPolicy(line) ? 'Policy' : priceList() }}</button>
               } @else if (inPolicy(line)) {
                 <span class="text-muted-foreground ms-auto text-xs font-normal">Policy</span>
               }
             </label>
             <input hlmInput [id]="'line-rate-' + line.key" type="number" min="0" step="any" class="text-end tabular-nums" [value]="line.rate ?? ''"
-              [readOnly]="rateLocked(line)" (input)="typeRate(line.key, $event)" />
+              [readOnly]="rateLocked(line) || !!line.src" (input)="typeRate(line.key, $event)" />
           </div>
           <div hlmField class="md:col-span-2">
             <label hlmFieldLabel [for]="'line-disc-' + line.key">Discount</label>
+            @if (line.src) {
+              <input hlmInput [id]="'line-disc-' + line.key" readonly value="As on the invoice" />
+            } @else {
             <div class="flex gap-2">
               <input hlmInput [id]="'line-disc-' + line.key" type="number" min="0" step="any" class="min-w-0 flex-1 text-end tabular-nums" [value]="line.discount ?? ''"
                 (input)="patch(line.key, { discount: num($event) })" />
@@ -203,36 +230,61 @@
                 <app-option value="amount">Rs</app-option>
               </app-select>
             </div>
+            }
           </div>
           <div class="md:col-span-1 md:text-end">
             <button hlmBtn variant="ghost" size="icon-sm" type="button" [attr.aria-label]="'Remove line ' + (i + 1)" (click)="remove(line.key)">
               <ng-icon animate name="lucideTrash2" />
             </button>
           </div>
-          <div hlmField class="md:col-span-4" [class.invisible]="isService(line)">
-            <label hlmFieldLabel [for]="'line-batch-' + line.key">Batch</label>
-            <app-select [selectId]="'line-batch-' + line.key" [value]="line.batchId" [disabled]="!line.productId" (valueChange)="patch(line.key, { batchId: $event ?? '' })">
-              <app-option value="">Automatic (FIFO / FEFO)</app-option>
-              @for (b of batchesOf(line); track b.batchId) {
-                <app-option [value]="b.batchId">{{ b.batchNo }}{{ b.variantName && !line.variantId ? ' · ' + b.variantName : '' }} · {{ fmt(b.qty) }} {{ baseCode(line) }} @ {{ b.unitCost | money: '' : false }}</app-option>
-              }
-            </app-select>
-          </div>
+          @if (!isReturnDoc()) {
+            <div hlmField class="md:col-span-2">
+              <span hlmFieldLabel [id]="'line-type-' + line.key">Line</span>
+              <hlm-toggle-group type="single" variant="outline" [attr.aria-labelledby]="'line-type-' + line.key" [value]="line.isReturn ? 'return' : 'sale'"
+                (valueChange)="$event && setLineType(line, $event === 'return')" [attr.data-testid]="'sale-line-type-' + i">
+                <button hlmToggleGroupItem value="sale" type="button" class="flex-1">Sale</button>
+                <button hlmToggleGroupItem value="return" type="button" class="flex-1">Return</button>
+              </hlm-toggle-group>
+            </div>
+          }
+          @if (line.isReturn) {
+            <div hlmField [class]="isReturnDoc() ? 'md:col-span-5' : 'md:col-span-3'" [attr.data-invalid]="(submitted() && !line.src && !allowNoInvoice()) || null">
+              <label hlmFieldLabel [for]="'line-src-' + line.key">From invoice</label>
+              <app-entity-select [inputId]="'line-src-' + line.key" noun="invoice line" placeholder="Choose the invoice line…" searchPlaceholder="Search invoice no or product…"
+                [options]="sourceOptions(line)" [value]="line.src?.lineId ?? (allowNoInvoice() && line.productId ? 'none' : null)"
+                (valueChange)="pickSource(line, $event)" [attr.data-testid]="'sale-line-src-' + i" />
+            </div>
+          } @else {
+            <div hlmField class="md:col-span-3" [class.invisible]="isService(line)">
+              <label hlmFieldLabel [for]="'line-batch-' + line.key">Batch</label>
+              <app-select [selectId]="'line-batch-' + line.key" [value]="line.batchId" [disabled]="!line.productId" (valueChange)="patch(line.key, { batchId: $event ?? '' })">
+                <app-option value="">Automatic (FIFO / FEFO)</app-option>
+                @for (b of batchesOf(line); track b.batchId) {
+                  <app-option [value]="b.batchId">{{ b.batchNo }}{{ b.variantName && !line.variantId ? ' · ' + b.variantName : '' }} · {{ fmt(b.qty) }} {{ baseCode(line) }} @ {{ b.unitCost | money: '' : false }}</app-option>
+                }
+              </app-select>
+            </div>
+          }
           <div hlmField class="md:col-span-3">
             <label hlmFieldLabel [for]="'line-notes-' + line.key">Line note <span class="text-muted-foreground font-normal">(optional)</span></label>
             <input hlmInput [id]="'line-notes-' + line.key" maxlength="200" autocomplete="off" [value]="line.notes" (input)="patch(line.key, { notes: $any($event.target).value })" />
           </div>
-          <div class="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 self-center text-sm tabular-nums md:col-span-5 md:justify-end">
+          <div class="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 self-center text-sm tabular-nums md:col-span-4 md:justify-end">
             @if (u && !u.isBase && baseQty(line) !== null) {
               <span class="bidi-ltr">= {{ fmt(baseQty(line)!) }} {{ baseCode(line) }}</span>
             }
-            @if (pv?.short) {
+            @if (line.src) {
+              <span class="bidi-ltr">{{ fmt(leftOf(line.src, line.key)) }} {{ line.src.unitCode }} left</span>
+            }
+            @if (line.isReturn && pv && pv.cost !== null) {
+              <span>Cost back <b class="text-foreground">{{ pv.cost | money: '' : false }}</b></span>
+            } @else if (pv?.short) {
               <span class="text-destructive">Only {{ fmt(pv!.available) }} {{ baseCode(line) }} in store</span>
             } @else if (pv && pv.cost !== null) {
               <span>Cost <b class="text-foreground">{{ pv.cost | money: '' : false }}</b></span>
               <span>Profit <b [class]="(pv.profit ?? 0) < 0 ? 'text-destructive' : 'text-foreground'">{{ pv.profit | money: '' : false }}</b></span>
             }
-            <span>Amount <b class="text-foreground">{{ row.amount | money: '' : false }}</b></span>
+            <span>{{ line.isReturn ? 'Back' : 'Amount' }} <b [class]="line.isReturn ? 'text-destructive' : 'text-foreground'">{{ line.isReturn ? '−' : '' }}{{ row.amount | money: '' : false }}</b></span>
           </div>
           @if (problem) {
             <p class="text-destructive text-sm md:col-span-12" role="alert">{{ problem }}</p>
@@ -249,7 +301,7 @@
       @if (p.warnings.length) {
         <div hlmAlert [variant]="p.blocked ? 'destructive' : 'default'" aria-live="polite" data-testid="sale-warnings">
           <ng-icon name="lucideTriangleAlert" />
-          <h4 hlmAlertTitle>{{ p.blocked ? 'This invoice cannot be posted yet' : 'Check before posting' }}</h4>
+          <h4 hlmAlertTitle>{{ p.blocked ? 'This ' + k().noun + ' cannot be posted yet' : 'Check before posting' }}</h4>
           <div hlmAlertDescription>
             <ul class="list-disc ps-4">
               @for (w of p.warnings; track $index) {
@@ -261,7 +313,8 @@
       }
     }
 
-      <app-form-section title="Charges" [cols]="2" description="Freight charged to the customer, and a discount on the whole bill.">
+      @if (!isReturnDoc()) {
+      <app-form-section title="Charges" [cols]="2" description="Freight charged to the customer, and a discount on the whole bill (on the lines sold).">
         <div hlmField>
           <label hlmFieldLabel for="sale-freight">Freight</label>
           <input hlmInput id="sale-freight" type="number" min="0" step="any" class="text-end tabular-nums" [value]="freight() ?? ''" (input)="freight.set(num($event))" />
@@ -271,28 +324,36 @@
           <input hlmInput id="sale-discount" type="number" min="0" step="any" class="text-end tabular-nums" [value]="discount() ?? ''" (input)="discount.set(num($event))" />
         </div>
       </app-form-section>
+      }
     </div>
 
     <aside class="flex flex-col gap-4 xl:sticky xl:top-4" aria-label="Payment and total">
-      <app-form-section title="Payment & total" [cols]="1" [description]="walkIn() ? 'A walk-in customer pays the whole bill now.' : 'Received on the spot. The rest goes on the customer’s account.'">
+      <app-form-section title="Payment & total" [cols]="1"
+        [description]="sums().credit ? (walkIn() ? 'A walk-in customer is paid back the whole credit now.' : 'Paid back on the spot. The rest stays on the customer’s account as a credit.')
+          : walkIn() ? 'A walk-in customer pays the whole bill now.' : 'Received on the spot. The rest goes on the customer’s account.'">
         <div hlmField>
-          <label hlmFieldLabel for="sale-received">Received now</label>
+          <label hlmFieldLabel for="sale-received">{{ sums().credit ? 'Paid back now' : 'Received now' }}</label>
           @if (walkIn()) {
-            <input hlmInput id="sale-received" class="text-end tabular-nums" readonly [value]="sums().total" />
+            <input hlmInput id="sale-received" class="text-end tabular-nums" readonly [value]="sums().total < 0 ? -sums().total : sums().total" />
           } @else {
             <input hlmInput id="sale-received" type="number" min="0" step="any" class="text-end tabular-nums" [value]="receivedAmount() ?? ''"
               [disabled]="receiveAccounts().length === 0" (input)="receivedAmount.set(num($event))" />
           }
         </div>
-        <div hlmField [attr.data-invalid]="(submitted() && (walkIn() || sums().received > 0) && !receivedId()) || null">
-          <label hlmFieldLabel for="sale-into">Into</label>
-          <app-select selectId="sale-into" [value]="receivedId()" [disabled]="!walkIn() && !(sums().received > 0)" (valueChange)="receivedId.set($event ?? '')">
+        <div hlmField [attr.data-invalid]="(submitted() && (walkIn() || sums().received !== 0) && !receivedId()) || null">
+          <label hlmFieldLabel for="sale-into">{{ sums().credit ? 'Out of' : 'Into' }}</label>
+          <app-select selectId="sale-into" [value]="receivedId()" [disabled]="!walkIn() && sums().received === 0" (valueChange)="receivedId.set($event ?? '')">
             @for (a of receiveAccounts(); track a.id) {
               <app-option [value]="a.id">{{ a.name }}</app-option>
             }
           </app-select>
         </div>
         <dl class="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t pt-3 text-sm tabular-nums" data-testid="sale-totals">
+          @if (returnLines() && !isReturnDoc()) {
+            <dt class="text-muted-foreground">Sold</dt><dd class="text-end">{{ sums().sold | money }}</dd>
+            <dt class="text-muted-foreground">Back · {{ returnLines() }} {{ returnLines() === 1 ? 'line' : 'lines' }}</dt>
+            <dd class="text-destructive text-end" data-testid="sale-back">−{{ sums().back | money }}</dd>
+          }
           <dt class="text-muted-foreground">Subtotal · {{ lines().length }} {{ lines().length === 1 ? 'line' : 'lines' }}</dt><dd class="text-end">{{ sums().subtotal | money }}</dd>
           @if (sums().discount) {
             <dt class="text-muted-foreground">Bill discount</dt><dd class="text-end">−{{ sums().discount | money }}</dd>
@@ -303,13 +364,14 @@
           @if (sums().tax) {
             <dt class="text-muted-foreground">Sales tax</dt><dd class="text-end" data-testid="sale-tax">{{ sums().tax | money }}</dd>
           }
-          <dt class="self-center text-base font-semibold">Invoice total</dt>
-          <dd class="text-end text-lg font-semibold" data-testid="sale-total">{{ sums().total | money }}</dd>
-          @if (sums().received > 0) {
-            <dt class="text-muted-foreground">Received now</dt><dd class="text-end">−{{ sums().received | money }}</dd>
+          <dt class="self-center text-base font-semibold">{{ sums().credit ? 'Credit to customer' : 'Invoice total' }}</dt>
+          <dd class="text-end text-lg font-semibold" data-testid="sale-total">{{ (sums().credit ? -sums().total : sums().total) | money }}</dd>
+          @if (sums().received !== 0 && !walkIn()) {
+            <dt class="text-muted-foreground">{{ sums().credit ? 'Paid back now' : 'Received now' }}</dt><dd class="text-end">−{{ (sums().credit ? -sums().received : sums().received) | money }}</dd>
           }
           @if (!walkIn()) {
-            <dt class="font-medium">Still to receive</dt><dd class="text-end font-medium" data-testid="sale-due">{{ sums().total - sums().received | money }}</dd>
+            <dt class="font-medium">{{ sums().credit ? 'Left as credit' : 'Still to receive' }}</dt>
+            <dd class="text-end font-medium" data-testid="sale-due">{{ (sums().credit ? sums().received - sums().total : sums().total - sums().received) | money }}</dd>
           }
           @if (sums().before !== null) {
             <div class="col-span-2 my-1 border-t"></div>
@@ -323,8 +385,8 @@
         </dl>
         @if (preview(); as p) {
           <dl class="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t pt-3 text-sm tabular-nums" data-testid="sale-profit-preview">
-            <dt class="text-muted-foreground">Cost of goods</dt><dd class="text-end">{{ p.cost === null ? '—' : (p.cost | money) }}</dd>
-            <dt class="font-medium">Profit</dt>
+            <dt class="text-muted-foreground">{{ sums().credit ? 'Net cost of goods' : 'Cost of goods' }}</dt><dd class="text-end">{{ p.cost === null ? '—' : (p.cost | money) }}</dd>
+            <dt class="font-medium">{{ sums().credit ? 'Net profit' : 'Profit' }}</dt>
             <dd class="text-end font-medium" [class.text-destructive]="(p.profit ?? 0) < 0">{{ p.profit === null ? '—' : (p.profit | money) }}</dd>
           </dl>
         } @else if (previewing()) {

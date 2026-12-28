@@ -134,13 +134,16 @@ public static class ReportSources
     {
         var walkIn = s.CustomerPartyId is null;
         var lines = s.Lines.OrderBy(l => l.LineNo).ToList();
+        // A line that came back prints below 0, so the columns still add up to the bill.
         d.Lists["items"] = lines.Select((l, i) => ReportData.Row(("no", (decimal)(i + 1)), ("sku", l.VariantSku is { Length: > 0 } ? l.VariantSku : l.Sku),
-            ("name", l.ProductName), ("nameUr", l.ProductNameUr), ("variant", l.VariantName), ("qty", l.Qty), ("unit", l.UnitCode), ("rate", l.Rate),
-            ("discount", l.DiscountAmount), ("amount", l.Amount), ("taxPercent", l.TaxPercent), ("tax", l.TaxAmount))).ToList();
+            ("name", l.IsReturn ? $"{l.ProductName} (returned)" : l.ProductName), ("nameUr", l.ProductNameUr), ("variant", l.VariantName),
+            ("qty", l.IsReturn ? -l.Qty : l.Qty), ("unit", l.UnitCode), ("rate", l.Rate), ("discount", l.IsReturn ? -l.DiscountAmount : l.DiscountAmount),
+            ("amount", l.IsReturn ? -l.Amount : l.Amount), ("taxPercent", l.TaxPercent), ("tax", l.IsReturn ? -l.TaxAmount : l.TaxAmount))).ToList();
         var balance = s.Total - s.ReceivedAmount;
         decimal? previous = walkIn ? null : s.CustomerBalance;
-        return d.Set("doc.title", "Sales invoice").Set("doc.number", s.InvoiceNo ?? "Draft").Set("doc.date", s.Date).Set("doc.dueDate", s.DueDate)
-            .Set("doc.payment", walkIn ? "Cash" : "Credit")
+        var isReturn = s.Kind == SaleKind.Return;
+        return d.Set("doc.title", isReturn ? "Sales return" : "Sales invoice").Set("doc.number", s.InvoiceNo ?? "Draft").Set("doc.date", s.Date).Set("doc.dueDate", s.DueDate)
+            .Set("doc.payment", isReturn ? "Credit note" : walkIn ? "Cash" : "Credit")
             .Set("doc.status", s.Status switch { SaleStatus.Draft => "Draft", SaleStatus.Cancelled => "Cancelled", _ => null })
             .Set("doc.store", s.StoreName).Set("doc.reference", s.CustomerRef).Set("doc.bilty", s.BiltyNo).Set("doc.vehicle", s.VehicleNo)
             .Set("branch.name", s.BranchName)
@@ -150,7 +153,7 @@ public static class ReportSources
             .Set("customer.ntn", s.CustomerNtn).Set("customer.strn", s.CustomerStrn).Set("doc.tax", s.TaxTotal)
             .Set("doc.subtotal", s.Subtotal).Set("doc.discount", s.Discount).Set("doc.freight", s.Freight).Set("doc.total", s.Total)
             .Set("doc.received", s.ReceivedAmount).Set("doc.balance", balance).Set("doc.previousBalance", previous)
-            .Set("doc.totalDue", previous is { } p ? p + balance : balance).Set("doc.qty", lines.Sum(l => l.Qty)).Set("doc.notes", s.Notes);
+            .Set("doc.totalDue", previous is { } p ? p + balance : balance).Set("doc.qty", lines.Sum(l => l.IsReturn ? -l.Qty : l.Qty)).Set("doc.notes", s.Notes);
     }
 
     private static readonly Dictionary<string, string> VoucherLabels = new()
@@ -161,6 +164,7 @@ public static class ReportSources
         [VoucherTypes.Opening] = "Opening balances voucher", [VoucherTypes.ChequeReceived] = "Cheque received voucher",
         [VoucherTypes.ChequeIssued] = "Cheque issued voucher", [VoucherTypes.Stock] = "Stock voucher",
         [VoucherTypes.Purchase] = "Purchase voucher", [VoucherTypes.GoodsReceived] = "Goods received voucher", [VoucherTypes.PurchaseReturn] = "Purchase return voucher", [VoucherTypes.Sale] = "Sales voucher",
+        [VoucherTypes.SaleReturn] = "Sales return voucher",
     };
 
     public static string VoucherTitle(string type) => VoucherLabels.GetValueOrDefault(type, $"{type} voucher");

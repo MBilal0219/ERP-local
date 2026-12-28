@@ -13,6 +13,14 @@ public enum SaleStatus
     Cancelled = 3,
 }
 
+/// <summary>An invoice (its lines may also take goods back, eas-accounts' S / R lines), or a return (credit note) of goods only.</summary>
+public enum SaleKind
+{
+    Invoice = 1,
+    /// <summary>Sales return (SRT): every line takes goods back; the customer is credited.</summary>
+    Return = 2,
+}
+
 /// <summary>
 /// A sales invoice (ERP module 10): goods out of one store and the customer's bill in one document. Posting takes the
 /// stock FIFO (or from the batch a line names), fixes each line's cost and debits the customer's own account; a walk-in
@@ -30,6 +38,7 @@ public class SaleInvoice : ITenantOwned
     public string? WalkInName { get; set; }
     public string? WalkInPhone { get; set; }
     public PriceList PriceList { get; set; } = PriceList.Retail;
+    public SaleKind Kind { get; set; } = SaleKind.Invoice;
     public SaleStatus Status { get; set; } = SaleStatus.Draft;
     /// <summary>Given when posted; drafts have none.</summary>
     public int? Number { get; set; }
@@ -43,7 +52,7 @@ public class SaleInvoice : ITenantOwned
     public string? VehicleNo { get; set; }
     public string? Notes { get; set; }
 
-    /// <summary>Sum of the lines' amounts (after line discounts).</summary>
+    /// <summary>Sum of the lines' amounts (after line discounts), return lines taken off: below 0 when more goes back than is sold.</summary>
     public decimal Subtotal { get; set; }
     /// <summary>Discount on the whole bill.</summary>
     public decimal Discount { get; set; }
@@ -51,14 +60,14 @@ public class SaleInvoice : ITenantOwned
     public decimal Freight { get; set; }
     /// <summary>Sales tax of all lines (each line keeps its own rate).</summary>
     public decimal TaxTotal { get; set; }
-    /// <summary>What the customer owes: subtotal − discount + freight + tax.</summary>
+    /// <summary>What the customer owes: subtotal − discount + freight + tax. Below 0 = the customer is credited.</summary>
     public decimal Total { get; set; }
 
-    /// <summary>Received when sold, into a cash or bank account. Walk-in: always the total.</summary>
+    /// <summary>Received when sold, into a cash or bank account (below 0 = paid back). Walk-in: always the total.</summary>
     public decimal ReceivedAmount { get; set; }
     public Guid? ReceivedAccountId { get; set; }
 
-    /// <summary>Posted: the batch cost of everything sold. Profit = subtotal − discount − cost.</summary>
+    /// <summary>Posted: the batch cost of everything sold, less the cost of what came back. Profit = subtotal − discount − cost.</summary>
     public decimal? CostTotal { get; set; }
 
     public Guid? JournalEntryId { get; set; }
@@ -105,10 +114,14 @@ public class SaleLine : ITenantOwned
     /// <summary>Posted: the batch cost of the line (one or more batches).</summary>
     public decimal? CostAmount { get; set; }
     public string? Notes { get; set; }
+    /// <summary>The line takes goods back (eas-accounts' R line); its amount, tax and cost count against the invoice.</summary>
+    public bool IsReturn { get; set; }
+    /// <summary>Return line: the posted invoice line the goods were sold on (its batches, cost, rate and tax are used). Null = without invoice.</summary>
+    public Guid? ReturnOfLineId { get; set; }
     public List<SaleLineBatch> Batches { get; set; } = [];
 }
 
-/// <summary>One batch a posted line took stock from: a line can use two batches when the first runs out.</summary>
+/// <summary>One batch a posted line took stock from (a return line: put it back into): a line can use two batches when the first runs out.</summary>
 public class SaleLineBatch : ITenantOwned
 {
     public Guid Id { get; set; }
@@ -141,6 +154,8 @@ public class SalesSettings : ITenantOwned
     public PriceList DefaultPriceList { get; set; } = PriceList.Retail;
     /// <summary>Price policy: an invoice may change an item's policy rate (off: the policy rate is fixed).</summary>
     public bool PolicyAllowManualRate { get; set; } = true;
+    /// <summary>Goods may come back without their invoice (walk-in, old stock): into the product's latest batch at its cost.</summary>
+    public bool ReturnWithoutInvoice { get; set; } = true;
     public DateTimeOffset? UpdatedAt { get; set; }
     public Guid? UpdatedByUserId { get; set; }
 }

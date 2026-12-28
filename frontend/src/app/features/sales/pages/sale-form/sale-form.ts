@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, HostListener, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideChevronDown, lucideChevronUp, lucidePlus, lucideTrash2, lucideTriangleAlert } from '@ng-icons/lucide';
@@ -32,16 +32,22 @@ import { SeriesApi } from '../../../company/series/data-access/series.api';
 import { Product, ProductListItem, ProductsApi, ProductUnit, productTypeLabel } from '../../../products/data-access/products.api';
 import { formatQty } from '../../../products/data-access/units.api';
 import { StockApi, StockBatchRow, Store } from '../../../stock/data-access/stock.api';
-import { PRICE_LISTS, PriceList, PricePolicyLookup, Sale, SalePreview, SalesApi, SaveSale } from '../../data-access/sales.api';
+import {
+  PRICE_LISTS, PriceList, PricePolicyLookup, ReturnableSaleLine, Sale, SALE_KINDS, SaleKind, SalePreview, SalesApi, SaveSale,
+} from '../../data-access/sales.api';
 import { CodeScan } from '../../../products/components/code-scan/code-scan';
 import { ProductLookup } from '../../../products/data-access/products.api';
 import { hasVariants, scanTitle, variantFactor, variantOf, variantOptions, variantPrice } from '../../../products/data-access/variants';
 import { DraftSaleLine, lineAmounts, newSaleLine, round } from './sale-lines';
 
-type SaleKind = 'credit' | 'walkin';
+type SaleTo = 'credit' | 'walkin';
 
 /**
- * /app/sales/invoices/new and /:id/edit — a sale invoice (eas-accounts' sale screen, without the fabric parts): a customer
+ * /app/sales/returns/new (?from=<invoice>) and /:id/edit — a sales return: every line takes goods back, from a posted invoice line
+ * (its rate, discount and tax; never more than is left) or, when Sales rules allow it, without an invoice.
+ * /app/sales/invoices/new and /:id/edit — a sale invoice; a line may also be a return (eas-accounts' R line, Alt+R) for an exchange.
+ *
+ * A sale invoice (eas-accounts' sale screen, without the fabric parts): a customer
  * on credit or a walk-in paying cash; a price list that fills each line's rate; lines out of a store, FIFO or from a chosen
  * batch; freight and a bill discount; money received now. While typing, the server works out each line's cost and profit
  * and warns about short stock, the credit limit and selling below cost. Save as a draft, or save and post.
@@ -66,6 +72,17 @@ export class SaleFormPage {
 
   /** Set on /:id/edit. */
   readonly id = input<string | null>(null);
+  /** From the route: an invoice or a sales return. */
+  readonly saleKind = input<SaleKind>('Invoice');
+  /** ?from=<posted invoice>: a return starts with that invoice's lines that can still come back. */
+  readonly from = input<string | null>(null);
+  protected readonly k = computed(() => SALE_KINDS[this.saleKind()]);
+  protected readonly isReturnDoc = computed(() => this.saleKind() === 'Return');
+  /** New lines and scanned goods: sold, or coming back (Alt+S / Alt+R). A return is all coming back. */
+  protected readonly entryMode = signal<'sale' | 'return'>('sale');
+  /** The customer's (or walk-in) posted invoice lines that can still come back. */
+  protected readonly returnable = signal<ReturnableSaleLine[]>([]);
+  protected readonly allowNoInvoice = signal(true);
 
   protected readonly canPost = inject(PermissionService).can(Permissions.Sales.Post);
   protected readonly priceLists = PRICE_LISTS;
@@ -80,7 +97,7 @@ export class SaleFormPage {
 
   protected readonly loading = signal(false);
   protected readonly loadError = signal<string | null>(null);
-  protected readonly kind = signal<SaleKind>('credit');
+  protected readonly kind = signal<SaleTo>('credit');
   protected readonly customerId = signal('');
   protected readonly walkInName = signal('');
   protected readonly walkInPhone = signal('');
@@ -134,18 +151,31 @@ export class SaleFormPage {
   });
   protected readonly receiveAccounts = computed(() => this.cashBank().filter((a) => (a.isActive && !a.isFrozen) || a.id === this.receivedId()));
 
-  /** The invoice's sums, like the server works them out (SaleService.FillAsync). */
+  /**
+   * The invoice's sums, like the server works them out (SaleService.FillAsync); lines coming back count against it. The server's
+   * preview wins when there is one: it knows the tax, and a line back from an invoice its share of that invoice's discounts.
+   */
   protected readonly sums = computed(() => {
     const rows = this.lines().map((l) => lineAmounts(l));
-    const subtotal = round(rows.reduce((s, r) => s + r.amount, 0), 2);
+    const p = this.preview();
+    const sold = round(rows.reduce((s, r, i) => s + (this.lines()[i].isReturn ? 0 : r.amount), 0), 2);
+    const back = round(rows.reduce((s, r, i) => s + (this.lines()[i].isReturn ? r.amount : 0), 0), 2);
+    const subtotal = p?.subtotal ?? round(sold - back, 2);
     const discount = this.discount() ?? 0;
     const freight = this.freight() ?? 0;
-    const tax = this.preview()?.taxTotal ?? 0;   // the server knows the rate of the date and each product's own
-    const total = round(subtotal - discount + freight + tax, 2);
-    const received = this.walkIn() ? total : (this.receivedAmount() ?? 0);
+    const tax = p?.taxTotal ?? 0;   // the server knows the rate of the date and each product's own
+    const total = p?.total ?? round(subtotal - discount + freight + tax, 2);
+    const credit = total < 0;
+    const typed = this.receivedAmount() ?? 0;
+    const received = this.walkIn() ? total : credit ? -typed : typed;
     const before = this.walkIn() ? null : (this.customer()?.balance ?? null);
-    return { rows, subtotal, discount, freight, tax, total, received, before, after: before === null ? null : round(before + total - received, 2) };
+    return {
+      rows, sold, back, subtotal, discount, freight, tax, total, credit, received, before,
+      after: before === null ? null : round(before + total - received, 2),
+    };
   });
+  /** Lines coming back, for the totals panel. */
+  protected readonly returnLines = computed(() => this.lines().filter((l) => l.isReturn).length);
 
   protected readonly overLimit = computed(() => {
     const limit = this.customer()?.creditLimit;
@@ -163,8 +193,12 @@ export class SaleFormPage {
     const lines = this.lines();
     if (lines.some((l) => this.lineProblem(l) !== null)) return null;
     // Not from sums(): they wait on the preview, which waits on this body. A walk-in pays the server's total.
-    const received = walkIn ? 0 : (this.receivedAmount() ?? 0);
+    // Paid back on a credit is typed as a plain number; the sign comes from the lines (more back than sold = a credit).
+    const net = lines.reduce((s, l) => s + (l.isReturn ? -1 : 1) * lineAmounts(l).amount, 0) - (this.discount() ?? 0) + (this.freight() ?? 0);
+    const typed = this.receivedAmount() ?? 0;
+    const received = walkIn ? 0 : net < 0 ? -typed : typed;
     return {
+      kind: this.saleKind(),
       customerPartyId: walkIn ? null : this.customerId(),
       walkInName: walkIn ? this.walkInName().trim() || null : null,
       walkInPhone: walkIn ? this.walkInPhone().trim() || null : null,
@@ -172,12 +206,17 @@ export class SaleFormPage {
       dueDate: walkIn ? null : this.dueDate() || null,
       customerRef: this.customerRef().trim() || null, biltyNo: this.biltyNo().trim() || null, vehicleNo: this.vehicleNo().trim() || null,
       notes: this.notes().trim() || null, discount: this.discount() ?? 0, freight: this.freight() ?? 0,
-      receivedAmount: received, receivedAccountId: walkIn || received > 0 ? this.receivedId() || null : null,
-      lines: lines.map((l) => ({
-        productId: l.productId, variantId: l.variantId || null, productUnitId: l.productUnitId, qty: l.qty!, rate: l.rate!,
-        discountPercent: l.discountIsAmount ? null : l.discount, discountAmount: l.discountIsAmount ? (l.discount ?? 0) : null,
-        batchId: l.batchId || null, notes: l.notes.trim() || null,
-      })),
+      receivedAmount: received, receivedAccountId: walkIn || received !== 0 ? this.receivedId() || null : null,
+      lines: lines.map((l) => (l.src
+        ? {
+          productId: l.src.productId, variantId: l.src.variantId, productUnitId: l.src.productUnitId, qty: l.qty!, rate: l.src.rate,
+          isReturn: true, returnOfLineId: l.src.lineId, notes: l.notes.trim() || null,
+        }
+        : {
+          productId: l.productId, variantId: l.variantId || null, productUnitId: l.productUnitId, qty: l.qty!, rate: l.rate!,
+          discountPercent: l.discountIsAmount ? null : l.discount, discountAmount: l.discountIsAmount ? (l.discount ?? 0) : null,
+          batchId: l.isReturn ? null : l.batchId || null, notes: l.notes.trim() || null, isReturn: l.isReturn, returnOfLineId: null,
+        })),
     };
   });
 
@@ -187,7 +226,18 @@ export class SaleFormPage {
   constructor() {
     effect(() => {
       const id = this.id();
-      untracked(() => (id ? void this.loadSale(id) : this.reset()));
+      const ret = this.isReturnDoc();
+      untracked(() => {
+        this.entryMode.set(ret ? 'return' : 'sale');
+        if (id) void this.loadSale(id);
+        else this.reset();
+      });
+    });
+    // The customer's posted invoice lines that can still come back (walk-in: walk-in invoices).
+    effect(() => {
+      const party = this.walkIn() ? null : this.customerId() || undefined;
+      const except = this.id();
+      untracked(() => void this.loadReturnable(party, except));
     });
     effect(() => {
       this.date();
@@ -216,7 +266,7 @@ export class SaleFormPage {
         this.preview.set(null);
         return;
       }
-      this.previewTimer = setTimeout(() => void this.runPreview(body, seq), 400);
+      this.previewTimer = setTimeout(() => void this.runPreview(body, seq, untracked(this.id)), 400);
     });
     inject(DestroyRef).onDestroy(() => clearTimeout(this.previewTimer));
     liveRefresh([LiveTopics.parties], () => this.loadCustomers());
@@ -276,11 +326,112 @@ export class SaleFormPage {
   }
 
   protected add(): void {
-    this.lines.update((list) => [...list, newSaleLine()]);
+    this.lines.update((list) => [...list, newSaleLine({ isReturn: this.entryMode() === 'return' })]);
   }
 
   protected remove(key: number): void {
-    this.lines.update((list) => (list.length > 1 ? list.filter((l) => l.key !== key) : [newSaleLine()]));
+    this.lines.update((list) => (list.length > 1 ? list.filter((l) => l.key !== key) : [newSaleLine({ isReturn: this.entryMode() === 'return' })]));
+  }
+
+  // ------------------------------------------------------------------ goods back
+
+  /** Alt+S sells, Alt+R takes back (eas-accounts' keys): new and scanned lines follow; an empty last line switches too. */
+  @HostListener('window:keydown', ['$event'])
+  protected onKey(event: KeyboardEvent): void {
+    if (!event.altKey || event.ctrlKey || event.metaKey || this.isReturnDoc()) return;
+    const key = event.key.toLowerCase();
+    if (key !== 'r' && key !== 's') return;
+    event.preventDefault();
+    this.setEntryMode(key === 'r' ? 'return' : 'sale');
+  }
+
+  protected setEntryMode(value: unknown): void {
+    if (value !== 'sale' && value !== 'return') return;
+    this.entryMode.set(value);
+    const last = this.lines().at(-1);
+    if (last && !last.productId && !last.src) this.setLineType(last, value === 'return');
+  }
+
+  /** Sold or coming back. A line back from an invoice loses its invoice when it becomes a sale. */
+  protected setLineType(line: DraftSaleLine, isReturn: boolean): void {
+    if (line.isReturn === isReturn) return;
+    this.patch(line.key, isReturn ? { isReturn, batchId: '' } : { isReturn, src: null, rateTyped: false, rate: line.productUnitId ? this.listRate(line, line.productUnitId) : line.rate });
+  }
+
+  /** What is still left to come back on an invoice line, in its own unit, less what other lines of this form already take. */
+  protected leftOf(src: ReturnableSaleLine, exceptKey: number | null = null): number {
+    const here = this.lines().filter((l) => l.src?.lineId === src.lineId && l.key !== exceptKey).reduce((s, l) => s + (l.qty ?? 0), 0);
+    return round((src.baseQty - src.returned) / src.factor - here, 3);
+  }
+
+  protected sourceLabel(r: ReturnableSaleLine): string {
+    return `${r.invoiceNo} · ${r.productName}${r.variantName ? ' · ' + r.variantName : ''}`;
+  }
+
+  /** The invoice lines a return line can name: those with something left (and its own), and "without invoice" when allowed. */
+  protected sourceOptions(line: DraftSaleLine): EntityOption[] {
+    const options: EntityOption[] = this.returnable()
+      .filter((r) => r.lineId === line.src?.lineId || this.leftOf(r) > 0)
+      .map((r) => ({
+        id: r.lineId, label: this.sourceLabel(r),
+        hint: `${new Date(`${r.date}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} · ${this.fmt(this.leftOf(r, line.key))} ${r.unitCode} left @ ${r.rate}`,
+      }));
+    if (this.allowNoInvoice()) options.unshift({ id: 'none', label: 'Without invoice', hint: 'Into its latest batch, at that batch cost' });
+    return options;
+  }
+
+  protected async pickSource(line: DraftSaleLine, id: string | null): Promise<void> {
+    if (!id || id === 'none') {
+      this.patch(line.key, { src: null, productId: id ? line.productId : '', rateTyped: false });
+      return;
+    }
+    const src = this.returnable().find((r) => r.lineId === id);
+    if (!src) return;
+    await this.ensureProduct(src.productId);
+    const left = this.leftOf(src, line.key);
+    this.patch(line.key, {
+      src, productId: src.productId, variantId: this.isDefault(src.productId, src.variantId) ? '' : src.variantId, productUnitId: src.productUnitId,
+      rate: src.rate, rateTyped: true, discount: null, batchId: '', qty: line.qty && line.qty <= left ? line.qty : left,
+    });
+  }
+
+  private returnableSeq = 0;
+  private async loadReturnable(party: string | null | undefined, exceptId: string | null): Promise<void> {
+    const seq = ++this.returnableSeq;
+    if (party === undefined) return this.returnable.set([]);   // a customer sale with no customer chosen yet
+    try {
+      const rows = await firstValueFrom(this.api.returnable(party, exceptId));
+      if (seq === this.returnableSeq) this.returnable.set(rows);
+    } catch (error) {
+      if (seq === this.returnableSeq) this.returnable.set([]);
+      toast.error('Could not read the invoices goods can come back on', { description: problemMessage(error) });
+    }
+  }
+
+  /** ?from=<invoice>: its customer and store, and one line for each of its lines with something left to come back. */
+  private async startFrom(saleId: string): Promise<void> {
+    try {
+      const s = await firstValueFrom(this.api.invoice(saleId));
+      this.kind.set(s.customerPartyId ? 'credit' : 'walkin');
+      this.customerId.set(s.customerPartyId ?? '');
+      this.walkInName.set(s.walkInName ?? '');
+      this.walkInPhone.set(s.walkInPhone ?? '');
+      this.storeId.set(s.storeId);
+      this.customerRef.set(s.invoiceNo ?? '');
+      const rows = (await firstValueFrom(this.api.returnable(s.customerPartyId, null))).filter((r) => r.saleId === saleId);
+      this.returnable.set(rows);
+      await Promise.all(rows.map((r) => this.ensureProduct(r.productId)));
+      if (rows.length === 0) {
+        toast.info(`Nothing of ${s.invoiceNo} is left to come back`);
+        return;
+      }
+      this.lines.set(rows.map((r) => newSaleLine({
+        isReturn: true, src: r, productId: r.productId, variantId: this.isDefault(r.productId, r.variantId) ? '' : r.variantId, productUnitId: r.productUnitId,
+        rate: r.rate, rateTyped: true, qty: round((r.baseQty - r.returned) / r.factor, 3),
+      })));
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    }
   }
 
   protected async pickProduct(key: number, productId: string | null): Promise<void> {
@@ -316,13 +467,19 @@ export class SaleFormPage {
     if (!product) return;
     const variantId = hit.isDefault ? '' : hit.variantId;
     const unit = (hit.productUnitId ? product.units.find((u) => u.id === hit.productUnitId) : undefined) ?? product.units.find((u) => u.isActive && u.isSaleDefault) ?? product.units.find((u) => u.isBase);
-    const same = this.lines().find((l) => l.productId === hit.productId && l.variantId === variantId && l.productUnitId === unit?.id && !l.batchId);
-    if (same) {
+    const back = this.entryMode() === 'return';
+    // Coming back: the newest invoice line of this product (and colour / size) with something left, else without invoice.
+    const src = back ? this.returnable().find((r) => r.productId === hit.productId && (!variantId || r.variantId === variantId) && this.leftOf(r) >= 1) ?? null : null;
+    const same = this.lines().find((l) => l.isReturn === back && l.productId === hit.productId && l.variantId === variantId && !l.batchId
+      && (src ? l.src?.lineId === src.lineId : !l.src && l.productUnitId === unit?.id));
+    if (same && (!src || this.leftOf(src) >= 1)) {
       this.patch(same.key, { qty: (same.qty ?? 0) + 1 });
       return;
     }
-    const draft = newSaleLine({ productId: hit.productId, variantId, productUnitId: unit?.id ?? '', qty: 1 });
-    draft.rate = unit ? this.listRate(draft, unit.id) : null;
+    const draft = src
+      ? newSaleLine({ isReturn: true, src, productId: src.productId, variantId, productUnitId: src.productUnitId, qty: 1, rate: src.rate, rateTyped: true })
+      : newSaleLine({ isReturn: back, productId: hit.productId, variantId, productUnitId: unit?.id ?? '', qty: 1 });
+    if (!src) draft.rate = unit ? this.listRate(draft, unit.id) : null;
     this.lines.update((list) => {
       const last = list[list.length - 1];
       return last && !last.productId ? [...list.slice(0, -1), { ...draft, key: last.key }] : [...list, draft];
@@ -437,6 +594,12 @@ export class SaleFormPage {
   }
 
   protected lineProblem(line: DraftSaleLine): string | null {
+    if (line.src) {
+      if (line.qty === null || line.qty <= 0) return 'Enter how many came back.';
+      const left = this.leftOf(line.src, line.key);
+      return line.qty > left ? `Only ${this.fmt(left)} ${line.src.unitCode} of ${line.src.invoiceNo} is left to come back.` : null;
+    }
+    if (line.isReturn && !this.allowNoInvoice()) return 'Choose the invoice it was sold on.';
     if (!line.productId) return 'Choose a product.';
     if (!line.variantId && this.hasVariants(line)) return 'Choose the colour or size.';
     if (!line.productUnitId) return 'Choose a unit.';
@@ -462,9 +625,11 @@ export class SaleFormPage {
     const bad = lines.findIndex((l) => this.lineProblem(l) !== null);
     if (bad >= 0) return this.error.set(`Line ${bad + 1}: ${this.lineProblem(lines[bad])}`);
     const s = this.sums();
-    if (s.discount > s.subtotal) return this.error.set('The bill discount cannot be more than the lines’ total.');
-    if (s.received > s.total) return this.error.set('Received now cannot be more than the invoice total.');
-    if ((walkIn || s.received > 0) && !this.receivedId()) return this.error.set('Choose the cash or bank account the money went into.');
+    if (s.discount > s.sold) return this.error.set('The bill discount cannot be more than the total of the lines sold.');
+    if (!walkIn && Math.abs(s.received) > Math.abs(s.total)) {
+      return this.error.set(s.credit ? 'Paid back now cannot be more than the credit.' : 'Received now cannot be more than the invoice total.');
+    }
+    if ((walkIn || s.received !== 0) && !this.receivedId()) return this.error.set('Choose the cash or bank account the money went into or came out of.');
     const body = this.body();
     if (!body) return;
 
@@ -479,7 +644,7 @@ export class SaleFormPage {
         saved = await firstValueFrom(this.api.create(body, post));
       }
       toast.success(post ? `${saved.invoiceNo} posted` : 'Draft saved');
-      await this.router.navigate(['/app/sales/invoices', saved.id]);
+      await this.router.navigate([this.k().base, saved.id]);
     } catch (error) {
       this.error.set(problemMessage(error));
     } finally {
@@ -489,15 +654,15 @@ export class SaleFormPage {
 
   protected cancel(): void {
     const id = this.id();
-    void this.router.navigate(id ? ['/app/sales/invoices', id] : ['/app/sales/invoices']);
+    void this.router.navigate(id ? [this.k().base, id] : [this.k().base]);
   }
 
   // ------------------------------------------------------------------ loading
 
-  private async runPreview(body: SaveSale, seq: number): Promise<void> {
+  private async runPreview(body: SaveSale, seq: number, id: string | null): Promise<void> {
     this.previewing.set(true);
     try {
-      const result = await firstValueFrom(this.api.preview(body));
+      const result = await firstValueFrom(this.api.preview(body, id));
       if (seq === this.previewSeq) this.preview.set(result);
     } catch {
       if (seq === this.previewSeq) this.preview.set(null);   // save shows the real reason
@@ -507,15 +672,18 @@ export class SaleFormPage {
   }
 
   private reset(): void {
-    this.lines.set([newSaleLine()]);
+    this.lines.set([newSaleLine({ isReturn: this.isReturnDoc() })]);
     this.submitted.set(false);
     this.error.set(null);
     void this.loadDefaults();
+    const from = this.from();
+    if (from && this.isReturnDoc()) void this.startFrom(from);
   }
 
   private async loadDefaults(): Promise<void> {
     try {
       const settings = await firstValueFrom(this.api.settings());
+      this.allowNoInvoice.set(settings.returnWithoutInvoice);
       if (!this.id()) this.setPriceList(settings.defaultPriceList);
     } catch {
       // the rules are optional here: Retail stays
@@ -532,6 +700,9 @@ export class SaleFormPage {
         return;
       }
       await Promise.all(s.lines.map((l) => this.ensureProduct(l.productId)));
+      void this.loadDefaults();
+      // Its own return lines name invoice lines: read them, its own quantities not counted against what is left.
+      const sources = s.lines.some((l) => l.returnOfLineId) ? await firstValueFrom(this.api.returnable(s.customerPartyId, id)) : [];
       this.kind.set(s.customerPartyId ? 'credit' : 'walkin');
       this.customerId.set(s.customerPartyId ?? '');
       this.walkInName.set(s.walkInName ?? '');
@@ -553,9 +724,10 @@ export class SaleFormPage {
           productId: l.productId, variantId: hasVariants(this.details().get(l.productId)) || !this.isDefault(l.productId, l.variantId) ? l.variantId : '',
           productUnitId: l.productUnitId, qty: l.qty, rate: l.rate,
           discount: l.discountPercent ? l.discountPercent : l.discountAmount || null, discountIsAmount: !l.discountPercent && l.discountAmount > 0,
-          batchId: l.batchId ?? '', notes: l.notes ?? '',
+          batchId: l.batchId ?? '', notes: l.notes ?? '', isReturn: l.isReturn,
+          src: l.returnOfLineId ? sources.find((r) => r.lineId === l.returnOfLineId) ?? null : null,
         });
-        return { ...draft, rateTyped: this.listRate(draft, l.productUnitId) !== l.rate };
+        return { ...draft, rateTyped: !!draft.src || this.listRate(draft, l.productUnitId) !== l.rate };
       }));
     } catch (error) {
       this.loadError.set(problemMessage(error));
@@ -643,7 +815,7 @@ export class SaleFormPage {
     const date = untracked(this.date);
     if (!date) return this.nextNo.set(null);
     try {
-      const preview = await firstValueFrom(this.seriesApi.next('SIN', branchId, date));
+      const preview = await firstValueFrom(this.seriesApi.next(untracked(this.k).series, branchId, date));
       this.nextNo.set({ text: preview.text });
     } catch (error) {
       this.nextNo.set({ error: problemMessage(error) });

@@ -186,6 +186,29 @@ public sealed class StockLedgerWriter(AppDbContext db, ITenantContext tenant, IC
         await db.SaveChangesAsync(ct);
     }, ct);
 
+    /// <summary>
+    /// The undo of <see cref="MoveInAsync"/>: the same batch parts leave the store at the cost they came in at, so a reversed voucher
+    /// still matches the stock. Refused when a batch no longer holds its part in this store (sold or moved since).
+    /// </summary>
+    public Task MoveOutAsync(
+        Guid storeId, Guid productId, IReadOnlyList<StockPart> parts, DateOnly date, string docType, Guid docId, Guid? docLineId, string? docNo,
+        CancellationToken ct = default) => db.InTransactionAsync(async () =>
+    {
+        var store = await StoreAsync(storeId, ct);
+        await LockAsync(productId, ct);
+        var ids = parts.Select(p => p.BatchId).Distinct().ToList();
+        var batches = await db.StockBatches.AsNoTracking().Where(b => ids.Contains(b.Id)).ToDictionaryAsync(b => b.Id, ct);
+        var here = await db.StockLedger.AsNoTracking().Where(l => l.StoreId == storeId && ids.Contains(l.BatchId)).GroupBy(l => l.BatchId)
+            .Select(g => new { g.Key, Qty = g.Sum(l => l.QtyIn - l.QtyOut) }).ToDictionaryAsync(x => x.Key, x => x.Qty, ct);
+        foreach (var g in parts.GroupBy(p => p.BatchId))
+            if (here.GetValueOrDefault(g.Key) < g.Sum(p => p.Qty))
+                throw new ProblemException(409, StockErrors.Insufficient,
+                    $"Batch {batches[g.Key].BatchNo} has only {here.GetValueOrDefault(g.Key):0.###} left in {store.Name}: what came back was sold or moved since.");
+        foreach (var p in parts)
+            db.StockLedger.Add(Row(store, productId, batches[p.BatchId].VariantId, p.BatchId, docType, docId, docLineId, docNo, date, 0, p.Qty, p.UnitCost, 0, p.Value));
+        await db.SaveChangesAsync(ct);
+    }, ct);
+
     private StockLedgerEntry Row(
         Store store, Guid productId, Guid variantId, Guid batchId, string docType, Guid docId, Guid? docLineId, string? docNo, DateOnly date,
         decimal qtyIn, decimal qtyOut, decimal unitCost, decimal valueIn, decimal valueOut) => new()

@@ -64,6 +64,8 @@ public static class MenuCatalog
             Permissions.Production.Manage, Permissions.Production.Post),
         P("sales.invoices", "Sales invoices", "lucideFileText", "/app/sales/invoices", Permissions.Sales.View,
             Permissions.Sales.Manage, Permissions.Sales.Post),
+        P("sales.returns", "Sales returns", "lucideRotateCcw", "/app/sales/returns", Permissions.Sales.View,
+            Permissions.Sales.Manage, Permissions.Sales.Post),
         P("sales.receivables", "Receivables", "lucideHandCoins", "/app/sales/receivables", Permissions.Sales.View),
         P("sales.price-policy", "Price policy", "lucideTags", "/app/sales/price-policy", Permissions.Sales.View, Permissions.Settings.Manage),
         P("sales.settings", "Sales rules", "lucideListChecks", "/app/sales/settings", Permissions.Sales.View, Permissions.Settings.Manage),
@@ -129,7 +131,7 @@ public static class MenuCatalog
     public static MenuLayout DefaultLayout { get; } = new(
     [
         new("overview", "Overview", [Page("dashboard")], "lucideLayoutDashboard"),
-        new("sales", "Sales", [Page("sales.invoices"), Page("sales.price-policy"), Page("sales.settings")], "lucideShoppingCart"),
+        new("sales", "Sales", [Page("sales.invoices"), Page("sales.returns"), Page("sales.price-policy"), Page("sales.settings")], "lucideShoppingCart"),
         // Order → receive → bill; Purchases is goods and bill on one screen, for a shop that needs no order.
         new("purchasing", "Purchasing",
             [Page("purchasing.orders"), Page("purchasing.grns"), Page("purchasing.bills"), Page("purchasing.purchases"),

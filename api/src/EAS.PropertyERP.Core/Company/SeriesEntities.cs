@@ -68,6 +68,7 @@ public static class DocumentTypes
         Voucher(VoucherTypes.GoodsReceived, "Goods received voucher"),
         Voucher(VoucherTypes.PurchaseReturn, "Purchase return voucher"),
         Voucher(VoucherTypes.Sale, "Sale voucher"),
+        Voucher(VoucherTypes.SaleReturn, "Sales return voucher"),
         new(StockOpening, "Opening stock", ErpModules.Stock, "OST-{FY}-", SeriesReset.FiscalYear),
         new(StockTransfer, "Stock transfer", ErpModules.Stock, "STN-{FY}-", SeriesReset.FiscalYear),
         new(StockCount, "Stock count", ErpModules.Stock, "SCN-{FY}-", SeriesReset.FiscalYear),
@@ -76,6 +77,7 @@ public static class DocumentTypes
         new(GoodsReceipt, "Goods received note (GRN)", ErpModules.Purchasing, "GRN-{FY}-", SeriesReset.FiscalYear),
         new(PurchaseReturn, "Purchase return", ErpModules.Purchasing, "PRT-{FY}-", SeriesReset.FiscalYear),
         new(SaleInvoice, "Sales invoice", ErpModules.Sales, "INV-{FY}-", SeriesReset.FiscalYear),
+        new(SaleReturn, "Sales return", ErpModules.Sales, "SRT-{FY}-", SeriesReset.FiscalYear),
         new(Production, "Production order", ErpModules.Production, "PRD-{FY}-", SeriesReset.FiscalYear),
         new(ProductCode, "Product code (SKU)", ErpModules.Products, "ITM-", SeriesReset.Never),
     ];
@@ -88,6 +90,7 @@ public static class DocumentTypes
     public const string GoodsReceipt = "GRN";
     public const string PurchaseReturn = "PRT";
     public const string SaleInvoice = "SIN";
+    public const string SaleReturn = "SRT";
     public const string Production = "PRD";
     /// <summary>A product saved with no SKU takes the next number of this series.</summary>
     public const string ProductCode = "ITM";

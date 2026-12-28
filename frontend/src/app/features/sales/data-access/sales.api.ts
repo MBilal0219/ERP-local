@@ -7,6 +7,14 @@ import { ProductType } from '../../products/data-access/products.api';
 export type SaleStatus = 'Draft' | 'Posted' | 'Cancelled';
 export type PriceList = 'Retail' | 'Wholesale' | 'Dealer';
 export type SaleRuleMode = 'Warn' | 'Block';
+/** An invoice (its lines may also take goods back), or a sales return of goods only. */
+export type SaleKind = 'Invoice' | 'Return';
+
+/** Where each kind lives and what it is called. */
+export const SALE_KINDS: Record<SaleKind, { base: string; title: string; noun: string; series: string; newTitle: string; empty: string }> = {
+  Invoice: { base: '/app/sales/invoices', title: 'Sales invoices', noun: 'invoice', series: 'SIN', newTitle: 'New sale', empty: 'No sales yet' },
+  Return: { base: '/app/sales/returns', title: 'Sales returns', noun: 'return', series: 'SRT', newTitle: 'New sales return', empty: 'No returns yet' },
+};
 
 export const SALE_STATUSES: { value: SaleStatus; label: string; variant: 'neutral' | 'success' | 'warning' }[] = [
   { value: 'Draft', label: 'Draft', variant: 'neutral' },
@@ -35,6 +43,10 @@ export interface SaleLineInput {
   /** Take only this batch; null = FIFO. */
   batchId?: string | null;
   notes?: string | null;
+  /** The goods come back (an R line). */
+  isReturn?: boolean;
+  /** Return line: the posted invoice line they were sold on; its product, unit, rate, discount and tax are used. */
+  returnOfLineId?: string | null;
 }
 
 /** customerPartyId null = walk-in cash customer: receivedAmount must be the whole total. */
@@ -55,6 +67,7 @@ export interface SaveSale {
   receivedAmount: number;
   receivedAccountId: string | null;
   lines: SaleLineInput[];
+  kind?: SaleKind;
 }
 
 export interface SaleListItem {
@@ -75,6 +88,9 @@ export interface SaleListItem {
   profit: number | null;
   dueDate: string | null;
   voucherNo: string | null;
+  kind: SaleKind;
+  /** What came back on its return lines (amount + tax). */
+  returnTotal: number;
 }
 
 export interface SaleLineBatch {
@@ -117,6 +133,41 @@ export interface SaleLine {
   /** Sales tax copied on the line when it was saved: the rate of the invoice date (or the product's own). */
   taxPercent: number;
   taxAmount: number;
+  isReturn: boolean;
+  returnOfLineId: string | null;
+  /** The invoice the goods came back from. */
+  returnOfNo: string | null;
+}
+
+/** A document that took goods of this invoice back. */
+export interface SaleReturnLink {
+  id: string;
+  kind: SaleKind;
+  status: SaleStatus;
+  no: string | null;
+  date: string;
+}
+
+/** A posted invoice line goods can still come back on; quantities in the base unit. */
+export interface ReturnableSaleLine {
+  lineId: string;
+  saleId: string;
+  invoiceNo: string;
+  date: string;
+  productId: string;
+  sku: string;
+  productName: string;
+  variantId: string;
+  variantName: string | null;
+  productUnitId: string;
+  unitCode: string;
+  factor: number;
+  qty: number;
+  baseQty: number;
+  returned: number;
+  rate: number;
+  taxPercent: number;
+  baseUnitCode: string;
 }
 
 export interface Sale {
@@ -167,6 +218,11 @@ export interface Sale {
   taxTotal: number;
   customerNtn: string | null;
   customerStrn: string | null;
+  kind: SaleKind;
+  /** Documents that took goods of this one back. */
+  returns: SaleReturnLink[];
+  /** Posted, and nothing of it is back on a live document. */
+  canCancel: boolean;
 }
 
 export interface SalePreviewLine {
@@ -224,6 +280,8 @@ export interface SalesSettings {
   defaultPriceList: PriceList;
   /** False: an invoice line of an item in the customer's price policy must sell at the policy rate. */
   policyAllowManualRate: boolean;
+  /** Goods may come back without their invoice, into the product's latest batch at its cost. */
+  returnWithoutInvoice: boolean;
 }
 
 export interface PricePolicyVersion {
@@ -274,7 +332,7 @@ const BASE = '/api/sales';
 export class SalesApi {
   private readonly http = inject(HttpClient);
 
-  invoices(filter: { status?: SaleStatus | null; customerId?: string | null; from?: string | null; to?: string | null } = {}): Observable<SaleListItem[]> {
+  invoices(filter: { status?: SaleStatus | null; customerId?: string | null; from?: string | null; to?: string | null; kind?: SaleKind | null } = {}): Observable<SaleListItem[]> {
     let params = new HttpParams();
     for (const [k, v] of Object.entries(filter)) if (v) params = params.set(k, v);
     return this.http.get<SaleListItem[]>(`${BASE}/invoices`, { params });
@@ -284,8 +342,17 @@ export class SalesApi {
     return this.http.get<Sale>(`${BASE}/invoices/${id}`);
   }
 
-  preview(body: SaveSale): Observable<SalePreview> {
-    return this.http.post<SalePreview>(`${BASE}/invoices/preview`, body);
+  /** `id`: the draft being edited, so its own return lines do not count against what is left. */
+  preview(body: SaveSale, id: string | null = null): Observable<SalePreview> {
+    return this.http.post<SalePreview>(`${BASE}/invoices/preview`, body, { params: id ? { id } : {} });
+  }
+
+  /** Posted invoice lines that can still come back: the customer's, or (null) walk-in invoices. */
+  returnable(customerId: string | null, exceptId: string | null): Observable<ReturnableSaleLine[]> {
+    let params = new HttpParams();
+    if (customerId) params = params.set('customerId', customerId);
+    if (exceptId) params = params.set('exceptId', exceptId);
+    return this.http.get<ReturnableSaleLine[]>(`${BASE}/invoices/returnable`, { params });
   }
 
   /** A new draft; `post` also posts it. */
