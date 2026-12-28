@@ -110,7 +110,7 @@ export class PurchaseFormPage {
     Grn: 'What came in, as counted and weighed. Stock comes in at the rate below; the bill follows.',
     Bill: 'The vendor’s bill for goods on GRNs. A rate unlike the GRN’s goes to purchase price differences.',
     Order: 'What you ask the vendor for. No stock moves until a GRN receives it.',
-    Return: 'Goods going back to the vendor from posted purchases and bills: out of the same batch, and taken off what you owe.',
+    Return: 'GRN / purchase return: goods going back to the vendor from posted purchases and bills, out of the same lot and off what you owe.',
   })[this.kind()]);
   /** Return: the vendor's purchase and bill lines with some left to send back. */
   protected readonly returnable = signal<ReturnableLine[]>([]);

@@ -117,6 +117,10 @@ import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus }
                 }
               } @else {
                 <span class="text-muted-foreground">Not billed yet: the stock is in, nothing is owed to the vendor until its bill is posted.</span>
+                <span class="text-muted-foreground block" data-testid="grn-return-hint">
+                  Goods going back? Before the bill: {{ p.canCancel ? 'Unpost and edit, and correct the quantity.' : 'make its bill first (some of it is used already).' }}
+                  After the bill: Return goods on the bill.
+                </span>
               }
             </p>
           }

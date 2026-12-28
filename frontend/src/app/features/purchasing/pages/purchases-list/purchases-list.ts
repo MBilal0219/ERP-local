@@ -99,7 +99,7 @@ export class PurchasesListPage {
       emptyDescription: 'When a vendor’s bill comes, open its GRN and choose Make bill, or start a new bill and pick the GRN lines.',
     },
     Return: {
-      description: 'Goods sent back to vendors from posted purchases and bills: out of stock, and taken off what each vendor is owed.',
+      description: 'GRN / purchase returns: goods sent back to vendors from posted purchases and bills, out of the same lot and off what each vendor is owed.',
       emptyTitle: 'No purchase returns yet',
       emptyDescription: 'When goods go back to a vendor, start a return and pick the lines of the purchase or bill they came on.',
     },
@@ -177,17 +177,21 @@ export class PurchasesListPage {
     { headerName: 'Due', field: 'dueDate', minWidth: 110, maxWidth: 140, valueFormatter: ({ value }) => (value ? formatAppDate(value) : '—') },
     { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, cellRenderer: ActionsCell },
   ];
+  /** A bill's column by its field or id, so the return list follows any change to it. */
+  private billColumn(id: string): ColDef<PurchaseListItem> {
+    return this.billColumns.find((c) => (c.colId ?? c.field) === id)!;
+  }
   private readonly returnColumns: ColDef<PurchaseListItem>[] = [
-    this.billColumns[0], this.billColumns[1], this.billColumns[2],
-    { ...this.billColumns[3], headerName: 'Debit note' },
+    this.billColumn('purchaseNo'), this.billColumn('date'), this.billColumn('vendorName'),
+    { ...this.billColumn('vendorBillNo'), headerName: 'Debit note' },
     {
       headerName: 'Status', colId: 'status', minWidth: 110, maxWidth: 140, cellRenderer: BadgeCell, sortable: false,
       valueGetter: ({ data }) => (data ? [{ text: purchaseStatus(data.status).label, variant: purchaseStatus(data.status).variant }] : []),
     },
-    this.billColumns[5],
+    this.billColumn('storeName'),
     { headerName: 'Lines', field: 'lineCount', type: 'rightAligned', minWidth: 80, maxWidth: 100, cellClass: 'text-end tabular-nums' },
-    this.billColumns[6],
-    this.billColumns[9],
+    this.billColumn('total'),
+    this.billColumn('actions'),
   ];
 
   constructor() {
