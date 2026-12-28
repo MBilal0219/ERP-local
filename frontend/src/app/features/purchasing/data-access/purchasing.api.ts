@@ -6,6 +6,15 @@ import { ProductType } from '../../products/data-access/products.api';
 /** api: Core/Purchasing/PurchaseEntities.cs. */
 export type PurchaseStatus = 'Draft' | 'Posted' | 'Cancelled';
 export type LandedCostBasis = 'Value' | 'Quantity';
+/** Direct: goods and bill on one screen. Grn: goods only. Bill: the vendor's bill of posted GRN lines. */
+export type PurchaseKind = 'Direct' | 'Grn' | 'Bill';
+
+/** Where each kind lives and what it is called. Every kind opens on the same detail and form pages. */
+export const PURCHASE_KINDS: Record<PurchaseKind, { base: string; title: string; noun: string; series: string }> = {
+  Direct: { base: '/app/purchasing/purchases', title: 'Purchases', noun: 'purchase', series: 'PUR' },
+  Grn: { base: '/app/purchasing/grns', title: 'Goods received (GRN)', noun: 'GRN', series: 'GRN' },
+  Bill: { base: '/app/purchasing/bills', title: 'Purchase bills', noun: 'bill', series: 'PUR' },
+};
 
 export const PURCHASE_STATUSES: { value: PurchaseStatus; label: string; variant: 'neutral' | 'success' | 'warning' }[] = [
   { value: 'Draft', label: 'Draft', variant: 'neutral' },
@@ -30,9 +39,14 @@ export interface PurchaseLineInput {
   mfgDate?: string | null;
   weightSlipNo?: string | null;
   notes?: string | null;
+  /** GRN / direct: the purchase order line received against. */
+  orderLineId?: string | null;
+  /** Bill: the GRN line billed (its qty, unit and lot are used). */
+  grnLineId?: string | null;
 }
 
 export interface SavePurchase {
+  kind: PurchaseKind;
   vendorPartyId: string;
   storeId: string;
   date: string;
@@ -67,6 +81,9 @@ export interface PurchaseListItem {
   outstanding: number | null;
   dueDate: string | null;
   voucherNo: string | null;
+  kind: PurchaseKind;
+  /** GRN: lines on a bill (draft or posted). */
+  billedLines: number | null;
 }
 
 export interface PurchaseLine {
@@ -102,6 +119,102 @@ export interface PurchaseLine {
   /** Sales tax copied on the line when it was saved. */
   taxPercent: number;
   taxAmount: number;
+  orderLineId: string | null;
+  orderNo: string | null;
+  grnLineId: string | null;
+  grnNo: string | null;
+  /** Bill line: the rate on its GRN. */
+  grnRate: number | null;
+}
+
+/** A posted GRN line no bill has taken yet. */
+export interface UnbilledGrnLine {
+  grnId: string;
+  grnNo: string;
+  date: string;
+  storeId: string;
+  storeName: string;
+  line: PurchaseLine;
+}
+
+export type PurchaseOrderStatus = 'Open' | 'Closed';
+
+export interface PurchaseOrderLineInput {
+  productId: string;
+  variantId?: string | null;
+  productUnitId: string;
+  qty: number;
+  rate: number;
+  notes?: string | null;
+}
+
+export interface SavePurchaseOrder {
+  vendorPartyId: string;
+  storeId: string;
+  date: string;
+  expectedDate: string | null;
+  notes: string | null;
+  lines: PurchaseOrderLineInput[];
+}
+
+export interface PurchaseOrderListItem {
+  id: string;
+  orderNo: string;
+  status: PurchaseOrderStatus;
+  date: string;
+  expectedDate: string | null;
+  vendorPartyId: string;
+  vendorName: string;
+  branchId: string;
+  storeName: string;
+  lineCount: number;
+  total: number;
+  /** Share of the value received, 0–1. */
+  received: number;
+}
+
+export interface PurchaseOrderLine {
+  id: string;
+  lineNo: number;
+  productId: string;
+  sku: string;
+  productName: string;
+  variantId: string;
+  variantSku: string;
+  variantName: string | null;
+  productUnitId: string;
+  unitCode: string;
+  qty: number;
+  factor: number;
+  baseQty: number;
+  baseUnitCode: string;
+  rate: number;
+  amount: number;
+  notes: string | null;
+  receivedQty: number;
+  remainingQty: number;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  orderNo: string;
+  status: PurchaseOrderStatus;
+  date: string;
+  expectedDate: string | null;
+  vendorPartyId: string;
+  vendorName: string;
+  branchId: string;
+  branchName: string;
+  storeId: string;
+  storeName: string;
+  notes: string | null;
+  total: number;
+  received: number;
+  /** No GRN names it yet: it can be edited or deleted. */
+  canChange: boolean;
+  createdAt: string;
+  lines: PurchaseOrderLine[];
+  receipts: { id: string; purchaseNo: string | null; kind: PurchaseKind; status: PurchaseStatus; date: string }[];
 }
 
 export interface Purchase {
@@ -143,6 +256,9 @@ export interface Purchase {
   createdAt: string;
   lines: PurchaseLine[];
   taxTotal: number;
+  kind: PurchaseKind;
+  /** GRN: the bills its lines are on. */
+  bills: { id: string; purchaseNo: string | null; status: PurchaseStatus }[] | null;
 }
 
 export interface PayableBill {
@@ -206,7 +322,7 @@ const BASE = '/api/purchasing';
 export class PurchasingApi {
   private readonly http = inject(HttpClient);
 
-  purchases(filter: { status?: PurchaseStatus | null; vendorId?: string | null; from?: string | null; to?: string | null } = {}): Observable<PurchaseListItem[]> {
+  purchases(filter: { status?: PurchaseStatus | null; vendorId?: string | null; from?: string | null; to?: string | null; kind?: PurchaseKind | null } = {}): Observable<PurchaseListItem[]> {
     let params = new HttpParams();
     for (const [k, v] of Object.entries(filter)) if (v) params = params.set(k, v);
     return this.http.get<PurchaseListItem[]>(`${BASE}/purchases`, { params });
@@ -240,6 +356,37 @@ export class PurchasingApi {
 
   cancel(id: string, date: string, reason: string): Observable<Purchase> {
     return this.http.post<Purchase>(`${BASE}/purchases/${id}/cancel`, { date, reason });
+  }
+
+  /** Posted GRN lines of the vendor no bill has taken yet. */
+  unbilled(vendorId: string): Observable<UnbilledGrnLine[]> {
+    return this.http.get<UnbilledGrnLine[]>(`${BASE}/grns/unbilled`, { params: { vendorId } });
+  }
+
+  orders(filter: { status?: PurchaseOrderStatus | null; vendorId?: string | null } = {}): Observable<PurchaseOrderListItem[]> {
+    let params = new HttpParams();
+    for (const [k, v] of Object.entries(filter)) if (v) params = params.set(k, v);
+    return this.http.get<PurchaseOrderListItem[]>(`${BASE}/orders`, { params });
+  }
+
+  order(id: string): Observable<PurchaseOrder> {
+    return this.http.get<PurchaseOrder>(`${BASE}/orders/${id}`);
+  }
+
+  createOrder(body: SavePurchaseOrder): Observable<PurchaseOrder> {
+    return this.http.post<PurchaseOrder>(`${BASE}/orders`, body);
+  }
+
+  updateOrder(id: string, body: SavePurchaseOrder): Observable<PurchaseOrder> {
+    return this.http.put<PurchaseOrder>(`${BASE}/orders/${id}`, body);
+  }
+
+  removeOrder(id: string): Observable<void> {
+    return this.http.delete<void>(`${BASE}/orders/${id}`);
+  }
+
+  setOrderClosed(id: string, closed: boolean): Observable<PurchaseOrder> {
+    return this.http.post<PurchaseOrder>(`${BASE}/orders/${id}/${closed ? 'close' : 'reopen'}`, {});
   }
 
   dashboard(period: { from: string; to: string }): Observable<PurchasingDashboard> {

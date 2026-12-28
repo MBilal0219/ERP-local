@@ -37,6 +37,8 @@ public static class AccountMappingKeys
     public const string ScrapCost = "SCRAP_COST";
     public const string StockAdjustment = "STOCK_ADJUSTMENT";
     public const string PurchaseFreight = "PURCHASE_FREIGHT";
+    public const string GoodsReceivedNotBilled = "GRNI";
+    public const string PurchasePriceDifference = "PURCHASE_PRICE_DIFF";
     public const string DiscountAllowed = "DISCOUNT_ALLOWED";
     public const string FreightOut = "FREIGHT_OUT";
     public const string WagesExpense = "WAGES_EXPENSE";
@@ -80,6 +82,8 @@ public static class AccountMappingKeys
         new(ScrapCost, "Cost of scrap sold", "Sales", false, "SCRAP_COST_AC"),
         new(DiscountReceived, "Discount received from vendors", "Purchasing", false, "DISCOUNT_RECEIVED_AC"),
         new(PurchaseFreight, "Freight and cartage on purchases", "Purchasing", false, "PURCHASE_FREIGHT_AC"),
+        new(GoodsReceivedNotBilled, "Goods received, not billed", "Purchasing", false, "GRNI_AC"),
+        new(PurchasePriceDifference, "Purchase price differences (bill vs GRN)", "Purchasing", false, "PURCHASE_PRICE_DIFF_AC"),
         new(InputTax, "Sales tax paid (input)", "Tax", false, "INPUT_TAX_AC"),
         new(OutputTax, "Sales tax collected (output)", "Tax", false, "OUTPUT_TAX_AC"),
         new(WagesExpense, "Direct wages", "Payroll and production", false, "WAGES_AC"),

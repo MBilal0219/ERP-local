@@ -8,23 +8,28 @@ namespace EAS.PropertyERP.Modules.Purchasing;
 /// <param name="BatchNo">Lot no.; empty = "{PurchaseNo}/{line}".</param>
 public sealed record PurchaseLineInput(
     Guid ProductId, Guid ProductUnitId, decimal Qty, decimal Rate, decimal? DiscountPercent = null, decimal? DiscountAmount = null,
-    string? BatchNo = null, string? WeightSlipNo = null, string? Notes = null, Guid? VariantId = null, DateOnly? Expiry = null, DateOnly? MfgDate = null);
+    string? BatchNo = null, string? WeightSlipNo = null, string? Notes = null, Guid? VariantId = null, DateOnly? Expiry = null, DateOnly? MfgDate = null,
+    Guid? OrderLineId = null, Guid? GrnLineId = null);
 
+/// <param name="Kind">Direct (goods and bill), Grn (goods only) or Bill (of GRN lines: each line names its <c>GrnLineId</c>; qty, unit and lot come from it).</param>
 public sealed record SavePurchaseCommand(
     Guid VendorPartyId, Guid StoreId, DateOnly Date, string? VendorBillNo, DateOnly? DueDate, string? BiltyNo, string? VehicleNo, string? Notes,
     decimal Discount, decimal Freight, decimal OtherCharges, LandedCostBasis LandedBasis, decimal PaidAmount, Guid? PaidFromAccountId,
-    IReadOnlyList<PurchaseLineInput> Lines);
+    IReadOnlyList<PurchaseLineInput> Lines, PurchaseKind Kind = PurchaseKind.Direct);
 
 /// <param name="Outstanding">Posted bills: what is still owed on it, after the vendor's payments (oldest bill first).</param>
+/// <param name="BilledLines">GRN: how many of its lines are on a bill (draft or posted).</param>
 public sealed record PurchaseListItem(
     Guid Id, PurchaseStatus Status, string? PurchaseNo, DateOnly Date, Guid VendorPartyId, string VendorName, string? VendorBillNo, Guid BranchId,
-    string StoreName, int LineCount, decimal Total, decimal PaidAmount, decimal? Outstanding, DateOnly? DueDate, string? VoucherNo);
+    string StoreName, int LineCount, decimal Total, decimal PaidAmount, decimal? Outstanding, DateOnly? DueDate, string? VoucherNo,
+    PurchaseKind Kind = PurchaseKind.Direct, int? BilledLines = null);
 
 public sealed record PurchaseLineItem(
     Guid Id, int LineNo, Guid ProductId, string Sku, string ProductName, ProductType ProductType, Guid ProductUnitId, string UnitCode,
     decimal Qty, decimal Factor, decimal BaseQty, string BaseUnitCode, decimal Rate, decimal DiscountPercent, decimal DiscountAmount, decimal Amount,
     decimal LandedShare, decimal? UnitCost, string? BatchNo, Guid? BatchId, string? WeightSlipNo, string? Notes, Guid VariantId, string VariantSku,
-    string? VariantName, decimal TaxPercent = 0, decimal TaxAmount = 0, DateOnly? Expiry = null, DateOnly? MfgDate = null);
+    string? VariantName, decimal TaxPercent = 0, decimal TaxAmount = 0, DateOnly? Expiry = null, DateOnly? MfgDate = null,
+    Guid? OrderLineId = null, string? OrderNo = null, Guid? GrnLineId = null, string? GrnNo = null, decimal? GrnRate = null);
 
 /// <param name="CanCancel">Posted and none of its stock has been used yet.</param>
 public sealed record PurchaseDetail(
@@ -33,7 +38,14 @@ public sealed record PurchaseDetail(
     string StoreName, decimal Subtotal, decimal Discount, decimal Freight, decimal OtherCharges, LandedCostBasis LandedBasis, decimal Total,
     decimal PaidAmount, Guid? PaidFromAccountId, string? PaidFromName, decimal? Outstanding, Guid? JournalEntryId, string? VoucherNo,
     Guid? PaymentEntryId, string? PaymentVoucherNo, DateTimeOffset? PostedAt, DateOnly? CancelDate, string? CancelReason, bool CanCancel,
-    DateTimeOffset CreatedAt, IReadOnlyList<PurchaseLineItem> Lines, decimal TaxTotal = 0);
+    DateTimeOffset CreatedAt, IReadOnlyList<PurchaseLineItem> Lines, decimal TaxTotal = 0, PurchaseKind Kind = PurchaseKind.Direct,
+    IReadOnlyList<PurchaseLink>? Bills = null);
+
+/// <summary>A bill a GRN's lines are on.</summary>
+public sealed record PurchaseLink(Guid Id, string? PurchaseNo, PurchaseStatus Status);
+
+/// <summary>A posted GRN line no bill has taken yet (drafts count as taken), for the bill form.</summary>
+public sealed record UnbilledGrnLine(Guid GrnId, string GrnNo, DateOnly Date, Guid StoreId, string StoreName, PurchaseLineItem Line);
 
 /// <summary>One vendor bill (or opening / journal credit) still owed, oldest first.</summary>
 public sealed record PayableBill(

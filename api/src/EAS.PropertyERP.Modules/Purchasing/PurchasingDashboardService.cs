@@ -37,7 +37,7 @@ public sealed class PurchasingDashboardService(AppDbContext db, IBranchScope bra
         var earliest = months[0] < period.PreviousFrom ? months[0] : period.PreviousFrom;
 
         var posted = await db.Purchases.AsNoTracking()
-            .Where(p => visible.Contains(p.BranchId) && p.Status == PurchaseStatus.Posted && p.Date >= earliest && p.Date <= to)
+            .Where(p => visible.Contains(p.BranchId) && p.Status == PurchaseStatus.Posted && p.Kind != PurchaseKind.Grn && p.Date >= earliest && p.Date <= to)   // a GRN's money comes with its bill
             .Select(p => new { p.BranchId, p.VendorPartyId, p.Date, p.Total })
             .ToListAsync(ct);
         var inPeriod = posted.Where(p => p.Date >= from).ToList();

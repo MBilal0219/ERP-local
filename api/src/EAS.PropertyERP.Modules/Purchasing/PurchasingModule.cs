@@ -8,6 +8,7 @@ public static class PurchasingModule
     public static IServiceCollection AddPurchasingModule(this IServiceCollection services)
     {
         services.AddScoped<PurchaseService>();
+        services.AddScoped<PurchaseOrderService>();
         services.AddScoped<PayablesService>();
         services.AddScoped<PurchasingDashboardService>();
         return services;

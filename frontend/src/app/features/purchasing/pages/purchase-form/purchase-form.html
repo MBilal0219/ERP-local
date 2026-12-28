@@ -1,22 +1,31 @@
 @if (loadError(); as e) {
-  <app-page-header title="Edit purchase" />
-  <app-empty-state icon="lucideCircleAlert" title="This purchase cannot be changed" [description]="e" />
+  <app-page-header [title]="title()" />
+  <app-empty-state icon="lucideCircleAlert" [title]="'This ' + noun() + ' cannot be used here'" [description]="e" />
 } @else if (loading()) {
-  <app-page-header title="Edit purchase" />
+  <app-page-header [title]="title()" />
   <div class="flex flex-col gap-4">
     <hlm-skeleton class="h-40 w-full" />
     <hlm-skeleton class="h-64 w-full" />
   </div>
 } @else {
-  <app-page-header [title]="id() ? 'Edit purchase' : 'New purchase'" description="As on the vendor's bill. Freight and charges go into the cost of each batch.">
+  <app-page-header [title]="title()" [description]="description()">
     <button hlmBtn variant="outline" type="button" (click)="cancel()">Cancel</button>
+    @if (isOrder()) {
+      <button hlmBtn type="submit" form="purchase-form" [disabled]="pending() !== null" data-testid="save-order">
+        @if (pending()) {
+          <hlm-spinner />
+        }
+        Save order
+      </button>
+    } @else {
     <button hlmBtn variant="outline" type="button" [disabled]="pending() !== null" (click)="save(false)" data-testid="save-draft">
       @if (pending() === 'draft') {
         <hlm-spinner />
       }
       Save draft
     </button>
-    @if (canPost()) {
+    }
+    @if (canPost() && !isOrder()) {
       <button hlmBtn type="submit" form="purchase-form" [disabled]="pending() !== null" data-testid="save-post">
         @if (pending() === 'post') {
           <hlm-spinner />
@@ -31,11 +40,17 @@
     <div class="flex min-w-0 flex-col gap-4">
     <app-form-error-alert [message]="error()" title="Could not save the purchase" />
 
-    <app-form-section title="Bill" [cols]="3">
+    @if (sourceOrder(); as o) {
+      <p class="bg-muted rounded-lg px-3 py-2 text-sm" data-testid="grn-source-order">
+        Receiving on <a class="bidi-ltr font-medium underline" [routerLink]="['/app/purchasing/orders', o.id]">{{ o.orderNo }}</a>:
+        the lines below are what is still to come. Change the quantities to what actually came.
+      </p>
+    }
+    <app-form-section [title]="isOrder() ? 'Order' : isGrn() ? 'Goods received' : 'Bill'" [cols]="3">
       @if (nextNo(); as n) {
         <div sectionAction class="flex items-center gap-2 text-sm">
           @if (n.text) {
-            <span class="text-muted-foreground">Number on posting</span>
+            <span class="text-muted-foreground">{{ isOrder() ? 'Number on save' : 'Number on posting' }}</span>
             <span class="bidi-ltr font-mono font-medium tabular-nums" data-testid="next-doc-no">{{ n.text }}</span>
           } @else {
             <span class="text-destructive">{{ n.error }}</span>
@@ -52,8 +67,24 @@
           <p hlmFieldDescription class="tabular-nums">Owed now {{ v.balance | money }}</p>
         }
       </div>
+      @if (isBill()) {
+        <div hlmField>
+          <label hlmFieldLabel for="pur-grn">Add a GRN</label>
+          <app-entity-select inputId="pur-grn" noun="GRN" placeholder="Choose a GRN…" searchPlaceholder="Search GRNs…"
+            [options]="unbilledGrns()" [value]="null" (valueChange)="addGrn($event)" data-testid="bill-add-grn" />
+          <p hlmFieldDescription>
+            @if (!vendorId()) {
+              Choose the vendor first.
+            } @else if (unbilledGrns().length === 0) {
+              No GRN of this vendor is waiting for a bill.
+            } @else {
+              Its lines not billed yet are added.
+            }
+          </p>
+        </div>
+      } @else {
       <div hlmField [attr.data-invalid]="(submitted() && !storeId()) || null">
-        <label hlmFieldLabel for="pur-store">Into store</label>
+        <label hlmFieldLabel for="pur-store">{{ isOrder() ? 'Deliver to' : 'Into store' }}</label>
         <app-select selectId="pur-store" [value]="storeId()" (valueChange)="storeId.set($event ?? '')">
           @for (s of activeStores(); track s.id) {
             <app-option [value]="s.id">{{ storeLabel(s) }}</app-option>
@@ -63,21 +94,32 @@
           <p hlmFieldDescription>No store yet. <a routerLink="/app/stock/stores" class="underline">Add one in Stores</a>.</p>
         }
       </div>
+      }
       <div hlmField [attr.data-invalid]="(submitted() && !date()) || null">
         <label hlmFieldLabel for="pur-date">Date</label>
         <app-date-picker inputId="pur-date" [value]="date()" [invalid]="submitted() && !date()" (valueChange)="date.set($event)" />
       </div>
+      @if (!isOrder()) {
       <div hlmField>
-        <label hlmFieldLabel for="pur-bill">Vendor bill no <span class="text-muted-foreground font-normal">(optional)</span></label>
+        <label hlmFieldLabel for="pur-bill">{{ isGrn() ? 'Vendor challan no' : 'Vendor bill no' }} <span class="text-muted-foreground font-normal">(optional)</span></label>
         <input hlmInput id="pur-bill" maxlength="60" autocomplete="off" [value]="vendorBillNo()" (input)="vendorBillNo.set($any($event.target).value)" />
       </div>
+      }
+      @if (!isGrn()) {
       <div hlmField>
-        <label hlmFieldLabel for="pur-due">Due date <span class="text-muted-foreground font-normal">(optional)</span></label>
+        <label hlmFieldLabel for="pur-due">{{ isOrder() ? 'Expected by' : 'Due date' }} <span class="text-muted-foreground font-normal">(optional)</span></label>
         <app-date-picker inputId="pur-due" [value]="dueDate()" [min]="date()" (valueChange)="dueDate.set($event)" />
-        @if (dueHint(); as h) {
+        @if (!isOrder() && dueHint(); as h) {
           <p hlmFieldDescription>{{ h }}</p>
         }
       </div>
+      }
+      @if (isOrder()) {
+      <div hlmField class="md:col-span-3">
+        <label hlmFieldLabel for="pur-notes">Notes <span class="text-muted-foreground font-normal">(optional)</span></label>
+        <input hlmInput id="pur-notes" maxlength="500" autocomplete="off" [value]="notes()" (input)="notes.set($any($event.target).value)" />
+      </div>
+      } @else {
       @if (!detailsFilled()) {
       <div class="flex items-end md:col-span-3">
         <button hlmBtn variant="link" size="sm" type="button" class="h-auto px-0" [attr.aria-expanded]="moreShown()" aria-controls="pur-more"
@@ -103,9 +145,57 @@
         <input hlmInput id="pur-notes" maxlength="500" autocomplete="off" [value]="notes()" (input)="notes.set($any($event.target).value)" />
       </div>
       }
+      }
     </app-form-section>
 
-    <app-form-section [cols]="1" title="Products" description="Each line becomes a batch at its landed cost: amount plus its share of freight and charges, less the bill discount.">
+    @if (isBill()) {
+    <app-form-section [cols]="1" title="GRN lines" description="Quantity and lot are as received. Type the rate on the vendor’s bill; a change from the GRN rate is shown.">
+      @for (line of lines(); track line.key; let i = $index) {
+        @let g = line.grn!;
+        @let row = sums().rows[i];
+        @let problem = submitted() ? lineProblem(line) : null;
+        <div class="grid items-end gap-3 rounded-lg border p-3 md:grid-cols-12" role="group" [attr.aria-label]="'Line ' + (i + 1) + ': ' + g.product" [attr.data-testid]="'bill-line-' + i">
+          <div class="md:col-span-4">
+            <span class="font-medium">{{ g.product }}</span>
+            <span class="text-muted-foreground block text-sm"><span class="bidi-ltr">{{ g.no }}</span> · <span class="bidi-ltr tabular-nums">{{ g.qtyText }}</span>{{ line.batchNo ? ' · lot ' + line.batchNo : '' }}</span>
+          </div>
+          <div hlmField class="md:col-span-3" [attr.data-invalid]="(submitted() && line.rate === null) || null">
+            <label hlmFieldLabel [for]="'line-rate-' + line.key">Bill rate</label>
+            <input hlmInput [id]="'line-rate-' + line.key" type="number" min="0" step="any" class="text-end tabular-nums" [value]="line.rate ?? ''"
+              (input)="patch(line.key, { rate: num($event) })" />
+            @if (line.rate !== null && line.rate !== g.rate) {
+              <p hlmFieldDescription class="tabular-nums">GRN rate {{ g.rate | money: '' : false }}</p>
+            }
+          </div>
+          <div hlmField class="md:col-span-3">
+            <label hlmFieldLabel [for]="'line-disc-' + line.key">Discount</label>
+            <div class="flex gap-2">
+              <input hlmInput [id]="'line-disc-' + line.key" type="number" min="0" step="any" class="min-w-0 flex-1 text-end tabular-nums" [value]="line.discount ?? ''"
+                (input)="patch(line.key, { discount: num($event) })" />
+              <app-select class="w-20" [selectId]="'line-disctype-' + line.key" [value]="line.discountIsAmount ? 'amount' : 'percent'" aria-label="Discount in"
+                (valueChange)="patch(line.key, { discountIsAmount: $event === 'amount' })">
+                <app-option value="percent">%</app-option>
+                <app-option value="amount">Rs</app-option>
+              </app-select>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2 md:col-span-2 md:justify-end">
+            <span class="text-sm tabular-nums">Amount <b>{{ row.amount | money: '' : false }}</b></span>
+            <button hlmBtn variant="ghost" size="icon-sm" type="button" [attr.aria-label]="'Take line ' + (i + 1) + ' off the bill'" (click)="remove(line.key)">
+              <ng-icon animate name="lucideTrash2" />
+            </button>
+          </div>
+          @if (problem) {
+            <p class="text-destructive text-sm md:col-span-12" role="alert">{{ problem }}</p>
+          }
+        </div>
+      } @empty {
+        <app-empty-state title="No GRN lines yet" description="Choose the vendor, then add a GRN above. Its lines not billed yet come onto this bill." />
+      }
+      <div class="text-end text-sm tabular-nums">{{ lines().length }} {{ lines().length === 1 ? 'line' : 'lines' }} · Subtotal <b>{{ sums().subtotal | money }}</b></div>
+    </app-form-section>
+    } @else {
+    <app-form-section [cols]="1" title="Products" [description]="isOrder() ? 'Quantity and the agreed rate of each product.' : isGrn() ? 'Each line becomes a batch at its rate. Freight and charges come with the bill.' : 'Each line becomes a batch at its landed cost: amount plus its share of freight and charges, less the bill discount.'">
       <app-code-scan sectionAction testId="purchase-scan" (found)="scanned($event)" />
       @for (line of lines(); track line.key; let i = $index) {
         @let u = unit(line);
@@ -149,6 +239,7 @@
             <input hlmInput [id]="'line-rate-' + line.key" type="number" min="0" step="any" class="text-end tabular-nums" [value]="line.rate ?? ''"
               (input)="patch(line.key, { rate: num($event) })" />
           </div>
+          @if (hasMoney()) {
           <div hlmField class="md:col-span-2">
             <label hlmFieldLabel [for]="'line-disc-' + line.key">Discount</label>
             <div class="flex gap-2">
@@ -161,11 +252,16 @@
               </app-select>
             </div>
           </div>
-          <div class="md:col-span-1 md:text-end">
+          }
+          <div class="md:col-span-1 md:text-end" [class.md:col-span-3]="!hasMoney()">
             <button hlmBtn variant="ghost" size="icon-sm" type="button" [attr.aria-label]="'Remove line ' + (i + 1)" (click)="remove(line.key)">
               <ng-icon animate name="lucideTrash2" />
             </button>
           </div>
+          @if (line.orderLineId) {
+            <p class="text-muted-foreground text-xs md:col-span-12">On the order</p>
+          }
+          @if (hasLots()) {
           <div hlmField class="md:col-span-3">
             <label hlmFieldLabel [for]="'line-batch-' + line.key">Lot no <span class="text-muted-foreground font-normal">(optional)</span></label>
             <input hlmInput [id]="'line-batch-' + line.key" maxlength="60" autocomplete="off" placeholder="Auto" [value]="line.batchNo"
@@ -186,15 +282,16 @@
             <input hlmInput [id]="'line-slip-' + line.key" maxlength="60" autocomplete="off" [value]="line.weightSlipNo"
               (input)="patch(line.key, { weightSlipNo: $any($event.target).value })" />
           </div>
+          }
           <div class="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 self-center text-sm tabular-nums md:justify-end"
-            [class.md:col-span-6]="!inv().batchExpiryEnabled" [class.md:col-span-12]="inv().batchExpiryEnabled">
+            [class.md:col-span-6]="hasLots() && !inv().batchExpiryEnabled" [class.md:col-span-12]="!hasLots() || inv().batchExpiryEnabled">
             @if (u && !u.isBase && baseQty(line) !== null) {
               <span class="bidi-ltr">= {{ fmt(baseQty(line)!) }} {{ baseCode(line) }}</span>
             }
             @if (sums().shares[i]) {
               <span>Charges <b class="text-foreground">{{ sums().shares[i] | money: '' : false }}</b></span>
             }
-            @if (unitCost(i); as c) {
+            @if (!isOrder() && unitCost(i); as c) {
               <span class="bidi-ltr">Cost <b class="text-foreground">{{ c | money: '' : false }}</b> / {{ baseCode(line) }}</span>
             }
             <span>Amount <b class="text-foreground">{{ row.amount | money: '' : false }}</b></span>
@@ -211,7 +308,9 @@
         <div class="text-sm tabular-nums">{{ lines().length }} {{ lines().length === 1 ? 'line' : 'lines' }} · Subtotal <b>{{ sums().subtotal | money }}</b></div>
       </div>
     </app-form-section>
+    }
 
+      @if (hasMoney()) {
       <app-form-section title="Charges" [cols]="2" description="Spread over the lines into each batch's cost.">
         <div hlmField>
           <label hlmFieldLabel for="pur-freight">Freight</label>
@@ -233,8 +332,20 @@
           </app-select>
         </div>
       </app-form-section>
+      }
     </div>
 
+    @if (!hasMoney()) {
+    <aside class="flex flex-col gap-4 xl:sticky xl:top-4" aria-label="Total">
+      <app-form-section title="Total" [cols]="1" [description]="isOrder() ? 'At the agreed rates.' : 'Value of the stock received. What is owed comes with the bill.'">
+        <dl class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm tabular-nums" data-testid="purchase-totals">
+          <dt class="text-muted-foreground">{{ lines().length }} {{ lines().length === 1 ? 'line' : 'lines' }}</dt><dd></dd>
+          <dt class="self-center text-base font-semibold">{{ isOrder() ? 'Order total' : 'Value received' }}</dt>
+          <dd class="text-end text-lg font-semibold" data-testid="purchase-total">{{ sums().subtotal | money }}</dd>
+        </dl>
+      </app-form-section>
+    </aside>
+    } @else {
     <aside class="flex flex-col gap-4 xl:sticky xl:top-4" aria-label="Payment and total">
       <app-form-section title="Payment & total" [cols]="1" description="Paid on the spot. The rest is owed to the vendor.">
         <div hlmField>
@@ -271,5 +382,6 @@
         </dl>
       </app-form-section>
     </aside>
+    }
   </form>
 }

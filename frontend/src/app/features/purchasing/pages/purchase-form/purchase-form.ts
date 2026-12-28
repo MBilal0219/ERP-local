@@ -31,7 +31,9 @@ import { SeriesApi } from '../../../company/series/data-access/series.api';
 import { Product, ProductListItem, ProductsApi, ProductUnit, productTypeLabel } from '../../../products/data-access/products.api';
 import { formatQty } from '../../../products/data-access/units.api';
 import { StockApi, Store } from '../../../stock/data-access/stock.api';
-import { LandedCostBasis, Purchase, PurchasingApi, SavePurchase } from '../../data-access/purchasing.api';
+import {
+  LandedCostBasis, Purchase, PURCHASE_KINDS, PurchaseKind, PurchaseLine, PurchaseOrder, PurchasingApi, SavePurchase, SavePurchaseOrder, UnbilledGrnLine,
+} from '../../data-access/purchasing.api';
 import { CodeScan } from '../../../products/components/code-scan/code-scan';
 import { VariantGrid, VariantQty } from '../../../products/components/variant-grid/variant-grid';
 import { ProductLookup } from '../../../products/data-access/products.api';
@@ -39,9 +41,15 @@ import { hasVariants, scanTitle, variantCost, variantFactor, variantOf, variantO
 import { DraftPurchaseLine, lineAmounts, newPurchaseLine, round, spread } from './purchase-lines';
 
 /**
- * /app/purchasing/purchases/new and /:id/edit — a purchase as on the vendor's bill (eas-accounts' purchase screen):
- * vendor, bill no, bilty and vehicle; lines with rate and discount; freight, other charges and a bill discount spread
- * into each batch's cost; and what was paid on the spot. Save as a draft, or save and post into stock.
+ * One form for the four purchasing documents, told apart by the route's `kind`:
+ * <ul>
+ * <li>Direct (/purchases): goods and the vendor's bill (eas-accounts' purchase screen): lines with rate and discount; freight,
+ * other charges and a bill discount spread into each batch's cost; what was paid on the spot.</li>
+ * <li>Grn (/grns): goods only, with lot and expiry; from a purchase order (?order=) its lines still to come.</li>
+ * <li>Bill (/bills): posted GRN lines of one vendor (?grn= starts from one GRN): only rate and discount are typed, plus the
+ * charges, tax and payment.</li>
+ * <li>Order (/orders): products, quantity and agreed rate; numbered on save, no stock.</li>
+ * </ul>
  */
 @Component({
   selector: 'app-purchase-form-page',
@@ -67,6 +75,47 @@ export class PurchaseFormPage {
 
   /** Set on /:id/edit. */
   readonly id = input<string | null>(null);
+  /** From the route. */
+  readonly kind = input<PurchaseKind | 'Order'>('Direct');
+  /** ?order= on a new GRN: receive what is still to come on that purchase order. */
+  readonly order = input<string | null>(null);
+  /** ?grn= on a new bill: start from that GRN's unbilled lines. */
+  readonly grn = input<string | null>(null);
+
+  protected readonly isOrder = computed(() => this.kind() === 'Order');
+  protected readonly isGrn = computed(() => this.kind() === 'Grn');
+  protected readonly isBill = computed(() => this.kind() === 'Bill');
+  /** Documents with money on them: charges, tax and what was paid. */
+  protected readonly hasMoney = computed(() => this.kind() === 'Direct' || this.kind() === 'Bill');
+  /** Documents that bring stock in: lot, expiry and weight slip on each line. */
+  protected readonly hasLots = computed(() => this.kind() === 'Direct' || this.kind() === 'Grn');
+  protected readonly noun = computed(() => (this.isOrder() ? 'purchase order' : PURCHASE_KINDS[this.kind() as PurchaseKind].noun));
+  protected readonly title = computed(() => {
+    const noun = this.noun();
+    return `${this.id() ? 'Edit' : 'New'} ${noun === 'GRN' ? 'GRN' : noun}`;
+  });
+  protected readonly description = computed(() => ({
+    Direct: 'As on the vendor’s bill. Freight and charges go into the cost of each batch.',
+    Grn: 'What came in, as counted and weighed. Stock comes in at the rate below; the bill follows.',
+    Bill: 'The vendor’s bill for goods on GRNs. A rate unlike the GRN’s goes to purchase price differences.',
+    Order: 'What you ask the vendor for. No stock moves until a GRN receives it.',
+  })[this.kind()]);
+  /** Bill: the vendor's GRN lines no bill has taken yet. */
+  protected readonly unbilled = signal<UnbilledGrnLine[]>([]);
+  protected readonly unbilledGrns = computed<EntityOption[]>(() => {
+    const taken = new Set(this.lines().map((l) => l.grnLineId));
+    const byGrn = new Map<string, { no: string; date: string; count: number; value: number }>();
+    for (const u of this.unbilled()) {
+      if (taken.has(u.line.id)) continue;
+      const g = byGrn.get(u.grnId) ?? { no: u.grnNo, date: u.date, count: 0, value: 0 };
+      g.count++;
+      g.value += u.line.amount;
+      byGrn.set(u.grnId, g);
+    }
+    return [...byGrn].map(([id, g]) => ({ id, label: g.no, hint: `${g.date} · ${g.count} ${g.count === 1 ? 'line' : 'lines'} · ${Math.round(g.value).toLocaleString('en-PK')}` }));
+  });
+  /** Order being received (GRN from ?order=), shown above the lines. */
+  protected readonly sourceOrder = signal<PurchaseOrder | null>(null);
 
   protected readonly canPost = inject(PermissionService).can(Permissions.Purchases.Post);
 
@@ -134,22 +183,33 @@ export class PurchaseFormPage {
 
   /** The body the server would get, or null while the header or a line is not complete. Not from sums(): they wait on the tax preview. */
   private readonly body = computed<SavePurchase | null>(() => {
-    if (!this.vendorId() || !this.storeId() || !this.date()) return null;
+    if (!this.vendorId() || !this.storeId() || !this.date() || this.isOrder()) return null;
     const lines = this.lines();
-    if (lines.some((l) => this.lineProblem(l) !== null)) return null;
-    const paid = this.paidAmount() ?? 0;
+    if (!lines.length || lines.some((l) => this.lineProblem(l) !== null)) return null;
+    const paid = this.hasMoney() ? (this.paidAmount() ?? 0) : 0;
+    const money = this.hasMoney();
     return {
+      kind: this.kind() as PurchaseKind,
       vendorPartyId: this.vendorId(), storeId: this.storeId(), date: this.date(), dueDate: this.dueDate() || null,
       vendorBillNo: this.vendorBillNo().trim() || null, biltyNo: this.biltyNo().trim() || null, vehicleNo: this.vehicleNo().trim() || null,
-      notes: this.notes().trim() || null, discount: this.discount() ?? 0, freight: this.freight() ?? 0, otherCharges: this.otherCharges() ?? 0,
+      notes: this.notes().trim() || null, discount: money ? (this.discount() ?? 0) : 0, freight: money ? (this.freight() ?? 0) : 0,
+      otherCharges: money ? (this.otherCharges() ?? 0) : 0,
       landedBasis: this.landedBasis(), paidAmount: paid, paidFromAccountId: paid > 0 ? this.paidFromId() : null,
       lines: lines.map((l) => ({
         productId: l.productId, variantId: l.variantId || null, productUnitId: l.productUnitId, qty: l.qty!, rate: l.rate!,
         discountPercent: l.discountIsAmount ? null : l.discount, discountAmount: l.discountIsAmount ? (l.discount ?? 0) : null,
         batchNo: l.batchNo.trim() || null, expiry: l.expiry || null, mfgDate: l.mfgDate || null, weightSlipNo: l.weightSlipNo.trim() || null, notes: l.notes.trim() || null,
+        orderLineId: l.orderLineId || null, grnLineId: l.grnLineId || null,
       })),
     };
   });
+
+  private orderBody(): SavePurchaseOrder {
+    return {
+      vendorPartyId: this.vendorId(), storeId: this.storeId(), date: this.date(), expectedDate: this.dueDate() || null, notes: this.notes().trim() || null,
+      lines: this.lines().map((l) => ({ productId: l.productId, variantId: l.variantId || null, productUnitId: l.productUnitId, qty: l.qty!, rate: l.rate!, notes: l.notes.trim() || null })),
+    };
+  }
 
   /** Sales tax of the bill from the server's preview; null until it answers. */
   protected readonly taxTotal = signal<number | null>(null);
@@ -162,7 +222,15 @@ export class PurchaseFormPage {
   constructor() {
     effect(() => {
       const id = this.id();
-      untracked(() => (id ? void this.loadPurchase(id) : this.reset()));
+      const kind = this.kind();
+      const order = this.order();
+      const grn = this.grn();
+      untracked(() => {
+        if (id) return void (kind === 'Order' ? this.loadOrder(id, false) : this.loadPurchase(id));
+        this.reset();
+        if (order && kind === 'Grn') void this.loadOrder(order, true);
+        if (grn && kind === 'Bill') void this.startBill(grn);
+      });
     });
     effect(() => {
       this.date();
@@ -174,7 +242,7 @@ export class PurchaseFormPage {
       const body = this.body();
       clearTimeout(this.previewTimer);
       const seq = ++this.previewSeq;
-      if (!body) return this.taxTotal.set(null);
+      if (!body || !this.hasMoney()) return this.taxTotal.set(body ? 0 : null);
       this.previewTimer = setTimeout(() => void this.runPreview(body, seq), 400);
     });
     inject(DestroyRef).onDestroy(() => clearTimeout(this.previewTimer));
@@ -193,7 +261,33 @@ export class PurchaseFormPage {
   // ------------------------------------------------------------------ header
 
   protected chooseVendor(id: string | null): void {
+    if ((id ?? '') === this.vendorId()) return;
     this.vendorId.set(id ?? '');
+    if (this.isBill()) {
+      this.lines.set([]);   // a bill is of one vendor's GRNs
+      void this.loadUnbilled();
+    }
+  }
+
+  /** Bill: every unbilled line of the chosen GRN onto the bill, at its GRN rate. */
+  protected addGrn(grnId: string | null): void {
+    if (!grnId) return;
+    const taken = new Set(this.lines().map((l) => l.grnLineId));
+    const lines = this.unbilled().filter((u) => u.grnId === grnId && !taken.has(u.line.id)).map((u) => billLine(u));
+    if (!lines.length) return;
+    if (!this.storeId() || this.lines().length === 0) this.storeId.set(lines[0].grn!.storeId);
+    this.lines.update((list) => [...list.filter((l) => l.grnLineId || l.productId), ...lines]);
+  }
+
+  private async loadUnbilled(): Promise<void> {
+    const vendor = this.vendorId();
+    if (!vendor) return this.unbilled.set([]);
+    try {
+      const rows = await firstValueFrom(this.api.unbilled(vendor));
+      if (vendor === this.vendorId()) this.unbilled.set(rows);
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    }
   }
 
   /** The vendor's credit days, when no due date was typed. */
@@ -221,6 +315,7 @@ export class PurchaseFormPage {
   }
 
   protected remove(key: number): void {
+    if (this.isBill()) return this.lines.update((list) => list.filter((l) => l.key !== key));
     this.lines.update((list) => (list.length > 1 ? list.filter((l) => l.key !== key) : [newPurchaseLine()]));
   }
 
@@ -313,6 +408,7 @@ export class PurchaseFormPage {
   }
 
   protected baseQty(line: DraftPurchaseLine): number | null {
+    if (line.grn) return line.grn.baseQty;
     const unit = this.unit(line);
     const product = this.details().get(line.productId);
     if (!unit || !product || line.qty === null) return null;
@@ -327,6 +423,7 @@ export class PurchaseFormPage {
   }
 
   protected lineProblem(line: DraftPurchaseLine): string | null {
+    if (line.grn) return line.rate === null ? 'Enter the rate.' : null;
     if (!line.productId) return 'Choose a product.';
     if (!line.variantId && this.hasVariants(line)) return 'Choose the colour or size.';
     if (!line.productUnitId) return 'Choose a unit.';
@@ -355,6 +452,7 @@ export class PurchaseFormPage {
     this.error.set(null);
     if (!this.vendorId() || !this.storeId() || !this.date()) return this.error.set('Choose the vendor and the store, and enter the date.');
     const lines = this.lines();
+    if (!lines.length) return this.error.set('Add the GRN lines this bill is for.');
     const bad = lines.findIndex((l) => this.lineProblem(l) !== null);
     if (bad >= 0) return this.error.set(`Line ${bad + 1}: ${this.lineProblem(lines[bad])}`);
     const s = this.sums();
@@ -362,11 +460,13 @@ export class PurchaseFormPage {
     if (s.paid > s.total) return this.error.set('Paid now cannot be more than the bill total.');
     if (s.paid > 0 && !this.paidFromId()) return this.error.set('Choose the cash or bank account it was paid from.');
 
+    if (this.isOrder()) return this.saveOrder();
     const body = this.body();
     if (!body) return;
     this.pending.set(post ? 'post' : 'draft');
     try {
       const id = this.id();
+      const base = PURCHASE_KINDS[body.kind].base;
       let saved: Purchase;
       if (id) {
         saved = await firstValueFrom(this.api.update(id, body));
@@ -374,8 +474,22 @@ export class PurchaseFormPage {
       } else {
         saved = await firstValueFrom(this.api.create(body, post));
       }
-      toast.success(post ? `${saved.purchaseNo} posted into stock` : 'Draft saved');
-      await this.router.navigate(['/app/purchasing/purchases', saved.id]);
+      toast.success(post ? `${saved.purchaseNo} posted${body.kind === 'Bill' ? '' : ' into stock'}` : 'Draft saved');
+      await this.router.navigate([base, saved.id]);
+    } catch (error) {
+      this.error.set(problemMessage(error));
+    } finally {
+      this.pending.set(null);
+    }
+  }
+
+  private async saveOrder(): Promise<void> {
+    this.pending.set('post');
+    try {
+      const id = this.id();
+      const saved = await firstValueFrom(id ? this.api.updateOrder(id, this.orderBody()) : this.api.createOrder(this.orderBody()));
+      toast.success(id ? `${saved.orderNo} saved` : `${saved.orderNo} made`);
+      await this.router.navigate(['/app/purchasing/orders', saved.id]);
     } catch (error) {
       this.error.set(problemMessage(error));
     } finally {
@@ -385,13 +499,15 @@ export class PurchaseFormPage {
 
   protected cancel(): void {
     const id = this.id();
-    void this.router.navigate(id ? ['/app/purchasing/purchases', id] : ['/app/purchasing/purchases']);
+    const base = this.isOrder() ? '/app/purchasing/orders' : PURCHASE_KINDS[this.kind() as PurchaseKind].base;
+    void this.router.navigate(id ? [base, id] : [base]);
   }
 
   // ------------------------------------------------------------------ loading
 
   private reset(): void {
-    this.lines.set([newPurchaseLine()]);
+    this.lines.set(this.isBill() ? [] : [newPurchaseLine()]);
+    this.sourceOrder.set(null);
     this.submitted.set(false);
     this.error.set(null);
   }
@@ -404,6 +520,14 @@ export class PurchaseFormPage {
       if (p.status !== 'Draft') {
         this.loadError.set(`${p.purchaseNo} is ${p.status.toLowerCase()}: only drafts can be changed.`);
         return;
+      }
+      if (p.kind !== this.kind()) {
+        await this.router.navigate([PURCHASE_KINDS[p.kind].base, p.id, 'edit'], { replaceUrl: true });
+        return;
+      }
+      if (p.kind === 'Bill') {
+        this.vendorId.set(p.vendorPartyId);
+        await this.loadUnbilled();
       }
       await Promise.all(p.lines.map((l) => this.ensureProduct(l.productId)));
       this.vendorId.set(p.vendorPartyId);
@@ -420,8 +544,9 @@ export class PurchaseFormPage {
       this.landedBasis.set(p.landedBasis);
       this.paidAmount.set(p.paidAmount || null);
       this.paidFromId.set(p.paidFromAccountId ?? '');
-      this.lines.set(p.lines.map((l) => newPurchaseLine({
-        productId: l.productId, variantId: this.details().get(l.productId)?.variants.find((v) => v.id === l.variantId)?.isDefault === false ? l.variantId : '',
+      this.lines.set(p.lines.map((l) => p.kind === 'Bill' ? { ...billLine({ grnId: '', grnNo: l.grnNo ?? '', date: p.date, storeId: p.storeId, storeName: p.storeName, line: l }), rate: l.rate,
+        discount: l.discountPercent ? l.discountPercent : l.discountAmount || null, discountIsAmount: !l.discountPercent && l.discountAmount > 0 } : newPurchaseLine({
+        productId: l.productId, orderLineId: l.orderLineId ?? '', variantId: this.details().get(l.productId)?.variants.find((v) => v.id === l.variantId)?.isDefault === false ? l.variantId : '',
         productUnitId: l.productUnitId, qty: l.qty, rate: l.rate,
         discount: l.discountPercent ? l.discountPercent : l.discountAmount || null, discountIsAmount: !l.discountPercent && l.discountAmount > 0,
         batchNo: l.batchNo ?? '', expiry: l.expiry ?? '', mfgDate: l.mfgDate ?? '', weightSlipNo: l.weightSlipNo ?? '', notes: l.notes ?? '',
@@ -430,6 +555,57 @@ export class PurchaseFormPage {
       this.loadError.set(problemMessage(error));
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  /** A purchase order to edit (asEdit false: to receive on, as a new GRN with what is still to come). */
+  private async loadOrder(id: string, receive: boolean): Promise<void> {
+    this.loading.set(true);
+    this.loadError.set(null);
+    try {
+      const o = await firstValueFrom(this.api.order(id));
+      if (!receive && !o.canChange) {
+        this.loadError.set(`Goods are received on ${o.orderNo}, so it cannot be changed. Close it, or order the rest on a new one.`);
+        return;
+      }
+      if (receive && o.status !== 'Open') {
+        this.loadError.set(`${o.orderNo} is closed. Open it again to receive on it.`);
+        return;
+      }
+      const lines = receive ? o.lines.filter((l) => l.remainingQty > 0) : o.lines;
+      await Promise.all(lines.map((l) => this.ensureProduct(l.productId)));
+      this.vendorId.set(o.vendorPartyId);
+      this.storeId.set(o.storeId);
+      if (receive) {
+        this.sourceOrder.set(o);
+      } else {
+        this.date.set(o.date);
+        this.dueDate.set(o.expectedDate ?? '');
+        this.notes.set(o.notes ?? '');
+      }
+      this.lines.set(lines.length ? lines.map((l) => newPurchaseLine({
+        productId: l.productId, variantId: this.details().get(l.productId)?.variants.find((v) => v.id === l.variantId)?.isDefault === false ? l.variantId : '',
+        productUnitId: l.productUnitId, qty: receive ? l.remainingQty : l.qty, rate: l.rate, notes: receive ? '' : (l.notes ?? ''),
+        orderLineId: receive ? l.id : '',
+      })) : [newPurchaseLine()]);
+    } catch (error) {
+      this.loadError.set(problemMessage(error));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  /** A new bill from one GRN: its vendor, and its lines no bill has taken. */
+  private async startBill(grnId: string): Promise<void> {
+    try {
+      const g = await firstValueFrom(this.api.purchase(grnId));
+      this.vendorId.set(g.vendorPartyId);
+      this.storeId.set(g.storeId);
+      await this.loadUnbilled();
+      this.addGrn(grnId);
+      if (!this.lines().length) this.error.set(`Every line of ${g.purchaseNo} is already on a bill.`);
+    } catch (error) {
+      this.error.set(problemMessage(error));
     }
   }
 
@@ -492,10 +668,24 @@ export class PurchaseFormPage {
     const date = untracked(this.date);
     if (!date) return this.nextNo.set(null);
     try {
-      const preview = await firstValueFrom(this.seriesApi.next('PUR', branchId, date));
+      const preview = await firstValueFrom(this.seriesApi.next(this.isOrder() ? 'PO' : PURCHASE_KINDS[this.kind() as PurchaseKind].series, branchId, date));
       this.nextNo.set({ text: preview.text });
     } catch (error) {
       this.nextNo.set({ error: problemMessage(error) });
     }
   }
+}
+
+/** A bill line from a GRN line: qty, unit and lot fixed, its GRN rate to start from. */
+function billLine(u: UnbilledGrnLine): DraftPurchaseLine {
+  const l: PurchaseLine = u.line;
+  const qty = l.unitCode === l.baseUnitCode ? `${formatQty(l.qty)} ${l.unitCode}` : `${formatQty(l.qty)} ${l.unitCode} (${formatQty(l.baseQty)} ${l.baseUnitCode})`;
+  return newPurchaseLine({
+    productId: l.productId, variantId: l.variantId, productUnitId: l.productUnitId, qty: l.qty, rate: l.grnRate ?? l.rate, grnLineId: l.grnLineId ?? l.id,
+    batchNo: l.batchNo ?? '',
+    grn: {
+      no: u.grnNo, product: l.variantName ? `${l.productName} · ${l.variantName}` : l.productName, qtyText: qty, rate: l.grnRate ?? l.rate,
+      baseQty: l.baseQty, baseUnitCode: l.baseUnitCode, storeId: u.storeId,
+    },
+  });
 }

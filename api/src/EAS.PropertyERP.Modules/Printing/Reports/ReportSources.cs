@@ -160,7 +160,7 @@ public static class ReportSources
         [VoucherTypes.Contra] = "Cash / bank transfer voucher", [VoucherTypes.Journal] = "Journal voucher",
         [VoucherTypes.Opening] = "Opening balances voucher", [VoucherTypes.ChequeReceived] = "Cheque received voucher",
         [VoucherTypes.ChequeIssued] = "Cheque issued voucher", [VoucherTypes.Stock] = "Stock voucher",
-        [VoucherTypes.Purchase] = "Purchase voucher", [VoucherTypes.Sale] = "Sales voucher",
+        [VoucherTypes.Purchase] = "Purchase voucher", [VoucherTypes.GoodsReceived] = "Goods received voucher", [VoucherTypes.Sale] = "Sales voucher",
     };
 
     public static string VoucherTitle(string type) => VoucherLabels.GetValueOrDefault(type, $"{type} voucher");

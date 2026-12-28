@@ -27,9 +27,12 @@ import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
 import { ResourceState } from '../../../../shared/util/resource-state';
 import { today } from '../../../accounts/util/accounts.util';
 import { formatQty } from '../../../products/data-access/units.api';
-import { Purchase, PurchaseLine, PurchasingApi, purchaseStatus } from '../../data-access/purchasing.api';
+import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus } from '../../data-access/purchasing.api';
 
-/** /app/purchasing/purchases/:id — a purchase: its lines at landed cost, the batches they made, its vouchers, and what is still owed. */
+/**
+ * /app/purchasing/purchases/:id, /grns/:id and /bills/:id — a purchase, GRN or bill: its lines (at landed cost, with the batches
+ * they made, or the GRN lines billed), its vouchers, what is still owed, and for a GRN the bills it is on.
+ */
 @Component({
   selector: 'app-purchase-detail-page',
   imports: [
@@ -39,26 +42,30 @@ import { Purchase, PurchaseLine, PurchasingApi, purchaseStatus } from '../../dat
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (doc.error(); as message) {
-      <app-empty-state icon="lucideCircleAlert" title="Could not load the purchase" [description]="message">
+      <app-empty-state icon="lucideCircleAlert" title="Could not load the document" [description]="message">
         <a hlmBtn variant="outline" routerLink="/app/purchasing/purchases">Back to purchases</a>
       </app-empty-state>
     } @else if (doc.data(); as p) {
       @let st = status(p);
-      <app-page-header [title]="p.purchaseNo ?? 'Draft purchase'" [description]="p.vendorName">
+      @let k = kinds[p.kind];
+      <app-page-header [title]="p.purchaseNo ?? 'Draft ' + k.noun" [description]="p.vendorName">
         <app-live-pulse [at]="updatedAt()" />
-        <a hlmBtn variant="outline" routerLink="/app/purchasing/purchases">Back</a>
+        <a hlmBtn variant="outline" [routerLink]="k.base">Back</a>
+        @if (p.kind === 'Grn' && p.status === 'Posted' && canManage()) {
+          <a hlmBtn variant="outline" [routerLink]="[kinds.Bill.base, 'new']" [queryParams]="{ grn: p.id }" data-testid="grn-make-bill">Make bill</a>
+        }
         @if (canPrint()) {
           <a hlmBtn variant="outline" routerLink="/app/products/print-labels" [queryParams]="{ source: 'purchase', id: p.id }" data-testid="purchase-labels">Print labels</a>
         }
         @if (p.status === 'Draft' && canManage()) {
           <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="remove(p)" data-testid="purchase-delete">Delete</button>
-          <a hlmBtn variant="outline" [routerLink]="['/app/purchasing/purchases', p.id, 'edit']" data-testid="purchase-edit">Edit</a>
+          <a hlmBtn variant="outline" [routerLink]="[k.base, p.id, 'edit']" data-testid="purchase-edit">Edit</a>
           @if (canPost()) {
             <button hlmBtn type="button" [disabled]="busy()" (click)="post(p)" data-testid="purchase-post">
               @if (busy()) {
                 <hlm-spinner />
               }
-              Post into stock
+              {{ p.kind === 'Bill' ? 'Post bill' : 'Post into stock' }}
             </button>
           }
         }
@@ -77,7 +84,7 @@ import { Purchase, PurchaseLine, PurchasingApi, purchaseStatus } from '../../dat
           </h2>
           <p hlmCardDescription>
             {{ p.date | appDate }} · {{ p.branchName }} · {{ p.storeName }}
-            @if (p.vendorBillNo) { · bill {{ p.vendorBillNo }} }
+            @if (p.vendorBillNo) { · {{ p.kind === 'Grn' ? 'challan' : 'bill' }} {{ p.vendorBillNo }} }
             @if (p.biltyNo) { · bilty {{ p.biltyNo }} }
             @if (p.vehicleNo) { · vehicle {{ p.vehicleNo }} }
             @if (p.dueDate) { · due {{ p.dueDate | appDate }} }
@@ -85,12 +92,24 @@ import { Purchase, PurchaseLine, PurchasingApi, purchaseStatus } from '../../dat
           <div class="flex flex-wrap gap-x-6 gap-y-1 text-sm">
             <a class="underline" [routerLink]="['/app/accounts/transactions/ledger', p.vendorAccountId]">Vendor ledger</a>
             @if (p.journalEntryId) {
-              <span>Purchase voucher <a class="bidi-ltr font-medium underline" [routerLink]="['/app/accounts/transactions/vouchers', p.journalEntryId]">{{ p.voucherNo }}</a></span>
+              <span>{{ p.kind === 'Grn' ? 'Goods received voucher' : 'Purchase voucher' }} <a class="bidi-ltr font-medium underline" [routerLink]="['/app/accounts/transactions/vouchers', p.journalEntryId]">{{ p.voucherNo }}</a></span>
             }
             @if (p.paymentEntryId) {
               <span>Payment <a class="bidi-ltr font-medium underline" [routerLink]="['/app/accounts/transactions/vouchers', p.paymentEntryId]">{{ p.paymentVoucherNo }}</a></span>
             }
           </div>
+          @if (p.kind === 'Grn' && p.status === 'Posted') {
+            <p class="text-sm" data-testid="grn-bills">
+              @if (liveBills(p).length) {
+                Billed on
+                @for (b of liveBills(p); track b.id; let last = $last) {
+                  <a class="bidi-ltr font-medium underline" [routerLink]="[kinds.Bill.base, b.id]">{{ b.purchaseNo ?? 'a draft bill' }}</a>{{ last ? '' : ', ' }}
+                }
+              } @else {
+                <span class="text-muted-foreground">Not billed yet: the stock is in, nothing is owed to the vendor until its bill is posted.</span>
+              }
+            </p>
+          }
           @if (p.status === 'Cancelled') {
             <p class="text-destructive text-sm">Cancelled {{ p.cancelDate | appDate }}{{ p.cancelReason ? ': ' + p.cancelReason : '' }}</p>
           }
@@ -124,7 +143,7 @@ import { Purchase, PurchaseLine, PurchasingApi, purchaseStatus } from '../../dat
                       @if (l.variantName) {
                         <span class="text-muted-foreground ms-1 text-sm">· {{ l.variantName }}</span>
                       }
-                      <span class="text-muted-foreground block text-xs bidi-ltr">{{ l.variantName ? l.variantSku : l.sku }}{{ l.weightSlipNo ? ' · slip ' + l.weightSlipNo : '' }}{{ l.notes ? ' · ' + l.notes : '' }}</span>
+                      <span class="text-muted-foreground block text-xs bidi-ltr">{{ l.variantName ? l.variantSku : l.sku }}{{ l.weightSlipNo ? ' · slip ' + l.weightSlipNo : '' }}{{ l.notes ? ' · ' + l.notes : '' }}{{ l.orderNo ? ' · on ' + l.orderNo : '' }}{{ l.grnNo ? ' · ' + l.grnNo : '' }}{{ l.grnRate !== null && l.grnRate !== l.rate ? ' · GRN rate ' + l.grnRate : '' }}</span>
                     </td>
                     <td hlmTd class="bidi-ltr text-end tabular-nums">{{ qtyText(l) }}</td>
                     <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.rate | money: '' : false }}</td>
@@ -167,7 +186,7 @@ import { Purchase, PurchaseLine, PurchasingApi, purchaseStatus } from '../../dat
             @if (p.taxTotal) {
               <dt class="text-muted-foreground">Sales tax</dt><dd class="text-end">{{ p.taxTotal | money }}</dd>
             }
-            <dt class="font-medium">Bill total</dt><dd class="text-end font-medium">{{ p.total | money }}</dd>
+            <dt class="font-medium">{{ p.kind === 'Grn' ? 'Value received' : 'Bill total' }}</dt><dd class="text-end font-medium">{{ p.total | money }}</dd>
             @if (p.paidAmount) {
               <dt class="text-muted-foreground">Paid now{{ p.paidFromName ? ' · ' + p.paidFromName : '' }}</dt><dd class="text-end">{{ p.paidAmount | money }}</dd>
             }
@@ -182,10 +201,14 @@ import { Purchase, PurchaseLine, PurchasingApi, purchaseStatus } from '../../dat
       @if (p.status === 'Posted' && canCancelPerm()) {
         <section hlmCard>
           <div hlmCardHeader>
-            <h2 hlmCardTitle>Cancel this purchase</h2>
+            <h2 hlmCardTitle>Cancel this {{ k.noun }}</h2>
             <p hlmCardDescription>
-              @if (p.canCancel) {
+              @if (p.kind === 'Bill') {
+                Reverses its voucher and any payment with it; its GRN lines can then be billed again. No stock moves.
+              } @else if (p.canCancel) {
                 Takes the stock back out of {{ p.storeName }} and reverses its vouchers.
+              } @else if (p.kind === 'Grn' && liveBills(p).length) {
+                It is on a bill. Cancel or delete that bill first.
               } @else {
                 Some of its stock has already been used or moved, so it cannot be cancelled. Return it to the vendor instead.
               }
@@ -207,7 +230,7 @@ import { Purchase, PurchaseLine, PurchasingApi, purchaseStatus } from '../../dat
                   @if (busy()) {
                     <hlm-spinner />
                   }
-                  Cancel purchase
+                  Cancel {{ k.noun }}
                 </button>
               </div>
             </div>
@@ -243,6 +266,8 @@ export class PurchaseDetailPage {
   protected readonly cancelReason = signal('');
 
   protected readonly status = (p: Purchase) => purchaseStatus(p.status);
+  protected readonly kinds = PURCHASE_KINDS;
+  protected readonly liveBills = (p: Purchase) => (p.bills ?? []).filter((b) => b.status !== 'Cancelled');
   protected readonly fmt = (v: number) => formatQty(Math.round(v * 1000) / 1000);
   private readonly todayIso = computed(() => today());
 
@@ -269,19 +294,21 @@ export class PurchaseDetailPage {
   }
 
   protected async post(p: Purchase): Promise<void> {
-    const ok = await this.confirm.ask({
-      title: 'Post this purchase?',
-      description: `Brings the stock into ${p.storeName} at landed cost and adds ${p.total.toLocaleString('en-PK')} to ${p.vendorName}'s account. It cannot be edited after.`,
-      confirmLabel: 'Post',
-    });
-    if (ok) await this.run(this.api.post(p.id), (r) => `${r.purchaseNo} posted into stock`);
+    const amount = p.total.toLocaleString('en-PK');
+    const description = {
+      Direct: `Brings the stock into ${p.storeName} at landed cost and adds ${amount} to ${p.vendorName}'s account. It cannot be edited after.`,
+      Grn: `Brings the stock into ${p.storeName} at the GRN rates (${amount}). ${p.vendorName} is owed nothing until the bill is posted.`,
+      Bill: `Adds ${amount} to ${p.vendorName}'s account for the goods on its GRNs. No stock moves. It cannot be edited after.`,
+    }[p.kind];
+    const ok = await this.confirm.ask({ title: `Post this ${PURCHASE_KINDS[p.kind].noun}?`, description, confirmLabel: 'Post' });
+    if (ok) await this.run(this.api.post(p.id), (r) => `${r.purchaseNo} posted${r.kind === 'Bill' ? '' : ' into stock'}`);
   }
 
   protected async cancel(p: Purchase): Promise<void> {
     const ok = await this.confirm.ask({
       title: `Cancel ${p.purchaseNo}?`,
-      description: 'Its stock goes back out and both vouchers are reversed.',
-      confirmLabel: 'Cancel purchase',
+      description: p.kind === 'Bill' ? 'Its vouchers are reversed and its GRN lines can be billed again.' : 'Its stock goes back out and its vouchers are reversed.',
+      confirmLabel: `Cancel ${PURCHASE_KINDS[p.kind].noun}`,
       cancelLabel: 'Keep it',
       destructive: true,
     });
@@ -290,11 +317,11 @@ export class PurchaseDetailPage {
 
   protected async remove(p: Purchase): Promise<void> {
     const deleted = await this.confirm.remove({
-      what: 'this draft purchase',
+      what: `this draft ${PURCHASE_KINDS[p.kind].noun}`,
       request: () => this.api.remove(p.id),
       success: 'Draft deleted',
     });
-    if (deleted) await this.router.navigate(['/app/purchasing/purchases']);
+    if (deleted) await this.router.navigate([PURCHASE_KINDS[p.kind].base]);
   }
 
   private async run(request: ReturnType<PurchasingApi['post']>, message: (p: Purchase) => string): Promise<void> {

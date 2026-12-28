@@ -1,0 +1,8 @@
+-- Undo 034.
+ALTER SECURITY POLICY security.TenantPolicy
+    DROP FILTER PREDICATE ON dbo.PurchaseOrderLines,
+    DROP BLOCK PREDICATE ON dbo.PurchaseOrderLines AFTER INSERT,
+    DROP BLOCK PREDICATE ON dbo.PurchaseOrderLines AFTER UPDATE,
+    DROP FILTER PREDICATE ON dbo.PurchaseOrders,
+    DROP BLOCK PREDICATE ON dbo.PurchaseOrders AFTER INSERT,
+    DROP BLOCK PREDICATE ON dbo.PurchaseOrders AFTER UPDATE;
