@@ -124,7 +124,12 @@ export class PosPage {
     return this.sellable().filter((p) => (cat === ALL || p.categoryId === cat)
       && (!q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (p.barcodes ?? []).includes(q)));
   });
-  protected readonly variantTiles = computed(() => activeVariants(this.picking()));
+  /** The colours or sizes with their own price in the sale unit, as the line will get it. */
+  protected readonly variantTiles = computed(() => {
+    const p = this.picking();
+    const unit = p?.units.find((u) => u.isActive && u.isSaleDefault) ?? p?.units.find((u) => u.isBase);
+    return activeVariants(p).map((v) => ({ ...v, price: p && unit ? variantPrice(p, unit, v, this.priceList()) : null }));
+  });
 
   /** The server's totals when its preview is in (tax by date and product), else the lines' own. */
   protected readonly sums = computed(() => {
