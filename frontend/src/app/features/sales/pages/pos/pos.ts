@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideLayoutGrid, lucideMinus, lucidePlus, lucideShoppingCart, lucideTrash2 } from '@ng-icons/lucide';
+import { HttpErrorResponse } from '@angular/common/http';
+import { lucideArrowLeft, lucideLayoutGrid, lucideMinus, lucidePlus, lucideScanBarcode, lucideShoppingCart, lucideTrash2 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { firstValueFrom } from 'rxjs';
@@ -19,7 +20,7 @@ import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
 import { AccountsApi } from '../../../accounts/data-access/accounts.api';
 import { CashBankAccount, Party } from '../../../accounts/data-access/accounts.models';
 import { today } from '../../../accounts/util/accounts.util';
-import { CodeScan } from '../../../products/components/code-scan/code-scan';
+import { BarcodesApi } from '../../../products/data-access/barcodes.api';
 import { Product, ProductCategory, ProductListItem, ProductLookup, ProductsApi, ProductVariant } from '../../../products/data-access/products.api';
 import { activeVariants, variantOf, variantPrice } from '../../../products/data-access/variants';
 import { StockApi, Store } from '../../../stock/data-access/stock.api';
@@ -52,8 +53,8 @@ const ALL = '';
  */
 @Component({
   selector: 'app-pos-page',
-  imports: [RouterLink, NgIcon, HlmButtonImports, HlmInputImports, HlmSpinnerImports, HlmToggleGroupImports, CodeScan, EntitySelect, MoneyPipe, ShortcutKey],
-  providers: [provideIcons({ lucideArrowLeft, lucideLayoutGrid, lucideMinus, lucidePlus, lucideShoppingCart, lucideTrash2 })],
+  imports: [RouterLink, NgIcon, HlmButtonImports, HlmInputGroupImports, HlmSpinnerImports, HlmToggleGroupImports, EntitySelect, MoneyPipe, ShortcutKey],
+  providers: [provideIcons({ lucideArrowLeft, lucideLayoutGrid, lucideMinus, lucidePlus, lucideScanBarcode, lucideShoppingCart, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './pos.html',
   host: { class: 'flex flex-col gap-3' },
@@ -61,6 +62,7 @@ const ALL = '';
 export class PosPage {
   private readonly api = inject(SalesApi);
   private readonly productsApi = inject(ProductsApi);
+  private readonly barcodesApi = inject(BarcodesApi);
   private readonly stockApi = inject(StockApi);
   private readonly accountsApi = inject(AccountsApi);
   private readonly printer = inject(PrintService);
@@ -79,6 +81,7 @@ export class PosPage {
   protected readonly allowNoInvoice = signal(true);
   protected readonly category = signal(ALL);
   protected readonly search = signal('');
+  protected readonly scanning = signal(false);
   /** A product with colours / sizes: the grid shows them until one is tapped. */
   protected readonly picking = signal<Product | null>(null);
   protected readonly mode = signal<'sale' | 'return'>('sale');
@@ -187,7 +190,25 @@ export class PosPage {
     this.add(product, v.id, null);
   }
 
-  protected async scanned(hit: ProductLookup): Promise<void> {
+  /** Enter in the search box (a scanner types the code and Enter): a barcode or SKU adds its line; else the one tile left is tapped. */
+  protected async searchEnter(): Promise<void> {
+    const code = this.search().trim();
+    if (!code || this.scanning()) return;
+    this.scanning.set(true);
+    try {
+      const hit = await firstValueFrom(this.barcodesApi.lookup(code));
+      this.search.set('');
+      await this.scanned(hit);
+    } catch (error) {
+      if (!(error instanceof HttpErrorResponse && error.status === 404)) toast.error('Could not look up the code', { description: problemMessage(error) });
+      else if (this.tiles().length === 1) { this.tap(this.tiles()[0]); this.search.set(''); }
+      else if (!this.tiles().length) toast.error(`Nothing has the code ${code}`);
+    } finally {
+      this.scanning.set(false);
+    }
+  }
+
+  private async scanned(hit: ProductLookup): Promise<void> {
     const product = await this.ensureProduct(hit.productId);
     if (product) this.add(product, hit.isDefault ? '' : hit.variantId, hit.productUnitId ?? null);
   }

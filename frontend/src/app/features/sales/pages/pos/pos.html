@@ -33,7 +33,7 @@
   </div>
 </div>
 
-<div class="flex h-[calc(100dvh-12rem)] min-h-[560px] gap-3">
+<div class="flex h-[calc(100dvh-13.5rem)] min-h-[520px] gap-3">
   <!-- Categories -->
   <nav aria-label="Categories" class="bg-card flex w-52 shrink-0 flex-col gap-0.5 overflow-y-auto rounded-xl border p-2 shadow-xs">
     @for (c of rail(); track c.id) {
@@ -48,10 +48,14 @@
 
   <!-- Products -->
   <main class="flex min-w-0 flex-1 flex-col gap-3">
-    <div class="flex gap-2">
-      <input hlmInput type="search" class="h-11 flex-1" placeholder="Search products…" aria-label="Search products" [value]="search()"
-        (input)="search.set($any($event.target).value)" data-testid="pos-search" />
-      <app-code-scan testId="pos-scan" widthClass="w-64" (found)="scanned($event)" />
+    <div hlmInputGroup class="h-11">
+      <div hlmInputGroupAddon><ng-icon name="lucideScanBarcode" size="16" /></div>
+      <input hlmInputGroupInput type="search" autocomplete="off" placeholder="Search products, or scan a barcode and press Enter…"
+        aria-label="Search products or scan a code" [value]="search()" (input)="search.set($any($event.target).value)"
+        (keydown.enter)="$event.preventDefault(); searchEnter()" data-testid="pos-search" />
+      @if (scanning()) {
+        <div hlmInputGroupAddon align="inline-end"><hlm-spinner class="size-4" /></div>
+      }
     </div>
     <div class="flex-1 overflow-y-auto">
       @if (picking(); as p) {
