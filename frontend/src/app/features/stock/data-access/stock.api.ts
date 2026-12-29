@@ -30,7 +30,7 @@ export const stockDocumentLabel = (k: StockDocumentKind): string => STOCK_DOCUME
 const DOC_TYPE_LABELS: Record<string, string> = {
   OPENING: 'Opening', GRN: 'Purchase', PURCHASE_RETURN: 'Purchase return', PROD_ISSUE: 'Issued to production', PROD_OUTPUT: 'Production output',
   SCRAP_RECOVERY: 'Scrap recovered', SALE: 'Sale', SALE_RETURN: 'Sale return', SCRAP_SALE: 'Scrap sale', TRANSFER_OUT: 'Transfer out',
-  TRANSFER_IN: 'Transfer in', ADJUSTMENT: 'Stock count', GRN_CANCEL: 'Purchase cancelled', PURCH_RETURN_CANCEL: 'Purchase return cancelled',
+  TRANSFER_IN: 'Transfer in', ADJUSTMENT: 'Stock count', GRN_CANCEL: 'Purchase cancelled', PURCH_RETURN_CANCEL: 'Purchase return cancelled', SALE_RET_CANCEL: 'Sale return cancelled',
   WEIGHT_FIX: 'Weight corrected',
 };
 
@@ -310,7 +310,7 @@ export const STOCK_DOC_TYPE_LABELS: Record<string, string> = {
   OPENING: 'Opening stock', GRN: 'Purchases received', GRN_CANCEL: 'Purchases cancelled', PURCHASE_RETURN: 'Purchase returns',
   PROD_ISSUE: 'Issued to production', PROD_OUTPUT: 'Made in production', SCRAP_RECOVERY: 'Scrap recovered', SALE: 'Sold',
   SALE_RETURN: 'Sale returns', SCRAP_SALE: 'Scrap sold', TRANSFER_OUT: 'Transferred out', TRANSFER_IN: 'Transferred in', ADJUSTMENT: 'Stock count',
-  PURCH_RETURN_CANCEL: 'Purchase returns cancelled', WEIGHT_FIX: 'Weights corrected',
+  PURCH_RETURN_CANCEL: 'Purchase returns cancelled', SALE_RET_CANCEL: 'Sale returns cancelled', WEIGHT_FIX: 'Weights corrected',
 };
 
 @Injectable({ providedIn: 'root' })

@@ -3874,6 +3874,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("JournalEntryId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -3960,7 +3963,7 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
 
                     b.ToTable("SaleInvoices", null, t =>
                         {
-                            t.HasCheckConstraint("CK_SaleInvoices_Money", "[Subtotal] >= 0 AND [Discount] >= 0 AND [Freight] >= 0 AND [Total] >= 0 AND [ReceivedAmount] >= 0 AND [ReceivedAmount] <= [Total]");
+                            t.HasCheckConstraint("CK_SaleInvoices_Money", "[Discount] >= 0 AND [Freight] >= 0 AND (([Total] >= 0 AND [ReceivedAmount] >= 0 AND [ReceivedAmount] <= [Total]) OR ([Total] < 0 AND [ReceivedAmount] <= 0 AND [ReceivedAmount] >= [Total]))");
                         });
                 });
 
@@ -3997,6 +4000,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)");
 
+                    b.Property<bool>("IsReturn")
+                        .HasColumnType("bit");
+
                     b.Property<int>("LineNo")
                         .HasColumnType("int");
 
@@ -4017,6 +4023,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("Rate")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid?>("ReturnOfLineId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("SaleInvoiceId")
                         .HasColumnType("uniqueidentifier");
@@ -4044,6 +4053,8 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "ProductId");
 
                     b.HasIndex("TenantId", "ProductUnitId");
+
+                    b.HasIndex("TenantId", "ReturnOfLineId");
 
                     b.HasIndex("TenantId", "VariantId");
 
@@ -4115,6 +4126,9 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasColumnType("int");
 
                     b.Property<bool>("PolicyAllowManualRate")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("ReturnWithoutInvoice")
                         .HasColumnType("bit");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
@@ -5969,6 +5983,12 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("EAS.PropertyERP.Core.Sales.SaleLine", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ReturnOfLineId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("EAS.PropertyERP.Core.Sales.SaleInvoice", null)
                         .WithMany("Lines")

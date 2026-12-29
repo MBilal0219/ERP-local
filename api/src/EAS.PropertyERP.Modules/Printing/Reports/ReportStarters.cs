@@ -266,7 +266,7 @@ public static class ReportStarters
         var b = new B();
         var top = new List<ReportElement>
         {
-            b.Text(0, 1, 90, 8, "Sales invoice", 16, true),
+            b.Field(0, 1, 90, 8, "doc.title", 16, true),   // "Sales invoice" or "Sales return"
             b.Field(100, 2, 90, 6, "doc.status", 11, true, TextAlign.Right, color: "#B42318"),
             b.Text(0, 12, 60, 4, "BILL TO", 7.5m, true, color: "#6B7280"),
             b.Field(0, 16.5m, 100, 6, "customer.name", 11, true),

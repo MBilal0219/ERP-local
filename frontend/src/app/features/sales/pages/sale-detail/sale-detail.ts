@@ -28,9 +28,9 @@ import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
 import { ResourceState } from '../../../../shared/util/resource-state';
 import { today } from '../../../accounts/util/accounts.util';
 import { formatQty } from '../../../products/data-access/units.api';
-import { Sale, SaleLine, SalesApi, saleStatus } from '../../data-access/sales.api';
+import { SALE_KINDS, Sale, SaleLine, SalesApi, saleStatus } from '../../data-access/sales.api';
 
-/** /app/sales/invoices/:id — a sale invoice: its lines with cost and profit, the batches they took, its vouchers, and what is still to come in. */
+/** /app/sales/invoices/:id and /app/sales/returns/:id — a sale invoice or a sales return: its lines with cost and profit, the batches they took, its vouchers, and what is still to come in. */
 @Component({
   selector: 'app-sale-detail-page',
   imports: [
@@ -40,24 +40,29 @@ import { Sale, SaleLine, SalesApi, saleStatus } from '../../data-access/sales.ap
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (doc.error(); as message) {
-      <app-empty-state icon="lucideCircleAlert" title="Could not load the invoice" [description]="message">
+      <app-empty-state icon="lucideCircleAlert" title="Could not load the document" [description]="message">
         <a hlmBtn variant="outline" routerLink="/app/sales/invoices">Back to sales</a>
       </app-empty-state>
     } @else if (doc.data(); as s) {
       @let st = status(s);
-      <app-page-header [title]="s.invoiceNo ?? 'Draft invoice'" [description]="s.customerName">
+      @let k = kinds[s.kind];
+      @let credit = s.total < 0;
+      <app-page-header [title]="s.invoiceNo ?? 'Draft ' + k.noun" [description]="s.customerName">
         <app-live-pulse [at]="updatedAt()" />
-        <a hlmBtn variant="outline" routerLink="/app/sales/invoices">Back</a>
-        <app-print-actions [target]="{ doc: 'sales', id: s.id }" [fileName]="s.invoiceNo ?? 'draft-invoice'" />
+        <a hlmBtn variant="outline" [routerLink]="k.base">Back</a>
+        <app-print-actions [target]="{ doc: 'sales', id: s.id }" [fileName]="s.invoiceNo ?? 'draft-' + k.noun.replace(' ', '-')" />
+        @if (s.status === 'Posted' && s.kind === 'Invoice' && canManage()) {
+          <a hlmBtn variant="outline" routerLink="/app/sales/returns/new" [queryParams]="{ from: s.id }" data-testid="sale-return-goods">Return goods</a>
+        }
         @if (s.status === 'Draft' && canManage()) {
           <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="remove(s)" data-testid="sale-delete">Delete</button>
-          <a hlmBtn variant="outline" [routerLink]="['/app/sales/invoices', s.id, 'edit']" data-testid="sale-edit">Edit</a>
+          <a hlmBtn variant="outline" [routerLink]="[k.base, s.id, 'edit']" data-testid="sale-edit">Edit</a>
           @if (canPost()) {
             <button hlmBtn type="button" [disabled]="busy()" (click)="post(s)" data-testid="sale-post">
               @if (busy()) {
                 <hlm-spinner />
               }
-              Post invoice
+              Post {{ k.noun }}
             </button>
           }
         }
@@ -68,7 +73,10 @@ import { Sale, SaleLine, SalesApi, saleStatus } from '../../data-access/sales.ap
       <section hlmCard>
         <div hlmCardHeader>
           <h2 hlmCardTitle class="flex flex-wrap items-center gap-2">
-            <span class="tabular-nums">{{ s.total | money }}</span>
+            <span class="tabular-nums">{{ (credit ? -s.total : s.total) | money }}</span>
+            @if (credit) {
+              <app-status-badge variant="warning" text="Credit" />
+            }
             <app-status-badge [variant]="st.variant" [text]="st.label" />
             @if (overdue(s)) {
               <app-status-badge variant="danger" text="Overdue" />
@@ -92,10 +100,15 @@ import { Sale, SaleLine, SalesApi, saleStatus } from '../../data-access/sales.ap
               <a class="underline" [routerLink]="['/app/accounts/transactions/ledger', s.customerAccountId]">Customer ledger</a>
             }
             @if (s.journalEntryId) {
-              <span>Sale voucher <a class="bidi-ltr font-medium underline" [routerLink]="['/app/accounts/transactions/vouchers', s.journalEntryId]">{{ s.voucherNo }}</a></span>
+              <span>{{ s.kind === 'Return' ? 'Return voucher' : 'Sale voucher' }} <a class="bidi-ltr font-medium underline" [routerLink]="['/app/accounts/transactions/vouchers', s.journalEntryId]">{{ s.voucherNo }}</a></span>
+            }
+            @for (r of s.returns; track r.id) {
+              <span>{{ r.kind === 'Return' ? 'Return' : 'Exchange' }}
+                <a class="bidi-ltr font-medium underline" [routerLink]="[kinds[r.kind].base, r.id]">{{ r.no ?? 'draft' }}</a>
+                {{ r.date | appDate }}{{ r.status === 'Draft' ? ' · draft' : '' }}</span>
             }
             @if (s.receiptEntryId) {
-              <span>Receipt <a class="bidi-ltr font-medium underline" [routerLink]="['/app/accounts/transactions/vouchers', s.receiptEntryId]">{{ s.receiptVoucherNo }}</a></span>
+              <span>{{ credit ? 'Payment' : 'Receipt' }} <a class="bidi-ltr font-medium underline" [routerLink]="['/app/accounts/transactions/vouchers', s.receiptEntryId]">{{ s.receiptVoucherNo }}</a></span>
             }
           </div>
           @if (s.status === 'Cancelled') {
@@ -124,10 +137,13 @@ import { Sale, SaleLine, SalesApi, saleStatus } from '../../data-access/sales.ap
               </thead>
               <tbody hlmTBody>
                 @for (l of s.lines; track l.id) {
-                  <tr hlmTr>
+                  <tr hlmTr [class]="l.isReturn ? 'bg-destructive/5' : ''" [attr.data-return]="l.isReturn || null">
                     <td hlmTd class="tabular-nums">{{ l.lineNo }}</td>
                     <td hlmTd>
                       <span class="font-medium">{{ l.productName }}</span>
+                      @if (l.isReturn) {
+                        <span class="text-destructive ms-1 text-sm">· returned{{ l.returnOfNo ? ' from ' + l.returnOfNo : '' }}</span>
+                      }
                       @if (l.variantName) {
                         <span class="text-muted-foreground ms-1 text-sm">· {{ l.variantName }}</span>
                       }
@@ -140,9 +156,9 @@ import { Sale, SaleLine, SalesApi, saleStatus } from '../../data-access/sales.ap
                         {{ l.discountAmount | money: '' : false }}{{ l.discountPercent ? ' (' + l.discountPercent + '%)' : '' }}
                       } @else { — }
                     </td>
-                    <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.amount | money: '' : false }}</td>
+                    <td hlmTd class="bidi-ltr text-end tabular-nums" [class.text-destructive]="l.isReturn">{{ l.isReturn ? '−' : '' }}{{ l.amount | money: '' : false }}</td>
                     @if (s.taxTotal) {
-                      <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.taxAmount | money: '' : false }}{{ l.taxAmount ? ' (' + l.taxPercent + '%)' : '' }}</td>
+                      <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.isReturn && l.taxAmount ? '−' : '' }}{{ l.taxAmount | money: '' : false }}{{ l.taxAmount ? ' (' + l.taxPercent + '%)' : '' }}</td>
                     }
                     <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.costAmount === null ? '—' : (l.costAmount | money: '' : false) }}</td>
                     <td hlmTd class="bidi-ltr text-end tabular-nums" [class.text-destructive]="(l.profit ?? 0) < 0">
@@ -171,11 +187,12 @@ import { Sale, SaleLine, SalesApi, saleStatus } from '../../data-access/sales.ap
             @if (s.taxTotal) {
               <dt class="text-muted-foreground">Sales tax</dt><dd class="text-end">{{ s.taxTotal | money }}</dd>
             }
-            <dt class="font-medium">Invoice total</dt><dd class="text-end font-medium">{{ s.total | money }}</dd>
+            <dt class="font-medium">{{ credit ? 'Credit to customer' : 'Invoice total' }}</dt><dd class="text-end font-medium">{{ (credit ? -s.total : s.total) | money }}</dd>
             @if (s.receivedAmount) {
-              <dt class="text-muted-foreground">Received{{ s.receivedAccountName ? ' · ' + s.receivedAccountName : '' }}</dt><dd class="text-end">{{ s.receivedAmount | money }}</dd>
+              <dt class="text-muted-foreground">{{ credit ? 'Paid back' : 'Received' }}{{ s.receivedAccountName ? ' · ' + s.receivedAccountName : '' }}</dt>
+              <dd class="text-end">{{ (credit ? -s.receivedAmount : s.receivedAmount) | money }}</dd>
             }
-            @if (s.outstanding !== null && s.customerPartyId) {
+            @if (s.outstanding !== null && s.customerPartyId && !credit) {
               <dt class="font-medium">Still to receive</dt>
               <dd class="text-end font-medium" [class.text-destructive]="overdue(s)" data-testid="sale-outstanding">{{ s.outstanding | money }}</dd>
             }
@@ -192,9 +209,18 @@ import { Sale, SaleLine, SalesApi, saleStatus } from '../../data-access/sales.ap
       @if (s.status === 'Posted' && canPost()) {
         <section hlmCard>
           <div hlmCardHeader>
-            <h2 hlmCardTitle>Cancel this invoice</h2>
-            <p hlmCardDescription>Brings the goods back into {{ s.storeName }} at the cost they left at, and reverses its vouchers.</p>
+            <h2 hlmCardTitle>Cancel this {{ k.noun }}</h2>
+            <p hlmCardDescription>
+              @if (!s.canCancel) {
+                Goods were returned against it: cancel {{ s.returns.length === 1 ? 'that return' : 'those returns' }} first.
+              } @else if (s.kind === 'Return') {
+                Takes the goods back out of {{ s.storeName }} and reverses its vouchers; the customer owes again what was credited.
+              } @else {
+                Brings the goods back into {{ s.storeName }} at the cost they left at, and reverses its vouchers.
+              }
+            </p>
           </div>
+          @if (s.canCancel) {
           <div hlmCardContent class="grid items-end gap-3 md:grid-cols-12">
             <div hlmField class="md:col-span-3">
               <label hlmFieldLabel for="cancel-date">Date</label>
@@ -210,10 +236,11 @@ import { Sale, SaleLine, SalesApi, saleStatus } from '../../data-access/sales.ap
                 @if (busy()) {
                   <hlm-spinner />
                 }
-                Cancel invoice
+                Cancel {{ k.noun }}
               </button>
             </div>
           </div>
+          }
         </section>
       }
     } @else {
@@ -243,6 +270,7 @@ export class SaleDetailPage {
   protected readonly cancelReason = signal('');
 
   protected readonly status = (s: Sale) => saleStatus(s.status);
+  protected readonly kinds = SALE_KINDS;
   protected readonly fmt = (v: number) => formatQty(Math.round(v * 1000) / 1000);
   private readonly todayIso = computed(() => today());
 
@@ -270,8 +298,10 @@ export class SaleDetailPage {
 
   protected async post(s: Sale): Promise<void> {
     const ok = await this.confirm.ask({
-      title: 'Post this invoice?',
-      description: `Takes the goods out of ${s.storeName} at their cost and adds ${s.total.toLocaleString('en-PK')} to ${s.customerName}'s account. It cannot be edited after.`,
+      title: `Post this ${SALE_KINDS[s.kind].noun}?`,
+      description: s.total < 0
+        ? `Brings the goods back into ${s.storeName} and credits ${(-s.total).toLocaleString('en-PK')} to ${s.customerName}'s account. It cannot be edited after.`
+        : `Takes the goods out of ${s.storeName} at their cost and adds ${s.total.toLocaleString('en-PK')} to ${s.customerName}'s account. It cannot be edited after.`,
       confirmLabel: 'Post',
     });
     if (ok) await this.run(this.api.post(s.id), (r) => `${r.invoiceNo} posted`);
@@ -280,8 +310,8 @@ export class SaleDetailPage {
   protected async cancel(s: Sale): Promise<void> {
     const ok = await this.confirm.ask({
       title: `Cancel ${s.invoiceNo}?`,
-      description: 'The goods come back into stock and its vouchers are reversed.',
-      confirmLabel: 'Cancel invoice',
+      description: s.kind === 'Return' ? 'The goods go back out of stock and its vouchers are reversed.' : 'The goods come back into stock and its vouchers are reversed.',
+      confirmLabel: `Cancel ${SALE_KINDS[s.kind].noun}`,
       cancelLabel: 'Keep it',
       destructive: true,
     });
@@ -290,11 +320,11 @@ export class SaleDetailPage {
 
   protected async remove(s: Sale): Promise<void> {
     const deleted = await this.confirm.remove({
-      what: 'this draft invoice',
+      what: `this draft ${SALE_KINDS[s.kind].noun}`,
       request: () => this.api.remove(s.id),
       success: 'Draft deleted',
     });
-    if (deleted) await this.router.navigate(['/app/sales/invoices']);
+    if (deleted) await this.router.navigate([SALE_KINDS[s.kind].base]);
   }
 
   private async run(request: ReturnType<SalesApi['post']>, message: (s: Sale) => string): Promise<void> {

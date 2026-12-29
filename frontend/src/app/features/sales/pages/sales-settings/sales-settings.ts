@@ -79,6 +79,15 @@ import { PRICE_LISTS, PriceList, SaleRuleMode, SalesApi, SalesSettings } from '.
           </hlm-toggle-group>
           <p hlmFieldDescription>Fixed: an item in the customer's price policy sells at the policy rate only.</p>
         </div>
+        <div hlmField>
+          <span hlmFieldLabel id="rule-return">Returns without an invoice</span>
+          <hlm-toggle-group type="single" variant="outline" aria-labelledby="rule-return" [disabled]="!canManage()" [value]="v.returnWithoutInvoice ? 'allow' : 'block'"
+            (valueChange)="setReturn($event)" data-testid="rule-return">
+            <button hlmToggleGroupItem type="button" value="allow">Allow</button>
+            <button hlmToggleGroupItem type="button" value="block">Invoice needed</button>
+          </hlm-toggle-group>
+          <p hlmFieldDescription>Allow: goods can come back with no invoice, into the latest batch at its cost.</p>
+        </div>
       </app-form-section>
       @if (canManage()) {
         <app-form-section title="Printing" description="The invoice report: its A4, A5 and receipt templates, designed in Reports & print." [cols]="1">
@@ -112,6 +121,11 @@ export class SalesSettingsPage {
   protected setList(list: unknown): void {
     const found = PRICE_LISTS.find((p) => p.value === list)?.value as PriceList | undefined;
     if (found) this.value.update((v) => (v ? { ...v, defaultPriceList: found } : v));
+  }
+
+  protected setReturn(mode: unknown): void {
+    if (mode !== 'allow' && mode !== 'block') return;
+    this.value.update((v) => (v ? { ...v, returnWithoutInvoice: mode === 'allow' } : v));
   }
 
   protected setPolicy(mode: unknown): void {

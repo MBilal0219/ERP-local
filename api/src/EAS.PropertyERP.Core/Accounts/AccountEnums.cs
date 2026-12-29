@@ -55,6 +55,8 @@ public static class VoucherTypes
     public const string PurchaseReturn = "PRV";
     /// <summary>A posted sales invoice: Dr customer (or cash) / Cr sales, and Dr cost of goods sold / Cr stock (module 10).</summary>
     public const string Sale = "SIV";
+    /// <summary>A posted sales return (credit note): Dr sales returns, output tax and stock / Cr the customer (or cash) and cost of goods sold.</summary>
+    public const string SaleReturn = "SRV";
 
     /// <summary>Types a user can enter on the voucher screen. Others are only posted by their module's documents.</summary>
     public static readonly IReadOnlyList<string> Manual = [Journal, CashReceipt, CashPayment, BankReceipt, BankPayment, Contra, Opening];
