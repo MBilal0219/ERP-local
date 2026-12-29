@@ -1,7 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideChevronDown, lucideChevronUp, lucidePlus, lucideTrash2, lucideTriangleAlert } from '@ng-icons/lucide';
+import { lucideCheck, lucideChevronDown, lucideChevronUp, lucideEllipsis, lucidePlus, lucideTriangleAlert } from '@ng-icons/lucide';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmAlertImports } from '@spartan-ng/helm/alert';
@@ -38,7 +41,7 @@ import {
 import { CodeScan } from '../../../products/components/code-scan/code-scan';
 import { ProductLookup } from '../../../products/data-access/products.api';
 import { hasVariants, scanTitle, variantFactor, variantOf, variantOptions, variantPrice } from '../../../products/data-access/variants';
-import { DraftSaleLine, lineAmounts, newSaleLine, round } from './sale-lines';
+import { DraftSaleLine, isBlankLine, lineAmounts, newSaleLine, round } from './sale-lines';
 import { ShortcutKey, useShortcuts } from '../../../../core/shortcuts/shortcuts';
 
 type SaleTo = 'credit' | 'walkin';
@@ -57,9 +60,9 @@ type SaleTo = 'credit' | 'walkin';
   selector: 'app-sale-form-page',
   imports: [
     RouterLink, NgIcon, AnimateIcon, HlmAlertImports, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports,
-    HlmToggleGroupImports, SelectImports, AppDatePicker, CodeScan, EmptyState, EntitySelect, FormErrorAlert, FormSection, ShortcutKey, MoneyPipe, PageHeader,
+    HlmToggleGroupImports, HlmDropdownMenuImports, HlmTableImports, NgScrollbar, SelectImports, AppDatePicker, CodeScan, EmptyState, EntitySelect, FormErrorAlert, FormSection, ShortcutKey, MoneyPipe, PageHeader,
   ],
-  providers: [provideIcons({ lucideChevronDown, lucideChevronUp, lucidePlus, lucideTrash2, lucideTriangleAlert })],
+  providers: [provideIcons({ lucideCheck, lucideChevronDown, lucideChevronUp, lucideEllipsis, lucidePlus, lucideTriangleAlert })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sale-form.html',
 })
@@ -118,7 +121,17 @@ export class SaleFormPage {
   protected readonly freight = signal<number | null>(null);
   protected readonly receivedAmount = signal<number | null>(null);
   protected readonly receivedId = signal('');
-  protected readonly lines = signal<DraftSaleLine[]>([newSaleLine()]);
+  private readonly firstDraft = newSaleLine();
+  /** Every line; the last is the one being typed in the entry bar (the draft), the rest show in the table. */
+  protected readonly lines = signal<DraftSaleLine[]>([this.firstDraft]);
+  protected readonly draftKey = signal(this.firstDraft.key);
+  /** The line the entry bar edits: the draft, or a table row taken back for a change. */
+  protected readonly editKey = signal(this.firstDraft.key);
+  /** Add was pressed: the entry bar shows what is missing. */
+  protected readonly entryTried = signal(false);
+  protected readonly entry = computed(() => this.lines().find((l) => l.key === this.editKey()) ?? this.lines()[this.lines().length - 1]);
+  /** The lines that go to the server: all but an untouched draft. */
+  protected readonly kept = computed(() => this.lines().filter((l) => l.key !== this.draftKey() || !isBlankLine(l)));
   /** The customer's price policy in force on the invoice date (null: walk-in, no customer, or none). */
   protected readonly policy = signal<PricePolicyLookup | null>(null);
   protected readonly policyHint = computed(() => {
@@ -176,7 +189,7 @@ export class SaleFormPage {
     };
   });
   /** Lines coming back, for the totals panel. */
-  protected readonly returnLines = computed(() => this.lines().filter((l) => l.isReturn).length);
+  protected readonly returnLines = computed(() => this.kept().filter((l) => l.isReturn).length);
 
   protected readonly overLimit = computed(() => {
     const limit = this.customer()?.creditLimit;
@@ -191,7 +204,8 @@ export class SaleFormPage {
   private readonly body = computed<SaveSale | null>(() => {
     const walkIn = this.walkIn();
     if ((!walkIn && !this.customerId()) || !this.storeId() || !this.date()) return null;
-    const lines = this.lines();
+    const lines = this.kept();
+    if (lines.length === 0) return null;
     if (lines.some((l) => this.lineProblem(l) !== null)) return null;
     // Not from sums(): they wait on the preview, which waits on this body. A walk-in pays the server's total.
     // Paid back on a credit is typed as a plain number; the sign comes from the lines (more back than sold = a credit).
@@ -227,7 +241,10 @@ export class SaleFormPage {
   constructor() {
     // Alt+S sells, Alt+R takes back (eas-accounts' keys): new and scanned lines follow; an empty last line switches too.
     const mode = (m: 'sale' | 'return') => () => (this.isReturnDoc() ? false : this.setEntryMode(m));
-    useShortcuts([{ keys: 'alt+s', label: 'New lines are sales', run: mode('sale') }, { keys: 'alt+r', label: 'New lines are returns', run: mode('return') }]);
+    useShortcuts([
+      { keys: 'enter', label: 'Add the line (in Qty, Rate, Discount or Note)' },
+      { keys: 'alt+s', label: 'New lines are sales', run: mode('sale') }, { keys: 'alt+r', label: 'New lines are returns', run: mode('return') },
+    ]);
     effect(() => {
       const id = this.id();
       const ret = this.isReturnDoc();
@@ -329,12 +346,56 @@ export class SaleFormPage {
     return Number.isFinite(value) && value >= 0 ? value : null;
   }
 
-  protected add(): void {
-    this.lines.update((list) => [...list, newSaleLine({ isReturn: this.entryMode() === 'return' })]);
+  /** Add (Enter): the entry bar's line goes into the table; a row taken back for a change is just done. */
+  protected addLine(): void {
+    const line = this.entry();
+    this.entryTried.set(true);
+    if (this.lineProblem(line)) return;
+    this.entryTried.set(false);
+    if (line.key !== this.draftKey()) {
+      this.editKey.set(this.draftKey());
+      return;
+    }
+    const next = newSaleLine({ isReturn: this.isReturnDoc() || this.entryMode() === 'return' });
+    this.lines.update((list) => [...list, next]);
+    this.draftKey.set(next.key);
+    this.editKey.set(next.key);
+    setTimeout(() => document.getElementById('line-product-' + next.key)?.focus());
+  }
+
+  /** A table row back into the entry bar; Update puts it back. */
+  protected editLine(key: number): void {
+    this.entryTried.set(false);
+    this.editKey.set(key);
   }
 
   protected remove(key: number): void {
-    this.lines.update((list) => (list.length > 1 ? list.filter((l) => l.key !== key) : [newSaleLine({ isReturn: this.entryMode() === 'return' })]));
+    if (key === this.draftKey()) return;
+    this.lines.update((list) => list.filter((l) => l.key !== key));
+    if (this.editKey() === key) this.editKey.set(this.draftKey());
+  }
+
+  /** Loaded lines, then a fresh draft for the entry bar. */
+  private setLines(rows: DraftSaleLine[]): void {
+    const draft = newSaleLine({ isReturn: this.isReturnDoc() || this.entryMode() === 'return' });
+    this.lines.set([...rows, draft]);
+    this.draftKey.set(draft.key);
+    this.editKey.set(draft.key);
+    this.entryTried.set(false);
+  }
+
+  protected productName(line: DraftSaleLine): string {
+    return line.src?.productName ?? this.products().find((p) => p.id === line.productId)?.name ?? '—';
+  }
+
+  protected variantName(line: DraftSaleLine): string | null {
+    if (line.src) return line.src.variantName;
+    const v = line.variantId ? variantOf(this.details().get(line.productId), line.variantId) : null;
+    return v ? v.name ?? v.sku : null;
+  }
+
+  protected batchName(line: DraftSaleLine): string | null {
+    return line.batchId ? this.batchesOf(line).find((b) => b.batchId === line.batchId)?.batchNo ?? null : null;
   }
 
   // ------------------------------------------------------------------ goods back
@@ -342,8 +403,8 @@ export class SaleFormPage {
   protected setEntryMode(value: unknown): void {
     if (value !== 'sale' && value !== 'return') return;
     this.entryMode.set(value);
-    const last = this.lines().at(-1);
-    if (last && !last.productId && !last.src) this.setLineType(last, value === 'return');
+    const draft = this.lines().find((l) => l.key === this.draftKey());
+    if (draft && !draft.src) this.setLineType(draft, value === 'return');
   }
 
   /** Sold or coming back. A line back from an invoice loses its invoice when it becomes a sale. */
@@ -419,7 +480,7 @@ export class SaleFormPage {
         toast.info(`Nothing of ${s.invoiceNo} is left to come back`);
         return;
       }
-      this.lines.set(rows.map((r) => newSaleLine({
+      this.setLines(rows.map((r) => newSaleLine({
         isReturn: true, src: r, productId: r.productId, variantId: this.isDefault(r.productId, r.variantId) ? '' : r.variantId, productUnitId: r.productUnitId,
         rate: r.rate, rateTyped: true, qty: round((r.baseQty - r.returned) / r.factor, 3),
       })));
@@ -464,7 +525,7 @@ export class SaleFormPage {
     const back = this.entryMode() === 'return';
     // Coming back: the newest invoice line of this product (and colour / size) with something left, else without invoice.
     const src = back ? this.returnable().find((r) => r.productId === hit.productId && (!variantId || r.variantId === variantId) && this.leftOf(r) >= 1) ?? null : null;
-    const same = this.lines().find((l) => l.isReturn === back && l.productId === hit.productId && l.variantId === variantId && !l.batchId
+    const same = this.lines().find((l) => l.key !== this.draftKey() && l.isReturn === back && l.productId === hit.productId && l.variantId === variantId && !l.batchId
       && (src ? l.src?.lineId === src.lineId : !l.src && l.productUnitId === unit?.id));
     if (same && (!src || this.leftOf(src) >= 1)) {
       this.patch(same.key, { qty: (same.qty ?? 0) + 1 });
@@ -474,9 +535,10 @@ export class SaleFormPage {
       ? newSaleLine({ isReturn: true, src, productId: src.productId, variantId, productUnitId: src.productUnitId, qty: 1, rate: src.rate, rateTyped: true })
       : newSaleLine({ isReturn: back, productId: hit.productId, variantId, productUnitId: unit?.id ?? '', qty: 1 });
     if (!src) draft.rate = unit ? this.listRate(draft, unit.id) : null;
+    // Straight into the table, before the line being typed.
     this.lines.update((list) => {
-      const last = list[list.length - 1];
-      return last && !last.productId ? [...list.slice(0, -1), { ...draft, key: last.key }] : [...list, draft];
+      const at = list.findIndex((l) => l.key === this.draftKey());
+      return [...list.slice(0, at), draft, ...list.slice(at)];
     });
     toast.success(scanTitle(hit));
   }
@@ -615,7 +677,8 @@ export class SaleFormPage {
     if ((!walkIn && !this.customerId()) || !this.storeId() || !this.date()) {
       return this.error.set(walkIn ? 'Choose the store and enter the date.' : 'Choose the customer and the store, and enter the date.');
     }
-    const lines = this.lines();
+    const lines = this.kept();
+    if (lines.length === 0) return this.error.set('Add at least one line: choose a product, or scan a code.');
     const bad = lines.findIndex((l) => this.lineProblem(l) !== null);
     if (bad >= 0) return this.error.set(`Line ${bad + 1}: ${this.lineProblem(lines[bad])}`);
     const s = this.sums();
@@ -666,7 +729,7 @@ export class SaleFormPage {
   }
 
   private reset(): void {
-    this.lines.set([newSaleLine({ isReturn: this.isReturnDoc() })]);
+    this.setLines([]);
     this.submitted.set(false);
     this.error.set(null);
     void this.loadDefaults();
@@ -713,7 +776,7 @@ export class SaleFormPage {
       this.freight.set(s.freight || null);
       this.receivedAmount.set(s.customerPartyId ? s.receivedAmount || null : null);
       this.receivedId.set(s.receivedAccountId ?? '');
-      this.lines.set(s.lines.map((l) => {
+      this.setLines(s.lines.map((l) => {
         const draft = newSaleLine({
           productId: l.productId, variantId: hasVariants(this.details().get(l.productId)) || !this.isDefault(l.productId, l.variantId) ? l.variantId : '',
           productUnitId: l.productUnitId, qty: l.qty, rate: l.rate,

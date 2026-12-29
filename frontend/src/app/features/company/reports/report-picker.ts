@@ -4,12 +4,14 @@ import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
+import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { toastError } from '../../../core/http/error-toast.interceptor';
 import { PermissionService } from '../../../core/permissions/permission.service';
 import { Permissions } from '../../../core/permissions/permissions';
 import { PrintDocumentKind } from '../../../core/print/print.service';
 import { SelectImports } from '../../../shared/components/select/select';
 import { ReportAssignment, ReportListItem, ReportsApi } from './reports.api';
+import { PAPERS, paperLabel } from './reports.model';
 
 /**
  * Which report a document prints with, picked in its module's settings (Sales settings → the invoice report). Only
@@ -17,7 +19,7 @@ import { ReportAssignment, ReportListItem, ReportsApi } from './reports.api';
  */
 @Component({
   selector: 'app-report-picker',
-  imports: [RouterLink, HlmButtonImports, HlmFieldImports, SelectImports],
+  imports: [RouterLink, HlmButtonImports, HlmFieldImports, HlmToggleGroupImports, SelectImports],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -34,8 +36,20 @@ import { ReportAssignment, ReportListItem, ReportsApi } from './reports.api';
           </app-select>
           <a hlmBtn variant="link" size="sm" class="px-0" [routerLink]="a.reportId ? ['/app/settings/print/reports', a.reportId] : '/app/settings/print'">Design</a>
         </div>
-        <p hlmFieldDescription>Its templates (A4, A5, receipt) are offered when printing; the ★ one prints by default.</p>
+        <p hlmFieldDescription>Its other papers stay in the print menu; the one below prints by default.</p>
       </div>
+      @if (target(); as r) {
+        <div hlmField class="mt-4">
+          <span hlmFieldLabel [id]="'rp-paper-' + kind()">Prints on</span>
+          <hlm-toggle-group type="single" variant="outline" class="flex-wrap" [attr.aria-labelledby]="'rp-paper-' + kind()" [disabled]="busy()"
+            [value]="defaultOf(r)" (valueChange)="setPaper(r, $event)" [attr.data-testid]="'report-paper-' + kind()">
+            @for (t of papers(r); track t.id) {
+              <button hlmToggleGroupItem type="button" [value]="t.id">{{ t.label }}</button>
+            }
+          </hlm-toggle-group>
+          <p hlmFieldDescription>Print and PDF use this paper.</p>
+        </div>
+      }
     }
   `,
 })
@@ -52,6 +66,39 @@ export class ReportPicker {
 
   protected readonly assignment = computed(() => this.assignments().find((a) => a.kind === this.kind()) ?? null);
   protected readonly reports = computed(() => this.all().filter((r) => r.source === this.assignment()?.source));
+  /** The report that prints: the one picked, else the source's own default. */
+  protected readonly target = computed(() => {
+    const a = this.assignment();
+    return (a?.reportId ? this.all().find((r) => r.id === a.reportId) : this.reports().find((r) => r.isSystem)) ?? null;
+  });
+
+  /** Its templates in paper order (A4, A5, B5, 80 mm, 58 mm); two on one paper keep their own names. */
+  protected papers(r: ReportListItem): { id: string; label: string }[] {
+    const order = (p: string) => PAPERS.findIndex((x) => x.value === p);
+    const shared = (p: string) => r.templates.filter((t) => t.paper === p).length > 1;
+    return [...r.templates].sort((x, y) => order(x.paper) - order(y.paper)).map((t) => ({ id: t.id, label: shared(t.paper) ? t.name : paperLabel(t.paper) }));
+  }
+
+  protected defaultOf(r: ReportListItem): string | null {
+    return r.templates.find((t) => t.isDefault)?.id ?? null;
+  }
+
+  /** The chosen paper becomes the ★ template (and is offered again if it was hidden). */
+  protected async setPaper(r: ReportListItem, value: unknown): Promise<void> {
+    if (typeof value !== 'string' || !value || value === this.defaultOf(r)) return;
+    this.busy.set(true);
+    try {
+      const item = await firstValueFrom(this.api.report(r.id));
+      const design = { ...item.design, templates: item.design.templates.map((t) => ({ ...t, isDefault: t.id === value, active: t.active || t.id === value })) };
+      await firstValueFrom(this.api.save(r.id, item.name, design));
+      this.all.set(await firstValueFrom(this.api.reports()));
+      toast.success(`${this.assignment()?.label ?? 'It'} now prints on ${this.papers(r).find((t) => t.id === value)?.label}`);
+    } catch (error) {
+      toastError(error);
+    } finally {
+      this.busy.set(false);
+    }
+  }
 
   constructor() {
     if (this.allowed()) void this.load();

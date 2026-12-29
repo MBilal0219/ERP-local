@@ -50,7 +50,7 @@ public sealed class PrintSettingsTests(ApiFactory factory)
         Assert.Equal(["Party ledger", "Sale invoice", "Voucher"], list.Select(r => r.GetProperty("name").GetString()));
         Assert.All(list, r => Assert.True(r.GetProperty("isSystem").GetBoolean()));
         var invoice = list.Single(r => r.GetProperty("source").GetString() == "sale-invoice");
-        Assert.Equal(["A4", "A5", "Thermal80", "Thermal58"], invoice.GetProperty("templates").EnumerateArray().Select(x => x.GetProperty("paper").GetString()));
+        Assert.Equal(["A4", "A5", "Thermal80", "Thermal58", "B5"], invoice.GetProperty("templates").EnumerateArray().Select(x => x.GetProperty("paper").GetString()));
         Assert.Equal(3, (await a.GetAsync("/api/print/reports")).Body.GetArrayLength());   // made once
 
         var meta = (await a.GetAsync("/api/print/reports/meta")).Body;
