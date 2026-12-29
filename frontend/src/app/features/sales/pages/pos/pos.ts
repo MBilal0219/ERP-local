@@ -87,9 +87,10 @@ export class PosPage {
   protected readonly cashBank = signal<CashBankAccount[]>([]);
   protected readonly held = signal<SaleListItem[]>([]);
   /** On hand in the store, in the base unit, by product; a product missing from it has none. */
-  protected readonly stock = signal<ReadonlyMap<string, number>>(new Map());
+  /** null = not known (no store, or no stock rights): the tiles show no count rather than "Out of stock". */
+  protected readonly stock = signal<ReadonlyMap<string, number> | null>(null);
   /** The picked product's on hand by colour / size, in the base unit; null while it loads. */
-  protected readonly variantStock = signal<ReadonlyMap<string, number> | null>(null);
+  protected readonly variantStock = signal<ReadonlyMap<string, number> | 'unknown' | null>(null);
   protected readonly images = signal<ReadonlyMap<string, string>>(new Map());
 
   protected readonly storeId = signal('');
@@ -148,7 +149,7 @@ export class PosPage {
     const p = this.picking();
     const unit = p?.units.find((u) => u.isActive && u.isSaleDefault) ?? p?.units.find((u) => u.isBase);
     const stock = this.variantStock();
-    return activeVariants(p).map((v) => ({ ...v, price: p && unit ? variantPrice(p, unit, v, this.priceList()) : null, onHand: stock ? stock.get(v.id) ?? 0 : null }));
+    return activeVariants(p).map((v) => ({ ...v, price: p && unit ? variantPrice(p, unit, v, this.priceList()) : null, onHand: stock === null ? null : stock === 'unknown' ? undefined : stock.get(v.id) ?? 0 }));
   });
 
   /** The server's totals when its preview is in (tax by date and product), else the lines' own. */
@@ -215,7 +216,7 @@ export class PosPage {
         const rows = await firstValueFrom(this.stockApi.variants(product.id, storeId || null));
         if (this.picking() === product) this.variantStock.set(new Map(rows.map((r) => [r.variantId, r.qty])));
       } catch {
-        if (this.picking() === product) this.variantStock.set(new Map());
+        if (this.picking() === product) this.variantStock.set('unknown');
       }
       return;
     }
@@ -283,11 +284,17 @@ export class PosPage {
     this.setQty(line, round(line.qty + by, 3));
   }
 
-  /** Typed in the qty box: a blank or bad number waits for the next key; 0 takes the line off. */
+  /** Typed in the qty box: only a number above 0 applies, so "0.5" can be typed through its "0". */
   protected typeQty(line: PosLine, raw: string): void {
     const qty = Number(raw);
-    if (raw.trim() === '' || !Number.isFinite(qty) || qty < 0) return;
+    if (raw.trim() === '' || !Number.isFinite(qty) || qty <= 0) return;
     this.setQty(line, round(qty, 3));
+  }
+
+  /** Leaving the qty box: 0 takes the line off; anything else shows the line's quantity again. */
+  protected leaveQty(line: PosLine, box: HTMLInputElement): void {
+    if (box.value.trim() !== '' && Number(box.value) === 0) return this.removeLine(line);
+    box.value = String(this.lines().find((l) => l.key === line.key)?.qty ?? line.qty);
   }
 
   private setQty(line: PosLine, qty: number): void {
@@ -450,6 +457,10 @@ export class PosPage {
     const total = Math.abs(this.sums().total);
     const onCredit = !this.method();
     if (onCredit && this.walkIn()) return void toast.error('A walk-in pays now: choose cash or bank, or choose a customer for credit.');
+    // A walk-in's bill is posted as paid in full: less in hand would put money in the books that is not in the till.
+    if (this.walkIn() && this.tendered() && this.tenderedAmount() < total) {
+      return void toast.error(`Take ${round(total - this.tenderedAmount(), 2).toLocaleString()} more`, { description: 'A walk-in pays the whole bill. Choose a customer to put the rest on credit.' });
+    }
     const received = onCredit ? 0 : round(Math.min(this.tenderedAmount() || total, total), 2);
     const body = this.body(this.sums().refund ? -received : received);
     if (!body) return;
@@ -541,12 +552,12 @@ export class PosPage {
   }
 
   private async loadStock(storeId: string): Promise<void> {
-    if (!storeId) return this.stock.set(new Map());
+    if (!storeId) return this.stock.set(null);
     try {
       const report = await firstValueFrom(this.stockApi.balances({ storeId }));
       if (storeId === this.storeId()) this.stock.set(new Map(report.rows.map((r) => [r.productId, r.qty])));
     } catch {
-      this.stock.set(new Map());   // without stock rights the tiles show no count
+      this.stock.set(null);   // without stock rights the tiles show no count
     }
   }
 

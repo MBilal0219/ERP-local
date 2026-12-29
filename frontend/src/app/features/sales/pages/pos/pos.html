@@ -81,8 +81,8 @@
               <span class="line-clamp-2 text-base leading-snug font-medium">{{ p.name }}</span>
               <span class="flex items-center justify-between gap-2 text-sm">
                 <span class="text-muted-foreground truncate">{{ p.sku }}</span>
-                @if (stocked(p)) {
-                  @let qty = stock().get(p.id) ?? 0;
+                @if (stocked(p) && stock(); as onHand) {
+                  @let qty = onHand.get(p.id) ?? 0;
                   <span class="shrink-0 font-medium whitespace-nowrap tabular-nums" [class]="qty > 0 ? 'text-muted-foreground' : 'text-destructive'"
                     [attr.data-testid]="'pos-stock-' + p.sku">{{ qty > 0 ? (qty | number: '1.0-3') + ' ' + p.baseUnitCode : 'Out of stock' }}</span>
                 }
@@ -145,7 +145,7 @@
               <div class="bg-card flex h-8 items-center rounded-md border">
                 <button type="button" class="text-primary-text hover:bg-muted flex h-full w-8 items-center justify-center rounded-l-md" aria-label="One less" (click)="step(l, -1)"><ng-icon name="lucideMinus" /></button>
                 <input type="number" inputmode="decimal" min="0" step="any" class="h-full w-11 [appearance:textfield] border-x bg-transparent text-center text-xs font-semibold tabular-nums outline-none focus:bg-secondary [&::-webkit-inner-spin-button]:appearance-none"
-                  [value]="l.qty" (input)="typeQty(l, $any($event.target).value)" (blur)="$any($event.target).value = l.qty" (focus)="$any($event.target).select()"
+                  [value]="l.qty" (input)="typeQty(l, $any($event.target).value)" (blur)="leaveQty(l, $any($event.target))" (focus)="$any($event.target).select()"
                   [attr.aria-label]="'Quantity of ' + l.name" [attr.data-testid]="'pos-qty-' + i" />
                 <button type="button" class="text-primary-text hover:bg-muted flex h-full w-8 items-center justify-center rounded-r-md" aria-label="One more" (click)="step(l, 1)"><ng-icon name="lucidePlus" /></button>
               </div>
@@ -248,7 +248,7 @@
               <span class="text-muted-foreground truncate">{{ v.sku }}</span>
               @if (v.onHand === null) {
                 <hlm-spinner class="size-4" />
-              } @else {
+              } @else if (v.onHand !== undefined) {
                 <span class="shrink-0 font-medium whitespace-nowrap tabular-nums" [class]="v.onHand > 0 ? 'text-muted-foreground' : 'text-destructive'">
                   {{ v.onHand > 0 ? (v.onHand | number: '1.0-3') + ' ' + (picking()?.baseUnitCode ?? '') : 'Out of stock' }}</span>
               }
