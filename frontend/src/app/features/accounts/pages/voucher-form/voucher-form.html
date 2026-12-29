@@ -61,44 +61,96 @@
 
     <app-form-section [cols]="1" [title]="k.form === 'simple' ? (k.incoming ? 'Received from' : 'Paid to') : k.form === 'transfer' ? 'To' : 'Entries'"
       [description]="k.type === 'OPN' ? 'Debit what you own or are owed, credit what you owe. The difference is posted to opening balances.' : null">
-        @for (line of lines(); track line.key; let i = $index) {
-          <div class="grid items-end gap-3 rounded-lg border p-3 md:grid-cols-12">
-            <div hlmField class="md:col-span-5" [attr.data-invalid]="(submitted() && !line.accountId) || null">
-              <label hlmFieldLabel [for]="'line-account-' + line.key">Account</label>
-              <app-account-select [inputId]="'line-account-' + line.key" [options]="lineOptions()" [value]="line.accountId"
-                [invalid]="submitted() && !line.accountId" (valueChange)="patch(line.key, { accountId: $event })" />
+        @let e = entry();
+        @let editing = e.key !== draftKey();
+        @let eProblem = entryTried() || (editing && submitted()) ? lineProblem(e) : null;
+        <div class="bg-muted/40 flex flex-col gap-2 rounded-lg border p-3" data-testid="voucher-entry" (keydown.enter)="$event.preventDefault(); addLine()">
+          <div class="flex flex-wrap items-end gap-3">
+            <div hlmField class="min-w-0 flex-[2_1_16rem]" [attr.data-invalid]="(eProblem && !e.accountId) || null">
+              <label hlmFieldLabel [for]="'line-account-' + e.key">Account</label>
+              <app-account-select [inputId]="'line-account-' + e.key" [options]="lineOptions()" [value]="e.accountId"
+                [invalid]="!!eProblem && !e.accountId" (valueChange)="patch(e.key, { accountId: $event })" />
             </div>
             @if (k.form === 'journal') {
-              <div hlmField class="md:col-span-2">
-                <label hlmFieldLabel [for]="'line-debit-' + line.key">Debit</label>
-                <input hlmInput [id]="'line-debit-' + line.key" type="number" min="0" step="0.01" class="text-end tabular-nums" [value]="line.debit ?? ''"
-                  (input)="patch(line.key, { debit: num($event), credit: null })" />
+              <div hlmField class="w-32">
+                <label hlmFieldLabel [for]="'line-debit-' + e.key">Debit</label>
+                <input hlmInput [id]="'line-debit-' + e.key" type="number" min="0" step="0.01" class="text-end tabular-nums" [value]="e.debit ?? ''"
+                  (input)="patch(e.key, { debit: num($event), credit: null })" data-testid="voucher-entry-debit" />
               </div>
-              <div hlmField class="md:col-span-2">
-                <label hlmFieldLabel [for]="'line-credit-' + line.key">Credit</label>
-                <input hlmInput [id]="'line-credit-' + line.key" type="number" min="0" step="0.01" class="text-end tabular-nums" [value]="line.credit ?? ''"
-                  (input)="patch(line.key, { credit: num($event), debit: null })" />
+              <div hlmField class="w-32">
+                <label hlmFieldLabel [for]="'line-credit-' + e.key">Credit</label>
+                <input hlmInput [id]="'line-credit-' + e.key" type="number" min="0" step="0.01" class="text-end tabular-nums" [value]="e.credit ?? ''"
+                  (input)="patch(e.key, { credit: num($event), debit: null })" data-testid="voucher-entry-credit" />
               </div>
             } @else {
-              <div hlmField class="md:col-span-3">
-                <label hlmFieldLabel [for]="'line-amount-' + line.key">Amount</label>
-                <input hlmInput [id]="'line-amount-' + line.key" type="number" min="0" step="0.01" class="text-end tabular-nums" [value]="line.debit ?? ''"
-                  (input)="patch(line.key, { debit: num($event) })" />
+              <div hlmField class="w-36">
+                <label hlmFieldLabel [for]="'line-amount-' + e.key">Amount</label>
+                <input hlmInput [id]="'line-amount-' + e.key" type="number" min="0" step="0.01" class="text-end tabular-nums" [value]="e.debit ?? ''"
+                  (input)="patch(e.key, { debit: num($event) })" data-testid="voucher-entry-amount" />
               </div>
             }
-            <div hlmField [class]="k.form === 'journal' ? 'md:col-span-2' : 'md:col-span-3'">
-              <label hlmFieldLabel [for]="'line-note-' + line.key">Note</label>
-              <input hlmInput [id]="'line-note-' + line.key" autocomplete="off" [value]="line.narration" (input)="patch(line.key, { narration: $any($event.target).value })" />
+            <div hlmField class="min-w-0 flex-[1_1_12rem]">
+              <label hlmFieldLabel [for]="'line-note-' + e.key">Note</label>
+              <input hlmInput [id]="'line-note-' + e.key" autocomplete="off" [value]="e.narration" (input)="patch(e.key, { narration: $any($event.target).value })" />
             </div>
-            <div class="md:col-span-1 md:text-end">
-              <button hlmBtn variant="ghost" size="icon-sm" type="button" [disabled]="lines().length <= minLines()" [attr.aria-label]="'Remove line ' + (i + 1)" (click)="remove(line.key)">
-                <ng-icon animate name="lucideTrash2" />
-              </button>
-            </div>
+            <button hlmBtn type="button" [variant]="editing ? 'default' : 'secondary'" (click)="addLine()" title="Enter" data-testid="voucher-entry-add">
+              <ng-icon animate [name]="editing ? 'lucideCheck' : 'lucidePlus'" /> {{ editing ? 'Update' : 'Add' }}
+            </button>
           </div>
-        }
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <button hlmBtn variant="outline" size="sm" type="button" (click)="add()"><ng-icon animate name="lucidePlus" /> Add line</button>
+          @if (eProblem) {
+            <p class="text-destructive text-sm" role="alert">{{ eProblem }}</p>
+          }
+        </div>
+
+        <ng-scrollbar hlm orientation="horizontal">
+          <table hlmTable data-testid="voucher-lines">
+            <thead hlmTHead>
+              <tr hlmTr>
+                <th hlmTh class="w-10">#</th>
+                <th hlmTh>Account</th>
+                <th hlmTh>Note</th>
+                @if (k.form === 'journal') {
+                  <th hlmTh class="text-end">Debit</th>
+                  <th hlmTh class="text-end">Credit</th>
+                } @else {
+                  <th hlmTh class="text-end">Amount</th>
+                }
+                <th hlmTh class="w-12"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody hlmTBody>
+              @for (line of rows(); track line.key; let i = $index) {
+                <tr hlmTr [class.bg-primary/5]="line.key === editKey()" [attr.data-testid]="'voucher-line-' + i">
+                  <td hlmTd class="tabular-nums">{{ i + 1 }}</td>
+                  <td hlmTd class="font-medium">{{ accountName(line.accountId) }}</td>
+                  <td hlmTd class="text-muted-foreground">{{ line.narration || '—' }}</td>
+                  @if (k.form === 'journal') {
+                    <td hlmTd class="text-end tabular-nums">{{ line.debit ? (line.debit | money: '' : false) : '' }}</td>
+                    <td hlmTd class="text-end tabular-nums">{{ line.credit ? (line.credit | money: '' : false) : '' }}</td>
+                  } @else {
+                    <td hlmTd class="text-end tabular-nums">{{ line.debit ? (line.debit | money: '' : false) : '—' }}</td>
+                  }
+                  <td hlmTd class="text-end">
+                    <button hlmBtn variant="ghost" size="icon-sm" type="button" [hlmDropdownMenuTrigger]="lineMenu" align="end" [attr.aria-label]="'Actions for line ' + (i + 1)">
+                      <ng-icon name="lucideEllipsis" />
+                    </button>
+                    <ng-template #lineMenu>
+                      <hlm-dropdown-menu class="w-40">
+                        <button hlmDropdownMenuItem (triggered)="editLine(line.key)" [attr.data-testid]="'voucher-line-edit-' + i">Edit</button>
+                        <button hlmDropdownMenuItem variant="destructive" (triggered)="remove(line.key)" [attr.data-testid]="'voucher-line-remove-' + i">Remove</button>
+                      </hlm-dropdown-menu>
+                    </ng-template>
+                  </td>
+                </tr>
+              } @empty {
+                <tr hlmTr>
+                  <td hlmTd [attr.colspan]="k.form === 'journal' ? 6 : 5" class="text-muted-foreground py-6 text-center">No lines yet: choose an account above and press Enter.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </ng-scrollbar>
+        <div class="flex flex-wrap items-center justify-end gap-3">
           <div class="text-sm tabular-nums" aria-live="polite">
             @if (k.form === 'journal') {
               Debit <b>{{ totals().debit | money: '' : false }}</b> · Credit <b>{{ totals().credit | money: '' : false }}</b>

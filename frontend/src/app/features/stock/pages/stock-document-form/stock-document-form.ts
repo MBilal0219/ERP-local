@@ -2,7 +2,11 @@ import { LowerCasePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideListChecks, lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
+import { lucideCheck, lucideEllipsis, lucideListChecks, lucidePlus } from '@ng-icons/lucide';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -50,10 +54,10 @@ interface Availability {
 @Component({
   selector: 'app-stock-document-form-page',
   imports: [AppDatePicker, CodeScan, VariantGrid, 
-    LowerCasePipe, RouterLink, NgIcon, AnimateIcon, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports, SelectImports,
+    LowerCasePipe, RouterLink, NgIcon, AnimateIcon, HlmButtonImports, HlmDropdownMenuImports, HlmTableImports, HlmScrollAreaImports, NgScrollbar, HlmFieldImports, HlmInputImports, HlmSpinnerImports, SelectImports,
     EmptyState, EntitySelect, FormErrorAlert, FormSection, MoneyPipe, PageHeader,
   ],
-  providers: [provideIcons({ lucideListChecks, lucidePlus, lucideTrash2 })],
+  providers: [provideIcons({ lucideCheck, lucideEllipsis, lucideListChecks, lucidePlus })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './stock-document-form.html',
 })
@@ -81,7 +85,17 @@ export class StockDocumentFormPage {
   protected readonly storeId = signal('');
   protected readonly toStoreId = signal('');
   protected readonly notes = signal('');
-  protected readonly lines = signal<DraftLine[]>([newLine()]);
+  private readonly firstDraft = newLine();
+  /** Every line; the draft is the one being typed in the entry bar, the rest show in the table. */
+  protected readonly lines = signal<DraftLine[]>([this.firstDraft]);
+  protected readonly draftKey = signal(this.firstDraft.key);
+  /** The line the entry bar edits: the draft, or a table row taken back for a change. */
+  protected readonly editKey = signal(this.firstDraft.key);
+  /** Add was pressed: the entry bar shows what is missing. */
+  protected readonly entryTried = signal(false);
+  protected readonly entry = computed(() => this.lines().find((l) => l.key === this.editKey()) ?? this.lines()[this.lines().length - 1]);
+  /** The lines that are posted: all but an untouched draft. */
+  protected readonly kept = computed(() => this.lines().filter((l) => l.key !== this.draftKey() || !!l.productId || l.qty !== null));
   protected readonly submitted = signal(false);
   protected readonly pending = signal(false);
   protected readonly loadingSheet = signal(false);
@@ -102,7 +116,7 @@ export class StockDocumentFormPage {
       .map((p) => ({ id: p.id, label: p.name, hint: `${p.sku} · ${productTypeLabel(p.type)} · ${p.baseUnitCode}` }));
   });
 
-  protected readonly totalValue = computed(() => round(this.lines().reduce((sum, l) => sum + (this.lineValue(l) ?? 0), 0), 2));
+  protected readonly totalValue = computed(() => round(this.kept().reduce((sum, l) => sum + (this.lineValue(l) ?? 0), 0), 2));
 
   protected readonly fmt = (v: number) => formatQty(round(v, 3));
   protected readonly storeLabel = (s: Store) => (this.multiBranch() ? `${s.name} · ${s.branchName}` : s.name);
@@ -149,13 +163,39 @@ export class StockDocumentFormPage {
     return Number.isFinite(value) && value >= 0 ? value : null;
   }
 
-  protected add(): void {
-    this.lines.update((list) => [...list, newLine()]);
+  /** Add (Enter): the entry bar's line goes into the table; a row taken back for a change is just done. */
+  protected addLine(): void {
+    const line = this.entry();
+    this.entryTried.set(true);
+    if (this.lineProblem(line)) return;
+    this.entryTried.set(false);
+    if (line.key !== this.draftKey()) return this.editKey.set(this.draftKey());
+    this.newDraft();
+    setTimeout(() => document.getElementById('line-product-' + this.draftKey())?.focus());
+  }
+
+  /** A table row back into the entry bar; Update puts it back. */
+  protected editLine(key: number): void {
+    this.entryTried.set(false);
+    this.editKey.set(key);
   }
 
   protected remove(key: number): void {
-    this.lines.update((list) => (list.length > 1 ? list.filter((l) => l.key !== key) : [newLine()]));
+    if (key === this.draftKey()) return;
+    this.lines.update((list) => list.filter((l) => l.key !== key));
+    if (this.editKey() === key) this.editKey.set(this.draftKey());
   }
+
+  /** A fresh, empty draft at the end for the entry bar. */
+  private newDraft(): void {
+    const draft = newLine();
+    this.lines.update((list) => [...list, draft]);
+    this.draftKey.set(draft.key);
+    this.editKey.set(draft.key);
+  }
+
+  /** The table's lines (all but the draft), in order, with their number on the document. */
+  protected readonly rows = computed(() => this.lines().filter((l) => l.key !== this.draftKey()));
 
   protected async pickProduct(key: number, productId: string | null): Promise<void> {
     this.patch(key, { productId: productId ?? '', variantId: '', productUnitId: '', batchId: '' });
@@ -207,7 +247,7 @@ export class StockDocumentFormPage {
     if (!product) return;
     const variantId = hit.isDefault ? '' : hit.variantId;
     const unit = (hit.productUnitId ? product.units.find((u) => u.id === hit.productUnitId) : undefined) ?? product.units.find((u) => u.isBase);
-    const same = this.lines().find((l) => l.productId === hit.productId && l.variantId === variantId && l.productUnitId === unit?.id && !l.batchId);
+    const same = this.lines().find((l) => l.key !== this.draftKey() && l.productId === hit.productId && l.variantId === variantId && l.productUnitId === unit?.id && !l.batchId);
     if (same) return this.patch(same.key, { qty: (same.qty ?? 0) + 1 });
     const rate = this.isOpening() && unit ? variantCost(product, unit, variantOf(product, variantId)) : null;
     this.place([newLine({ productId: hit.productId, variantId, productUnitId: unit?.id ?? '', qty: 1, rate })]);
@@ -233,15 +273,29 @@ export class StockDocumentFormPage {
       return i === 0 ? { ...next, key } : next;
     });
     this.lines.update((list) => list.flatMap((l) => (l.key === line.key ? lines : [l])));
+    // Opened from the entry bar: its rows go to the table, and a fresh draft takes the bar.
+    if (line.key === this.draftKey()) this.newDraft();
     if (this.storeId()) for (const r of rows) void this.loadStock(this.storeId(), line.productId, r.variantId);
   }
 
-  /** New lines: the empty last line takes the first. */
+  /** New lines go into the table, before the draft in the entry bar. */
   private place(lines: DraftLine[]): void {
     this.lines.update((list) => {
-      const last = list[list.length - 1];
-      return last && !last.productId ? [...list.slice(0, -1), { ...lines[0], key: last.key }, ...lines.slice(1)] : [...list, ...lines];
+      const at = list.findIndex((l) => l.key === this.draftKey());
+      return at < 0 ? [...list, ...lines] : [...list.slice(0, at), ...lines, ...list.slice(at)];
     });
+  }
+
+  protected productName(line: DraftLine): string {
+    return this.details().get(line.productId)?.name ?? this.products().find((p) => p.id === line.productId)?.name ?? '—';
+  }
+
+  protected variantName(line: DraftLine): string | null {
+    return line.variantId ? (variantOf(this.details().get(line.productId), line.variantId)?.name ?? null) : null;
+  }
+
+  protected batchName(line: DraftLine): string | null {
+    return line.batchId ? (this.batchOptions(line).find((b) => b.batchId === line.batchId)?.batchNo ?? null) : null;
   }
 
   protected unitsOf(line: DraftLine): ProductUnit[] {
@@ -280,7 +334,7 @@ export class StockDocumentFormPage {
   /** Transfers and count losses: the batches the issue will take. */
   protected issue(line: DraftLine): FifoResult | null {
     const a = this.availability(line);
-    if (!a || a.loading) return null;
+    if (!a || a.loading || this.isOpening()) return null;   // opening only brings stock in
     const qty = this.isTransfer() ? this.baseQty(line) : -(this.difference(line) ?? 0);
     return qty && qty > 0 ? fifo(a.batches, qty, line.batchId) : null;
   }
@@ -316,8 +370,7 @@ export class StockDocumentFormPage {
       const have = new Set(this.lines().filter((l) => l.productId).map((l) => `${l.productId}:${l.variantId}`));
       const added = sheet.filter((r) => !have.has(`${r.productId}:${r.variantId}`)).map((r) =>
         newLine({ productId: r.productId, variantId: r.variantId, productUnitId: this.details().get(r.productId)?.units.find((u) => u.isBase)?.id ?? '', qty: r.qty }));
-      this.lines.update((list) => [...list.filter((l) => l.productId), ...added]);
-      if (this.lines().length === 0) this.lines.set([newLine()]);
+      this.place(added);
       toast.success(added.length ? `${added.length} products added at their book quantity` : 'Every product in this store is already listed');
     } catch (error) {
       this.error.set(problemMessage(error));
@@ -345,7 +398,8 @@ export class StockDocumentFormPage {
     this.submitted.set(true);
     this.error.set(null);
     if (!this.storeId() || !this.date() || (this.isTransfer() && !this.toStoreId())) return this.error.set('Fill in the date and the store.');
-    const lines = this.lines();
+    const lines = this.kept();
+    if (!lines.length) return this.error.set('Add at least one line: choose a product, or scan a code.');
     const bad = lines.findIndex((l) => this.lineProblem(l) !== null);
     if (bad >= 0) return this.error.set(`Line ${bad + 1}: ${this.lineProblem(lines[bad])}`);
 
@@ -379,7 +433,11 @@ export class StockDocumentFormPage {
   // ------------------------------------------------------------------ loading
 
   private reset(): void {
-    this.lines.set([newLine()]);
+    const draft = newLine();
+    this.lines.set([draft]);
+    this.draftKey.set(draft.key);
+    this.editKey.set(draft.key);
+    this.entryTried.set(false);
     this.submitted.set(false);
     this.error.set(null);
     this.toStoreId.set('');
