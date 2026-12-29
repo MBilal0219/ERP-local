@@ -24,6 +24,7 @@ import { ResourceState } from '../../../../shared/util/resource-state';
 import { today } from '../../../accounts/util/accounts.util';
 import { SALE_KINDS, SALE_STATUSES, SaleKind, SaleListItem, saleStatus, SaleStatus, SalesApi } from '../../data-access/sales.api';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 const amount = ({ value }: { value: number | null | undefined }) => (value === null || value === undefined ? '—' : formatMoney(value, '', false));
 
 /**
@@ -32,13 +33,13 @@ const amount = ({ value }: { value: number | null | undefined }) => (value === n
  */
 @Component({
   selector: 'app-sales-list-page',
-  imports: [SelectImports, RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, MoneyPipe, PageHeader],
+  imports: [ShortcutKey, SelectImports, RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, MoneyPipe, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header [title]="k().title" [description]="isReturn() ? 'Goods customers sent back: into the batches they were sold from, at their cost, and the customer credited.'
       : 'Goods sold out of stock, the profit on each invoice, and what customers still owe on it.'">
       <app-live-pulse [at]="updatedAt()" />
-      <a hlmBtn [routerLink]="[k().base, 'new']" *hasPermission="Permissions.Sales.Manage" data-testid="sales-new">{{ k().newTitle }}</a>
+      <a appShortcut="alt+n" hlmBtn [routerLink]="[k().base, 'new']" *hasPermission="Permissions.Sales.Manage" data-testid="sales-new">{{ k().newTitle }}</a>
     </app-page-header>
     <app-data-grid [search]="false" [rows]="rows()" [columns]="columns()" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
       [emptyTitle]="k().empty" [emptyDescription]="isReturn() ? 'Open a posted invoice and choose Return goods, or start a new return here.'

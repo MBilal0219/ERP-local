@@ -17,6 +17,7 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 import { ReportPicker } from '../../../company/reports/report-picker';
 import { PRICE_LISTS, PriceList, SaleRuleMode, SalesApi, SalesSettings } from '../../data-access/sales.api';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 /**
  * /app/sales/settings — the sales rules (eas-accounts' Sales Control, without the fabric parts): what happens when an
  * invoice takes a customer over the credit limit or sells below cost, and which price list a new invoice starts on.
@@ -24,14 +25,14 @@ import { PRICE_LISTS, PriceList, SaleRuleMode, SalesApi, SalesSettings } from '.
  */
 @Component({
   selector: 'app-sales-settings-page',
-  imports: [
+  imports: [ShortcutKey, 
     HlmButtonImports, HlmFieldImports, HlmSkeletonImports, HlmSpinnerImports, HlmToggleGroupImports, FormErrorAlert, FormSection, PageHeader, ReportPicker,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Sales rules" description="How invoices treat the credit limit and selling below cost, and the prices a new invoice starts on.">
       @if (canManage()) {
-        <button hlmBtn type="button" [disabled]="saving() || !value()" (click)="save()" data-testid="sales-settings-save">
+        <button appShortcut="mod+s" hlmBtn type="button" [disabled]="saving() || !value()" (click)="save()" data-testid="sales-settings-save">
           @if (saving()) {
             <hlm-spinner />
           }

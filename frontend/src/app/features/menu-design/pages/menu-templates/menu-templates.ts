@@ -16,13 +16,14 @@ import { MenuDesignApi } from '../../data-access/menu-design.api';
 import { MenuTemplateItem } from '../../data-access/menu-design.models';
 import { toastError } from '../../../../core/http/error-toast.interceptor';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 /**
  * EAS Platform → Sidebar templates (ERP module 02b step 5): ready-made sidebars to copy into a company. Opening one shows
  * the same designer the companies use, with every page. Companies keep their copy, so editing a template never changes them.
  */
 @Component({
   selector: 'app-menu-templates-page',
-  imports: [HlmButtonImports, HlmInputImports, HlmSpinnerImports, DataGrid, PageHeader],
+  imports: [ShortcutKey, HlmButtonImports, HlmInputImports, HlmSpinnerImports, DataGrid, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './menu-templates.html',
 })

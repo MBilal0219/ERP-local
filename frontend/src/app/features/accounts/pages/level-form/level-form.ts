@@ -20,6 +20,7 @@ import { LEVEL_ROLES } from '../levels-list/levels-list';
 import { FormSection } from '../../../../shared/components/form-section/form-section';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 const RECEIVABLE: AccountType[] = ['Customer', 'ScrapBuyer', 'OtherParty', 'EmployeeAdvance'];
 const PAYABLE: AccountType[] = ['Vendor', 'Contractor', 'EmployeePayable'];
 const balanceTypeOf = (t: AccountType): DashboardBalanceType => (RECEIVABLE.includes(t) ? 'Receivable' : PAYABLE.includes(t) ? 'Payable' : 'None');
@@ -38,7 +39,7 @@ const ROLE_HINTS: Partial<Record<AccountRole, string>> = {
 
 @Component({
   selector: 'app-level-form-page',
-  imports: [PageHeader, FormSection, 
+  imports: [ShortcutKey, PageHeader, FormSection, 
     HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSkeletonImports,
     HlmSpinnerImports, EntitySelect, FormErrorAlert,
   ],

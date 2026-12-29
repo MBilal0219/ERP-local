@@ -22,6 +22,7 @@ import { AccountsApi } from '../../../accounts/data-access/accounts.api';
 import { BarcodesApi } from '../../data-access/barcodes.api';
 import { InventorySettings, InventorySettingsApi } from '../../data-access/inventory-settings.api';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 type Flag = Exclude<keyof InventorySettings, 'nearExpiryDays'>;
 
 interface SwitchRow {
@@ -53,14 +54,14 @@ const NEEDS_EXPIRY: Flag[] = ['expiryRequired', 'autoSelectNearestExpiry', 'bloc
  */
 @Component({
   selector: 'app-inventory-control-page',
-  imports: [
+  imports: [ShortcutKey, 
     NgTemplateOutlet, RouterLink, HlmBadgeImports, HlmButtonImports, HlmSkeletonImports, HlmSpinnerImports, HlmSwitchImports, HlmFieldImports, HlmInputImports, FormErrorAlert, FormSection, PageHeader,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Inventory control" description="Which parts the item form shows, and the rules for new batches. Off only hides a part: saved data stays.">
       @if (canManage()) {
-        <button hlmBtn type="button" [disabled]="saving() || !value()" (click)="save()" data-testid="inventory-settings-save">
+        <button appShortcut="mod+s" hlmBtn type="button" [disabled]="saving() || !value()" (click)="save()" data-testid="inventory-settings-save">
           @if (saving()) {
             <hlm-spinner />
           }

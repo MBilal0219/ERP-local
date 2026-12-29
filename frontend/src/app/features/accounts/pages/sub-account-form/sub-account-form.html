@@ -8,7 +8,7 @@
       }
       Save and new
     </button>
-    <button hlmBtn type="submit" [disabled]="pending() !== null">
+    <button appShortcut="mod+s" hlmBtn type="submit" [disabled]="pending() !== null">
       @if (pending() === 'save') {
         <hlm-spinner />
       }

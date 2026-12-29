@@ -24,13 +24,14 @@ import { ResourceState } from '../../../../shared/util/resource-state';
 import { today } from '../../../accounts/util/accounts.util';
 import { PURCHASE_KINDS, PURCHASE_STATUSES, PurchaseKind, PurchaseListItem, purchaseStatus, PurchaseStatus, PurchasingApi } from '../../data-access/purchasing.api';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 /**
  * /app/purchasing/purchases, /grns and /bills — the documents of one kind: drafts to finish, posted ones (a bill with what is still
  * owed, a GRN with whether it is billed), cancelled ones.
  */
 @Component({
   selector: 'app-purchases-list-page',
-  imports: [SelectImports, RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, MoneyPipe, PageHeader],
+  imports: [ShortcutKey, SelectImports, RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, MoneyPipe, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header [title]="meta().title" [description]="text().description">
@@ -38,7 +39,7 @@ import { PURCHASE_KINDS, PURCHASE_STATUSES, PurchaseKind, PurchaseListItem, purc
       @if (kind() === 'Grn') {
         <a hlmBtn variant="outline" routerLink="/app/purchasing/orders" *hasPermission="Permissions.Purchases.View">Receive on an order</a>
       }
-      <a hlmBtn [routerLink]="[meta().base, 'new']" *hasPermission="Permissions.Purchases.Manage">New {{ meta().noun }}</a>
+      <a appShortcut="alt+n" hlmBtn [routerLink]="[meta().base, 'new']" *hasPermission="Permissions.Purchases.Manage">New {{ meta().noun }}</a>
     </app-page-header>
     <app-data-grid [search]="false" [rows]="rows()" [columns]="columns()" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
       [emptyTitle]="text().emptyTitle" [emptyDescription]="text().emptyDescription"

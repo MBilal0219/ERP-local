@@ -19,10 +19,11 @@ import { LiveTopics } from '../../../../core/live/live.models';
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { toastError } from '../../../../core/http/error-toast.interceptor';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 /** Tenant detail (counts only) + edit / delete / suspend / reactivate / owner invite / owner access reset (M01 §6). */
 @Component({
   selector: 'app-tenant-detail-page',
-  imports: [LivePulse, RouterLink, HlmButtonImports, HlmSkeletonImports, EmptyState, PageHeader, SuspendDialog, TenantFacts, TenantModules, TenantSidebarCard],
+  imports: [ShortcutKey, LivePulse, RouterLink, HlmButtonImports, HlmSkeletonImports, EmptyState, PageHeader, SuspendDialog, TenantFacts, TenantModules, TenantSidebarCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tenant-detail.html',
 })

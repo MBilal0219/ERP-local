@@ -17,10 +17,11 @@ import { ResourceState } from '../../../../shared/util/resource-state';
 import { SettingsApi } from '../../data-access/settings.api';
 import { Role } from '../../data-access/settings.models';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 /** Settings → Roles: tenant roles with their permission count and users; open the editor or delete a custom role. */
 @Component({
   selector: 'app-roles-list-page',
-  imports: [RouterLink, HlmButtonImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
+  imports: [ShortcutKey, RouterLink, HlmButtonImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './roles-list.html',
 })

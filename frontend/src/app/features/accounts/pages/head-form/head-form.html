@@ -1,7 +1,7 @@
 <form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="save()" novalidate>
   <app-page-header [title]="isNew() ? 'New account head' : 'Edit account head'" description="Sub accounts are created under this head.">
     <button hlmBtn variant="outline" type="button" (click)="back()">Cancel</button>
-    <button hlmBtn type="submit" [disabled]="pending()">
+    <button appShortcut="mod+s" hlmBtn type="submit" [disabled]="pending()">
       @if (pending()) {
         <hlm-spinner />
       }

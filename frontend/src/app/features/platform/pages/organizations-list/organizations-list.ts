@@ -14,10 +14,11 @@ import { liveRefresh } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 /** EAS Platform → Organizations: customer companies. Create/edit on their own pages; delete with confirmation. */
 @Component({
   selector: 'app-organizations-list-page',
-  imports: [LivePulse, RouterLink, HlmButtonImports, DataGrid, PageHeader],
+  imports: [ShortcutKey, LivePulse, RouterLink, HlmButtonImports, DataGrid, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './organizations-list.html',
 })

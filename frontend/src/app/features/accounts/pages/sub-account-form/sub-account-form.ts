@@ -24,6 +24,7 @@ import { FormSection } from '../../../../shared/components/form-section/form-sec
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 const MAX_LEVEL = 8;
 
 /**
@@ -33,7 +34,7 @@ const MAX_LEVEL = 8;
  */
 @Component({
   selector: 'app-sub-account-form-page',
-  imports: [AppDatePicker, PageHeader, FormSection, BankDetailsSection, 
+  imports: [ShortcutKey, AppDatePicker, PageHeader, FormSection, BankDetailsSection, 
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSkeletonImports,
     HlmSpinnerImports, AccountOptions, EntitySelect, FormErrorAlert, StatusBadge,
   ],

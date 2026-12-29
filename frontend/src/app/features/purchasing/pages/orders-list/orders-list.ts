@@ -24,6 +24,7 @@ import { ResourceState } from '../../../../shared/util/resource-state';
 import { today } from '../../../accounts/util/accounts.util';
 import { PurchaseOrderListItem, PurchaseOrderStatus, PurchasingApi } from '../../data-access/purchasing.api';
 
+import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 /** How far an order has come: closed, fully received, part received, or waiting (late when past its expected date). */
 export function orderProgress(o: { status: PurchaseOrderStatus; received: number; expectedDate: string | null }): { text: string; variant: 'neutral' | 'success' | 'warning' | 'danger' } {
   if (o.received >= 1) return { text: 'Received', variant: 'success' };
@@ -35,12 +36,12 @@ export function orderProgress(o: { status: PurchaseOrderStatus; received: number
 /** /app/purchasing/orders — what was ordered from vendors and how much of it has come in. */
 @Component({
   selector: 'app-orders-list-page',
-  imports: [SelectImports, RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
+  imports: [ShortcutKey, SelectImports, RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Purchase orders" description="What you asked vendors for. Receive the goods on a GRN; what is still to come shows here.">
       <app-live-pulse [at]="updatedAt()" />
-      <a hlmBtn routerLink="/app/purchasing/orders/new" *hasPermission="Permissions.Purchases.Manage">New purchase order</a>
+      <a appShortcut="alt+n" hlmBtn routerLink="/app/purchasing/orders/new" *hasPermission="Permissions.Purchases.Manage">New purchase order</a>
     </app-page-header>
     <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
       emptyTitle="No purchase orders yet" emptyDescription="Order from a vendor when you want to track what is still to come. A shop that buys over the counter can skip orders and enter a purchase."

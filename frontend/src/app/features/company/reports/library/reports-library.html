@@ -1,7 +1,7 @@
 <app-page-header title="Reports & print" description="Every printed document and report: design them on bands, pick which one each document prints with, and the company letterhead.">
   <app-live-pulse [at]="updatedAt()" />
   @if (tab() === 'reports') {
-    <a hlmBtn routerLink="/app/settings/print/reports/new" data-testid="reports-new"><ng-icon name="lucidePlus" /> New report</a>
+    <a appShortcut="alt+n" hlmBtn routerLink="/app/settings/print/reports/new" data-testid="reports-new"><ng-icon name="lucidePlus" /> New report</a>
   }
 </app-page-header>
 
