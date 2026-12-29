@@ -3,7 +3,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
+import { lucideCheck, lucideEllipsis, lucidePlus } from '@ng-icons/lucide';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -34,10 +38,10 @@ import { AppDatePicker } from '../../../../shared/components/date-picker/date-pi
 @Component({
   selector: 'app-voucher-form-page',
   imports: [AppDatePicker, AnimateIcon, FormSection, 
-    ReactiveFormsModule, NgIcon, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSpinnerImports,
+    ReactiveFormsModule, NgIcon, HlmButtonImports, HlmDropdownMenuImports, HlmScrollAreaImports, HlmTableImports, NgScrollbar, HlmCardImports, HlmFieldImports, HlmInputImports, SelectImports, HlmSpinnerImports,
     AccountSelect, EmptyState, RouterLink, FormErrorAlert, MoneyPipe, PageHeader,
   ],
-  providers: [provideIcons({ lucidePlus, lucideTrash2 })],
+  providers: [provideIcons({ lucideCheck, lucideEllipsis, lucidePlus })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './voucher-form.html',
 })
@@ -54,7 +58,15 @@ export class VoucherFormPage {
   private readonly options = signal<AccountOption[]>([]);
   protected readonly loaded = signal(false);
   protected readonly money = signal<string | null>(null);
-  protected readonly lines = signal<DraftLine[]>([newLine()]);
+  private readonly firstDraft = newLine();
+  /** Every line; the draft is typed in the entry bar, the rest show in the table. */
+  protected readonly lines = signal<DraftLine[]>([this.firstDraft]);
+  protected readonly draftKey = signal(this.firstDraft.key);
+  /** The line the entry bar edits: the draft, or a table row taken back for a change. */
+  protected readonly editKey = signal(this.firstDraft.key);
+  protected readonly entryTried = signal(false);
+  protected readonly entry = computed(() => this.lines().find((l) => l.key === this.editKey()) ?? this.lines()[this.lines().length - 1]);
+  protected readonly rows = computed(() => this.lines().filter((l) => l.key !== this.draftKey()));
   protected readonly submitted = signal(false);
   protected readonly pending = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -62,7 +74,6 @@ export class VoucherFormPage {
   protected readonly nextNo = signal<{ text?: string; error?: string } | null>(null);
   protected readonly abs = Math.abs;
 
-  protected readonly minLines = computed(() => (this.kind()?.form === 'journal' && this.kind()?.type !== 'OPN' ? 2 : 1));
   protected readonly moneyOptions = computed(() => {
     const k = this.kind();
     return this.options().filter((o) => (k?.form === 'transfer' ? o.type === 'Cash' || o.type === 'Bank' : o.type === k?.money));
@@ -113,12 +124,44 @@ export class VoucherFormPage {
     return Number.isFinite(value) && value >= 0 ? value : null;
   }
 
-  protected add(): void {
-    this.lines.update((list) => [...list, newLine()]);
+  protected accountName(id: string | null): string {
+    const a = this.options().find((o) => o.id === id);
+    return a ? `${a.code} · ${a.name}` : '—';
+  }
+
+  protected lineProblem(line: DraftLine): string | null {
+    if (!line.accountId) return 'Choose an account.';
+    if (!(line.debit || line.credit)) return 'Enter an amount.';
+    return null;
+  }
+
+  /** Enter or Add: the entry bar's line joins the table (or an edited row is put back), and a fresh draft takes its place. */
+  protected addLine(): void {
+    const line = this.entry();
+    this.entryTried.set(true);
+    if (this.lineProblem(line)) return;
+    this.entryTried.set(false);
+    if (line.key !== this.draftKey()) return this.editKey.set(this.draftKey());
+    this.newDraft();
+    setTimeout(() => document.getElementById('line-account-' + this.draftKey())?.focus());
+  }
+
+  protected editLine(key: number): void {
+    this.entryTried.set(false);
+    this.editKey.set(key);
   }
 
   protected remove(key: number): void {
+    if (key === this.draftKey()) return;
     this.lines.update((list) => list.filter((l) => l.key !== key));
+    if (this.editKey() === key) this.editKey.set(this.draftKey());
+  }
+
+  private newDraft(): void {
+    const draft = newLine();
+    this.lines.update((list) => [...list, draft]);
+    this.draftKey.set(draft.key);
+    this.editKey.set(draft.key);
   }
 
   protected async save(): Promise<void> {
@@ -163,7 +206,11 @@ export class VoucherFormPage {
 
   private reset(): void {
     void this.loadNextNo();
-    this.lines.set(Array.from({ length: this.minLines() }, newLine));
+    const draft = newLine();
+    this.lines.set([draft]);
+    this.draftKey.set(draft.key);
+    this.editKey.set(draft.key);
+    this.entryTried.set(false);
     this.money.set(null);
     this.submitted.set(false);
     this.error.set(null);
