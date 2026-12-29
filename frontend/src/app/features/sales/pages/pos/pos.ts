@@ -8,6 +8,8 @@ import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { firstValueFrom } from 'rxjs';
@@ -58,7 +60,7 @@ const ALL = '';
  */
 @Component({
   selector: 'app-pos-page',
-  imports: [DecimalPipe, RouterLink, NgIcon, HlmButtonImports, HlmDialogImports, HlmInputGroupImports, HlmSpinnerImports, HlmToggleGroupImports, EntitySelect, MoneyPipe, ShortcutKey],
+  imports: [DecimalPipe, RouterLink, NgIcon, HlmButtonImports, HlmDialogImports, HlmInputGroupImports, HlmScrollAreaImports, NgScrollbar, HlmSpinnerImports, HlmToggleGroupImports, EntitySelect, MoneyPipe, ShortcutKey],
   providers: [provideIcons({ lucideArrowLeft, lucideLayoutGrid, lucideMinus, lucidePlus, lucideScanBarcode, lucideShoppingCart, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './pos.html',

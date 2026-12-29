@@ -35,7 +35,9 @@
 
 <div class="flex h-[calc(100dvh-13.5rem)] min-h-[520px] gap-3">
   <!-- Categories -->
-  <nav aria-label="Categories" class="bg-card flex w-40 shrink-0 flex-col xl:w-52 gap-0.5 overflow-y-auto rounded-xl border p-2 shadow-xs">
+  <nav aria-label="Categories" class="bg-card flex w-40 shrink-0 flex-col overflow-hidden rounded-xl border shadow-xs xl:w-52">
+    <ng-scrollbar hlm class="min-h-0 flex-1">
+      <div class="flex flex-col gap-0.5 p-2">
     @for (c of rail(); track c.id) {
       <button type="button" class="flex min-h-[44px] items-center gap-2 rounded-md px-3 text-left text-sm font-medium"
         [class]="category() === c.id ? 'bg-secondary text-secondary-foreground' : 'hover:bg-muted'" (click)="pickCategory(c.id)"
@@ -44,6 +46,8 @@
         <span class="text-muted-foreground text-xs tabular-nums">{{ c.count }}</span>
       </button>
     }
+      </div>
+    </ng-scrollbar>
   </nav>
 
   <!-- Products -->
@@ -57,7 +61,8 @@
         <div hlmInputGroupAddon align="inline-end"><hlm-spinner class="size-4" /></div>
       }
     </div>
-    <div class="-m-2 flex-1 overflow-y-auto p-2">
+    <ng-scrollbar hlm class="-m-2 min-h-0 flex-1">
+      <div class="p-2">
       <div class="grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-5 pb-2">
         @for (p of tiles(); track p.id) {
           <button type="button" class="bg-card hover:border-ring focus-visible:ring-ring/50 flex h-full flex-col overflow-hidden rounded-xl border text-left shadow-xs transition-[translate,box-shadow,border-color] duration-200 ease-out outline-none hover:-translate-y-1 hover:shadow-md focus-visible:ring-[3px] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
@@ -90,6 +95,7 @@
         }
       </div>
     </div>
+    </ng-scrollbar>
   </main>
 
   <!-- The bill -->
@@ -114,7 +120,8 @@
     <div class="bg-surface-2 text-muted-foreground flex justify-between px-4 py-2 text-xs font-semibold uppercase">
       <span>Items · {{ lines().length }}</span><span>Amount</span>
     </div>
-    <div class="min-h-0 flex-1 overflow-y-auto" data-testid="pos-lines">
+    <ng-scrollbar hlm class="min-h-0 flex-1" data-testid="pos-lines">
+      <div>
       @for (l of lines(); track l.key; let i = $index) {
         <div class="flex flex-col gap-2 border-b px-4 py-3" [class.bg-destructive-soft]="l.isReturn">
           <div class="flex items-start justify-between gap-3">
@@ -147,15 +154,16 @@
           </div>
         </div>
       } @empty {
-        <div class="text-muted-foreground flex h-full flex-col items-center justify-center gap-2 text-sm">
+        <div class="text-muted-foreground flex flex-col items-center justify-center gap-2 py-24 text-sm">
           <ng-icon name="lucideShoppingCart" size="32" />
           Tap a product or scan a code
         </div>
       }
-    </div>
+      </div>
+    </ng-scrollbar>
     }
 
-    <div class="flex flex-col gap-1.5 border-t p-3" [class]="paying() ? 'min-h-0 flex-1 overflow-y-auto' : 'shrink-0'">
+    <div class="flex flex-col gap-1.5 border-t p-3" [class]="paying() ? 'min-h-0 flex-1' : 'shrink-0'">
       @if (!paying()) {
         <div class="text-muted-foreground flex justify-between text-sm"><span>Subtotal · {{ lines().length }} {{ lines().length === 1 ? 'line' : 'lines' }}</span><span class="tabular-nums">{{ sums().subtotal | money: '' : false }}</span></div>
         <div class="text-muted-foreground flex justify-between text-sm"><span>Sales tax</span><span class="tabular-nums">{{ sums().tax | money: '' : false }}</span></div>
@@ -217,7 +225,8 @@
       <h3 hlmDialogTitle class="pe-8 text-lg font-semibold">{{ picking()?.name }}</h3>
       <p hlmDialogDescription>Choose the colour or size. Stock is in {{ store()?.name ?? 'the store' }}.</p>
     </hlm-dialog-header>
-    <div class="-m-2 grid max-h-[65vh] auto-rows-fr grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-5 overflow-y-auto p-2" data-testid="pos-variants">
+    <ng-scrollbar hlm class="-m-2 max-h-[65vh]" data-testid="pos-variants">
+      <div class="grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-5 p-2">
       @for (v of variantTiles(); track v.id) {
         <button type="button" class="bg-card hover:border-ring focus-visible:ring-ring/50 flex h-full flex-col overflow-hidden rounded-xl border text-left shadow-xs transition-[translate,box-shadow,border-color] duration-200 ease-out outline-none hover:-translate-y-1 hover:shadow-md focus-visible:ring-[3px] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
           (click)="pickVariant(v)" [attr.data-testid]="'pos-variant-' + v.sku">
@@ -244,5 +253,6 @@
         </button>
       }
     </div>
+    </ng-scrollbar>
   </hlm-dialog-content>
 </hlm-dialog>
