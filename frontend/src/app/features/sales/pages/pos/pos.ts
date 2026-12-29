@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { lucideArrowLeft, lucideLayoutGrid, lucideMinus, lucidePlus, lucideScanBarcode, lucideShoppingCart, lucideTrash2 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
@@ -53,7 +55,7 @@ const ALL = '';
  */
 @Component({
   selector: 'app-pos-page',
-  imports: [RouterLink, NgIcon, HlmButtonImports, HlmInputGroupImports, HlmSpinnerImports, HlmToggleGroupImports, EntitySelect, MoneyPipe, ShortcutKey],
+  imports: [DecimalPipe, RouterLink, NgIcon, HlmButtonImports, HlmDialogImports, HlmInputGroupImports, HlmSpinnerImports, HlmToggleGroupImports, EntitySelect, MoneyPipe, ShortcutKey],
   providers: [provideIcons({ lucideArrowLeft, lucideLayoutGrid, lucideMinus, lucidePlus, lucideScanBarcode, lucideShoppingCart, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './pos.html',
@@ -74,6 +76,11 @@ export class PosPage {
   protected readonly customers = signal<Party[]>([]);
   protected readonly cashBank = signal<CashBankAccount[]>([]);
   protected readonly held = signal<SaleListItem[]>([]);
+  /** On hand in the store, in the base unit, by product; a product missing from it has none. */
+  protected readonly stock = signal<ReadonlyMap<string, number>>(new Map());
+  /** The picked product's on hand by colour / size, in the base unit; null while it loads. */
+  protected readonly variantStock = signal<ReadonlyMap<string, number> | null>(null);
+  protected readonly images = signal<ReadonlyMap<string, string>>(new Map());
 
   protected readonly storeId = signal('');
   protected readonly customerId = signal('');
@@ -82,7 +89,7 @@ export class PosPage {
   protected readonly category = signal(ALL);
   protected readonly search = signal('');
   protected readonly scanning = signal(false);
-  /** A product with colours / sizes: the grid shows them until one is tapped. */
+  /** A product with colours / sizes: the dialog shows them until one is tapped. */
   protected readonly picking = signal<Product | null>(null);
   protected readonly mode = signal<'sale' | 'return'>('sale');
   protected readonly lines = signal<PosLine[]>([]);
@@ -128,7 +135,8 @@ export class PosPage {
   protected readonly variantTiles = computed(() => {
     const p = this.picking();
     const unit = p?.units.find((u) => u.isActive && u.isSaleDefault) ?? p?.units.find((u) => u.isBase);
-    return activeVariants(p).map((v) => ({ ...v, price: p && unit ? variantPrice(p, unit, v, this.priceList()) : null }));
+    const stock = this.variantStock();
+    return activeVariants(p).map((v) => ({ ...v, price: p && unit ? variantPrice(p, unit, v, this.priceList()) : null, onHand: stock ? stock.get(v.id) ?? 0 : null }));
   });
 
   /** The server's totals when its preview is in (tax by date and product), else the lines' own. */
@@ -164,6 +172,8 @@ export class PosPage {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.previewTimer));
     liveRefresh([LiveTopics.products, LiveTopics.units], () => void this.loadProducts());
     liveRefresh([LiveTopics.parties], () => void this.loadCustomers());
+    liveRefresh([LiveTopics.stock], () => void this.loadStock(this.storeId()));
+    effect(() => void this.loadStock(this.storeId()));
     void this.loadProducts();
     void this.loadCustomers();
     void this.loadSetup();
@@ -184,7 +194,18 @@ export class PosPage {
       toast.error(`${product.name} is added by scanning its barcode`);
       return;
     }
-    if (activeVariants(product).length) return this.picking.set(product);
+    if (activeVariants(product).length) {
+      this.picking.set(product);
+      this.variantStock.set(null);
+      const storeId = this.storeId();
+      try {
+        const rows = await firstValueFrom(this.stockApi.variants(product.id, storeId || null));
+        if (this.picking() === product) this.variantStock.set(new Map(rows.map((r) => [r.variantId, r.qty])));
+      } catch {
+        if (this.picking() === product) this.variantStock.set(new Map());
+      }
+      return;
+    }
     this.add(product, '', null);
   }
 
@@ -359,6 +380,7 @@ export class PosPage {
       toast.success(`${sale.invoiceNo} posted`, { description: change > 0 ? `Give back ${change.toLocaleString()} change.` : undefined });
       this.clear();
       void this.loadHeld();
+      void this.loadStock(this.storeId());
       void this.printReceipt(sale.id);
     } catch (error) {
       toastError(error);
@@ -428,10 +450,36 @@ export class PosPage {
       this.products.set(products);
       this.categories.set(categories.filter((c) => c.isActive));
       this.details.set(new Map());
+      void this.loadImages(products);
     } catch (error) {
       toast.error('Could not read the products', { description: problemMessage(error) });
     }
   }
+
+  private async loadStock(storeId: string): Promise<void> {
+    if (!storeId) return this.stock.set(new Map());
+    try {
+      const report = await firstValueFrom(this.stockApi.balances({ storeId }));
+      if (storeId === this.storeId()) this.stock.set(new Map(report.rows.map((r) => [r.productId, r.qty])));
+    } catch {
+      this.stock.set(new Map());   // without stock rights the tiles show no count
+    }
+  }
+
+  // shortcut: one request per pictured product, fine for a shop's few hundred items; a thumbnail URL on the list when catalogues grow.
+  private async loadImages(products: ProductListItem[]): Promise<void> {
+    const found = await Promise.all(products.filter((p) => p.hasImage).map(async (p) => {
+      try {
+        return [p.id, (await firstValueFrom(this.productsApi.image(p.id)))?.dataUrl ?? ''] as const;
+      } catch {
+        return [p.id, ''] as const;
+      }
+    }));
+    this.images.set(new Map(found.filter(([, url]) => url)));
+  }
+
+  /** Services have no stock: no count on their tile. */
+  protected readonly stocked = (p: ProductListItem) => p.type !== 'Service';
 
   private async loadCustomers(): Promise<void> {
     try {

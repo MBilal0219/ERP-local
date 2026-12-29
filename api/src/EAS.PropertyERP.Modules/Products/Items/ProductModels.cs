@@ -4,12 +4,12 @@ namespace EAS.PropertyERP.Modules.Products.Items;
 
 public sealed record ProductAttributeItem(string Name, string Value);
 
-/// <summary>A row of the product list. RetailPrice: the base unit's retail price. Barcodes: its active codes, so a scan finds the row.</summary>
+/// <summary>A row of the product list. RetailPrice: the base unit's retail price. Barcodes: its active codes, so a scan finds the row. HasImage: a picture is saved (GET /api/products/{id}/image).</summary>
 public sealed record ProductListItem(
     Guid Id, string Sku, string Name, string? NameUr, ProductType Type, Guid? CategoryId, string? CategoryPath, Guid? FamilyId, string? FamilyName,
     Guid BaseUnitId, string BaseUnitCode, decimal? WeightPerPieceG, string UnitsText, decimal? RetailPrice, bool IsActive, IReadOnlyList<Guid> BranchIds,
     int VariantCount, string? Brand = null, Guid? PreferredVendorId = null, string? PreferredVendorName = null, bool IsBatchTracked = false,
-    bool ScanRequired = false, IReadOnlyList<string>? Barcodes = null);
+    bool ScanRequired = false, IReadOnlyList<string>? Barcodes = null, bool HasImage = false);
 
 /// <summary>
 /// One unit of the product as the grid shows it. Code: the unit's short name or the packing's name.
