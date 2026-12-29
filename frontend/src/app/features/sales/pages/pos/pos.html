@@ -77,8 +77,8 @@
                 <span class="bg-card text-foreground absolute end-2 top-2 rounded-full border px-2 py-0.5 text-xs font-medium shadow-xs">{{ p.variantCount }} options</span>
               }
             </span>
-            <span class="flex flex-1 flex-col gap-2 p-4">
-              <span class="line-clamp-2 min-h-12 text-base font-medium">{{ p.name }}</span>
+            <span class="flex flex-1 flex-col gap-1 px-4 py-3">
+              <span class="line-clamp-2 text-base leading-snug font-medium">{{ p.name }}</span>
               <span class="flex items-center justify-between gap-2 text-sm">
                 <span class="text-muted-foreground truncate">{{ p.sku }}</span>
                 @if (stocked(p)) {
@@ -87,7 +87,7 @@
                     [attr.data-testid]="'pos-stock-' + p.sku">{{ qty > 0 ? (qty | number: '1.0-3') + ' ' + p.baseUnitCode : 'Out of stock' }}</span>
                 }
               </span>
-              <span class="text-primary-text mt-auto pt-1 text-lg font-semibold whitespace-nowrap tabular-nums">{{ p.retailPrice !== null ? (p.retailPrice | money) : '—' }}</span>
+              <span class="text-primary-text text-lg font-semibold whitespace-nowrap tabular-nums">{{ p.retailPrice !== null ? (p.retailPrice | money) : '—' }}</span>
             </span>
           </button>
         } @empty {
@@ -237,8 +237,8 @@
               <span class="text-4xl font-semibold">{{ initials(v.name ?? v.sku) }}</span>
             }
           </span>
-          <span class="flex flex-1 flex-col gap-2 p-4">
-            <span class="line-clamp-2 min-h-12 text-base font-medium">{{ v.name ?? v.sku }}</span>
+          <span class="flex flex-1 flex-col gap-1 px-4 py-3">
+            <span class="line-clamp-2 text-base leading-snug font-medium">{{ v.name ?? v.sku }}</span>
             <span class="flex items-center justify-between gap-2 text-sm">
               <span class="text-muted-foreground truncate">{{ v.sku }}</span>
               @if (v.onHand === null) {
@@ -248,7 +248,7 @@
                   {{ v.onHand > 0 ? (v.onHand | number: '1.0-3') + ' ' + (picking()?.baseUnitCode ?? '') : 'Out of stock' }}</span>
               }
             </span>
-            <span class="text-primary-text mt-auto pt-1 text-lg font-semibold whitespace-nowrap tabular-nums">{{ v.price !== null ? (v.price | money) : '—' }}</span>
+            <span class="text-primary-text text-lg font-semibold whitespace-nowrap tabular-nums">{{ v.price !== null ? (v.price | money) : '—' }}</span>
           </span>
         </button>
       }
