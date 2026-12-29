@@ -105,6 +105,16 @@ public class ReportEngineTests
     }
 
     [Fact]
+    public void Every_sale_invoice_paper_prints_the_bill_number_as_a_barcode_and_a_qr()
+    {
+        foreach (var t in ReportStarters.Pack(ReportSources.SaleInvoice).Templates)
+        {
+            var html = Render(t, ReportSources.SaleInvoice, Sample(ReportSources.SaleInvoice, SampleSize.Normal), ReportStarters.Letterhead());
+            Assert.True(Regex.Matches(html, "data:image/svg").Count >= 2, t.Name);
+        }
+    }
+
+    [Fact]
     public void The_invoice_prints_its_rows_in_the_table_head_frame_with_urdu_totals_words_letterhead_and_page_numbers()
     {
         var pack = ReportStarters.Pack(ReportSources.SaleInvoice);

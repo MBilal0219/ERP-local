@@ -167,6 +167,7 @@ public sealed class PrintSettingsService(AppDbContext db, ITenantContext tenant,
     {
         var have = await db.PrintReports.AsNoTracking().Where(r => r.SystemKey != null).Select(r => r.SystemKey!).ToListAsync(ct);
         var missing = ReportStarters.Defaults.Where(d => !have.Contains(d.Source)).ToList();
+        await RefreshUntouchedAsync(ct);
         if (missing.Count == 0) return;
         await db.InTransactionAsync(async () =>
         {
@@ -185,6 +186,21 @@ public sealed class PrintSettingsService(AppDbContext db, ITenantContext tenant,
             }
             await db.SaveChangesAsync(ct);
         }, ct);
+    }
+
+    /// <summary>A default report nobody has saved since it was made takes the current ready design (new elements reach it).</summary>
+    private async Task RefreshUntouchedAsync(CancellationToken ct)
+    {
+        var rows = await db.PrintReports.Where(r => r.SystemKey != null && r.UpdatedAt == r.CreatedAt).ToListAsync(ct);
+        var changed = false;
+        foreach (var r in rows)
+        {
+            var design = ReportRules.Write(ReportStarters.Pack(r.SystemKey!));
+            if (design == r.Design) continue;
+            r.Design = design;   // UpdatedAt stays: the report is still untouched
+            changed = true;
+        }
+        if (changed) await db.SaveChangesAsync(ct);
     }
 
     private async Task<Dictionary<Guid, IReadOnlyList<string>>> UsedByAsync(CancellationToken ct) =>
@@ -238,7 +254,8 @@ public sealed class PrintSettingsService(AppDbContext db, ITenantContext tenant,
         var chosen = await db.PrintDocumentSettings.AsNoTracking().Where(s => s.Kind == kind).Select(s => s.ReportId).FirstOrDefaultAsync(ct);
         var row = chosen is { } id ? await db.PrintReports.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct) : null;
         row ??= await db.PrintReports.AsNoTracking().FirstOrDefaultAsync(r => r.SystemKey == doc.Source, ct);
-        var pack = row is null ? null : ReportRules.Read(row.Design);
+        // An untouched default prints with the current ready design (see RefreshUntouchedAsync).
+        var pack = row is null ? null : row.SystemKey is { } key && row.UpdatedAt == row.CreatedAt ? ReportStarters.Pack(key) : ReportRules.Read(row.Design);
         return pack is null ? (Guid.Empty, doc.Label, ReportStarters.Pack(doc.Source)) : (row!.Id, row.Name, pack);
     }
 
