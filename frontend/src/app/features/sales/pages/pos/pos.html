@@ -58,7 +58,7 @@
       }
     </div>
     <div class="-m-1 flex-1 overflow-y-auto p-1">
-      <div class="grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4 pb-2">
+      <div class="grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-5 pb-2">
         @for (p of tiles(); track p.id) {
           <button type="button" class="bg-card hover:border-ring focus-visible:ring-ring/50 flex h-full flex-col overflow-hidden rounded-xl border text-left shadow-xs transition-colors outline-none focus-visible:ring-[3px]"
             (click)="tap(p)" [attr.data-testid]="'pos-tile-' + p.sku">
@@ -66,15 +66,15 @@
               @if (images().get(p.id); as url) {
                 <img [src]="url" [alt]="p.name" class="size-full object-cover" />
               } @else {
-                <span class="text-3xl font-semibold">{{ initials(p.name) }}</span>
+                <span class="text-4xl font-semibold">{{ initials(p.name) }}</span>
               }
               @if (p.variantCount) {
                 <span class="bg-card text-foreground absolute end-2 top-2 rounded-full border px-2 py-0.5 text-xs font-medium shadow-xs">{{ p.variantCount }} options</span>
               }
             </span>
-            <span class="flex flex-1 flex-col gap-2 p-3">
-              <span class="line-clamp-2 min-h-10 text-sm font-medium">{{ p.name }}</span>
-              <span class="flex items-center justify-between gap-2 text-xs">
+            <span class="flex flex-1 flex-col gap-2 p-4">
+              <span class="line-clamp-2 min-h-12 text-base font-medium">{{ p.name }}</span>
+              <span class="flex items-center justify-between gap-2 text-sm">
                 <span class="text-muted-foreground truncate">{{ p.sku }}</span>
                 @if (stocked(p)) {
                   @let qty = stock().get(p.id) ?? 0;
@@ -82,7 +82,7 @@
                     [attr.data-testid]="'pos-stock-' + p.sku">{{ qty > 0 ? (qty | number: '1.0-3') + ' ' + p.baseUnitCode : 'Out of stock' }}</span>
                 }
               </span>
-              <span class="text-primary-text mt-auto text-base font-semibold whitespace-nowrap tabular-nums">{{ p.retailPrice !== null ? (p.retailPrice | money) : '—' }}</span>
+              <span class="text-primary-text mt-auto pt-1 text-lg font-semibold whitespace-nowrap tabular-nums">{{ p.retailPrice !== null ? (p.retailPrice | money) : '—' }}</span>
             </span>
           </button>
         } @empty {
@@ -199,25 +199,34 @@
 
 <!-- Colours / sizes of the tapped product -->
 <hlm-dialog [state]="picking() ? 'open' : 'closed'" (stateChanged)="$event === 'closed' && picking.set(null)">
-  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:w-[42rem] sm:max-w-3xl">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:w-[58rem] sm:max-w-[calc(100%-4rem)]">
     <hlm-dialog-header>
       <h3 hlmDialogTitle class="pe-8 text-lg font-semibold">{{ picking()?.name }}</h3>
       <p hlmDialogDescription>Choose the colour or size. Stock is in {{ store()?.name ?? 'the store' }}.</p>
     </hlm-dialog-header>
-    <div class="grid max-h-[60vh] auto-rows-fr grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3 overflow-y-auto p-1" data-testid="pos-variants">
+    <div class="-m-1 grid max-h-[65vh] auto-rows-fr grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-5 overflow-y-auto p-1" data-testid="pos-variants">
       @for (v of variantTiles(); track v.id) {
-        <button type="button" class="bg-card hover:border-ring focus-visible:ring-ring/50 flex h-full min-h-28 flex-col gap-1 rounded-xl border p-3 text-left shadow-xs outline-none focus-visible:ring-[3px]"
+        <button type="button" class="bg-card hover:border-ring focus-visible:ring-ring/50 flex h-full flex-col overflow-hidden rounded-xl border text-left shadow-xs transition-colors outline-none focus-visible:ring-[3px]"
           (click)="pickVariant(v)" [attr.data-testid]="'pos-variant-' + v.sku">
-          <span class="line-clamp-2 text-sm font-medium">{{ v.name ?? v.sku }}</span>
-          <span class="text-muted-foreground text-xs">{{ v.sku }}</span>
-          <span class="mt-auto flex items-end justify-between gap-2 pt-2">
-            <span class="text-primary-text text-base font-semibold tabular-nums">{{ v.price !== null ? (v.price | money) : '—' }}</span>
-            @if (v.onHand === null) {
-              <hlm-spinner class="size-4" />
+          <span class="bg-secondary text-secondary-foreground flex aspect-[4/3] w-full items-center justify-center overflow-hidden">
+            @if (images().get(picking()?.id ?? ''); as url) {
+              <img [src]="url" [alt]="v.name ?? v.sku" class="size-full object-cover" />
             } @else {
-              <span class="text-xs font-medium tabular-nums" [class]="v.onHand > 0 ? 'text-muted-foreground' : 'text-destructive'">
-                {{ v.onHand > 0 ? (v.onHand | number: '1.0-3') + ' ' + (picking()?.baseUnitCode ?? '') : 'Out of stock' }}</span>
+              <span class="text-4xl font-semibold">{{ initials(v.name ?? v.sku) }}</span>
             }
+          </span>
+          <span class="flex flex-1 flex-col gap-2 p-4">
+            <span class="line-clamp-2 min-h-12 text-base font-medium">{{ v.name ?? v.sku }}</span>
+            <span class="flex items-center justify-between gap-2 text-sm">
+              <span class="text-muted-foreground truncate">{{ v.sku }}</span>
+              @if (v.onHand === null) {
+                <hlm-spinner class="size-4" />
+              } @else {
+                <span class="shrink-0 font-medium whitespace-nowrap tabular-nums" [class]="v.onHand > 0 ? 'text-muted-foreground' : 'text-destructive'">
+                  {{ v.onHand > 0 ? (v.onHand | number: '1.0-3') + ' ' + (picking()?.baseUnitCode ?? '') : 'Out of stock' }}</span>
+              }
+            </span>
+            <span class="text-primary-text mt-auto pt-1 text-lg font-semibold whitespace-nowrap tabular-nums">{{ v.price !== null ? (v.price | money) : '—' }}</span>
           </span>
         </button>
       }
