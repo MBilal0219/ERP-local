@@ -9,7 +9,7 @@
       (valueChange)="storeId.set($event ?? '')" />
   </div>
   <div class="flex-1"></div>
-  <a hlmBtn variant="outline" routerLink="/app/sales/invoices/new" data-testid="pos-table-form"><ng-icon name="lucideLayoutGrid" /> Table form</a>
+  <button hlmBtn variant="outline" type="button" (click)="toTable()" data-testid="pos-table-form"><ng-icon name="lucideLayoutGrid" /> Table form</button>
   <div class="relative">
     <button hlmBtn variant="outline" type="button" (click)="showHeld.set(!showHeld())" data-testid="pos-held">
       Held bills
@@ -197,18 +197,23 @@
         </div>
         <div class="grid grid-cols-3 gap-2 text-sm">
           <div class="rounded-md border p-2"><div class="text-muted-foreground text-xs">Total</div><div class="font-semibold tabular-nums">{{ sums().total | money: '' : false }}</div></div>
-          <div class="border-primary rounded-md border-2 p-2"><div class="text-muted-foreground text-xs">Received</div><div class="font-semibold tabular-nums" data-testid="pos-tendered">{{ tenderedAmount() | money: '' : false }}</div></div>
+          <label class="border-primary focus-within:ring-ring/50 flex cursor-text flex-col rounded-md border-2 p-2 focus-within:ring-[3px]">
+            <span class="text-muted-foreground text-xs">Received</span>
+            <input #tenderBox type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="Received"
+              class="w-full bg-transparent p-0 font-semibold tabular-nums outline-none" [value]="tendered()" (input)="typeTendered(tenderBox)"
+              (keydown.enter)="$event.preventDefault(); pay()" data-testid="pos-tendered" />
+          </label>
           <div class="bg-secondary rounded-md p-2"><div class="text-secondary-foreground text-xs">Change</div><div class="text-secondary-foreground font-semibold tabular-nums" data-testid="pos-change">{{ change() | money: '' : false }}</div></div>
         </div>
         <div class="grid grid-cols-3 gap-2">
           @for (k of keys; track k) {
-            <button hlmBtn variant="outline" type="button" class="h-12 text-lg" (click)="key(k)" [attr.aria-label]="k === 'back' ? 'Delete a digit' : k">
+            <button hlmBtn variant="outline" type="button" class="h-12 text-lg" (mousedown)="$event.preventDefault()" (click)="key(k)" [attr.aria-label]="k === 'back' ? 'Delete a digit' : k">
               {{ k === 'back' ? '⌫' : k }}
             </button>
           }
         </div>
         <div class="grid grid-cols-[1fr_2fr] gap-2 pt-1">
-          <button hlmBtn variant="outline" type="button" class="h-12" (click)="exact()">Exact</button>
+          <button hlmBtn variant="outline" type="button" class="h-12" (mousedown)="$event.preventDefault()" (click)="exact()">Exact</button>
           <button hlmBtn type="button" class="h-12" [disabled]="busy() !== null" (click)="pay()" data-testid="pos-post">
             @if (busy() === 'pay') { <hlm-spinner /> } Post and print
           </button>
@@ -256,3 +261,6 @@
     </ng-scrollbar>
   </hlm-dialog-content>
 </hlm-dialog>
+
+<app-carry-bill-dialog target="table form" [open]="carryOpen()" [lineCount]="lines().length" (chosen)="carryTo($event)" (closed)="carryOpen.set(false)"
+  [leftBehind]="heldId() ? 'Take it along saves the held bill and opens it there.' : ''" />

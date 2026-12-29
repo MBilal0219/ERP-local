@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { lucideArrowLeft, lucideLayoutGrid, lucideMinus, lucidePlus, lucideScanBarcode, lucideShoppingCart, lucideTrash2 } from '@ng-icons/lucide';
@@ -30,6 +30,8 @@ import { activeVariants, variantOf, variantPrice } from '../../../products/data-
 import { StockApi, Store } from '../../../stock/data-access/stock.api';
 import { PriceList, ReturnableSaleLine, SaleListItem, SalePreview, SalesApi, SaveSale } from '../../data-access/sales.api';
 import { round } from '../sale-form/sale-lines';
+import { CarryBillDialog, CarryChoice } from '../../components/carry-bill-dialog/carry-bill-dialog';
+import { CarriedBill, SaleCarry } from '../../data-access/sale-carry';
 
 /** One bill line. A line coming back names the invoice line it was sold on when one has some left (`src`). */
 interface PosLine {
@@ -60,7 +62,7 @@ const ALL = '';
  */
 @Component({
   selector: 'app-pos-page',
-  imports: [DecimalPipe, RouterLink, NgIcon, HlmButtonImports, HlmDialogImports, HlmInputGroupImports, HlmScrollAreaImports, NgScrollbar, HlmSpinnerImports, HlmToggleGroupImports, EntitySelect, MoneyPipe, ShortcutKey],
+  imports: [DecimalPipe, NgIcon, CarryBillDialog, HlmButtonImports, HlmDialogImports, HlmInputGroupImports, HlmScrollAreaImports, NgScrollbar, HlmSpinnerImports, HlmToggleGroupImports, EntitySelect, MoneyPipe, ShortcutKey],
   providers: [provideIcons({ lucideArrowLeft, lucideLayoutGrid, lucideMinus, lucidePlus, lucideScanBarcode, lucideShoppingCart, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './pos.html',
@@ -73,6 +75,9 @@ export class PosPage {
   private readonly stockApi = inject(StockApi);
   private readonly accountsApi = inject(AccountsApi);
   private readonly printer = inject(PrintService);
+  private readonly router = inject(Router);
+  private readonly carry = inject(SaleCarry);
+  private readonly tenderBox = viewChild<ElementRef<HTMLInputElement>>('tenderBox');
 
   protected readonly products = signal<ProductListItem[]>([]);
   protected readonly categories = signal<ProductCategory[]>([]);
@@ -109,6 +114,8 @@ export class PosPage {
   protected readonly method = signal<string>('');
   protected readonly tendered = signal('');
   protected readonly showHeld = signal(false);
+  /** The ask before going to the table form with lines on the bill. */
+  protected readonly carryOpen = signal(false);
   protected readonly busy = signal<'hold' | 'pay' | null>(null);
 
   protected readonly walkIn = computed(() => !this.customerId());
@@ -181,7 +188,8 @@ export class PosPage {
     effect(() => void this.loadStock(this.storeId()));
     void this.loadProducts();
     void this.loadCustomers();
-    void this.loadSetup();
+    const carried = this.carry.take();
+    void this.loadSetup().then(() => carried && this.applyCarry(carried));
     void this.loadHeld();
   }
 
@@ -342,6 +350,15 @@ export class PosPage {
     this.tendered.set('');
     this.method.set(this.accountId());   // cash first; a customer may pick On credit
     this.paying.set(true);
+    setTimeout(() => this.tenderBox()?.nativeElement.focus());
+  }
+
+  /** Typed in the Received box: digits and one point. */
+  protected typeTendered(box: HTMLInputElement): void {
+    const [whole, ...rest] = box.value.replace(/[^0-9.]/g, '').split('.');
+    const clean = (rest.length ? `${whole}.${rest.join('')}` : whole).slice(0, 12);
+    box.value = clean;
+    this.tendered.set(clean);
   }
 
   protected pickMethod(id: string): void {
@@ -355,6 +372,58 @@ export class PosPage {
 
   protected exact(): void {
     this.tendered.set(String(Math.abs(this.sums().total)));
+  }
+
+  // ------------------------------------------------------------------ to the table form
+
+  protected toTable(): void {
+    if (this.lines().length) this.carryOpen.set(true);
+    else void this.router.navigateByUrl('/app/sales/invoices/new');
+  }
+
+  /** Take it along: a held bill is saved and opened for editing; a new one travels unsaved. Discard: the table form starts empty. */
+  protected async carryTo(choice: CarryChoice): Promise<void> {
+    this.carryOpen.set(false);
+    if (choice === 'discard') {
+      this.clear();
+      return void this.router.navigateByUrl('/app/sales/invoices/new');
+    }
+    const held = this.heldId();
+    if (held) {
+      const body = this.body(0);
+      if (!body) return;
+      try {
+        await firstValueFrom(this.api.update(held, body));
+      } catch (error) {
+        return toastError(error);
+      }
+      return void this.router.navigate(['/app/sales/invoices', held, 'edit']);
+    }
+    this.carry.put({
+      customerPartyId: this.customerId() || null, storeId: this.storeId(), priceList: this.priceList(),
+      lines: this.lines().map((l) => ({ productId: l.productId, variantId: l.variantId, productUnitId: l.productUnitId, qty: l.qty, rate: l.rate, isReturn: l.isReturn, src: l.src })),
+    });
+    void this.router.navigateByUrl('/app/sales/invoices/new');
+  }
+
+  /** A bill brought from the table form. */
+  private async applyCarry(bill: CarriedBill): Promise<void> {
+    await Promise.all(bill.lines.map((l) => this.ensureProduct(l.productId)));
+    if (bill.storeId) this.storeId.set(bill.storeId);
+    this.customerId.set(bill.customerPartyId ?? '');
+    this.priceList.set(bill.priceList);
+    this.lines.set(bill.lines.flatMap((l) => {
+      const p = this.details().get(l.productId);
+      if (!p) return [];
+      const variant = l.variantId ? variantOf(p, l.variantId) : null;
+      const unit = p.units.find((u) => u.id === l.productUnitId);
+      return [{
+        key: nextKey++, productId: l.productId, variantId: l.variantId, productUnitId: l.productUnitId, unitCode: l.src?.unitCode ?? unit?.code ?? '',
+        name: p.name, option: variant && !variant.isDefault ? variant.name ?? variant.sku : null, sku: variant?.sku ?? p.sku,
+        qty: l.qty, rate: l.rate, isReturn: l.isReturn, src: l.src,
+      }];
+    }));
+    toast.success(`Bill brought over: ${this.lines().length} ${this.lines().length === 1 ? 'line' : 'lines'}`);
   }
 
   protected async hold(): Promise<void> {
