@@ -328,6 +328,23 @@ export interface PricePolicyLookup {
 
 const BASE = '/api/sales';
 
+/** GET /api/sales/dashboard (api: SalesDashboardService). Total: posted bills net of returns, with tax and freight. */
+export interface SalesDashboard {
+  from: string;
+  to: string;
+  total: number;
+  /** Invoices posted in the period. */
+  count: number;
+  /** What the period's returns credited. */
+  returns: number;
+  returnCount: number;
+  previousFrom: string;
+  previousTo: string;
+  previousTotal: number;
+  /** Held / unposted invoices, any date. */
+  drafts: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SalesApi {
   private readonly http = inject(HttpClient);
@@ -381,6 +398,10 @@ export class SalesApi {
     if (asOf) params = params.set('asOf', asOf);
     if (search) params = params.set('search', search);
     return this.http.get<ReceivablesReport>(`${BASE}/receivables`, { params });
+  }
+
+  dashboard(period: { from: string; to: string }): Observable<SalesDashboard> {
+    return this.http.get<SalesDashboard>(`${BASE}/dashboard`, { params: { from: period.from, to: period.to } });
   }
 
   settings(): Observable<SalesSettings> {
