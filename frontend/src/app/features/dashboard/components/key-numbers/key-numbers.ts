@@ -22,7 +22,8 @@ interface KeyNumber {
 
 /**
  * The headline numbers of the whole dashboard, in one row above every section (dashboard-design: header → KPI cards →
- * main view). Each permission the user has adds its numbers; the user's main work comes first:
+ * main view). Each permission the user has adds its numbers; sales lead, then the user's main work:
+ *   sales:      sales in the period net of returns (vs the period before), invoices · returns · drafts
  *   money:      income · profit (vs the period before) · cash & bank · owed to you
  *   inventory:  stock value (in / out in the period) · low stock (warm when any)
  *   purchasing: purchases (grey delta: spend is neither good nor bad, drafts to post) · owed to vendors (warm when overdue)
@@ -32,7 +33,7 @@ interface KeyNumber {
   selector: 'app-key-numbers',
   imports: [StatCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 sm:gap-4 xl:grid-cols-4', role: 'list', 'aria-label': 'Key numbers' },
+  host: { class: 'grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 sm:gap-4', '[class]': 'cols()', role: 'list', 'aria-label': 'Key numbers' },
   template: `
     @for (n of numbers(); track n.key) {
       <app-stat-card role="listitem" [attr.data-testid]="'kpi-' + n.key" [label]="n.label" [icon]="n.icon" [loading]="n.loading"
@@ -47,12 +48,31 @@ export class KeyNumbers {
   private readonly order = computed<Area[]>(() =>
     this.focus() === 'inventory' ? ['stock', 'buying', 'money'] : this.focus() === 'purchasing' ? ['buying', 'stock', 'money'] : ['money', 'stock', 'buying']);
 
-  protected readonly numbers = computed<KeyNumber[]>(() =>
-    this.order().flatMap((area) => {
+  protected readonly numbers = computed<KeyNumber[]>(() => [...(this.store.canSales() ? this.sales() : []),
+    ...this.order().flatMap((area) => {
       if (area === 'money') return this.store.canMoney() ? this.money() : [];
       if (area === 'stock') return this.store.canStock() ? this.stock() : [];
       return this.store.canBuying() ? this.buying() : [];
-    }));
+    })]);
+  /** Columns on a wide screen that leave no half-empty row: 9 cards → 3 × 3, 5 → one row of 5. */
+  protected readonly cols = computed(() => {
+    const n = this.numbers().length;
+    return n % 4 === 0 || n < 5 ? 'xl:grid-cols-4' : n % 3 === 0 ? 'xl:grid-cols-3' : n === 5 ? 'xl:grid-cols-5' : 'xl:grid-cols-4';
+  });
+
+  private sales(): KeyNumber[] {
+    const s = this.store.sales;
+    const d = s.data();
+    const loading = !d && !s.error();
+    const parts = d ? [d.count ? plural(d.count, 'invoice', 'invoices') : 'No invoices',
+      d.returns ? `Returns ${formatCompact(d.returns)}` : null, d.drafts ? `${plural(d.drafts, 'draft', 'drafts')} to post` : null] : [];
+    return [
+      num('sales', 'Sales', 'lucideBanknote', loading, d ? d.total : null, {
+        hint: d ? parts.filter(Boolean).join(' · ') : null, link: '/app/sales/invoices',
+        delta: d ? deltaOf(d.total, d.previousTotal, `${dayRange(d.previousFrom, d.previousTo)}: ${formatWhole(d.previousTotal)}`) : null,
+      }),
+    ];
+  }
 
   private money(): KeyNumber[] {
     const s = this.store.money;

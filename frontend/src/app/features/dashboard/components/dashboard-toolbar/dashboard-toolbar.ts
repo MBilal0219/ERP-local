@@ -15,14 +15,15 @@ import { PERIOD_PRESETS, PeriodPreset, presetPeriod } from '../../util/dashboard
   selector: 'app-dashboard-toolbar',
   imports: [HlmButtonImports, AppDatePicker, BranchSwitcher, SelectImports],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex flex-wrap items-end gap-2' },
+  host: { class: 'flex flex-wrap items-center gap-2' },
   template: `
-    <div class="bg-card flex flex-wrap gap-1 rounded-full border p-1" role="group" aria-label="Period">
+    <!-- Same height as the select beside it (h-9): the pills fill the bar. -->
+    <div class="bg-card flex h-9 items-center gap-1 rounded-full border p-[3px]" role="group" aria-label="Period">
       @for (p of presets; track p.value) {
-        <button hlmBtn size="sm" type="button" [variant]="store.period().preset === p.value ? 'default' : 'ghost'"
+        <button hlmBtn size="sm" type="button" class="h-full" [variant]="store.period().preset === p.value ? 'default' : 'ghost'"
           [attr.aria-pressed]="store.period().preset === p.value" (click)="pick(p.value)">{{ p.label }}</button>
       }
-      <button hlmBtn size="sm" type="button" [variant]="store.period().preset === 'custom' ? 'default' : 'ghost'"
+      <button hlmBtn size="sm" type="button" class="h-full" [variant]="store.period().preset === 'custom' ? 'default' : 'ghost'"
         [attr.aria-pressed]="store.period().preset === 'custom'" (click)="pick('custom')">Dates</button>
     </div>
     @if (store.period().preset === 'custom') {

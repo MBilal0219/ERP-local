@@ -234,6 +234,8 @@ export interface ProductListItem {
   scanRequired: boolean;
   /** Active barcodes, so a scan in the search box finds the row. */
   barcodes: string[] | null;
+  /** A picture is saved: `image(id)` reads it. */
+  hasImage: boolean;
 }
 
 /**

@@ -1,4 +1,5 @@
 using EAS.PropertyERP.Api.Security;
+using EAS.PropertyERP.Core.Common;
 using EAS.PropertyERP.Core.Modules;
 using EAS.PropertyERP.Core.Products;
 using EAS.PropertyERP.Core.Sales;
@@ -173,6 +174,18 @@ public sealed class SalesController(SaleService sales, ReceivablesService receiv
     [HasPermission(Permissions.Sales.View)]
     public async Task<IReadOnlyList<ReceivableBill>> Bills(Guid accountId, [FromQuery] DateOnly? asOf, CancellationToken ct) =>
         (await receivables.OpenBillsAsync([accountId], asOf, ct)).GetValueOrDefault(accountId) ?? [];
+
+    /// <summary>Dashboard: sales in the period (net of returns) against the period before, returns and drafts.</summary>
+    [HttpGet("dashboard")]
+    [HasPermission(Permissions.Sales.View)]
+    public Task<SalesDashboard> Dashboard([FromQuery] DateOnly? from, [FromQuery] DateOnly? to,
+        [FromServices] SalesDashboardService dashboard, [FromServices] IClock clock, CancellationToken ct)
+    {
+        var end = to ?? BusinessDate.Of(clock.UtcNow);
+        var start = from ?? new DateOnly(end.Year, end.Month, 1);
+        if (start > end) throw ProblemException.BadRequest("date_range_invalid", "The start date is after the end date.");
+        return dashboard.GetAsync(start, end, ct);
+    }
 
     /// <summary>The sales rules; every sales user reads them (the screen warns by them).</summary>
     [HttpGet("settings")]

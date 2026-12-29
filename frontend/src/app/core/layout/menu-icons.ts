@@ -5,7 +5,7 @@ import {
   lucideRuler, lucideScale, lucideScrollText, lucideServerCog, lucideShapes, lucideSheet, lucideShieldCheck, lucideShoppingCart,
   lucideSlidersHorizontal, lucideTags, lucideTrendingUp, lucideUsers, lucideWallet, lucideWarehouse, lucideWaypoints,
   lucideCalculator, lucideClipboardCheck, lucideCreditCard, lucideFactory, lucideFileSpreadsheet, lucideFolder, lucideHandshake, lucideBarcode, lucidePrinter, lucidePalette, lucidePanelLeft, lucidePiggyBank, lucideStar, lucideTruck, lucidePercent, lucideSettings, lucideCalendarClock, lucideClipboardPen,
-  lucideBuilding, lucideShoppingBasket, lucideShoppingBag, lucideUndo2, lucideRotateCcw, lucidePackageCheck, lucideFileStack, lucideStore, lucideHammer, lucideGitBranch, lucideFolderOpen, lucideWalletCards, lucideFileCheck2, lucideFileChartColumn, lucideWorkflow, lucideUserCog, lucideListOrdered, lucideScanBarcode, lucideRulerDimensionLine, lucideLayoutTemplate, lucidePackageOpen, lucideDatabase, lucideArrowLeftRight, lucideChartNoAxesCombined, lucideSettings2,
+  lucideBuilding, lucideShoppingBasket, lucideShoppingBag, lucideUndo2, lucideRotateCcw, lucideMonitorSmartphone, lucidePackageCheck, lucideFileStack, lucideStore, lucideHammer, lucideGitBranch, lucideFolderOpen, lucideWalletCards, lucideFileCheck2, lucideFileChartColumn, lucideWorkflow, lucideUserCog, lucideListOrdered, lucideScanBarcode, lucideRulerDimensionLine, lucideLayoutTemplate, lucidePackageOpen, lucideDatabase, lucideArrowLeftRight, lucideChartNoAxesCombined, lucideSettings2,
 } from '@ng-icons/lucide';
 
 /**
@@ -19,5 +19,5 @@ export const MENU_ICONS = {
   lucideRuler, lucideScale, lucideScrollText, lucideServerCog, lucideShapes, lucideSheet, lucideShieldCheck, lucideShoppingCart,
   lucideSlidersHorizontal, lucideTags, lucideTrendingUp, lucideUsers, lucideWallet, lucideWarehouse, lucideWaypoints,
   lucideCalculator, lucideClipboardCheck, lucideCreditCard, lucideFactory, lucideFileSpreadsheet, lucideFolder, lucideHandshake, lucideBarcode, lucidePrinter, lucidePalette, lucidePanelLeft, lucidePiggyBank, lucideStar, lucideTruck, lucidePercent, lucideSettings, lucideCalendarClock, lucideClipboardPen,
-  lucideBuilding, lucideShoppingBasket, lucideShoppingBag, lucideUndo2, lucideRotateCcw, lucidePackageCheck, lucideFileStack, lucideStore, lucideHammer, lucideGitBranch, lucideFolderOpen, lucideWalletCards, lucideFileCheck2, lucideFileChartColumn, lucideWorkflow, lucideUserCog, lucideListOrdered, lucideScanBarcode, lucideRulerDimensionLine, lucideLayoutTemplate, lucidePackageOpen, lucideDatabase, lucideArrowLeftRight, lucideChartNoAxesCombined, lucideSettings2,
+  lucideBuilding, lucideShoppingBasket, lucideShoppingBag, lucideUndo2, lucideRotateCcw, lucideMonitorSmartphone, lucidePackageCheck, lucideFileStack, lucideStore, lucideHammer, lucideGitBranch, lucideFolderOpen, lucideWalletCards, lucideFileCheck2, lucideFileChartColumn, lucideWorkflow, lucideUserCog, lucideListOrdered, lucideScanBarcode, lucideRulerDimensionLine, lucideLayoutTemplate, lucidePackageOpen, lucideDatabase, lucideArrowLeftRight, lucideChartNoAxesCombined, lucideSettings2,
 };

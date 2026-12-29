@@ -42,6 +42,8 @@ import { CodeScan } from '../../../products/components/code-scan/code-scan';
 import { ProductLookup } from '../../../products/data-access/products.api';
 import { hasVariants, scanTitle, variantFactor, variantOf, variantOptions, variantPrice } from '../../../products/data-access/variants';
 import { DraftSaleLine, isBlankLine, lineAmounts, newSaleLine, round } from './sale-lines';
+import { CarryBillDialog, CarryChoice } from '../../components/carry-bill-dialog/carry-bill-dialog';
+import { CarriedBill, SaleCarry } from '../../data-access/sale-carry';
 import { ShortcutKey, useShortcuts } from '../../../../core/shortcuts/shortcuts';
 
 type SaleTo = 'credit' | 'walkin';
@@ -60,7 +62,7 @@ type SaleTo = 'credit' | 'walkin';
   selector: 'app-sale-form-page',
   imports: [
     RouterLink, NgIcon, AnimateIcon, HlmAlertImports, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports,
-    HlmToggleGroupImports, HlmDropdownMenuImports, HlmTableImports, NgScrollbar, SelectImports, AppDatePicker, CodeScan, EmptyState, EntitySelect, FormErrorAlert, FormSection, ShortcutKey, MoneyPipe, PageHeader,
+    HlmToggleGroupImports, HlmDropdownMenuImports, HlmTableImports, NgScrollbar, SelectImports, AppDatePicker, CodeScan, EmptyState, EntitySelect, FormErrorAlert, FormSection, ShortcutKey, MoneyPipe, PageHeader, CarryBillDialog,
   ],
   providers: [provideIcons({ lucideCheck, lucideChevronDown, lucideChevronUp, lucideEllipsis, lucidePlus, lucideTriangleAlert })],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -68,6 +70,7 @@ type SaleTo = 'credit' | 'walkin';
 })
 export class SaleFormPage {
   private readonly api = inject(SalesApi);
+  private readonly carry = inject(SaleCarry);
   private readonly stockApi = inject(StockApi);
   private readonly accountsApi = inject(AccountsApi);
   private readonly productsApi = inject(ProductsApi);
@@ -143,6 +146,15 @@ export class SaleFormPage {
 
   protected readonly submitted = signal(false);
   protected readonly pending = signal<'draft' | 'post' | null>(null);
+  /** The ask before going to the POS screen with lines entered. */
+  protected readonly carryOpen = signal(false);
+  /** Lines the POS screen can hold: a product, a quantity and a rate. */
+  private readonly carriable = computed(() => this.kept().filter((l) => l.productId && l.productUnitId && l.qty && l.rate !== null));
+  protected readonly carryCount = computed(() => this.carriable().length);
+  /** What the POS bill has no place for. */
+  protected readonly carryLeftBehind = computed(() =>
+    this.kept().some((l) => l.discount || l.batchId || l.notes.trim()) || this.discount() || this.freight() || this.notes().trim()
+      ? 'Discounts, freight, batches and notes stay behind.' : '');
   protected readonly error = signal<string | null>(null);
   protected readonly nextNo = signal<{ text?: string; error?: string } | null>(null);
   protected readonly preview = signal<SalePreview | null>(null);
@@ -709,6 +721,36 @@ export class SaleFormPage {
     }
   }
 
+  protected toPos(): void {
+    if (this.carryCount()) this.carryOpen.set(true);
+    else void this.router.navigateByUrl('/app/sales/pos');
+  }
+
+  protected carryTo(choice: CarryChoice): void {
+    this.carryOpen.set(false);
+    if (choice === 'take') {
+      this.carry.put({
+        customerPartyId: this.walkIn() ? null : this.customerId() || null, storeId: this.storeId(), priceList: this.priceList(),
+        lines: this.carriable().map((l) => ({ productId: l.productId, variantId: l.variantId, productUnitId: l.productUnitId, qty: l.qty!, rate: l.rate!, isReturn: l.isReturn, src: l.src })),
+      });
+    }
+    void this.router.navigateByUrl('/app/sales/pos');
+  }
+
+  /** A bill brought from the POS screen. */
+  private async applyCarry(bill: CarriedBill): Promise<void> {
+    await Promise.all(bill.lines.map((l) => this.ensureProduct(l.productId)));
+    this.kind.set(bill.customerPartyId ? 'credit' : 'walkin');
+    this.customerId.set(bill.customerPartyId ?? '');
+    if (bill.storeId) this.storeId.set(bill.storeId);
+    this.priceList.set(bill.priceList);
+    this.setLines(bill.lines.map((l) => {
+      const draft = newSaleLine({ productId: l.productId, variantId: l.variantId, productUnitId: l.productUnitId, qty: l.qty, rate: l.rate, isReturn: l.isReturn, src: l.src });
+      return { ...draft, rateTyped: !!draft.src || this.listRate(draft, l.productUnitId) !== l.rate };
+    }));
+    toast.success(`Bill brought over: ${bill.lines.length} ${bill.lines.length === 1 ? 'line' : 'lines'}`);
+  }
+
   protected cancel(): void {
     const id = this.id();
     void this.router.navigate(id ? [this.k().base, id] : [this.k().base]);
@@ -732,7 +774,8 @@ export class SaleFormPage {
     this.setLines([]);
     this.submitted.set(false);
     this.error.set(null);
-    void this.loadDefaults();
+    const carried = this.isReturnDoc() ? null : this.carry.take();
+    void this.loadDefaults().then(() => carried && this.applyCarry(carried));
     const from = this.from();
     if (from && this.isReturnDoc()) void this.startFrom(from);
   }

@@ -10,6 +10,7 @@ import { AccountsApi } from '../../accounts/data-access/accounts.api';
 import { AccountsDashboard, VoucherRow } from '../../accounts/data-access/accounts.models';
 import { today } from '../../accounts/util/accounts.util';
 import { PurchasingApi, PurchasingDashboard } from '../../purchasing/data-access/purchasing.api';
+import { SalesApi, SalesDashboard } from '../../sales/data-access/sales.api';
 import { StockApi, StockDashboard, Store } from '../../stock/data-access/stock.api';
 import { DashboardPeriod, periodLabel, presetPeriod } from '../util/dashboard.util';
 
@@ -26,6 +27,7 @@ export class DashboardStore {
   private readonly accountsApi = inject(AccountsApi);
   private readonly stockApi = inject(StockApi);
   private readonly purchasingApi = inject(PurchasingApi);
+  private readonly salesApi = inject(SalesApi);
   private readonly permissions = inject(PermissionService);
   readonly branches = inject(BranchStore);
 
@@ -34,6 +36,7 @@ export class DashboardStore {
   readonly canVouchers = this.permissions.can(Permissions.Vouchers.View);
   readonly canStock = this.permissions.can(Permissions.Stock.View);
   readonly canBuying = this.permissions.can(Permissions.Purchases.View);
+  readonly canSales = this.permissions.can(Permissions.Sales.View);
 
   // Filters.
   readonly period = signal<DashboardPeriod>(presetPeriod('month', today()));
@@ -49,9 +52,10 @@ export class DashboardStore {
   readonly vouchers = new ResourceState<VoucherRow[]>();
   readonly stock = new ResourceState<StockDashboard>();
   readonly buying = new ResourceState<PurchasingDashboard>();
+  readonly sales = new ResourceState<SalesDashboard>();
 
   readonly updatedAt = liveRefresh(
-    [LiveTopics.vouchers, LiveTopics.accounts, LiveTopics.parties, LiveTopics.stock, LiveTopics.purchases, LiveTopics.stores],
+    [LiveTopics.vouchers, LiveTopics.accounts, LiveTopics.parties, LiveTopics.stock, LiveTopics.purchases, LiveTopics.stores, LiveTopics.sales],
     () => this.reload(true),
   );
 
@@ -88,6 +92,7 @@ export class DashboardStore {
       this.canMoney() && this.canVouchers() ? load(this.vouchers, this.accountsApi.vouchers({ page: 1, pageSize: 6 }).pipe(map((x) => x.items))) : null,
       this.canStock() ? load(this.stock, this.stockApi.dashboard(p, this.storeId())) : null,
       this.canBuying() ? load(this.buying, this.purchasingApi.dashboard(p)) : null,
+      this.canSales() ? load(this.sales, this.salesApi.dashboard(p)) : null,
     ]);
   }
 

@@ -78,6 +78,7 @@ public sealed class ProductService(
         var vendors = await db.Parties.AsNoTracking().Where(x => vendorIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Name, ct);
         var codes = (await db.Barcodes.AsNoTracking().Where(b => b.IsActive && (ids2.Contains(b.TargetId) || (b.ProductId != null && ids2.Contains(b.ProductId.Value))))
             .Select(b => new { Id = b.ProductId ?? b.TargetId, b.Code }).ToListAsync(ct)).ToLookup(x => x.Id, x => x.Code);
+        var pictured = (await db.ProductImages.AsNoTracking().Where(x => ids2.Contains(x.ProductId)).Select(x => x.ProductId).ToListAsync(ct)).ToHashSet();
 
         return products.Select(p =>
         {
@@ -87,7 +88,7 @@ public sealed class ProductService(
                 p.FamilyId, p.FamilyId is { } f ? families.GetValueOrDefault(f) : null, p.BaseUnitId, master.TryGetValue(p.BaseUnitId, out var b) ? b.Code : "",
                 p.WeightPerPieceG, string.Join(" · ", rows.Where(r => r.IsActive).Select(r => r.Code)), baseRow?.Retail, p.IsActive,
                 productBranches[p.Id].Select(x => x.BranchId).ToList(), variantCounts.GetValueOrDefault(p.Id), p.Brand, p.PreferredVendorId,
-                p.PreferredVendorId is { } v ? vendors.GetValueOrDefault(v) : null, p.IsBatchTracked, p.ScanRequired, codes[p.Id].ToList());
+                p.PreferredVendorId is { } v ? vendors.GetValueOrDefault(v) : null, p.IsBatchTracked, p.ScanRequired, codes[p.Id].ToList(), pictured.Contains(p.Id));
         }).ToList();
     }
 
