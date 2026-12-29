@@ -57,10 +57,10 @@
         <div hlmInputGroupAddon align="inline-end"><hlm-spinner class="size-4" /></div>
       }
     </div>
-    <div class="-m-1 flex-1 overflow-y-auto p-1">
+    <div class="-m-2 flex-1 overflow-y-auto p-2">
       <div class="grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-5 pb-2">
         @for (p of tiles(); track p.id) {
-          <button type="button" class="bg-card hover:border-ring focus-visible:ring-ring/50 flex h-full flex-col overflow-hidden rounded-xl border text-left shadow-xs transition-colors outline-none focus-visible:ring-[3px]"
+          <button type="button" class="bg-card hover:border-ring focus-visible:ring-ring/50 flex h-full flex-col overflow-hidden rounded-xl border text-left shadow-xs transition-[translate,box-shadow,border-color] duration-200 ease-out outline-none hover:-translate-y-1 hover:shadow-md focus-visible:ring-[3px] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
             (click)="tap(p)" [attr.data-testid]="'pos-tile-' + p.sku">
             <span class="bg-secondary text-secondary-foreground relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden">
               @if (images().get(p.id); as url) {
@@ -97,10 +97,10 @@
     <div class="flex flex-col gap-3 border-b p-4">
       <div class="flex items-center justify-between">
         <h2 class="font-semibold">{{ heldId() ? 'Held bill' : 'Current bill' }}</h2>
-        <hlm-toggle-group type="single" variant="outline" aria-label="Tapped items are" [value]="mode()"
+        <hlm-toggle-group type="single" variant="outline" size="sm" aria-label="Tapped items are" [value]="mode()"
           (valueChange)="setMode($event)" data-testid="pos-mode">
-          <button hlmToggleGroupItem value="sale" type="button" class="h-[44px] px-4">Sale</button>
-          <button hlmToggleGroupItem value="return" type="button" class="h-[44px] px-4">Return</button>
+          <button hlmToggleGroupItem value="sale" type="button" class="h-8 px-3 text-xs data-[state=on]:bg-secondary data-[state=on]:text-primary-text">Sale</button>
+          <button hlmToggleGroupItem value="return" type="button" class="h-8 px-3 text-xs data-[state=on]:bg-destructive-soft data-[state=on]:text-destructive">Return</button>
         </hlm-toggle-group>
       </div>
       <app-entity-select inputId="pos-customer" noun="customer" placeholder="Walk-in customer" searchPlaceholder="Search customers…"
@@ -111,27 +111,40 @@
     </div>
 
     @if (!paying()) {
-    <div class="bg-surface-2 text-muted-foreground grid grid-cols-[minmax(0,1fr)_132px_80px] gap-2 px-4 py-2 text-xs font-semibold uppercase">
-      <span>Item</span><span class="text-center">Qty</span><span class="text-right">Amount</span>
+    <div class="bg-surface-2 text-muted-foreground flex justify-between px-4 py-2 text-xs font-semibold uppercase">
+      <span>Items · {{ lines().length }}</span><span>Amount</span>
     </div>
     <div class="min-h-0 flex-1 overflow-y-auto" data-testid="pos-lines">
       @for (l of lines(); track l.key; let i = $index) {
-        <div class="grid grid-cols-[minmax(0,1fr)_132px_80px] items-center gap-2 border-b px-4 py-2">
-          <div class="flex min-w-0 flex-col">
-            <span class="truncate text-sm font-medium" [class.text-destructive]="l.isReturn">{{ l.isReturn ? 'R · ' : '' }}{{ l.name }}</span>
-            <span class="text-muted-foreground truncate text-xs tabular-nums">{{ l.rate | money }} / {{ l.unitCode }}{{ l.src ? ' · ' + l.src.invoiceNo : '' }}</span>
-            @if (shortOf(i); as left) {
-              <span class="text-destructive text-xs">Only {{ left }} in store</span>
-            } @else if (shortOf(i) === 0) {
-              <span class="text-destructive text-xs">None in store</span>
-            }
+        <div class="flex flex-col gap-2 border-b px-4 py-3" [class.bg-destructive-soft]="l.isReturn">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex min-w-0 flex-col gap-0.5">
+              <span class="text-sm leading-snug font-medium break-words" [class.text-destructive]="l.isReturn">
+                @if (l.isReturn) { <span class="bg-destructive text-destructive-foreground me-1 rounded px-1 text-[10px] font-semibold">RETURN</span> }{{ l.name }}</span>
+              <span class="text-muted-foreground text-xs break-words">{{ l.option ? l.option + ' · ' : '' }}{{ l.sku }}{{ l.src ? ' · from ' + l.src.invoiceNo : '' }}</span>
+            </div>
+            <span class="shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums" [class.text-destructive]="l.isReturn">{{ (l.isReturn ? -1 : 1) * l.qty * l.rate | money: '' : false }}</span>
           </div>
-          <div class="flex h-[44px] items-center rounded-md border">
-            <button type="button" class="text-primary-text hover:bg-muted flex h-full w-[44px] items-center justify-center rounded-l-md" aria-label="One less" (click)="step(l, -1)"><ng-icon name="lucideMinus" /></button>
-            <span class="flex-1 text-center text-sm font-semibold tabular-nums">{{ l.qty }}</span>
-            <button type="button" class="text-primary-text hover:bg-muted flex h-full w-[44px] items-center justify-center rounded-r-md" aria-label="One more" (click)="step(l, 1)"><ng-icon name="lucidePlus" /></button>
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex min-w-0 flex-col text-xs">
+              <span class="text-muted-foreground tabular-nums">{{ l.rate | money }} / {{ l.unitCode }}</span>
+              @if (shortOf(i); as left) {
+                <span class="text-destructive">Only {{ left }} in store</span>
+              } @else if (shortOf(i) === 0) {
+                <span class="text-destructive">None in store</span>
+              }
+            </div>
+            <div class="flex items-center gap-1">
+              <div class="bg-card flex h-8 items-center rounded-md border">
+                <button type="button" class="text-primary-text hover:bg-muted flex h-full w-8 items-center justify-center rounded-l-md" aria-label="One less" (click)="step(l, -1)"><ng-icon name="lucideMinus" /></button>
+                <input type="number" inputmode="decimal" min="0" step="any" class="h-full w-11 [appearance:textfield] border-x bg-transparent text-center text-xs font-semibold tabular-nums outline-none focus:bg-secondary [&::-webkit-inner-spin-button]:appearance-none"
+                  [value]="l.qty" (input)="typeQty(l, $any($event.target).value)" (blur)="$any($event.target).value = l.qty" (focus)="$any($event.target).select()"
+                  [attr.aria-label]="'Quantity of ' + l.name" [attr.data-testid]="'pos-qty-' + i" />
+                <button type="button" class="text-primary-text hover:bg-muted flex h-full w-8 items-center justify-center rounded-r-md" aria-label="One more" (click)="step(l, 1)"><ng-icon name="lucidePlus" /></button>
+              </div>
+              <button hlmBtn variant="ghost" size="icon-sm" type="button" class="text-muted-foreground hover:text-destructive" [attr.aria-label]="'Remove ' + l.name" (click)="removeLine(l)"><ng-icon name="lucideTrash2" /></button>
+            </div>
           </div>
-          <span class="text-right text-sm font-semibold tabular-nums" [class.text-destructive]="l.isReturn">{{ (l.isReturn ? -1 : 1) * l.qty * l.rate | money: '' : false }}</span>
         </div>
       } @empty {
         <div class="text-muted-foreground flex h-full flex-col items-center justify-center gap-2 text-sm">
@@ -204,9 +217,9 @@
       <h3 hlmDialogTitle class="pe-8 text-lg font-semibold">{{ picking()?.name }}</h3>
       <p hlmDialogDescription>Choose the colour or size. Stock is in {{ store()?.name ?? 'the store' }}.</p>
     </hlm-dialog-header>
-    <div class="-m-1 grid max-h-[65vh] auto-rows-fr grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-5 overflow-y-auto p-1" data-testid="pos-variants">
+    <div class="-m-2 grid max-h-[65vh] auto-rows-fr grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-5 overflow-y-auto p-2" data-testid="pos-variants">
       @for (v of variantTiles(); track v.id) {
-        <button type="button" class="bg-card hover:border-ring focus-visible:ring-ring/50 flex h-full flex-col overflow-hidden rounded-xl border text-left shadow-xs transition-colors outline-none focus-visible:ring-[3px]"
+        <button type="button" class="bg-card hover:border-ring focus-visible:ring-ring/50 flex h-full flex-col overflow-hidden rounded-xl border text-left shadow-xs transition-[translate,box-shadow,border-color] duration-200 ease-out outline-none hover:-translate-y-1 hover:shadow-md focus-visible:ring-[3px] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
           (click)="pickVariant(v)" [attr.data-testid]="'pos-variant-' + v.sku">
           <span class="bg-secondary text-secondary-foreground flex aspect-[4/3] w-full items-center justify-center overflow-hidden">
             @if (images().get(picking()?.id ?? ''); as url) {

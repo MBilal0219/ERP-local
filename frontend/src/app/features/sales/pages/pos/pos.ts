@@ -37,6 +37,9 @@ interface PosLine {
   variantId: string;
   productUnitId: string;
   name: string;
+  /** The colour / size, if any. */
+  option: string | null;
+  sku: string;
   unitCode: string;
   qty: number;
   rate: number;
@@ -262,13 +265,23 @@ export class PosPage {
     const variant = variantId ? variantOf(product, variantId) : null;
     this.lines.update((all) => [...all, {
       key: nextKey++, productId: product.id, variantId, productUnitId: unitOf, unitCode: src?.unitCode ?? unit.code,
-      name: variant ? `${product.name} · ${variant.name ?? variant.sku}` : product.name, qty: 1, rate, isReturn: back, src,
+      name: product.name, option: variant ? variant.name ?? variant.sku : null, sku: variant?.sku ?? product.sku, qty: 1, rate, isReturn: back, src,
     }]);
   }
 
   protected step(line: PosLine, by: number): void {
-    const qty = round(line.qty + by, 3);
-    if (by > 0 && line.src && this.leftOf(line.src, line.key) < qty) {
+    this.setQty(line, round(line.qty + by, 3));
+  }
+
+  /** Typed in the qty box: a blank or bad number waits for the next key; 0 takes the line off. */
+  protected typeQty(line: PosLine, raw: string): void {
+    const qty = Number(raw);
+    if (raw.trim() === '' || !Number.isFinite(qty) || qty < 0) return;
+    this.setQty(line, round(qty, 3));
+  }
+
+  private setQty(line: PosLine, qty: number): void {
+    if (qty > line.qty && line.src && this.leftOf(line.src, line.key) < qty) {
       toast.error(`Only ${this.leftOf(line.src, line.key)} ${line.unitCode} of ${line.src.invoiceNo} is left to come back`);
       return;
     }
@@ -413,7 +426,7 @@ export class PosPage {
       if (s.receivedAccountId) this.accountId.set(s.receivedAccountId);
       this.lines.set(s.lines.map((l) => ({
         key: nextKey++, productId: l.productId, variantId: l.variantName ? l.variantId : '', productUnitId: l.productUnitId, unitCode: l.unitCode,
-        name: l.variantName ? `${l.productName} · ${l.variantName}` : l.productName, qty: l.qty, rate: l.rate, isReturn: l.isReturn,
+        name: l.productName, option: l.variantName, sku: this.skuOf(l.productId, l.variantName ? l.variantId : ''), qty: l.qty, rate: l.rate, isReturn: l.isReturn,
         src: l.returnOfLineId ? sources.find((r) => r.lineId === l.returnOfLineId) ?? null : null,
       })));
       this.heldId.set(s.id);
@@ -526,6 +539,11 @@ export class PosPage {
       toast.error('Could not read the product', { description: problemMessage(error) });
       return null;
     }
+  }
+
+  private skuOf(productId: string, variantId: string): string {
+    const p = this.details().get(productId);
+    return (variantId && p ? variantOf(p, variantId)?.sku : null) ?? p?.sku ?? '';
   }
 
   protected readonly keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'back'];
