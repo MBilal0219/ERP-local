@@ -21,6 +21,11 @@ public sealed class NotificationCatalogTests
         var gone = NotificationCatalog.Describe("product.deleted", "Product", id, null, "Ali");
         Assert.Equal(NotificationKind.Warning, gone.KindForOthers);
         Assert.Null(gone.Link);
+        Assert.NotNull(gone.Permission);
+
+        // Daily work: a posted bill stays out of others' bells; a cancelled one reaches them.
+        Assert.Null(NotificationCatalog.Describe("sale.posted", "SaleInvoice", id, null, "Ali").Permission);
+        Assert.NotNull(NotificationCatalog.Describe("sale.cancelled", "SaleInvoice", id, null, "Ali").Permission);
 
         Assert.True(NotificationCatalog.IsSkipped("auth.login"));
         Assert.False(NotificationCatalog.IsSkipped("series.created"));
