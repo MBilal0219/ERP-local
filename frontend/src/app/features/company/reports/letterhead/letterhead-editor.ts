@@ -1,3 +1,5 @@
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, HostListener, inject, signal } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
@@ -59,7 +61,7 @@ const LETTERHEAD_PALETTE = PALETTE.filter((p) => p.kind !== 'PageNumber' && p.ki
  */
 @Component({
   selector: 'app-letterhead-editor',
-  imports: [
+  imports: [HlmScrollAreaImports, NgScrollbar, 
     NgIcon, RouterLink, HlmBadgeImports, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSliderImports, HlmSpinnerImports,
     HlmTextareaImports, HlmToggleGroupImports, HlmTooltipImports, FormErrorAlert, FormSection, BandCanvas, ElementProps,
   ],

@@ -19,7 +19,7 @@
         </div>
       }
 
-      <ul class="bg-sidebar text-sidebar-foreground flex max-h-96 max-w-md flex-col overflow-y-auto rounded-md border p-2" aria-label="Their sidebar">
+      <ng-scrollbar hlm orientation="vertical" class="min-w-0 bg-sidebar text-sidebar-foreground max-h-96 max-w-md rounded-md border"><ul class="flex flex-col p-2" aria-label="Their sidebar">
         @for (row of rows(); track (row.key ?? row.id ?? row.label) + row.kind) {
           <li class="flex h-8 items-center gap-2 rounded-md pe-1 text-sm" [class.mt-2]="row.kind === 'section' && !$first"
             [style.padding-inline-start.px]="row.depth * 20 + 6" [attr.data-key]="row.key">
@@ -42,7 +42,7 @@
         } @empty {
           <li class="text-muted-foreground p-2 text-sm">Nothing in their sidebar yet.</li>
         }
-      </ul>
+      </ul></ng-scrollbar>
 
       @if (pageOptions().length) {
         <div class="flex max-w-2xl flex-wrap items-end gap-2">

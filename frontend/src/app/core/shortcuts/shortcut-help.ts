@@ -1,3 +1,5 @@
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideKeyboard } from '@ng-icons/lucide';
@@ -21,7 +23,7 @@ const EVERYWHERE: Shortcut[] = [
 /** Top-bar keyboard button and the shortcuts dialog (also on ?). */
 @Component({
   selector: 'app-shortcut-help',
-  imports: [AnimateIcon, NgIcon, HlmButtonImports, HlmDialogImports, HlmKbdImports],
+  imports: [HlmScrollAreaImports, NgScrollbar, AnimateIcon, NgIcon, HlmButtonImports, HlmDialogImports, HlmKbdImports],
   providers: [provideIcons({ lucideKeyboard })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -35,7 +37,7 @@ const EVERYWHERE: Shortcut[] = [
           <h3 hlmDialogTitle>Keyboard shortcuts</h3>
           <p hlmDialogDescription>Ctrl and Alt keys work while typing; the others when no field has the cursor.</p>
         </hlm-dialog-header>
-        <div class="flex max-h-[60vh] flex-col gap-4 overflow-y-auto" data-testid="shortcuts-list">
+        <ng-scrollbar hlm orientation="vertical" class="min-w-0 max-h-[60vh]"><div class="flex flex-col gap-4" data-testid="shortcuts-list">
           @for (g of groups(); track g.name) {
             <section class="flex flex-col gap-1">
               <h4 class="text-muted-foreground text-xs font-medium">{{ g.name }}</h4>
@@ -51,7 +53,7 @@ const EVERYWHERE: Shortcut[] = [
               }
             </section>
           }
-        </div>
+        </div></ng-scrollbar>
       </hlm-dialog-content>
     </hlm-dialog>
   `,

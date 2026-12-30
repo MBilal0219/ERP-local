@@ -1,3 +1,5 @@
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -29,7 +31,7 @@ export function guessValue(name: string, attribute: VariantAttribute): string {
  */
 @Component({
   selector: 'app-combine-products',
-  imports: [
+  imports: [HlmScrollAreaImports, NgScrollbar, 
     HlmButtonImports, HlmCheckboxImports, HlmDialogImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports, HlmTableImports,
     HlmToggleGroupImports, SelectImports, FormErrorAlert,
   ],
@@ -44,7 +46,7 @@ export function guessValue(name: string, attribute: VariantAttribute): string {
           </p>
         </hlm-dialog-header>
 
-        <div class="flex max-h-[65vh] flex-col gap-4 overflow-auto">
+        <ng-scrollbar hlm orientation="auto" class="min-w-0 max-h-[65vh]"><div class="flex flex-col gap-4">
           <app-form-error-alert [message]="error()" title="Could not combine" />
 
           <div hlmField>
@@ -123,7 +125,7 @@ export function guessValue(name: string, attribute: VariantAttribute): string {
               </tbody>
             </table>
           }
-        </div>
+        </div></ng-scrollbar>
 
         <hlm-dialog-footer>
           <span class="text-muted-foreground me-auto self-center text-sm tabular-nums">{{ picked().size }} {{ picked().size === 1 ? 'product' : 'products' }} to combine</span>

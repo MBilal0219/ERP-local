@@ -1,3 +1,5 @@
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -14,7 +16,7 @@ import { NotificationRow } from '../notification-row/notification-row';
 /** Top-bar bell: unread badge, the latest lines in a popover, "Mark all read" and a link to every notification. */
 @Component({
   selector: 'app-notification-bell',
-  imports: [AnimateIcon, NgIcon, RouterLink, HlmButtonImports, HlmPopoverImports, HlmSeparatorImports, HlmSkeletonImports, NotificationRow],
+  imports: [HlmScrollAreaImports, NgScrollbar, AnimateIcon, NgIcon, RouterLink, HlmButtonImports, HlmPopoverImports, HlmSeparatorImports, HlmSkeletonImports, NotificationRow],
   providers: [provideIcons({ lucideBell, lucideBellOff, lucideCheckCheck })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './notification-bell.html',

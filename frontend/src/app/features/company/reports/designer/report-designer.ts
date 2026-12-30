@@ -1,3 +1,5 @@
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, HostListener, inject, signal, untracked, viewChild } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -56,7 +58,7 @@ interface State {
  */
 @Component({
   selector: 'app-report-designer-page',
-  imports: [
+  imports: [HlmScrollAreaImports, NgScrollbar, 
     NgIcon, RouterLink, HlmBadgeImports, HlmButtonImports, HlmCheckboxImports, HlmDropdownMenuImports, HlmFieldImports, HlmInputImports,
     HlmSeparatorImports, HlmSkeletonImports, HlmSpinnerImports, HlmSwitchImports, HlmToggleGroupImports, HlmTooltipImports, FormErrorAlert,
     SelectImports, BandCanvas, ColorField, ElementProps,

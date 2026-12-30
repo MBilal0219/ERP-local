@@ -80,9 +80,9 @@
             <input hlmInputGroupInput type="search" placeholder="Find a page…" aria-label="Find a page" [value]="search()" (input)="search.set($any($event.target).value)" />
           </hlm-input-group>
 
-          <div cdkDropList #pagesList="cdkDropList" id="menu-pages" cdkDropListSortingDisabled [cdkDropListConnectedTo]="['menu-tree']"
-            [cdkDropListEnterPredicate]="sidebarRowsOnly" (cdkDropListDropped)="dropOnPages($event)"
-            class="flex max-h-[60vh] flex-col gap-3 overflow-y-auto pe-1">
+          <ng-scrollbar hlm orientation="vertical" class="min-w-0 max-h-[60vh]"><div cdkDropList #pagesList="cdkDropList" id="menu-pages" cdkDropListSortingDisabled [cdkDropListConnectedTo]="['menu-tree']"
+      [cdkDropListEnterPredicate]="sidebarRowsOnly" (cdkDropListDropped)="dropOnPages($event)"
+      class="flex flex-col gap-3 pe-1">
             @for (group of paletteGroups(); track group.module) {
               <div class="flex flex-col gap-0.5">
                 <div class="text-muted-foreground px-2 text-xs font-medium">{{ group.module }}</div>
@@ -145,7 +145,7 @@
                 }
               </div>
             }
-          </div>
+          </div></ng-scrollbar>
         </div>
       </section>
 
