@@ -18,7 +18,7 @@ export interface SearchHit {
   exact: boolean;
 }
 
-export type SearchKind = 'sales' | 'purchases' | 'orders' | 'stock' | 'vouchers' | 'cheques' | 'parties' | 'products';
+export type SearchKind = 'sales' | 'returns' | 'purchases' | 'purchase-returns' | 'orders' | 'stock' | 'vouchers' | 'cheques' | 'parties' | 'products';
 
 export interface SearchGroup {
   kind: SearchKind;
@@ -59,7 +59,9 @@ export const hasFilters = (f: SearchFilters): boolean =>
 /** Each kind: its name, icon, and what the party / details column holds. */
 export const SEARCH_KINDS: Record<SearchKind, { label: string; icon: string; party: string }> = {
   sales: { label: 'Sales', icon: 'lucideReceipt', party: 'Customer' },
+  returns: { label: 'Sales returns', icon: 'lucideUndo2', party: 'Customer' },
   purchases: { label: 'Purchases', icon: 'lucideShoppingCart', party: 'Vendor' },
+  'purchase-returns': { label: 'Purchase returns', icon: 'lucideUndo2', party: 'Vendor' },
   orders: { label: 'Purchase orders', icon: 'lucideClipboardList', party: 'Vendor' },
   stock: { label: 'Stock documents', icon: 'lucideBoxes', party: 'Notes' },
   vouchers: { label: 'Vouchers', icon: 'lucideBookOpen', party: 'Narration' },

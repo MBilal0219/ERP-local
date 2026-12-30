@@ -89,10 +89,15 @@ public sealed class SearchService(
         var purchaseOk = Has<PurchaseStatus>(out var purchaseStatus);
         var groups = new List<SearchGroup>();
         // One after another: a DbContext runs one query at a time.
+        // Returns are their own groups: goods back are not sales or purchases. Nothing is owed on a return.
         if (May(ErpModules.Sales, Permissions.Sales.View, "sales", saleOk))
-            groups.Add(await SalesAsync(c, saleStatus, ct));
+            groups.Add(await SalesAsync(c, saleStatus, returns: false, ct));
+        if (May(ErpModules.Sales, Permissions.Sales.View, "returns", saleOk && f.Due is null))
+            groups.Add(await SalesAsync(c, saleStatus, returns: true, ct));
         if (May(ErpModules.Purchasing, Permissions.Purchases.View, "purchases", purchaseOk))
-            groups.Add(await PurchasesAsync(c, purchaseStatus, ct));
+            groups.Add(await PurchasesAsync(c, purchaseStatus, returns: false, ct));
+        if (May(ErpModules.Purchasing, Permissions.Purchases.View, "purchase-returns", purchaseOk && f.Due is null))
+            groups.Add(await PurchasesAsync(c, purchaseStatus, returns: true, ct));
         if (May(ErpModules.Purchasing, Permissions.Purchases.View, "orders", f.Due is null && orderOk))
             groups.Add(await OrdersAsync(c, orderStatus, ct));
         if (May(ErpModules.Stock, Permissions.Stock.View, "stock", f.Due is null && f.Status is null or "Posted"))
@@ -142,10 +147,11 @@ public sealed class SearchService(
         return owed.Where(x => x.Value > 0).Select(x => x.Key).ToList();
     }
 
-    private async Task<SearchGroup> SalesAsync(Ctx c, SaleStatus? status, CancellationToken ct)
+    private async Task<SearchGroup> SalesAsync(Ctx c, SaleStatus? status, bool returns, CancellationToken ct)
     {
         var (t, f) = (c.Text, c.F);
-        var q = db.SaleInvoices.AsNoTracking().Where(s => c.Visible.Contains(s.BranchId));
+        var kind = returns ? SaleKind.Return : SaleKind.Invoice;
+        var q = db.SaleInvoices.AsNoTracking().Where(s => c.Visible.Contains(s.BranchId) && s.Kind == kind);
         if (t is not null)
             q = q.Where(s => s.InvoiceNo!.Contains(t) || s.WalkInName!.Contains(t) || s.WalkInPhone!.Contains(t) || s.CustomerRef!.Contains(t)
                              || s.BiltyNo!.Contains(t) || s.VehicleNo!.Contains(t)
@@ -167,7 +173,7 @@ public sealed class SearchService(
                    from p in pj.DefaultIfEmpty()
                    orderby (t != null && s.InvoiceNo == t) descending, s.Date descending, s.CreatedAt descending
                    select new { s.Id, s.InvoiceNo, s.Kind, s.Status, Party = p != null ? p.Name : s.WalkInName, s.Date, s.Total, Exact = t != null && s.InvoiceNo == t };
-        return await GroupAsync("sales", "Sales", rows, c.Take, r => new SearchHit(r.Id, r.InvoiceNo ?? "Draft", r.Kind == SaleKind.Return ? "Return" : "Invoice",
+        return await GroupAsync(returns ? "returns" : "sales", returns ? "Sales returns" : "Sales", rows, c.Take, r => new SearchHit(r.Id, r.InvoiceNo ?? "Draft", r.Kind == SaleKind.Return ? "Return" : "Invoice",
             r.Party ?? "Walk-in", r.Date, r.Total, r.Status.ToString(), $"/app/sales/{(r.Kind == SaleKind.Return ? "returns" : "invoices")}/{r.Id}", r.Exact), ct);
     }
 
@@ -177,10 +183,10 @@ public sealed class SearchService(
         [PurchaseKind.Bill] = ("bills", "Bill"), [PurchaseKind.Return] = ("returns", "Return"),
     };
 
-    private async Task<SearchGroup> PurchasesAsync(Ctx c, PurchaseStatus? status, CancellationToken ct)
+    private async Task<SearchGroup> PurchasesAsync(Ctx c, PurchaseStatus? status, bool returns, CancellationToken ct)
     {
         var (t, f) = (c.Text, c.F);
-        var q = db.Purchases.AsNoTracking().Where(x => c.Visible.Contains(x.BranchId));
+        var q = db.Purchases.AsNoTracking().Where(x => c.Visible.Contains(x.BranchId) && (x.Kind == PurchaseKind.Return) == returns);
         if (t is not null)
             q = q.Where(x => x.PurchaseNo!.Contains(t) || x.VendorBillNo!.Contains(t) || x.BiltyNo!.Contains(t) || x.VehicleNo!.Contains(t)
                              || x.GatePassNo!.Contains(t) || db.Parties.Any(p => p.Id == x.VendorPartyId && (p.Name.Contains(t) || p.Phone!.Contains(t))));
@@ -200,7 +206,7 @@ public sealed class SearchService(
                    join p in db.Parties.AsNoTracking() on x.VendorPartyId equals p.Id
                    orderby (t != null && x.PurchaseNo == t) descending, x.Date descending
                    select new { x.Id, x.PurchaseNo, x.Kind, x.Status, p.Name, x.Date, x.Total, Exact = t != null && x.PurchaseNo == t };
-        return await GroupAsync("purchases", "Purchases", rows, c.Take, r => new SearchHit(r.Id, r.PurchaseNo ?? "Draft", PurchasePaths[r.Kind].Type, r.Name,
+        return await GroupAsync(returns ? "purchase-returns" : "purchases", returns ? "Purchase returns" : "Purchases", rows, c.Take, r => new SearchHit(r.Id, r.PurchaseNo ?? "Draft", PurchasePaths[r.Kind].Type, r.Name,
             r.Date, r.Total, r.Status.ToString(), $"/app/purchasing/{PurchasePaths[r.Kind].Path}/{r.Id}", r.Exact), ct);
     }
 

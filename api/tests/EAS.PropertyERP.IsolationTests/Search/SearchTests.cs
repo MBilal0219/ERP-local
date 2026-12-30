@@ -75,6 +75,7 @@ public sealed class SearchTests(ApiFactory factory)
         Assert.False((await Filtered($"q=Findme&from={DateOnly.Parse(Today).AddDays(1):yyyy-MM-dd}")).ContainsKey("sales"));
         Assert.Equal(1, (await Filtered("q=Findme&mine=true&status=Posted&min=150&max=250"))["sales"]);
         Assert.False((await Filtered("q=Findme&due=Overdue")).ContainsKey("sales"));   // no due date: not late
+        Assert.False((await Filtered("q=Findme")).ContainsKey("returns"));   // the invoice is not a return
 
         var ownerB = new AuthClient(factory.CreateApiClient());
         Assert.Equal(200, (await ownerB.LoginAsync(t.OwnerB.Email!)).Status);

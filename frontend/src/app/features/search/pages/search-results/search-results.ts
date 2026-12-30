@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowRight, lucideBanknote, lucideBookOpen, lucideBoxes, lucideCalendarDays, lucideClipboardList, lucideClock, lucideFilePen,
-  lucideHistory, lucidePackage, lucideReceipt, lucideSearch, lucideShoppingCart, lucideUserCheck, lucideUsers, lucideX, lucideZap,
+  lucideHistory, lucidePackage, lucideReceipt, lucideSearch, lucideShoppingCart, lucideUndo2, lucideUserCheck, lucideUsers, lucideX, lucideZap,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -83,7 +83,7 @@ type Row = SearchHit & { kind: SearchKind };
   ],
   providers: [provideIcons({
     lucideSearch, lucideX, lucideArrowRight, lucideZap, lucideHistory, lucideReceipt, lucideShoppingCart, lucideClipboardList, lucideBoxes,
-    lucideBookOpen, lucideBanknote, lucideUsers, lucidePackage, lucideClock, lucideCalendarDays, lucideFilePen, lucideUserCheck,
+    lucideBookOpen, lucideBanknote, lucideUsers, lucidePackage, lucideClock, lucideCalendarDays, lucideFilePen, lucideUserCheck, lucideUndo2,
   })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

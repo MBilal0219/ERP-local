@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideBanknote, lucideBookOpen, lucideBoxes, lucideCalendarDays, lucideClipboardList, lucideClock, lucideCornerDownLeft, lucideFilePen, lucideHistory,
-  lucidePackage, lucideReceipt, lucideSearch, lucideShoppingCart, lucideUserCheck, lucideUsers, lucideZap,
+  lucidePackage, lucideReceipt, lucideSearch, lucideShoppingCart, lucideUndo2, lucideUserCheck, lucideUsers, lucideZap,
 } from '@ng-icons/lucide';
 import { BrnCommand } from '@spartan-ng/brain/command';
 import { BrnDialogState } from '@spartan-ng/brain/dialog';
@@ -24,7 +24,7 @@ const REC = '\u0001';
 const IDLE = '\u0002';
 
 /** The kinds a chip can narrow the palette to. */
-const CHIPS: SearchKind[] = ['sales', 'purchases', 'vouchers', 'parties', 'products'];
+const CHIPS: SearchKind[] = ['sales', 'returns', 'purchases', 'vouchers', 'parties', 'products'];
 
 /** A scanner types a whole code in a few ms a key; a person is far slower. */
 const SCAN_GAP_MS = 60;
@@ -49,7 +49,7 @@ interface Hit {
   imports: [AnimateIcon, NgIcon, HlmButtonImports, HlmCommandImports],
   providers: [provideIcons({
     ...MENU_ICONS, lucideSearch, lucideCornerDownLeft, lucideReceipt, lucideShoppingCart, lucideClipboardList, lucideBoxes, lucideBookOpen,
-    lucideBanknote, lucideUsers, lucidePackage, lucideHistory, lucideZap, lucideClock, lucideCalendarDays, lucideFilePen, lucideUserCheck,
+    lucideBanknote, lucideUsers, lucidePackage, lucideHistory, lucideZap, lucideClock, lucideCalendarDays, lucideFilePen, lucideUserCheck, lucideUndo2,
   })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'onKey($event)' },
