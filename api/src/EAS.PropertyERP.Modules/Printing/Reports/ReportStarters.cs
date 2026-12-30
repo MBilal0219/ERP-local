@@ -224,6 +224,8 @@ public static class ReportStarters
 
         public ReportElement Qr(decimal x, decimal y, decimal size, string text) => new(Id(), ElementKind.Qr, x, y, size, size, Text: text);
 
+        public ReportElement Barcode(decimal x, decimal y, decimal w, decimal h, string text) => new(Id(), ElementKind.Barcode, x, y, w, h, Text: text);
+
         public ReportElement PageNumber(decimal x, decimal y, decimal w, TextAlign align) =>
             new(Id(), ElementKind.PageNumber, x, y, w, 4, Text: "Page {page} of {pages}", Size: 7.5m, Align: align, Color: "#6B7280");
 
@@ -348,6 +350,9 @@ public static class ReportStarters
             }
         }
         y = Math.Max(y, 44);
+        // The bill's number to scan (a return finds the invoice) and a QR to check it, above "Received by".
+        bottom.Add(b.Qr(0, 46, 22, "{{company.name}} {{doc.number}} {{doc.total|money}}"));
+        bottom.Add(b.Barcode(26, 49, 60, 14, "{{doc.number}}"));
         bottom.Add(b.Line(0, y + 16, 55));
         bottom.Add(b.Text(0, y + 17, 55, 4, "Received by", 8, align: TextAlign.Center));
         bottom.Add(b.Line(135, y + 16, 55));
@@ -410,9 +415,10 @@ public static class ReportStarters
         }
         bottom.Add(b.Line(0, by + 1, w, 0.75m, null, StrokeStyle.Dashed));
         bottom.Add(b.Text(0, by + 2.5m, w, 4, "Thank you for your business", 7.5m, align: TextAlign.Center));
-        bottom.Add(b.Qr(25, by + 7.5m, 24, "{{company.name}} {{doc.number}} {{doc.total|money}}"));
+        bottom.Add(b.Barcode(7, by + 7.5m, 60, 12, "{{doc.number}}"));
+        bottom.Add(b.Qr(25, by + 21, 24, "{{company.name}} {{doc.number}} {{doc.total|money}}"));
         return Make("80 mm receipt", PaperSize.Thermal80, ReportTheme.Compact, new ReportBand(y + 3, top), new ReportSection("s1", "items", head, row, []),
-            new ReportBand(by + 33, bottom), ReportBand.Empty(), letterhead: false);
+            new ReportBand(by + 47, bottom), ReportBand.Empty(), letterhead: false);
     }
 
     private static ReportTemplate Voucher()
