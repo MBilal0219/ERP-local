@@ -10,9 +10,9 @@ namespace EAS.PropertyERP.Infrastructure.Notifications;
 
 /// <summary>
 /// Every audited action becomes a notification (added to the audit's own unit of work):
-/// - for every active member who may see that kind of record (its View permission), unread;
-/// - for a user the action is about (their roles, access, branches), unread, whatever their permissions;
-/// - for the one who did it, already read ("You posted sale …"), so their bell keeps a history without a badge.
+/// - for every other active member who may see that kind of record (its View permission), unread;
+/// - for a user the action is about (their roles, access, branches), unread, whatever their permissions.
+/// The one who did it gets nothing: the page already toasted it, and the audit log keeps the history.
 /// </summary>
 internal static class NotificationFanout
 {
@@ -29,16 +29,15 @@ internal static class NotificationFanout
 
         foreach (var userId in members)
         {
-            var isActor = userId == actorId;
+            if (userId == actorId) continue;
             var isSubject = entry.EntityType == "User" && entry.EntityId == userId;
-            if (!isActor && !isSubject && (text.Permission is null || !await permissions.HasAsync(tenantId, userId, text.Permission, ct))) continue;
+            if (!isSubject && (text.Permission is null || !await permissions.HasAsync(tenantId, userId, text.Permission, ct))) continue;
             db.Notifications.Add(new Notification
             {
                 Id = Uuid.New(), TenantId = tenantId, UserId = userId, Action = Clip(entry.Action, 80)!,
-                Kind = isActor ? (text.KindForOthers == NotificationKind.Warning ? NotificationKind.Warning : NotificationKind.Success) : text.KindForOthers,
-                Title = isActor && text.Title.StartsWith(actor + " ", StringComparison.Ordinal) ? "You" + text.Title[actor.Length..] : text.Title,
+                Kind = text.KindForOthers, Title = text.Title,
                 Body = Clip(text.Body, Notification.BodyMax), Link = text.Link, ActorUserId = actorId, EntityType = Clip(entry.EntityType, 60),
-                EntityId = entry.EntityId, CreatedAt = now, ReadAt = isActor ? now : null,
+                EntityId = entry.EntityId, CreatedAt = now,
             });
         }
     }

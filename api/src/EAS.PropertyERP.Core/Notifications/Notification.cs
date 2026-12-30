@@ -32,8 +32,3 @@ public class Notification : ITenantOwned
     public DateTimeOffset? ReadAt { get; set; }
 }
 
-/// <summary>Records a failed save (any 4xx/5xx answer to a change request) in the user's own notifications.</summary>
-public interface IFailureNotifier
-{
-    Task RecordAsync(Guid tenantId, Guid userId, string method, string path, int status, string problem, CancellationToken ct = default);
-}

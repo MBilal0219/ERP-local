@@ -24,7 +24,8 @@ public sealed class NotificationService(AppDbContext db, ITenantContext tenant, 
     private Guid TenantId => tenant.TenantId ?? throw new TenantContextMissingException();
     private Guid UserId => tenant.UserId ?? throw new TenantContextMissingException();
 
-    private IQueryable<Notification> Mine => db.Notifications.Where(n => n.TenantId == TenantId && n.UserId == UserId);
+    // Lines about one's own actions (written before 2026-12-30) stay out of the bell.
+    private IQueryable<Notification> Mine => db.Notifications.Where(n => n.TenantId == TenantId && n.UserId == UserId && (n.ActorUserId == null || n.ActorUserId != UserId));
 
     public async Task<NotificationPage> ListAsync(bool unreadOnly, int page, int pageSize, CancellationToken ct = default)
     {

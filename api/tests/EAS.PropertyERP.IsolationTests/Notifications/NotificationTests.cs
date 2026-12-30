@@ -30,7 +30,7 @@ public sealed class NotificationCatalogTests
     }
 }
 
-/// <summary>The bell through the API: who hears about an action, failed saves, reading, and tenant isolation.</summary>
+/// <summary>The bell through the API: who hears about an action, reading, and tenant isolation.</summary>
 [Collection(ApiCollection.Name)]
 public sealed class NotificationTests(ApiFactory factory)
 {
@@ -48,7 +48,7 @@ public sealed class NotificationTests(ApiFactory factory)
 
     private static List<JsonElement> Items(ApiResult r) => r.Body.GetProperty("items").EnumerateArray().ToList();
 
-    [Fact(DisplayName = "Bell: an action reaches members who may see it (unread), the actor gets a read 'You …' copy, others nothing")]
+    [Fact(DisplayName = "Bell: an action reaches other members who may see it (unread); the actor and members who may not see it get nothing")]
     public async Task FanOut()
     {
         var t = await data.TwoTenantsAsync();
@@ -61,11 +61,8 @@ public sealed class NotificationTests(ApiFactory factory)
         Assert.Equal(201, created.Status);
         var seriesId = created.Str("id");
 
-        var mine = Items(await owner.GetAsync("/api/notifications"));
-        var self = mine.First(n => n.GetProperty("entityId").GetString() == seriesId);
-        Assert.StartsWith("You added", self.GetProperty("title").GetString());
-        Assert.Equal("Success", self.GetProperty("kind").GetString());
-        Assert.NotEqual(JsonValueKind.Null, self.GetProperty("readAt").ValueKind);
+        // The page toasted it: the actor's bell stays quiet.
+        Assert.DoesNotContain(Items(await owner.GetAsync("/api/notifications")), n => n.GetProperty("entityId").GetString() == seriesId);
 
         var adminClient = await LoginAsync(admin.Email!);
         var forAdmin = await adminClient.GetAsync("/api/notifications?unread=true");
@@ -87,7 +84,7 @@ public sealed class NotificationTests(ApiFactory factory)
         Assert.Equal(0, (await adminClient.GetAsync("/api/notifications/unread-count")).Body.GetProperty("count").GetInt32());
     }
 
-    [Fact(DisplayName = "Bell: a failed save is recorded for the one who tried (read, Error, server's reason); other tenants see nothing")]
+    [Fact(DisplayName = "Bell: a failed save adds nothing (the page toasted it); other tenants see nothing")]
     public async Task FailuresAndIsolation()
     {
         var t = await data.TwoTenantsAsync();
@@ -96,15 +93,7 @@ public sealed class NotificationTests(ApiFactory factory)
 
         var bad = await owner.PostAsync("/api/series", Series("BAD-{MM}-"));   // {MM} needs a monthly reset
         Assert.Equal(400, bad.Status);
-        var failed = Items(await owner.GetAsync("/api/notifications")).First(n => n.GetProperty("action").GetString() == "request.failed");
-        Assert.Equal("Error", failed.GetProperty("kind").GetString());
-        Assert.Equal(bad.Body.GetProperty("title").GetString(), failed.GetProperty("title").GetString());
-        Assert.Contains("Series", failed.GetProperty("body").GetString());
-        Assert.NotEqual(JsonValueKind.Null, failed.GetProperty("readAt").ValueKind);
-
-        var empty = await owner.PostAsync("/api/series", new { documentType = "", name = "", prefix = "X-", digits = 5, reset = "Never" });
-        Assert.Equal(400, empty.Status);
-        Assert.Contains(Items(await owner.GetAsync("/api/notifications")), n => n.GetProperty("title").GetString() == "Choose a document type.");
+        Assert.DoesNotContain(Items(await owner.GetAsync("/api/notifications")), n => n.GetProperty("action").GetString() == "request.failed");
 
         // The same user in tenant B (Both) sees nothing from A; B's owner neither.
         await owner.PostAsync("/api/series", Series("ISO-{FY}-"));
