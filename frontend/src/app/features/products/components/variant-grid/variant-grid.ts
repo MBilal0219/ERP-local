@@ -1,3 +1,5 @@
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -53,7 +55,7 @@ export function variantMatrix(variants: ProductVariant[]): VariantMatrix | null 
  */
 @Component({
   selector: 'app-variant-grid',
-  imports: [HlmButtonImports, HlmDialogImports, HlmInputImports, HlmTableImports],
+  imports: [HlmScrollAreaImports, NgScrollbar, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmTableImports],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <hlm-dialog [state]="open() ? 'open' : 'closed'" (stateChanged)="$event === 'closed' && closed.emit()">
@@ -63,7 +65,7 @@ export function variantMatrix(variants: ProductVariant[]): VariantMatrix | null 
           <p hlmDialogDescription>{{ product()?.name }}, in {{ unitCode() || 'the line\\'s unit' }}. {{ current().length ? 'Filled with the lines already entered; Update replaces them, and a blank quantity takes its line off.' : 'Each quantity becomes its own line.' }}</p>
         </hlm-dialog-header>
 
-        <div class="max-h-[60vh] overflow-auto">
+        <ng-scrollbar hlm orientation="auto" class="min-w-0 max-h-[60vh]"><div>
           @if (rates()) {
             <div class="mb-2 flex items-center justify-end gap-2">
               <label for="grid-same-rate" class="text-sm">Same rate for all</label>
@@ -140,7 +142,7 @@ export function variantMatrix(variants: ProductVariant[]): VariantMatrix | null 
               </tbody>
             </table>
           }
-        </div>
+        </div></ng-scrollbar>
 
         <hlm-dialog-footer>
           <span class="text-muted-foreground me-auto self-center text-sm tabular-nums">{{ chosen().length }} colours / sizes · {{ total() }} {{ unitCode() }}</span>

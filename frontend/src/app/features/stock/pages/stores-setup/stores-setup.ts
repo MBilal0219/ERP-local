@@ -1,3 +1,5 @@
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ColDef } from '../../../../shared/components/data-grid/grid-column';
@@ -34,7 +36,7 @@ import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
  */
 @Component({
   selector: 'app-stores-setup-page',
-  imports: [ShortcutKey, 
+  imports: [HlmScrollAreaImports, NgScrollbar, ShortcutKey, 
     ReactiveFormsModule, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports,
     SelectImports, DataGrid, FormErrorAlert, LivePulse, PageHeader,
   ],
@@ -108,14 +110,14 @@ import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
               <fieldset hlmFieldSet>
                 <legend hlmFieldLegend variant="label">Store users</legend>
                 <p hlmFieldDescription>Only these may post in this store. None ticked: everyone in the branch. Stock managers always may.</p>
-                <div class="flex max-h-48 flex-col gap-2 overflow-y-auto">
+                <ng-scrollbar hlm orientation="vertical" class="min-w-0 max-h-48"><div class="flex flex-col gap-2">
                   @for (u of users(); track u.id) {
                     <div hlmField orientation="horizontal">
                       <hlm-checkbox [inputId]="'store-user-' + u.id" [checked]="userIds().has(u.id)" (checkedChange)="toggleUser(u.id)" />
                       <label hlmFieldLabel [for]="'store-user-' + u.id">{{ u.name }}</label>
                     </div>
                   }
-                </div>
+                </div></ng-scrollbar>
               </fieldset>
             }
           </form>

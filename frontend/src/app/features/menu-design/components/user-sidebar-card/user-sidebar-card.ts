@@ -1,3 +1,5 @@
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideEye, lucideEyeOff, lucidePlus, lucideX } from '@ng-icons/lucide';
@@ -30,7 +32,7 @@ const OTHER = 'other';
  */
 @Component({
   selector: 'app-user-sidebar-card',
-  imports: [
+  imports: [HlmScrollAreaImports, NgScrollbar, 
     NgIcon, HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmSkeletonImports, HlmSpinnerImports,
     HlmTooltipImports, EntitySelect, FormErrorAlert,
   ],

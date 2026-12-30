@@ -69,7 +69,7 @@
       <div hlmCardContent class="flex flex-col gap-3">
         <app-code-scan label="Preview with an item: scan or type its code" testId="designer-scan" widthClass="w-full" (found)="previewWith($event)" />
 
-        <div class="bg-muted/50 flex min-h-[440px] items-center justify-center overflow-auto rounded-md p-6">
+        <ng-scrollbar hlm orientation="auto" class="min-w-0 bg-muted/50 rounded-md"><div class="flex min-h-[440px] items-center justify-center p-6">
           <div class="relative shrink-0 shadow-md" [style.width.px]="d.widthMm * PX * zoom()" [style.height.px]="d.heightMm * PX * zoom()">
             <app-label-view class="pointer-events-none absolute top-0 left-0 origin-top-left" [style.transform]="'scale(' + zoom() + ')'"
               [widthMm]="d.widthMm" [heightMm]="d.heightMm" [design]="d.design" [data]="data()" [logo]="logo()" [logoPercent]="logoPercent()" [placeholders]="true" />
@@ -97,7 +97,7 @@
               }
             </div>
           </div>
-        </div>
+        </div></ng-scrollbar>
 
         @if (problems().length) {
           <ul class="text-destructive flex list-disc flex-col gap-0.5 ps-5 text-sm" role="alert" data-testid="designer-problems">

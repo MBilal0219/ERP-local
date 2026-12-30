@@ -56,7 +56,7 @@
           <p class="text-muted-foreground text-xs">Drag onto the header or footer, or click to add to the selected one. Empty company details are left out when printing.</p>
         </div>
 
-        <div class="bg-muted/40 overflow-auto rounded-lg border p-4" (pointerdown)="select(part() ?? 'header', null)">
+        <ng-scrollbar hlm orientation="auto" class="min-w-0 bg-muted/40 rounded-lg border"><div class="p-4" (pointerdown)="select(part() ?? 'header', null)">
           <div class="mx-auto flex w-max flex-col gap-1" (pointerdown)="$event.stopPropagation()">
             @for (p of ['header', 'footer']; track p) {
               @let key = $any(p);
@@ -72,7 +72,7 @@
               </div>
             }
           </div>
-        </div>
+        </div></ng-scrollbar>
 
         <app-form-section title="Watermark" description="A faint mark behind every A4 / A5 page: a word like PAID or COPY, or the logo." [cols]="2">
           <div hlmField class="md:col-span-2">

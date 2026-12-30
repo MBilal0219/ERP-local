@@ -91,7 +91,7 @@
     @if (mode() === 'edit') {
       <div class="grid min-h-[70vh] items-start gap-3 lg:grid-cols-[14rem_minmax(0,1fr)_19rem]">
         <!-- Left: elements and fields -->
-        <aside class="bg-card flex max-h-[80vh] flex-col gap-3 overflow-y-auto rounded-lg border p-3 lg:sticky lg:top-2" aria-label="Elements and fields">
+        <ng-scrollbar hlm orientation="vertical" class="min-w-0 bg-card max-h-[80vh] rounded-lg border lg:sticky lg:top-2"><aside class="flex flex-col gap-3 p-3" aria-label="Elements and fields">
           <div>
             <h3 class="text-muted-foreground mb-1.5 text-xs font-medium uppercase">Elements</h3>
             <div class="grid grid-cols-2 gap-1">
@@ -121,7 +121,7 @@
             }
           </div>
           <p class="text-muted-foreground text-xs">Drag onto a band, or click to add to the selected band. A list field dropped on its row gets a heading too.</p>
-        </aside>
+        </aside></ng-scrollbar>
 
         <!-- Centre: the bands -->
         <div class="bg-muted/40 flex min-w-0 flex-col rounded-lg border">
@@ -133,7 +133,7 @@
               <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Zoom in" (click)="zoomStep(1)"><ng-icon name="lucideZoomIn" /></button>
             </div>
           </div>
-          <div class="overflow-auto p-4" (pointerdown)="clearSelection()">
+          <ng-scrollbar hlm orientation="auto" class="min-w-0"><div class="p-4" (pointerdown)="clearSelection()">
             <div class="mx-auto flex w-max flex-col" (pointerdown)="$event.stopPropagation()">
               @if (t.letterhead && !isThermal(t.paper)) {
                 <div class="text-muted-foreground mb-1 ms-36 flex items-center justify-center rounded border border-dashed bg-[repeating-linear-gradient(45deg,transparent,transparent_6px,var(--muted)_6px,var(--muted)_12px)] py-2 text-xs"
@@ -160,11 +160,11 @@
                 </div>
               }
             </div>
-          </div>
+          </div></ng-scrollbar>
         </div>
 
         <!-- Right: the options of what is selected -->
-        <aside class="bg-card flex max-h-[80vh] flex-col gap-4 overflow-y-auto rounded-lg border p-3 lg:sticky lg:top-2" aria-label="Options">
+        <ng-scrollbar hlm orientation="vertical" class="min-w-0 bg-card max-h-[80vh] rounded-lg border lg:sticky lg:top-2"><aside class="flex flex-col gap-4 p-3" aria-label="Options">
           @if (selectedElement(); as e) {
             <app-element-props [element]="e" [fields]="selectedFields()" [bands]="bandChoices()" [bandKey]="bandKey()!" [isRow]="bandKey()!.endsWith('.row')"
               [dateFormats]="meta()?.dateFormats ?? []" [defaultDate]="meta()?.defaultDateFormat ?? 'dd-MMM-yyyy'" [bandWidth]="width()"
@@ -319,7 +319,7 @@
               <ng-icon name="lucideTrash2" /> Remove this template
             </button>
           }
-        </aside>
+        </aside></ng-scrollbar>
       </div>
     } @else {
       <!-- Preview: the template on sample data, as it prints -->

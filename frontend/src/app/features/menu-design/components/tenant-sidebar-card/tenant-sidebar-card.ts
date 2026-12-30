@@ -1,3 +1,5 @@
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -24,7 +26,7 @@ import { toastError } from '../../../../core/http/error-toast.interceptor';
  */
 @Component({
   selector: 'app-tenant-sidebar-card',
-  imports: [
+  imports: [HlmScrollAreaImports, NgScrollbar, 
     RouterLink, HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmSkeletonImports, HlmSpinnerImports,
     EntitySelect, FormErrorAlert, SidebarNav,
   ],
@@ -42,9 +44,9 @@ import { toastError } from '../../../../core/http/error-toast.interceptor';
             <span>{{ source() }}</span>
             @if (s.company.hasDraft) { <span hlmBadge variant="secondary">Draft waiting to be published</span> }
           </div>
-          <div class="bg-sidebar text-sidebar-foreground pointer-events-none max-h-80 w-64 overflow-y-auto rounded-md border py-2" inert>
+          <ng-scrollbar hlm orientation="vertical" class="min-w-0 bg-sidebar text-sidebar-foreground max-h-80 w-64 rounded-md border"><div class="pointer-events-none py-2" inert>
             <app-sidebar-nav [groups]="s.live" />
-          </div>
+          </div></ng-scrollbar>
           <div class="flex flex-wrap items-end gap-2">
             <div hlmField class="w-64">
               <label hlmFieldLabel for="apply-template">Template</label>
