@@ -64,8 +64,12 @@ interface Hit {
     <hlm-command-dialog [state]="state()" (stateChange)="setState($event)" title="Search" description="Go to any page or record"
       dialogContentClass="sm:max-w-2xl w-[calc(100vw-2rem)]">
       <hlm-command [filter]="filter" [(search)]="query">
+        <!-- Header in the brand colour: a see-through field and chips in the same colour. -->
+        <div class="bg-primary text-primary-foreground -mx-1 -mt-1 rounded-t-xl px-2 pt-2
+          [&_[data-slot=input-group]]:bg-primary-foreground/15! [&_[data-slot=input-group]]:text-primary-foreground [&_[data-slot=input-group]]:h-10! [&_[data-slot=input-group]]:border-primary-foreground/25!
+          [&_input]:placeholder:text-primary-foreground/70! [&_ng-icon]:text-primary-foreground/80!">
         <hlm-command-input placeholder="Search pages, bills, parties, products…" data-testid="search-input" />
-        <div class="flex flex-wrap gap-1.5 border-b px-3 py-2" role="group" aria-label="Look in">
+        <div class="flex flex-wrap gap-1.5 px-1 pt-2.5 pb-3" role="group" aria-label="Look in">
           <button hlmBtn size="xs" variant="outline" type="button" [class]="chip(!kind())"
             (mousedown)="$event.preventDefault()" (click)="kind.set(null)">All</button>
           @for (k of chips; track k) {
@@ -74,6 +78,7 @@ interface Hit {
               <ng-icon [name]="kinds[k].icon" /> {{ kinds[k].label }}
             </button>
           }
+        </div>
         </div>
         @if (found(); as n) {
           <div class="bg-muted/50 flex items-center gap-2 border-b px-3 py-2 text-sm" data-testid="search-found">
@@ -143,11 +148,11 @@ interface Hit {
             </button>
           }
         </div>
-        <div class="text-muted-foreground bg-muted/40 flex items-center gap-4 border-t px-3 py-2 text-xs">
-          <span class="flex items-center gap-1"><kbd class="bg-background rounded border px-1 font-sans">↑</kbd><kbd class="bg-background rounded border px-1 font-sans">↓</kbd> move</span>
-          <span class="flex items-center gap-1"><kbd class="bg-background rounded border px-1 font-sans">Enter</kbd> open</span>
-          <span class="flex items-center gap-1"><kbd class="bg-background rounded border px-1 font-sans">Esc</kbd> close</span>
-          <span class="ms-auto">Scan a bill to open it</span>
+        <div class="bg-primary text-primary-foreground/85 -mx-1 -mb-1 flex items-center gap-4 rounded-b-xl px-4 py-2.5 text-xs">
+          <span class="flex items-center gap-1"><kbd [class]="KEY">↑</kbd><kbd [class]="KEY">↓</kbd> move</span>
+          <span class="flex items-center gap-1"><kbd [class]="KEY">Enter</kbd> open</span>
+          <span class="flex items-center gap-1"><kbd [class]="KEY">Esc</kbd> close</span>
+          <span class="text-primary-foreground ms-auto font-medium">Scan a bill to open it</span>
         </div>
       </hlm-command>
     </hlm-command-dialog>
@@ -170,12 +175,13 @@ export class AppSearch {
   protected readonly REC = REC;
   /** Every line: a soft brand tint when picked, room for its coloured icon. */
   protected readonly ITEM = 'data-selected:bg-primary/8 py-1.5 gap-3';
-  /** The chips wear the brand colour: outlined, and filled when picked. */
+  /** Chips on the brand-coloured header: see-through outlines, a brighter tint when picked. */
   protected chip(on: boolean): string {
     return on
-      ? 'rounded-full bg-primary! text-primary-foreground! border-primary! hover:bg-primary/90!'
-      : 'rounded-full border-primary/40 text-primary hover:bg-primary/8 hover:text-primary';
+      ? 'rounded-full bg-primary-foreground/25! text-primary-foreground! border-primary-foreground/60! font-semibold hover:bg-primary-foreground/30!'
+      : 'rounded-full bg-transparent! border-primary-foreground/30! text-primary-foreground/90! hover:bg-primary-foreground/15!';
   }
+  protected readonly KEY = 'bg-primary-foreground/15 border-primary-foreground/30 rounded border px-1 font-sans';
   protected readonly IDLE = IDLE;
   protected readonly min = SEARCH_MIN;
   protected readonly kinds = SEARCH_KINDS;
