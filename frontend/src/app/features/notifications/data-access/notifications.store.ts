@@ -5,7 +5,7 @@ import { debounceTime, firstValueFrom } from 'rxjs';
 import { AuthStore } from '../../../core/auth/data-access/auth.store';
 import { LiveTopics } from '../../../core/live/live.models';
 import { LiveService } from '../../../core/live/live.service';
-import { NotificationItem, NotificationsApi } from './notifications.api';
+import { NotificationItem, NotificationPage, NotificationsApi } from './notifications.api';
 
 const LATEST = 8;
 
@@ -22,8 +22,11 @@ export class NotificationsStore {
 
   readonly latest = signal<NotificationItem[] | null>(null);
   readonly unread = signal(0);
+  /** Unread and newer than the last time the bell was opened: what the badge counts. */
+  readonly unseen = signal(0);
+  private seenAt: string | null = null;
   readonly error = signal(false);
-  readonly badge = computed(() => (this.unread() > 99 ? '99+' : String(this.unread())));
+  readonly badge = computed(() => (this.unseen() > 99 ? '99+' : String(this.unseen())));
   /** Desktop notifications: asked for only from the bell's "Turn on" button, never on load. */
   readonly desktop = signal<NotificationPermission | 'unsupported'>(typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
 
@@ -50,19 +53,32 @@ export class NotificationsStore {
       const page = await firstValueFrom(this.api.list({ pageSize: LATEST }));
       if (session !== this.session) return;
       if (announce) this.announce(page.items);
+      else if (!this.greeted) this.greet(page);
+      this.greeted = true;
       for (const n of page.items) this.seen.add(n.id);
       this.latest.set(page.items);
       this.unread.set(page.unread);
+      this.unseen.set(page.unseen);
+      this.seenAt = page.seenAt;
       this.error.set(false);
     } catch {
       if (session === this.session) this.error.set(true);
     }
   }
 
+  /** The bell was opened: the badge clears; each line stays unread until it is opened. */
+  async markSeen(): Promise<void> {
+    if (this.unseen() === 0) return;
+    this.unseen.set(0);
+    this.seenAt = new Date().toISOString();
+    await firstValueFrom(this.api.seen()).catch(() => undefined);
+  }
+
   async markRead(item: NotificationItem): Promise<void> {
     if (item.readAt) return;
     this.patch(item.id);
     this.unread.update((n) => Math.max(0, n - 1));
+    if (this.isUnseen(item)) this.unseen.update((n) => Math.max(0, n - 1));
     await firstValueFrom(this.api.read(item.id)).catch(() => undefined);
   }
 
@@ -71,6 +87,7 @@ export class NotificationsStore {
     const now = new Date().toISOString();
     this.latest.update((list) => list?.map((n) => (n.readAt ? n : { ...n, readAt: now })) ?? list);
     this.unread.set(0);
+    this.unseen.set(0);
     toast.success(count === 1 ? '1 notification marked as read' : `${count} notifications marked as read`);
   }
 
@@ -92,8 +109,10 @@ export class NotificationsStore {
     if (key === this.session) return;
     this.session = key;
     this.seen = new Set();
+    this.greeted = false;
     this.latest.set(null);
     this.unread.set(0);
+    this.unseen.set(0);
     if (key) void this.refresh(false);
   }
 
@@ -118,6 +137,26 @@ export class NotificationsStore {
         };
       }
     }
+  }
+
+  private isUnseen(n: NotificationItem): boolean {
+    return !n.readAt && (!this.seenAt || n.createdAt > this.seenAt);
+  }
+
+  /** The first load after sign-in or opening the app: one toast for what came while away, once per tab session. */
+  private greeted = false;
+
+  private greet(page: NotificationPage): void {
+    const key = `bell-greeted:${this.session}`;
+    if (page.unseen === 0 || sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+    const fresh = page.items.filter((n) => !n.readAt && (!page.seenAt || n.createdAt > page.seenAt));
+    const urgent = fresh.filter((n) => n.kind === 'Warning' || n.kind === 'Error');
+    const title = page.unseen === 1 ? '1 new notification' : `${page.unseen} new notifications`;
+    const description = urgent.length === 1 ? urgent[0].title : urgent.length > 1 ? `${urgent.length} need your attention` : fresh[0]?.title;
+    const options = { description, action: { label: 'View', onClick: () => void this.router.navigateByUrl('/app/notifications') } };
+    if (urgent.length) toast.warning(title, options);
+    else toast.info(title, options);
   }
 
   private patch(id: string): void {

@@ -26,13 +26,13 @@ export class NotificationBell {
   protected readonly open = signal(false);
   protected readonly now = signal(Date.now());
   protected readonly label = computed(() =>
-    this.store.unread() ? `Notifications, ${this.store.unread()} unread` : 'Notifications');
+    this.store.unseen() ? `Notifications, ${this.store.unseen()} new` : 'Notifications');
 
   protected onState(state: 'open' | 'closed'): void {
     this.open.set(state === 'open');
     if (state === 'open') {
       this.now.set(Date.now());
-      void this.store.refresh();
+      void this.store.refresh().then(() => this.store.markSeen());
     }
   }
 
