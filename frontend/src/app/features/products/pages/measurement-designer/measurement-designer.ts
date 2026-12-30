@@ -1,3 +1,5 @@
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -57,7 +59,7 @@ const STARTER: Record<MeasureMode, () => DraftLevel[]> = {
  */
 @Component({
   selector: 'app-measurement-designer-page',
-  imports: [
+  imports: [HlmScrollAreaImports, NgScrollbar, 
     NgIcon, HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmEmptyImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports,
     HlmSwitchImports, HlmTableImports, HlmTabsImports, HlmTextareaImports, SelectImports, FormErrorAlert, PageHeader,
   ],

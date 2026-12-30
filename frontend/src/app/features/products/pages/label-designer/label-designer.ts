@@ -1,3 +1,5 @@
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -105,7 +107,7 @@ interface Draft {
  */
 @Component({
   selector: 'app-label-designer-page',
-  imports: [
+  imports: [HlmScrollAreaImports, NgScrollbar, 
     DecimalPipe, RouterLink, NgIcon, HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports, HlmSwitchImports,
     HlmToggleGroupImports, HlmTooltipImports, CodeScan, FormErrorAlert, LabelView, PageHeader, SelectImports,
   ],

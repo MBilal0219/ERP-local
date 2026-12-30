@@ -126,7 +126,7 @@
         </p>
       </div>
       <div hlmCardContent class="flex flex-col gap-3">
-        <div class="overflow-x-auto">
+        <ng-scrollbar hlm orientation="horizontal" class="min-w-0"><div>
           <table hlmTable class="min-w-[620px]">
             <thead hlmTHead>
               <tr hlmTr>
@@ -205,7 +205,7 @@
               }
             </tbody>
           </table>
-        </div>
+        </div></ng-scrollbar>
         @if (canManage() && mode() === 'Structured' && levels().length < 6) {
           <div>
             <button hlmBtn variant="outline" size="sm" type="button" (click)="addLevel()" data-testid="measure-add-level"><ng-icon name="lucidePlus" /> Add level</button>

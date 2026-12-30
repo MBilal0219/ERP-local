@@ -1,3 +1,5 @@
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -87,7 +89,7 @@ export function pickPrinter(printers: PrinterProfile[], template: LabelTemplate 
  */
 @Component({
   selector: 'app-print-labels-page',
-  imports: [
+  imports: [HlmScrollAreaImports, NgScrollbar, 
     NgIcon, RouterLink, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
     SelectImports, HlmCheckboxImports, CodeScan, EmptyState, EntitySelect, LabelSheet, PageHeader,
   ],

@@ -1,3 +1,5 @@
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDragMove, CdkDragPlaceholder, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, OnInit, signal, untracked } from '@angular/core';
@@ -63,7 +65,7 @@ type SaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict'
  */
 @Component({
   selector: 'app-menu-designer-page',
-  imports: [
+  imports: [HlmScrollAreaImports, NgScrollbar, 
     CdkDrag, CdkDragHandle, CdkDragPlaceholder, CdkDropList, NgIcon, ChangedElsewhere, HlmAlertImports, HlmBadgeImports, HlmButtonImports, HlmCardImports,
     HlmDropdownMenuImports, HlmEmptyImports, HlmFieldImports, HlmInputImports, HlmInputGroupImports,
     HlmSkeletonImports, HlmSpinnerImports, HlmTooltipImports, EntitySelect, FormErrorAlert, IconPicker, PageHeader, SidebarNav,

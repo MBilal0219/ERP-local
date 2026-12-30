@@ -17,7 +17,7 @@
       </button>
     </div>
     <hlm-separator />
-    <div class="max-h-[60vh] overflow-y-auto p-1">
+    <ng-scrollbar hlm orientation="vertical" class="min-w-0 max-h-[60vh]"><div class="p-1">
       @if (store.latest(); as list) {
         @for (item of list; track item.id) {
           <app-notification-row [item]="item" [now]="now()" (pick)="pick($event)" />
@@ -39,7 +39,7 @@
           }
         </div>
       }
-    </div>
+    </div></ng-scrollbar>
     <hlm-separator />
     <a hlmBtn variant="ghost" size="sm" class="m-1" routerLink="/app/notifications" (click)="open.set(false)">See all notifications</a>
   </hlm-popover-content>

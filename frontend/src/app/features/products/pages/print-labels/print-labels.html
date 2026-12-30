@@ -56,7 +56,7 @@
       } @else if (lines().length === 0) {
         <app-empty-state title="Nothing to print yet" description="Add a product, scan a code, or type a quick code above." />
       } @else {
-        <div class="overflow-x-auto">
+        <ng-scrollbar hlm orientation="horizontal" class="min-w-0"><div>
           <table hlmTable data-testid="pl-lines">
             <thead hlmTHead>
               <tr hlmTr>
@@ -121,7 +121,7 @@
               }
             </tbody>
           </table>
-        </div>
+        </div></ng-scrollbar>
       }
     </div>
   </section>
@@ -163,7 +163,7 @@
         <p class="text-muted-foreground text-sm">No label templates yet. <a routerLink="/app/products/barcodes" [queryParams]="{ tab: 'templates' }" class="text-primary underline">Make one</a> first.</p>
       }
 
-      <div class="bg-muted/40 flex min-h-40 items-start justify-center overflow-auto rounded-lg p-3" data-testid="pl-preview">
+      <ng-scrollbar hlm orientation="auto" class="min-w-0 bg-muted/40 rounded-lg"><div class="flex min-h-40 items-start justify-center p-3" data-testid="pl-preview">
         @if (job(); as j) {
           @if (j.labels.length) {
             <div class="overflow-hidden" [style.width.px]="previewSize().w" [style.height.px]="previewSize().h">
@@ -174,7 +174,7 @@
             <p class="text-muted-foreground self-center text-sm">The first {{ j.design.sheet.layout === 'Sheet' ? 'sheet' : 'label' }} shows here.</p>
           }
         }
-      </div>
+      </div></ng-scrollbar>
       @if (problem(); as text) {
         @if (lines().length) {
           <p class="text-destructive text-sm" role="status">{{ text }}</p>
@@ -192,7 +192,7 @@
   <div hlmCardContent>
     @if (log(); as entries) {
       @if (entries.length) {
-        <div class="overflow-x-auto">
+        <ng-scrollbar hlm orientation="horizontal" class="min-w-0"><div>
           <table hlmTable data-testid="pl-log">
             <thead hlmTHead>
               <tr hlmTr>
@@ -217,7 +217,7 @@
               }
             </tbody>
           </table>
-        </div>
+        </div></ng-scrollbar>
       } @else {
         <p class="text-muted-foreground text-sm">Nothing printed yet.</p>
       }

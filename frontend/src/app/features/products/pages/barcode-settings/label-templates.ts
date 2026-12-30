@@ -1,3 +1,5 @@
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { NgScrollbar } from 'ngx-scrollbar';
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -21,7 +23,7 @@ import { LabelData, LabelsApi, LabelStarter, LabelTemplate, targetLabel } from '
  */
 @Component({
   selector: 'app-label-templates',
-  imports: [RouterLink, HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmDialogImports, HlmSpinnerImports, FormErrorAlert, LabelThumb],
+  imports: [HlmScrollAreaImports, NgScrollbar, RouterLink, HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmDialogImports, HlmSpinnerImports, FormErrorAlert, LabelThumb],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col gap-4">
@@ -102,7 +104,7 @@ import { LabelData, LabelsApi, LabelStarter, LabelTemplate, targetLabel } from '
           <h3 hlmDialogTitle class="text-lg font-semibold pe-6">New label template</h3>
           <p hlmDialogDescription>Pick a ready design to start from; you can change everything on it.</p>
         </hlm-dialog-header>
-        <div class="grid max-h-[65vh] gap-3 overflow-auto sm:grid-cols-2 lg:grid-cols-3" data-testid="starter-list">
+        <ng-scrollbar hlm orientation="auto" class="min-w-0 max-h-[65vh]"><div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="starter-list">
           @for (s of starters(); track s.key) {
             <button type="button" class="hover:border-primary focus-visible:ring-ring flex flex-col gap-2 rounded-lg border p-3 text-start outline-none focus-visible:ring-2"
               (click)="start(s.key)" [attr.data-starter]="s.key">
@@ -119,7 +121,7 @@ import { LabelData, LabelsApi, LabelStarter, LabelTemplate, targetLabel } from '
             <span class="font-medium">Blank label</span>
             <span class="text-muted-foreground text-xs">50 × 25 mm, nothing on it</span>
           </button>
-        </div>
+        </div></ng-scrollbar>
       </hlm-dialog-content>
     </hlm-dialog>
   `,
