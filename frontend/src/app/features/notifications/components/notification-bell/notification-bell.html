@@ -16,6 +16,12 @@
         <ng-icon name="lucideCheckCheck" /> Mark all read
       </button>
     </div>
+    @if (store.desktop() === 'default') {
+      <div class="bg-muted/50 flex items-center justify-between gap-3 border-t px-3 py-2" data-testid="desktop-alerts">
+        <p class="text-muted-foreground text-xs">Get alerts on your computer while this tab is in the background.</p>
+        <button hlmBtn variant="outline" size="sm" type="button" (click)="store.enableDesktop()">Turn on</button>
+      </div>
+    }
     <hlm-separator />
     <div class="max-h-[60vh] overflow-y-auto p-1">
       @if (store.latest(); as list) {
@@ -24,7 +30,7 @@
         } @empty {
           <div class="text-muted-foreground flex flex-col items-center gap-2 px-4 py-8 text-center text-sm">
             <ng-icon name="lucideBellOff" size="20" aria-hidden="true" />
-            Nothing yet. Saves, posts and changes by you and your team show up here.
+            Nothing yet. Your team’s changes, alerts and changes to your access show up here.
           </div>
         }
       } @else if (store.error()) {

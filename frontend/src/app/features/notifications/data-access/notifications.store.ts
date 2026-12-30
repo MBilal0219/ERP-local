@@ -11,7 +11,8 @@ const LATEST = 8;
 
 /**
  * The bell (ERP notifications): the unread count and the latest lines for the current company session, kept fresh
- * by the live topic notifications.changed. Something new from someone else also pops up as a toast with "Open".
+ * by the live topic notifications.changed. Something new pops up as a toast with "Open", and, while this tab is in the
+ * background and the browser allows it, as a desktop notification.
  */
 @Injectable({ providedIn: 'root' })
 export class NotificationsStore {
@@ -23,6 +24,8 @@ export class NotificationsStore {
   readonly unread = signal(0);
   readonly error = signal(false);
   readonly badge = computed(() => (this.unread() > 99 ? '99+' : String(this.unread())));
+  /** Desktop notifications: asked for only from the bell's "Turn on" button, never on load. */
+  readonly desktop = signal<NotificationPermission | 'unsupported'>(typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
 
   /** Ids already seen in this session, so a refresh does not toast the same line twice. */
   private seen = new Set<string>();
@@ -71,6 +74,14 @@ export class NotificationsStore {
     toast.success(count === 1 ? '1 notification marked as read' : `${count} notifications marked as read`);
   }
 
+  async enableDesktop(): Promise<void> {
+    if (typeof Notification === 'undefined') return;
+    const answer = await Notification.requestPermission();
+    this.desktop.set(answer);
+    if (answer === 'granted') toast.success('Desktop alerts are on', { description: 'New notifications show on your computer while this tab is in the background.' });
+    else toast.info('Desktop alerts stay off', { description: 'You can allow them later in the browser’s site settings.' });
+  }
+
   /** Opens the record and marks the line read. */
   async open(item: NotificationItem): Promise<void> {
     void this.markRead(item);
@@ -86,7 +97,7 @@ export class NotificationsStore {
     if (key) void this.refresh(false);
   }
 
-  /** New, unread, made by someone else → a toast (my own actions already toasted on the page). */
+  /** New and unread → a toast, and a desktop notification while the tab is hidden (the server never tells me about my own actions). */
   private announce(items: NotificationItem[]): void {
     const me = this.auth.me()?.user.id;
     const fresh = items.filter((n) => !this.seen.has(n.id) && !n.readAt && n.actorUserId !== me).slice(0, 3);
@@ -98,6 +109,14 @@ export class NotificationsStore {
       if (n.kind === 'Warning') toast.warning(n.title, options);
       else if (n.kind === 'Error') toast.error(n.title, options);
       else toast.info(n.title, options);
+      if (document.hidden && this.desktop() === 'granted') {
+        const shown = new Notification(n.title, { body: n.body ?? undefined, tag: n.id, icon: '/favicon.svg' });
+        shown.onclick = () => {
+          window.focus();
+          void this.open(n);
+          shown.close();
+        };
+      }
     }
   }
 

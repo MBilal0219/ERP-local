@@ -35,7 +35,7 @@
         <app-pager [page]="data.page" [pageSize]="pageSize" [total]="data.total" (pageChange)="goTo($event)" />
       } @else {
         <app-empty-state [title]="filter() === 'unread' ? 'All caught up' : 'No notifications yet'"
-          description="Saves, posts and changes by you and your team show up here." />
+          description="Your team’s changes, alerts and changes to your access show up here." />
       }
     } @else {
       <div class="flex flex-col gap-4" aria-busy="true">
