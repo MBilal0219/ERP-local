@@ -38,5 +38,7 @@ public class TenantMembership
     public bool IsOwner { get; set; }
     public bool IsActive { get; set; }
     public DateTimeOffset JoinedAt { get; set; }
+    /// <summary>When this member last opened the bell: its badge counts only unread lines that came after.</summary>
+    public DateTimeOffset? BellSeenAt { get; set; }
     public DateTimeOffset? DeactivatedAt { get; set; }
 }

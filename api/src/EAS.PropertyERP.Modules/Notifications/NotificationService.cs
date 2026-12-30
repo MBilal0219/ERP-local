@@ -10,7 +10,8 @@ public sealed record NotificationItem(
     Guid Id, NotificationKind Kind, string Action, string Title, string? Body, string? Link,
     Guid? ActorUserId, string? ActorName, string? EntityType, Guid? EntityId, DateTimeOffset CreatedAt, DateTimeOffset? ReadAt);
 
-public sealed record NotificationPage(IReadOnlyList<NotificationItem> Items, int Total, int Page, int PageSize, int Unread);
+/// <summary>Unread: lines not opened yet. Unseen: unread lines that came after the bell was last opened (the badge).</summary>
+public sealed record NotificationPage(IReadOnlyList<NotificationItem> Items, int Total, int Page, int PageSize, int Unread, int Unseen, DateTimeOffset? SeenAt);
 
 /// <summary>
 /// The signed-in user's bell: only their own notifications in the current company. Reading never needs a permission;
@@ -43,10 +44,24 @@ public sealed class NotificationService(AppDbContext db, ITenantContext tenant, 
         var items = rows.Select(n => new NotificationItem(n.Id, n.Kind, n.Action, n.Title, n.Body, n.Link, n.ActorUserId,
             n.ActorUserId is { } a && names.TryGetValue(a, out var name) ? name : null,
             n.EntityType, n.EntityId, n.CreatedAt, n.ReadAt)).ToList();
-        return new NotificationPage(items, total, page, pageSize, await UnreadCountAsync(ct));
+        var seenAt = await SeenAtAsync(ct);
+        return new NotificationPage(items, total, page, pageSize, await UnreadCountAsync(ct), await UnseenCountAsync(seenAt, ct), seenAt);
     }
 
     public Task<int> UnreadCountAsync(CancellationToken ct = default) => Mine.CountAsync(n => n.ReadAt == null, ct);
+
+    public async Task<int> UnseenCountAsync(CancellationToken ct = default) => await UnseenCountAsync(await SeenAtAsync(ct), ct);
+
+    private Task<int> UnseenCountAsync(DateTimeOffset? seenAt, CancellationToken ct) =>
+        Mine.CountAsync(n => n.ReadAt == null && (seenAt == null || n.CreatedAt > seenAt), ct);
+
+    private IQueryable<TenantMembership> Membership => db.TenantMemberships.Where(m => m.TenantId == TenantId && m.UserId == UserId);
+
+    private Task<DateTimeOffset?> SeenAtAsync(CancellationToken ct) => Membership.Select(m => m.BellSeenAt).FirstOrDefaultAsync(ct);
+
+    /// <summary>The bell was opened: the badge clears; each line stays unread until it is opened or all are marked read.</summary>
+    public async Task MarkSeenAsync(CancellationToken ct = default) =>
+        await Membership.ExecuteUpdateAsync(s => s.SetProperty(m => m.BellSeenAt, clock.UtcNow), ct);
 
     public async Task MarkReadAsync(Guid id, CancellationToken ct = default)
     {

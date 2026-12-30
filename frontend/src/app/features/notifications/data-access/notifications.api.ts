@@ -29,6 +29,9 @@ export interface NotificationPage {
   page: number;
   pageSize: number;
   unread: number;
+  /** Unread lines that came after the bell was last opened: the badge. */
+  unseen: number;
+  seenAt: string | null;
 }
 
 /** My own notifications in the current company; no permission needed. */
@@ -44,6 +47,11 @@ export class NotificationsApi {
 
   read(id: string): Observable<void> {
     return this.http.post<void>(`/api/notifications/${id}/read`, {});
+  }
+
+  /** The bell was opened: the badge clears, the lines stay unread. */
+  seen(): Observable<void> {
+    return this.http.post<void>('/api/notifications/seen', {});
   }
 
   readAll(): Observable<{ count: number }> {

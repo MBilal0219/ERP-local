@@ -75,6 +75,14 @@ public sealed class NotificationTests(ApiFactory factory)
         var viewerClient = await LoginAsync(viewer.Email!);   // Viewer lacks Settings.Manage
         Assert.DoesNotContain(Items(await viewerClient.GetAsync("/api/notifications")), n => n.GetProperty("entityId").GetString() == seriesId);
 
+        // Opening the bell clears the badge (unseen) but keeps the line unread; the next line counts again.
+        static (int Count, int Unseen) Counts(ApiResult r) => (r.Body.GetProperty("count").GetInt32(), r.Body.GetProperty("unseen").GetInt32());
+        var unread = Counts(await adminClient.GetAsync("/api/notifications/unread-count")).Count;
+        Assert.Equal(204, (await adminClient.PostAsync("/api/notifications/seen")).Status);
+        Assert.Equal((unread, 0), Counts(await adminClient.GetAsync("/api/notifications/unread-count")));
+        Assert.Equal(201, (await owner.PostAsync("/api/series", Series("SEEN-{FY}-"))).Status);
+        Assert.Equal((unread + 1, 1), Counts(await adminClient.GetAsync("/api/notifications/unread-count")));
+
         // Reading: one, then all; someone else's id is not found.
         var id = item.GetProperty("id").GetString();
         Assert.Equal(404, (await viewerClient.PostAsync($"/api/notifications/{id}/read")).Status);

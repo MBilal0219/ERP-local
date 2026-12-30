@@ -24,7 +24,15 @@ public sealed class NotificationsController(NotificationService notifications, E
     public async Task<object> UnreadCount(CancellationToken ct)
     {
         await DailyAlertsAsync(ct);
-        return new { count = await notifications.UnreadCountAsync(ct) };
+        return new { count = await notifications.UnreadCountAsync(ct), unseen = await notifications.UnseenCountAsync(ct) };
+    }
+
+    [HttpPost("seen")]
+    [AllowAnyTenantUser]
+    public async Task<IActionResult> Seen(CancellationToken ct)
+    {
+        await notifications.MarkSeenAsync(ct);
+        return NoContent();
     }
 
     /// <summary>Time-based alerts (batch expiry) are made when the bell loads; a failure there never breaks the bell.</summary>

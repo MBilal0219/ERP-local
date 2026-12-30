@@ -1,7 +1,7 @@
 <hlm-popover [state]="open() ? 'open' : 'closed'" (stateChanged)="onState($event)" align="end" sideOffset="6">
   <button hlmBtn hlmPopoverTrigger variant="ghost" size="icon-sm" type="button" class="relative" [attr.aria-label]="label()">
     <ng-icon animate name="lucideBell" />
-    @if (store.unread() > 0) {
+    @if (store.unseen() > 0) {
       <span aria-hidden="true"
         class="bg-destructive text-destructive-foreground absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold tabular-nums">
         {{ store.badge() }}
