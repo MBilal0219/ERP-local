@@ -101,5 +101,10 @@ public sealed class SalesReturnTests(ApiFactory factory)
         Assert.True(loose.Status == 201, loose.Body.ToString());
         Assert.Equal((-80m, 92m), (Dec(loose.Body, "total"), await Qty()));
         Assert.Equal(50m, Dec(loose.Body.GetProperty("lines")[0], "costAmount"));
+
+        // The dashboard's sales: 900 sold − 70 on the exchange − 80 back = 750 net; the cancelled return does not count.
+        var kpi = (await owner.GetAsync($"/api/sales/dashboard?from={Today}&to={Today}")).Body;
+        Assert.Equal((750m, 2, 80m, 1, 0m, 0), (Dec(kpi, "total"), kpi.GetProperty("count").GetInt32(), Dec(kpi, "returns"),
+            kpi.GetProperty("returnCount").GetInt32(), Dec(kpi, "previousTotal"), kpi.GetProperty("drafts").GetInt32()));
     }
 }

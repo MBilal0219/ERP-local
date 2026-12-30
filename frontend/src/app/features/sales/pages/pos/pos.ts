@@ -30,6 +30,7 @@ import { activeVariants, variantOf, variantPrice } from '../../../products/data-
 import { StockApi, Store } from '../../../stock/data-access/stock.api';
 import { PriceList, ReturnableSaleLine, SaleListItem, SalePreview, SalesApi, SaveSale } from '../../data-access/sales.api';
 import { round } from '../sale-form/sale-lines';
+import { cleanTender, payment, pressKey } from './pos-pay';
 import { CarryBillDialog, CarryChoice } from '../../components/carry-bill-dialog/carry-bill-dialog';
 import { CarriedBill, SaleCarry } from '../../data-access/sale-carry';
 
@@ -362,8 +363,7 @@ export class PosPage {
 
   /** Typed in the Received box: digits and one point. */
   protected typeTendered(box: HTMLInputElement): void {
-    const [whole, ...rest] = box.value.replace(/[^0-9.]/g, '').split('.');
-    const clean = (rest.length ? `${whole}.${rest.join('')}` : whole).slice(0, 12);
+    const clean = cleanTender(box.value);
     box.value = clean;
     this.tendered.set(clean);
   }
@@ -374,7 +374,7 @@ export class PosPage {
   }
 
   protected key(k: string): void {
-    this.tendered.update((t) => (k === 'back' ? t.slice(0, -1) : k === '.' && t.includes('.') ? t : (t + k).slice(0, 9)));
+    this.tendered.update((t) => pressKey(t, k));
   }
 
   protected exact(): void {
@@ -456,12 +456,12 @@ export class PosPage {
     if (this.busy()) return;
     const total = Math.abs(this.sums().total);
     const onCredit = !this.method();
-    if (onCredit && this.walkIn()) return void toast.error('A walk-in pays now: choose cash or bank, or choose a customer for credit.');
-    // A walk-in's bill is posted as paid in full: less in hand would put money in the books that is not in the till.
-    if (this.walkIn() && this.tendered() && this.tenderedAmount() < total) {
-      return void toast.error(`Take ${round(total - this.tenderedAmount(), 2).toLocaleString()} more`, { description: 'A walk-in pays the whole bill. Choose a customer to put the rest on credit.' });
+    const paid = payment(total, this.tendered(), this.walkIn(), onCredit);
+    if ('problem' in paid) return void toast.error(paid.problem);
+    if ('short' in paid) {
+      return void toast.error(`Take ${paid.short.toLocaleString()} more`, { description: 'A walk-in pays the whole bill. Choose a customer to put the rest on credit.' });
     }
-    const received = onCredit ? 0 : round(Math.min(this.tenderedAmount() || total, total), 2);
+    const received = paid.received;
     const body = this.body(this.sums().refund ? -received : received);
     if (!body) return;
     if (!onCredit) body.receivedAccountId = this.method();
