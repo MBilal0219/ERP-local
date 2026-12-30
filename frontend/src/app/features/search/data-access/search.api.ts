@@ -38,13 +38,45 @@ export interface SearchResult {
 
 export const SEARCH_MIN = 2;
 
+export type SearchStatus = 'Draft' | 'Posted' | 'Cancelled';
+export type SearchDue = 'Unpaid' | 'Overdue';
+
+/** Narrowing a search: any of these, with or without text. Dates and amounts fit documents only. */
+export interface SearchFilters {
+  kind?: SearchKind;
+  from?: string;
+  to?: string;
+  status?: SearchStatus;
+  due?: SearchDue;
+  mine?: boolean;
+  min?: number;
+  max?: number;
+}
+
+export const hasFilters = (f: SearchFilters): boolean =>
+  !!(f.from || f.to || f.status || f.due || f.mine || f.min !== undefined || f.max !== undefined);
+
+/** Each kind: its name, icon, and what the party / details column holds. */
+export const SEARCH_KINDS: Record<SearchKind, { label: string; icon: string; party: string }> = {
+  sales: { label: 'Sales', icon: 'lucideReceipt', party: 'Customer' },
+  purchases: { label: 'Purchases', icon: 'lucideShoppingCart', party: 'Vendor' },
+  orders: { label: 'Purchase orders', icon: 'lucideClipboardList', party: 'Vendor' },
+  stock: { label: 'Stock documents', icon: 'lucideBoxes', party: 'Notes' },
+  vouchers: { label: 'Vouchers', icon: 'lucideBookOpen', party: 'Narration' },
+  cheques: { label: 'Cheques', icon: 'lucideBanknote', party: 'Party' },
+  parties: { label: 'Parties', icon: 'lucideUsers', party: 'Code · phone · city' },
+  products: { label: 'Products', icon: 'lucidePackage', party: 'SKU' },
+};
+
 @Injectable({ providedIn: 'root' })
 export class SearchApi {
   private readonly http = inject(HttpClient);
 
-  search(q: string, take = 5, kind?: SearchKind): Observable<SearchResult> {
+  search(q: string, take = 5, filters: SearchFilters = {}): Observable<SearchResult> {
     let params = new HttpParams().set('q', q).set('take', take);
-    if (kind) params = params.set('kind', kind);
+    for (const [key, value] of Object.entries(filters)) {
+      if (value !== undefined && value !== null && value !== '' && value !== false) params = params.set(key, String(value));
+    }
     return this.http.get<SearchResult>('/api/search', { params });
   }
 }

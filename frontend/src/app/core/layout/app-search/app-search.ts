@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, inject, Injector, input, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
-  lucideBanknote, lucideBookOpen, lucideBoxes, lucideClipboardList, lucideCornerDownLeft, lucidePackage, lucideReceipt, lucideSearch, lucideShoppingCart, lucideUsers,
+  lucideBanknote, lucideBookOpen, lucideBoxes, lucideCalendarDays, lucideClipboardList, lucideClock, lucideCornerDownLeft, lucideFilePen, lucideHistory,
+  lucidePackage, lucideReceipt, lucideSearch, lucideShoppingCart, lucideUserCheck, lucideUsers, lucideZap,
 } from '@ng-icons/lucide';
+import { BrnCommand } from '@spartan-ng/brain/command';
 import { BrnDialogState } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCommandImports } from '@spartan-ng/helm/command';
@@ -12,15 +14,17 @@ import { MENU_ICONS } from '../menu-icons';
 import { MenuGroup, MenuItem } from '../menu.config';
 import { AnimateIcon } from '../../../shared/components/animated-icon/animate-icon';
 import { SearchNavigator } from '../../../features/search/data-access/search-navigator';
-import { SEARCH_MIN, SearchApi, SearchKind } from '../../../features/search/data-access/search.api';
+import { QUICK_SEARCHES, QuickSearch } from '../../../features/search/data-access/quick-searches';
+import { RecentRecord, RecentRecords } from '../../../features/search/data-access/recent-records';
+import { SEARCH_KINDS, SEARCH_MIN, SearchApi, SearchHit, SearchKind } from '../../../features/search/data-access/search.api';
 
-/** Record items carry this mark in their value: the palette's filter always keeps them (the server already matched them). */
+/** Record items carry this mark in their value: the palette's filter keeps them once there is text (the server matched them). */
 const REC = '\u0001';
+/** Recent and quick items: shown only while nothing is typed. */
+const IDLE = '\u0002';
 
-const KIND_ICONS: Record<SearchKind, string> = {
-  sales: 'lucideReceipt', purchases: 'lucideShoppingCart', orders: 'lucideClipboardList', stock: 'lucideBoxes',
-  vouchers: 'lucideBookOpen', cheques: 'lucideBanknote', parties: 'lucideUsers', products: 'lucidePackage',
-};
+/** The kinds a chip can narrow the palette to. */
+const CHIPS: SearchKind[] = ['sales', 'purchases', 'vouchers', 'parties', 'products'];
 
 /** A scanner types a whole code in a few ms a key; a person is far slower. */
 const SCAN_GAP_MS = 60;
@@ -36,6 +40,7 @@ interface Hit {
 /**
  * Search in the top bar (nexa-bee's hive search, on spartan's command dialog): shaped like a field, opens a palette
  * of every page the user's menu holds, and the records (bills, vouchers, parties, products) that match; Ctrl/⌘ K anywhere.
+ * Chips narrow it to one kind; with nothing typed it offers the records opened last and ready searches.
  * Enter on "See all", or a scan, opens a bill straight away when the text is its full number, else the search page.
  * A scan anywhere outside a field (a bill's barcode or QR) does the same. Phones show the magnifier alone.
  */
@@ -44,7 +49,7 @@ interface Hit {
   imports: [AnimateIcon, NgIcon, HlmButtonImports, HlmCommandImports],
   providers: [provideIcons({
     ...MENU_ICONS, lucideSearch, lucideCornerDownLeft, lucideReceipt, lucideShoppingCart, lucideClipboardList, lucideBoxes, lucideBookOpen,
-    lucideBanknote, lucideUsers, lucidePackage,
+    lucideBanknote, lucideUsers, lucidePackage, lucideHistory, lucideZap, lucideClock, lucideCalendarDays, lucideFilePen, lucideUserCheck,
   })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'onKey($event)' },
@@ -57,11 +62,42 @@ interface Hit {
     </button>
 
     <hlm-command-dialog [state]="state()" (stateChange)="setState($event)" title="Search" description="Go to any page or record"
-      dialogContentClass="sm:max-w-lg w-[calc(100vw-2rem)]">
+      dialogContentClass="sm:max-w-xl w-[calc(100vw-2rem)]">
       <hlm-command [filter]="filter" [(search)]="query">
         <hlm-command-input placeholder="Search pages, bills, parties, products…" data-testid="search-input" />
-        <hlm-command-list class="max-h-80">
-          @for (group of grouped(); track group.label) {
+        <div class="flex flex-wrap gap-1.5 border-b px-3 py-2" role="group" aria-label="Look in">
+          <button hlmBtn size="xs" type="button" class="rounded-full" [variant]="kind() ? 'ghost' : 'secondary'"
+            (mousedown)="$event.preventDefault()" (click)="kind.set(null)">All</button>
+          @for (k of chips; track k) {
+            <button hlmBtn size="xs" type="button" class="rounded-full" [variant]="kind() === k ? 'secondary' : 'ghost'" [attr.data-testid]="'search-chip-' + k"
+              (mousedown)="$event.preventDefault()" (click)="kind.set(kind() === k ? null : k)">
+              <ng-icon [name]="kinds[k].icon" /> {{ kinds[k].label }}
+            </button>
+          }
+        </div>
+        <hlm-command-list class="max-h-96">
+          @if (recent.items().length) {
+            <hlm-command-group>
+              <hlm-command-group-label>Recently opened</hlm-command-group-label>
+              @for (r of recentShown(); track r.link) {
+                <button hlmCommandItem type="button" [value]="IDLE + r.link" (selected)="openRecent(r)">
+                  <ng-icon [name]="kinds[r.kind].icon" />
+                  <span class="bidi-ltr truncate font-medium">{{ r.title }}</span>
+                  <span class="text-muted-foreground ms-auto truncate text-xs">{{ kinds[r.kind].label }}</span>
+                </button>
+              }
+            </hlm-command-group>
+          }
+          <hlm-command-group>
+            <hlm-command-group-label>Quick searches</hlm-command-group-label>
+            @for (s of quick; track s.label) {
+              <button hlmCommandItem type="button" [value]="IDLE + s.label" (selected)="pickQuick(s)">
+                <ng-icon [name]="s.icon" />
+                <span class="truncate">{{ s.label }}</span>
+              </button>
+            }
+          </hlm-command-group>
+          @for (group of pages(); track group.label) {
             <hlm-command-group>
               <hlm-command-group-label>{{ group.label }}</hlm-command-group-label>
               @for (hit of group.hits; track hit.route) {
@@ -79,8 +115,8 @@ interface Hit {
             <hlm-command-group>
               <hlm-command-group-label>{{ group.label }} · {{ group.count }}</hlm-command-group-label>
               @for (hit of group.hits; track hit.link) {
-                <button hlmCommandItem type="button" [value]="REC + hit.link" (selected)="openRecord(hit.link)" data-testid="search-record">
-                  <ng-icon [name]="icons[group.kind]" />
+                <button hlmCommandItem type="button" [value]="REC + hit.link" (selected)="openRecord(hit, group.kind)" data-testid="search-record">
+                  <ng-icon [name]="kinds[group.kind].icon" />
                   <span class="bidi-ltr truncate font-medium">{{ hit.title }}</span>
                   @if (hit.subtitle) {
                     <span class="text-muted-foreground ms-auto truncate text-xs">{{ hit.subtitle }}</span>
@@ -92,12 +128,12 @@ interface Hit {
           <hlm-command-group>
             <button hlmCommandItem type="button" [value]="REC + 'all'" (selected)="seeAll()" data-testid="search-all">
               <ng-icon name="lucideSearch" />
-              <span class="truncate">See all results for “{{ query().trim() }}”</span>
+              <span class="truncate">See all{{ kind() ? ' ' + kinds[kind()!].label.toLowerCase() : '' }} for “{{ query().trim() }}” and filter</span>
               <ng-icon name="lucideCornerDownLeft" class="text-muted-foreground ms-auto" />
             </button>
           </hlm-command-group>
         </hlm-command-list>
-        <div *hlmCommandEmptyState hlmCommandEmpty>No pages found.</div>
+        <div *hlmCommandEmptyState hlmCommandEmpty>Type at least {{ min }} letters.</div>
       </hlm-command>
     </hlm-command-dialog>
   `,
@@ -106,22 +142,36 @@ export class AppSearch {
   private readonly router = inject(Router);
   private readonly api = inject(SearchApi);
   private readonly navigator = inject(SearchNavigator);
+  protected readonly recent = inject(RecentRecords);
+  private readonly injector = inject(Injector);
+  private readonly command = viewChild(BrnCommand);
 
   readonly groups = input.required<MenuGroup[]>();
 
   protected readonly state = signal<BrnDialogState>('closed');
   protected readonly query = signal('');
+  /** A chip: the palette shows only this kind of record (and no pages). */
+  protected readonly kind = signal<SearchKind | null>(null);
   protected readonly REC = REC;
-  protected readonly icons = KIND_ICONS;
-  /** Pages by their label; records and "See all" once there is enough to search for. */
-  protected readonly filter = (value: string, search: string): boolean =>
-    value.startsWith(REC) ? search.trim().length >= SEARCH_MIN : value.toLowerCase().includes(search.toLowerCase());
+  protected readonly IDLE = IDLE;
+  protected readonly min = SEARCH_MIN;
+  protected readonly kinds = SEARCH_KINDS;
+  protected readonly chips = CHIPS;
+  protected readonly quick = QUICK_SEARCHES;
+  /** Pages by their label; records and "See all" once there is enough to search for; recent and quick while empty. */
+  protected readonly filter = (value: string, search: string): boolean => {
+    const text = search.trim();
+    if (value.startsWith(IDLE)) return text === '';
+    if (value.startsWith(REC)) return text.length >= SEARCH_MIN;
+    return value.toLowerCase().includes(search.toLowerCase());
+  };
 
   private readonly debounced = signal('');
   protected readonly records = rxResource({
-    params: () => (this.debounced().length >= SEARCH_MIN ? this.debounced() : undefined),
-    stream: ({ params }) => this.api.search(params, 4),
+    params: () => (this.debounced().length >= SEARCH_MIN ? { q: this.debounced(), kind: this.kind() ?? undefined } : undefined),
+    stream: ({ params }) => this.api.search(params.q, params.kind ? 6 : 4, { kind: params.kind }),
   });
+  protected readonly recentShown = computed(() => this.recent.items().filter((r) => !this.kind() || r.kind === this.kind()).slice(0, 5));
   private scan = { text: '', at: 0 };
 
   constructor() {
@@ -129,6 +179,11 @@ export class AppSearch {
       const q = this.query().trim();
       const timer = setTimeout(() => this.debounced.set(q), 200);
       onCleanup(() => clearTimeout(timer));
+    });
+    // Records arrive after the pages: make the first line the one Enter opens (an exact bill comes first).
+    effect(() => {
+      if (!this.records.value()) return;
+      afterNextRender(() => this.command()?.keyManager.setFirstItemActive(), { injector: this.injector });
     });
   }
 
@@ -139,26 +194,41 @@ export class AppSearch {
       .map((g) => ({ label: g.label, hits: g.items.flatMap((item) => this.flatten(item, g.label)) }))
       .filter((g) => g.hits.length > 0),
   );
+  protected readonly pages = computed(() => (this.kind() ? [] : this.grouped()));
 
   protected go(hit: Hit): void {
     this.setState('closed');
     void this.router.navigateByUrl(hit.route);
   }
 
-  protected openRecord(link: string): void {
+  protected openRecord(hit: SearchHit, kind: SearchKind): void {
+    this.recent.add(hit, kind);
     this.setState('closed');
-    void this.router.navigateByUrl(link);
+    void this.router.navigateByUrl(hit.link);
+  }
+
+  protected openRecent(r: RecentRecord): void {
+    this.setState('closed');
+    void this.router.navigateByUrl(r.link);
+  }
+
+  protected pickQuick(s: QuickSearch): void {
+    this.setState('closed');
+    void this.navigator.list('', s.filters());
   }
 
   protected seeAll(): void {
-    const q = this.query();
+    const [q, kind] = [this.query(), this.kind() ?? undefined];
     this.setState('closed');
-    void this.navigator.go(q);
+    void this.navigator.go(q, kind);
   }
 
   protected setState(state: BrnDialogState): void {
     this.state.set(state);
-    if (state === 'closed') this.query.set('');
+    if (state === 'closed') {
+      this.query.set('');
+      this.kind.set(null);
+    }
   }
 
   protected onKey(event: KeyboardEvent): void {

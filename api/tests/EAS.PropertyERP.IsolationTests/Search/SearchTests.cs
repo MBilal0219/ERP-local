@@ -65,6 +65,17 @@ public sealed class SearchTests(ApiFactory factory)
 
         Assert.Empty((await Search(owner, "F")).GetProperty("groups").EnumerateArray());   // too short
 
+        // Filters, with or without text: the 200 nothing was received on is unpaid; dates and status narrow it; parties drop out.
+        async Task<Dictionary<string, int>> Filtered(string query) => Counts((await owner.GetAsync($"/api/search?{query}")).Body);
+        var unpaid = await Filtered("due=Unpaid&kind=sales");
+        Assert.Equal(1, unpaid["sales"]);
+        Assert.Equal(1, (await Filtered("q=Findme&due=Unpaid"))["sales"]);
+        Assert.False((await Filtered("q=Findme&due=Unpaid")).ContainsKey("parties"));
+        Assert.False((await Filtered("q=Findme&status=Draft")).ContainsKey("sales"));
+        Assert.False((await Filtered($"q=Findme&from={DateOnly.Parse(Today).AddDays(1):yyyy-MM-dd}")).ContainsKey("sales"));
+        Assert.Equal(1, (await Filtered("q=Findme&mine=true&status=Posted&min=150&max=250"))["sales"]);
+        Assert.False((await Filtered("q=Findme&due=Overdue")).ContainsKey("sales"));   // no due date: not late
+
         var ownerB = new AuthClient(factory.CreateApiClient());
         Assert.Equal(200, (await ownerB.LoginAsync(t.OwnerB.Email!)).Status);
         var fromB = await Search(ownerB, "Findme");

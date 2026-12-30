@@ -9,9 +9,15 @@ namespace EAS.PropertyERP.Api.Modules.Search;
 [Route("api/search")]
 public sealed class SearchController(SearchService search) : ControllerBase
 {
-    /// <summary>q: a number, name, phone, SKU or barcode (a scanned invoice QR line works too). kind: one group only, for "show all".</summary>
+    /// <summary>
+    /// q: a number, name, phone, SKU or barcode (a scanned invoice QR line works too); may be empty when a filter is set.
+    /// kind: one group only. status: Draft, Posted, Cancelled. due: Unpaid, Overdue. mine: made by me. min/max: amount.
+    /// </summary>
     [HttpGet]
     [AllowAnyTenantUser]
-    public Task<SearchResult> Search([FromQuery] string? q, [FromQuery] string? kind, [FromQuery] int take = 5, CancellationToken ct = default) =>
-        search.SearchAsync(q, kind, take, ct);
+    public Task<SearchResult> Search(
+        [FromQuery] string? q, [FromQuery] string? kind, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] string? status,
+        [FromQuery] string? due, [FromQuery] bool mine = false, [FromQuery] decimal? min = null, [FromQuery] decimal? max = null,
+        [FromQuery] int take = 5, CancellationToken ct = default) =>
+        search.SearchAsync(new SearchFilter(q, kind, from, to, status, due is "Unpaid" or "Overdue" ? due : null, mine, min, max, take), ct);
 }
