@@ -144,7 +144,7 @@ type Row = SearchHit & { kind: SearchKind };
           <span class="text-muted-foreground me-1 flex items-center gap-1.5 text-xs font-medium"><ng-icon name="lucideZap" size="14" /> Quick</span>
           @for (s of quick; track s.label) {
             <button hlmBtn variant="outline" size="sm" type="button" class="rounded-full" (click)="pickQuick(s)">
-              <ng-icon [name]="s.icon" /> {{ s.label }}
+              <ng-icon [name]="s.icon" [class]="s.tone.split(' ')[1]" /> {{ s.label }}
             </button>
           }
         </div>
@@ -158,7 +158,7 @@ type Row = SearchHit & { kind: SearchKind };
               @for (r of recent.items(); track r.link) {
                 <button type="button" class="bg-card hover:bg-accent flex min-w-0 items-center gap-3 rounded-xl border p-3 text-start transition-colors"
                   (click)="openRecent(r)">
-                  <span class="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg"><ng-icon [name]="kinds[r.kind].icon" /></span>
+                  <span class="flex size-9 shrink-0 items-center justify-center rounded-lg" [class]="kinds[r.kind].tone"><ng-icon [name]="kinds[r.kind].icon" /></span>
                   <span class="flex min-w-0 flex-col">
                     <span class="bidi-ltr truncate text-sm font-medium">{{ r.title }}</span>
                     <span class="text-muted-foreground truncate text-xs">{{ kinds[r.kind].label }}{{ r.subtitle ? ' · ' + r.subtitle : '' }}</span>
@@ -205,7 +205,7 @@ type Row = SearchHit & { kind: SearchKind };
           @for (g of groups(); track g.kind) {
             <section class="bg-card overflow-hidden rounded-xl border shadow-xs" [attr.data-testid]="'search-group-' + g.kind">
               <header class="flex items-center gap-3 border-b px-4 py-3">
-                <span class="bg-muted text-muted-foreground flex size-8 items-center justify-center rounded-lg"><ng-icon [name]="kinds[g.kind].icon" /></span>
+                <span class="flex size-8 items-center justify-center rounded-lg" [class]="kinds[g.kind].tone"><ng-icon [name]="kinds[g.kind].icon" /></span>
                 <h2 class="text-sm font-semibold">{{ g.label }}</h2>
                 <span class="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium tabular-nums">{{ g.count }}</span>
                 @if (g.count > g.hits.length) {

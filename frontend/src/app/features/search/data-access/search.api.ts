@@ -56,18 +56,18 @@ export interface SearchFilters {
 export const hasFilters = (f: SearchFilters): boolean =>
   !!(f.from || f.to || f.status || f.due || f.mine || f.min !== undefined || f.max !== undefined);
 
-/** Each kind: its name, icon, and what the party / details column holds. */
-export const SEARCH_KINDS: Record<SearchKind, { label: string; icon: string; party: string }> = {
-  sales: { label: 'Sales', icon: 'lucideReceipt', party: 'Customer' },
-  returns: { label: 'Sales returns', icon: 'lucideUndo2', party: 'Customer' },
-  purchases: { label: 'Purchases', icon: 'lucideShoppingCart', party: 'Vendor' },
-  'purchase-returns': { label: 'Purchase returns', icon: 'lucideUndo2', party: 'Vendor' },
-  orders: { label: 'Purchase orders', icon: 'lucideClipboardList', party: 'Vendor' },
-  stock: { label: 'Stock documents', icon: 'lucideBoxes', party: 'Notes' },
-  vouchers: { label: 'Vouchers', icon: 'lucideBookOpen', party: 'Narration' },
-  cheques: { label: 'Cheques', icon: 'lucideBanknote', party: 'Party' },
-  parties: { label: 'Parties', icon: 'lucideUsers', party: 'Code · phone · city' },
-  products: { label: 'Products', icon: 'lucidePackage', party: 'SKU' },
+/** Each kind: its name, icon, colour (a soft theme tint behind its icon) and what the party / details column holds. */
+export const SEARCH_KINDS: Record<SearchKind, { label: string; icon: string; tone: string; party: string }> = {
+  sales: { label: 'Sales', icon: 'lucideReceipt', tone: 'bg-success/12 text-success', party: 'Customer' },
+  returns: { label: 'Sales returns', icon: 'lucideUndo2', tone: 'bg-warning/15 text-warning-text', party: 'Customer' },
+  purchases: { label: 'Purchases', icon: 'lucideShoppingCart', tone: 'bg-info/12 text-info', party: 'Vendor' },
+  'purchase-returns': { label: 'Purchase returns', icon: 'lucideUndo2', tone: 'bg-warning/15 text-warning-text', party: 'Vendor' },
+  orders: { label: 'Purchase orders', icon: 'lucideClipboardList', tone: 'bg-info/12 text-info', party: 'Vendor' },
+  stock: { label: 'Stock documents', icon: 'lucideBoxes', tone: 'bg-chart-3/15 text-chart-3', party: 'Notes' },
+  vouchers: { label: 'Vouchers', icon: 'lucideBookOpen', tone: 'bg-chart-4/12 text-chart-4', party: 'Narration' },
+  cheques: { label: 'Cheques', icon: 'lucideBanknote', tone: 'bg-chart-1/15 text-chart-1', party: 'Party' },
+  parties: { label: 'Parties', icon: 'lucideUsers', tone: 'bg-primary/12 text-primary', party: 'Code · phone · city' },
+  products: { label: 'Products', icon: 'lucidePackage', tone: 'bg-chart-5/15 text-chart-5', party: 'SKU' },
 };
 
 @Injectable({ providedIn: 'root' })
