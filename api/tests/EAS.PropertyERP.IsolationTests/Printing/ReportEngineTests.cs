@@ -119,7 +119,8 @@ public class ReportEngineTests
     {
         var pack = ReportStarters.Pack(ReportSources.SaleInvoice);
         var lh = ReportStarters.Letterhead() with { Watermark = new Watermark(WatermarkKind.Text, "PAID", 10, 50, -30) };
-        var html = Render(pack.Templates[0], ReportSources.SaleInvoice, Sample(ReportSources.SaleInvoice, SampleSize.ManyRows), lh);
+        // The A4 invoice draws its own company header; switched on, the letterhead and its watermark print too.
+        var html = Render(pack.Templates[0] with { Letterhead = true }, ReportSources.SaleInvoice, Sample(ReportSources.SaleInvoice, SampleSize.ManyRows), lh);
         Assert.Equal(40, Regex.Matches(html, "<tr class=\"r\"><td><div class=\"band b-row").Count);
         Assert.Contains("<thead><tr><td><div class=\"band b-head", html);
         Assert.Contains("پیتل قبضہ", html);
