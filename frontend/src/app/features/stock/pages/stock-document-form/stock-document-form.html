@@ -94,7 +94,7 @@
               <label hlmFieldLabel [for]="'line-variant-' + e.key">
                 Colour / size
                 @if (!isCount()) {
-                  <button type="button" class="text-primary ms-auto text-xs font-normal underline-offset-4 hover:underline" (click)="gridKey.set(e.key)"
+                  <button type="button" class="text-primary ms-auto text-xs font-normal underline-offset-4 hover:underline" (click)="gridKey.set(e.key)" (keydown.enter)="$event.stopPropagation()"
                     data-testid="stock-entry-grid">Grid</button>
                 }
               </label>
