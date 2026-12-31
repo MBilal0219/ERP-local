@@ -160,7 +160,7 @@ import { MakeableProduct, ProductionApi, ProductionPlan } from '../../data-acces
           </app-form-section>
         </div>
 
-        <aside class="flex flex-col gap-4 xl:sticky xl:top-4" aria-label="Cost estimate">
+        <aside class="flex flex-col gap-4 xl:sticky xl:top-below-header" aria-label="Cost estimate">
           <app-form-section title="Cost estimate" [cols]="1">
             @if (plan(); as p) {
               <dl class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm tabular-nums" data-testid="production-estimate">

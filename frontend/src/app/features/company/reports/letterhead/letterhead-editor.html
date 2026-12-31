@@ -108,7 +108,7 @@
         </app-form-section>
       </div>
 
-      <aside class="bg-card flex flex-col gap-4 rounded-lg border p-3 xl:sticky xl:top-2" aria-label="Options">
+      <aside class="bg-card flex flex-col gap-4 rounded-lg border p-3 xl:sticky xl:top-below-header" aria-label="Options">
         @if (selected(); as e) {
           <app-element-props [element]="e" [fields]="fields()" [bands]="bandChoices" [bandKey]="part()!" [dateFormats]="meta()?.dateFormats ?? []"
             [defaultDate]="meta()?.defaultDateFormat ?? 'dd-MMM-yyyy'" [bandWidth]="width" (patch)="patch($event)" (moveTo)="move($event)" (remove)="remove()"

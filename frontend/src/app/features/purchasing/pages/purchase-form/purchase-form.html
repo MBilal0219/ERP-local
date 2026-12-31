@@ -555,7 +555,7 @@
     </div>
 
     @if (!hasMoney()) {
-    <aside class="flex flex-col gap-4 xl:sticky xl:top-4" aria-label="Total">
+    <aside class="flex flex-col gap-4 xl:sticky xl:top-below-header" aria-label="Total">
       <app-form-section title="Total" [cols]="1"
         [description]="isOrder() ? 'At the agreed rates.' : isReturn() ? 'Taken off what you owe the vendor.' : 'Value of the stock received. What is owed comes with the bill.'">
         <dl class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm tabular-nums" data-testid="purchase-totals">
@@ -575,7 +575,7 @@
       </app-form-section>
     </aside>
     } @else {
-    <aside class="flex flex-col gap-4 xl:sticky xl:top-4" aria-label="Payment and total">
+    <aside class="flex flex-col gap-4 xl:sticky xl:top-below-header" aria-label="Payment and total">
       <app-form-section title="Payment & total" [cols]="1" description="Paid on the spot. The rest is owed to the vendor.">
         <div hlmField>
           <label hlmFieldLabel for="pur-paid">Paid now</label>

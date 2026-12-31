@@ -120,7 +120,7 @@
         </section>
 
         <!-- Detail -->
-        <section hlmCard class="lg:sticky lg:top-4" aria-live="polite">
+        <section hlmCard class="lg:sticky lg:top-below-header" aria-live="polite">
           @if (draft(); as d) {
             <div hlmCardHeader>
               <p hlmCardDescription>{{ d.id ? 'Edit' : 'New' }} {{ roleLabels[d.role].toLowerCase() }}</p>

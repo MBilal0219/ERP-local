@@ -91,7 +91,7 @@
     @if (mode() === 'edit') {
       <div class="grid min-h-[70vh] items-start gap-3 lg:grid-cols-[14rem_minmax(0,1fr)_19rem]">
         <!-- Left: elements and fields -->
-        <ng-scrollbar hlm orientation="vertical" class="min-w-0 bg-card max-h-[80vh] rounded-lg border lg:sticky lg:top-2"><aside class="flex flex-col gap-3 p-3" aria-label="Elements and fields">
+        <ng-scrollbar hlm orientation="vertical" class="min-w-0 bg-card max-h-[80vh] rounded-lg border lg:sticky lg:top-below-header"><aside class="flex flex-col gap-3 p-3" aria-label="Elements and fields">
           <div>
             <h3 class="text-muted-foreground mb-1.5 text-xs font-medium uppercase">Elements</h3>
             <div class="grid grid-cols-2 gap-1">
@@ -164,7 +164,7 @@
         </div>
 
         <!-- Right: the options of what is selected -->
-        <ng-scrollbar hlm orientation="vertical" class="min-w-0 bg-card max-h-[80vh] rounded-lg border lg:sticky lg:top-2"><aside class="flex flex-col gap-4 p-3" aria-label="Options">
+        <ng-scrollbar hlm orientation="vertical" class="min-w-0 bg-card max-h-[80vh] rounded-lg border lg:sticky lg:top-below-header"><aside class="flex flex-col gap-4 p-3" aria-label="Options">
           @if (selectedElement(); as e) {
             <app-element-props [element]="e" [fields]="selectedFields()" [bands]="bandChoices()" [bandKey]="bandKey()!" [isRow]="bandKey()!.endsWith('.row')"
               [dateFormats]="meta()?.dateFormats ?? []" [defaultDate]="meta()?.defaultDateFormat ?? 'dd-MMM-yyyy'" [bandWidth]="width()"

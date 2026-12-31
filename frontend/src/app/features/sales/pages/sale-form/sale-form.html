@@ -397,7 +397,7 @@
       }
     </div>
 
-    <aside class="flex flex-col gap-4 xl:sticky xl:top-4" aria-label="Payment and total">
+    <aside class="flex flex-col gap-4 xl:sticky xl:top-below-header" aria-label="Payment and total">
       <app-form-section title="Payment & total" [cols]="1"
         [description]="sums().credit ? (walkIn() ? 'A walk-in customer is paid back the whole credit now.' : 'Paid back on the spot. The rest stays on the customer’s account as a credit.')
           : walkIn() ? 'A walk-in customer pays the whole bill now.' : 'Received on the spot. The rest goes on the customer’s account.'">
