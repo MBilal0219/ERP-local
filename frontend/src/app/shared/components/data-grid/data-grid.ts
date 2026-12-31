@@ -26,6 +26,7 @@ import { SelectImports } from '../select/select';
 import { TableSkeleton } from '../table-skeleton/table-skeleton';
 import { CellParams, ColDef } from './grid-column';
 import { ListExportFormat, ListExportService } from './list-export';
+import { remembered } from '../../../core/layout/back-navigation';
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -110,10 +111,11 @@ export class DataGrid<T extends object> {
   protected readonly hasRows = computed(() => (this.rows() ?? []).length > 0);
   protected readonly headers = computed(() => this.columns().map((c) => c.headerName ?? ''));
 
-  private readonly sorting = signal<SortingState>([]);
-  protected readonly filter = signal('');
+  // Back to this list: the same search, sort and page as when it was left.
+  private readonly sorting = remembered<SortingState>('grid.sort', []);
+  protected readonly filter = remembered('grid.filter', '');
   protected readonly Math = Math;
-  protected readonly pagination = signal<PaginationState>({ pageIndex: 0, pageSize: 10 });
+  protected readonly pagination = remembered<PaginationState>('grid.page', { pageIndex: 0, pageSize: 10 });
   private readonly prefsKey = `grid:${location.pathname}`;
   private readonly prefs = signal<GridPrefs>(readPrefs(this.prefsKey));
   protected readonly density = computed<Density>(() => this.prefs().density ?? 'comfortable');

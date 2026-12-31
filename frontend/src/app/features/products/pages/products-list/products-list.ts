@@ -191,12 +191,12 @@ export class ProductsListPage {
   }
 
   private async remove(product: ProductListItem): Promise<void> {
-    const deleted = await this.confirm.remove({
+    // Optimistic: the row leaves at once; a refused delete puts it back (no list re-read).
+    await this.confirm.remove({
       what: `"${product.name}"`,
       description: 'Its units, packings and prices are deleted with it.',
-      request: () => this.api.remove(product.id),
+      request: () => this.products.optimistic((rows) => rows.filter((r) => r.id !== product.id), this.api.remove(product.id)),
       success: `${product.name} deleted`,
     });
-    if (deleted) void this.reload();
   }
 }

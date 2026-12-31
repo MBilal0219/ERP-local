@@ -97,8 +97,8 @@ public sealed class SalesController(SaleService sales, ReceivablesService receiv
     [HasPermission(Permissions.Sales.View)]
     public Task<IReadOnlyList<SaleListItem>> List(
         [FromQuery] SaleStatus? status, [FromQuery] Guid? customerId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] SaleKind? kind,
-        CancellationToken ct) =>
-        sales.ListAsync(status, customerId, from, to, ct, kind);
+        [FromQuery] Guid[]? ids, CancellationToken ct) =>
+        sales.ListAsync(status, customerId, from, to, ct, kind, ids);
 
     /// <summary>Posted invoice lines goods can still come back on: the customer's, or (walk-in) found by invoice no.</summary>
     [HttpGet("invoices/returnable")]

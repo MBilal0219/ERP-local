@@ -51,10 +51,12 @@ public sealed class PurchaseService(
     // ------------------------------------------------------------------ read
 
     public async Task<IReadOnlyList<PurchaseListItem>> ListAsync(PurchaseStatus? status, Guid? vendorPartyId, DateOnly? from, DateOnly? to,
-        PurchaseKind? kind = null, CancellationToken ct = default)
+        PurchaseKind? kind = null, CancellationToken ct = default, IReadOnlyCollection<Guid>? ids = null)
     {
         var visible = (await branches.GetAsync(ct)).VisibleIds;
         var query = db.Purchases.AsNoTracking().Where(p => visible.Contains(p.BranchId));
+        // A live change names a few purchases: the list fetches only those rows, with its filters still applied.
+        if (ids is { Count: > 0 }) { var only = ids.Take(50).ToList(); query = query.Where(p => only.Contains(p.Id)); }
         if (kind is { } k) query = query.Where(p => p.Kind == k);
         if (status is { } s) query = query.Where(p => p.Status == s);
         if (vendorPartyId is { } v) query = query.Where(p => p.VendorPartyId == v);

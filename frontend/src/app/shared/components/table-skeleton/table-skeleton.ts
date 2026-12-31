@@ -21,6 +21,8 @@ export class TableSkeleton {
   readonly rows = input(6);
   /** Off when the table already sits inside a card. */
   readonly bordered = input(true);
+  /** Headers whose column is right-aligned when loaded (amounts, quantities), so nothing shifts when data comes. */
+  readonly end = input<string[]>([]);
 
   protected readonly rowList = computed(() => Array.from({ length: this.rows() }, (_, i) => i));
 

@@ -1,7 +1,7 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router } from '@angular/router';
-import { filter } from 'rxjs';
+import { NavigationEnd, NavigationStart, Router } from '@angular/router';
+import { trackBackNavigation } from '../back-navigation';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePanelLeft } from '@ng-icons/lucide';
 import { HlmSeparatorImports } from '@spartan-ng/helm/separator';
@@ -82,8 +82,26 @@ export class Shell {
       for (const child of Array.from(el.children)) observer.observe(child);
       destroyRef.onDestroy(() => observer.disconnect());
     });
-    // The page scrolls inside the shell, not the window: start each new page at its top.
-    inject(Router).events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed(destroyRef))
-      .subscribe(() => void this.scroller().scrollTo({ top: 0, duration: 0 }));
+    // The page scrolls inside the shell, not the window: a new page starts at its top, and back / forward
+    // returns to where that page was left (its rows come from the cache, so the height is there at once).
+    const router = inject(Router);
+    trackBackNavigation(router);
+    const positions = new Map<string, number>();
+    let target = 0;
+    router.events.pipe(takeUntilDestroyed(destroyRef)).subscribe((e) => {
+      if (e instanceof NavigationStart) {
+        positions.set(router.url, this.scroller().adapter.scrollTop);
+        target = e.navigationTrigger === 'popstate' ? (positions.get(e.url) ?? 0) : 0;
+      } else if (e instanceof NavigationEnd) {
+        this.scrollWhenTall(target);
+      }
+    });
+  }
+
+  /** The page may still be drawing: try for a moment until it is tall enough to reach the old place. */
+  private scrollWhenTall(top: number, tries = 20): void {
+    const viewport = this.scroller().adapter;
+    void this.scroller().scrollTo({ top, duration: 0 });
+    if (top > 0 && tries > 0 && Math.abs(viewport.scrollTop - top) > 1) setTimeout(() => this.scrollWhenTall(top, tries - 1), 50);
   }
 }

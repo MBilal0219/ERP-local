@@ -81,12 +81,12 @@ export class BranchesListPage implements OnInit {
   }
 
   private async remove(branch: Branch): Promise<void> {
-    const deleted = await this.confirm.remove({
+    // Optimistic: the row leaves at once; a refused delete puts it back (no list re-read).
+    await this.confirm.remove({
       what: `branch "${branch.name}"`,
       description: 'A branch with users or records cannot be deleted — close it instead.',
-      request: () => this.api.remove(branch.id),
+      request: () => this.branches.optimistic((rows) => rows.filter((r) => r.id !== branch.id), this.api.remove(branch.id)),
       success: `${branch.name} deleted`,
     });
-    if (deleted) void this.reload();
   }
 }

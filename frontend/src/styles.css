@@ -412,8 +412,12 @@
   0%, 100% { transform: scale(0); }
   20%, 70% { transform: scale(1); }
 }
+/* Page changes: a short cross-fade (the router's view transition); none for reduced motion. */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 120ms; }
 @media (prefers-reduced-motion: reduce) {
   #app-splash-animation .m { animation: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 
 /* Routed pages render as custom-element hosts (inline by default): make each page a flex column with the

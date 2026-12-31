@@ -34,6 +34,7 @@ import { formatQty } from '../../../products/data-access/units.api';
 import { Purchase, PURCHASE_KINDS, PurchaseLine, PurchasingApi, purchaseStatus } from '../../data-access/purchasing.api';
 
 import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
+import { DocumentSkeleton } from '../../../../shared/components/document-skeleton/document-skeleton';
 /**
  * /app/purchasing/purchases/:id, /grns/:id, /bills/:id and /returns/:id — a purchase, GRN, bill or return: its lines (at landed cost,
  * with the batches they made, the GRN lines billed, or the lines sent back), its vouchers, what is still owed, for a GRN the bills it
@@ -41,7 +42,7 @@ import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
  */
 @Component({
   selector: 'app-purchase-detail-page',
-  imports: [ShortcutKey, 
+  imports: [DocumentSkeleton, ShortcutKey, 
     RouterLink, NgScrollbar, NgIcon, HlmButtonImports, HlmCardImports, HlmDialogImports, HlmDropdownMenuImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
     AppDatePicker, AppDatePipe, EmptyState, FormErrorAlert, LivePulse, MoneyPipe, PageHeader, StatusBadge,
   ],
@@ -293,7 +294,7 @@ import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
         </section>
       }
     } @else {
-      <hlm-skeleton class="h-48 w-full" />
+      <app-document-skeleton [headers]="['#', 'Product', 'Quantity', 'Rate', 'Amount', 'Cost / unit', 'Batch']" [end]="['Quantity', 'Rate', 'Amount', 'Cost / unit']" />
     }
 
     <hlm-dialog [state]="reweighLine() ? 'open' : 'closed'" (stateChanged)="$event === 'closed' && reweighLine.set(null)">

@@ -83,12 +83,12 @@ export class MenuTemplatesPage implements OnInit {
   }
 
   private async remove(t: MenuTemplateItem): Promise<void> {
-    const deleted = await this.confirm.remove({
+    // Optimistic: the row leaves at once; a refused delete puts it back (no list re-read).
+    await this.confirm.remove({
       what: `template "${t.name}"`,
       description: 'No company uses it, so no sidebar changes.',
-      request: () => this.api.deleteTemplate(t.id),
+      request: () => this.templates.optimistic((rows) => rows.filter((r) => r.id !== t.id), this.api.deleteTemplate(t.id)),
       success: `Template "${t.name}" deleted`,
     });
-    if (deleted) void this.reload();
   }
 }

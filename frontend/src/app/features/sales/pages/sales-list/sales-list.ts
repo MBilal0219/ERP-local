@@ -9,7 +9,7 @@ import { PermissionService } from '../../../../core/permissions/permission.servi
 import { toastError } from '../../../../core/http/error-toast.interceptor';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { liveRefresh } from '../../../../core/live/live-refresh';
+import { liveRefresh, onlyRows } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
 import { HasPermissionDirective } from '../../../../core/permissions/has-permission.directive';
 import { Permissions } from '../../../../core/permissions/permissions';
@@ -100,7 +100,12 @@ export class SalesListPage {
   protected readonly credited = computed(() => (this.rows() ?? []).filter((x) => x.status === 'Posted').reduce((s, x) => s - x.total, 0));
 
   protected readonly rowId = ({ data }: { data: SaleListItem }) => data.id;
-  protected readonly updatedAt = liveRefresh([LiveTopics.sales, LiveTopics.parties, LiveTopics.vouchers], () => this.list.refresh(this.query()));
+  // A few sales changed: fetch only those rows. A payment or party change moves the amounts owed: re-read the list.
+  // shortcut: posting also writes a voucher, so a post re-reads the whole list; only draft saves and deletes patch rows.
+  protected readonly updatedAt = liveRefresh([LiveTopics.sales, LiveTopics.parties, LiveTopics.vouchers], (events) => {
+    const ids = onlyRows(events, LiveTopics.sales);
+    return ids ? this.list.patchRows(ids, this.query(ids), (s) => s.id) : this.list.refresh(this.query());
+  });
   /** A return list has no profit or receivable columns: it shows what each one credited. */
   protected readonly columns = computed<ColDef<SaleListItem>[]>(() => {
     if (!this.isReturn()) return this.allColumns;
@@ -168,12 +173,12 @@ export class SalesListPage {
   }
 
   private async remove(x: SaleListItem): Promise<void> {
-    const deleted = await this.confirm.remove({
+    // Optimistic: the row leaves at once; a refused delete puts it back (no list re-read).
+    await this.confirm.remove({
       what: `the draft for ${x.customerName}`,
-      request: () => this.api.remove(x.id),
+      request: () => this.list.optimistic((rows) => rows.filter((r) => r.id !== x.id), this.api.remove(x.id)),
       success: 'Draft deleted',
     });
-    if (deleted) void this.reload();
   }
 
   /** One confirm, then each draft in turn; a draft that fails (posted meanwhile) is reported and the rest still go. */
@@ -198,7 +203,7 @@ export class SalesListPage {
     void this.reload();
   }
 
-  private query() {
-    return this.api.invoices({ status: this.status(), kind: this.saleKind() });
+  private query(ids?: readonly string[]) {
+    return this.api.invoices({ status: this.status(), kind: this.saleKind(), ids });
   }
 }

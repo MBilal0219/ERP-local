@@ -349,9 +349,11 @@ export interface SalesDashboard {
 export class SalesApi {
   private readonly http = inject(HttpClient);
 
-  invoices(filter: { status?: SaleStatus | null; customerId?: string | null; from?: string | null; to?: string | null; kind?: SaleKind | null } = {}): Observable<SaleListItem[]> {
-    let params = new HttpParams();
-    for (const [k, v] of Object.entries(filter)) if (v) params = params.set(k, v);
+  /** `ids`: only these sales (a live change), still within the other filters. */
+  invoices(filter: { status?: SaleStatus | null; customerId?: string | null; from?: string | null; to?: string | null; kind?: SaleKind | null; ids?: readonly string[] } = {}): Observable<SaleListItem[]> {
+    const { ids, ...rest } = filter;
+    let params = new HttpParams().appendAll({ ids: [...(ids ?? [])] });
+    for (const [k, v] of Object.entries(rest)) if (v) params = params.set(k, v);
     return this.http.get<SaleListItem[]>(`${BASE}/invoices`, { params });
   }
 

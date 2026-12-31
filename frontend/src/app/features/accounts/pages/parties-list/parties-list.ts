@@ -111,12 +111,12 @@ export class PartiesListPage {
   }
 
   private async remove(party: Party): Promise<void> {
-    const deleted = await this.confirm.remove({
+    // Optimistic: the row leaves at once; a refused delete puts it back (no list re-read).
+    await this.confirm.remove({
       what: `"${party.name}"`,
       description: 'Its ledger account is deleted too. A party with ledger entries cannot be deleted — deactivate it instead.',
-      request: () => this.api.deleteParty(party.id),
+      request: () => this.parties.optimistic((rows) => rows.filter((r) => r.id !== party.id), this.api.deleteParty(party.id)),
       success: `${party.name} deleted`,
     });
-    if (deleted) void this.reload();
   }
 }

@@ -32,6 +32,7 @@ import { formatQty } from '../../../products/data-access/units.api';
 import { hasVariants, variantOptions } from '../../../products/data-access/variants';
 import { EntitySelect } from '../../../../shared/components/entity-select/entity-select';
 import { ProductionApi, ProductionOrder, productionStatus } from '../../data-access/production.api';
+import { DocumentSkeleton } from '../../../../shared/components/document-skeleton/document-skeleton';
 
 const round = (v: number, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
 
@@ -41,7 +42,7 @@ const round = (v: number, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
  */
 @Component({
   selector: 'app-production-order-page',
-  imports: [
+  imports: [DocumentSkeleton, 
     RouterLink, NgScrollbar, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
     AppDatePicker, AppDatePipe, EmptyState, EntitySelect, FormErrorAlert, FormSection, LivePulse, MoneyPipe, PageHeader, StatusBadge,
   ],
@@ -289,7 +290,7 @@ const round = (v: number, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
         </section>
       }
     } @else {
-      <hlm-skeleton class="h-48 w-full" />
+      <app-document-skeleton [headers]="['Material', 'Needed', 'Issued', 'Cost issued']" [end]="['Needed', 'Issued', 'Cost issued']" />
     }
   `,
 })

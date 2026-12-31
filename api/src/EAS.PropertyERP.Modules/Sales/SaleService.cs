@@ -54,10 +54,13 @@ public sealed class SaleService(
     // ------------------------------------------------------------------ read
 
     public async Task<IReadOnlyList<SaleListItem>> ListAsync(
-        SaleStatus? status, Guid? customerPartyId, DateOnly? from, DateOnly? to, CancellationToken ct = default, SaleKind? kind = null)
+        SaleStatus? status, Guid? customerPartyId, DateOnly? from, DateOnly? to, CancellationToken ct = default, SaleKind? kind = null,
+        IReadOnlyCollection<Guid>? ids = null)
     {
         var visible = (await branches.GetAsync(ct)).VisibleIds;
         var query = db.SaleInvoices.AsNoTracking().Where(s => visible.Contains(s.BranchId));
+        // A live change names a few sales: the list fetches only those rows, with its filters still applied.
+        if (ids is { Count: > 0 }) { var only = ids.Take(50).ToList(); query = query.Where(s => only.Contains(s.Id)); }
         if (kind is { } k) query = query.Where(s => s.Kind == k);
         if (status is { } st) query = query.Where(s => s.Status == st);
         if (customerPartyId is { } c) query = query.Where(s => s.CustomerPartyId == c);
