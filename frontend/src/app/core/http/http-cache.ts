@@ -42,6 +42,10 @@ export class HttpCache {
     return this.entries.get(key);
   }
 
+  forget(key: string): void {
+    this.entries.delete(key);
+  }
+
   put(key: string, url: string, response: HttpResponse<unknown>): void {
     this.entries.delete(key);   // re-insert at the end: the Map's order is the age order
     this.entries.set(key, { url, response, json: JSON.stringify(response.body) });
@@ -92,7 +96,8 @@ export const httpCacheInterceptor: HttpInterceptorFn = (req, next) => {
   let fresh = cache.inflight.get(key);
   if (!fresh) {
     fresh = next(req).pipe(
-      tap((e) => e instanceof HttpResponse && e.ok && cache.put(key, req.url, e)),
+      // A failed read (deleted record, access removed) must not show its old answer next time.
+      tap({ next: (e) => e instanceof HttpResponse && e.ok && cache.put(key, req.url, e), error: () => cache.forget(key) }),
       finalize(() => cache.inflight.delete(key)),
       share(),
     );

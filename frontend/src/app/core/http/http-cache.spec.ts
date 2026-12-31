@@ -44,6 +44,26 @@ describe('API read cache (stale while revalidate)', () => {
     expect(again.data()).toEqual([1, 2, 3]);
   });
 
+  it('a record deleted meanwhile shows its error, not the cached copy, and is not cached again', async () => {
+    const first = new ResourceState<{ id: number }>();
+    const done = first.load(http.get<{ id: number }>('/api/sales/invoices/7'));
+    server.expectOne('/api/sales/invoices/7').flush({ id: 7 });
+    await done;
+
+    const again = new ResourceState<{ id: number }>();
+    const loading = again.load(http.get<{ id: number }>('/api/sales/invoices/7'));
+    expect(again.data()).toEqual({ id: 7 });
+    server.expectOne('/api/sales/invoices/7').flush({ title: 'Not found' }, { status: 404, statusText: 'Not Found' });
+    await loading;
+    expect(again.data()).toBeNull();
+    expect(again.error()).toBeTruthy();
+
+    const third = new ResourceState<{ id: number }>();
+    void third.load(http.get<{ id: number }>('/api/sales/invoices/7'));
+    expect(third.data()).toBeNull();
+    server.expectOne('/api/sales/invoices/7').flush({}, { status: 404, statusText: 'Not Found' });
+  });
+
   it('other callers get one fresh answer; two reads of one URL at once make one request', async () => {
     const warm = firstValueFrom(http.get('/api/stock/stores'));
     server.expectOne('/api/stock/stores').flush(['old']);

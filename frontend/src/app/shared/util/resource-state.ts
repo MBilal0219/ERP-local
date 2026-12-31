@@ -1,4 +1,5 @@
 import { signal, untracked } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, defer, firstValueFrom, Observable, Subscription, throwError } from 'rxjs';
 import { allowStale } from '../../core/http/http-cache';
 import { problemMessage } from '../../core/http/problem';
@@ -46,7 +47,12 @@ export class ResourceState<T> {
           if (!cached) finish();
         },
         error: (error) => {
-          if (!shown) this.error.set(problemMessage(error));
+          // Offline or a server hiccup keeps the cached answer; "not found" / "no access" means it is gone.
+          const gone = error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500;
+          if (!shown || gone) {
+            if (gone) this.data.set(null);
+            this.error.set(problemMessage(error));
+          }
           finish();
         },
         complete: finish,
