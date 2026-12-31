@@ -30,7 +30,7 @@ import { STOCK_DOCUMENT_KINDS, StockApi, StockDocumentKind, StockDocumentListIte
           *hasPermission="Permissions.Stock.Post">{{ k.label }}</a>
       }
     </app-page-header>
-    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="docs.loading()" [error]="docs.error()" [rowId]="rowId"
+    <app-data-grid [prefetch]="prefetch" [search]="false" [rows]="rows()" [columns]="columns" [loading]="docs.loading()" [error]="docs.error()" [rowId]="rowId"
       emptyTitle="No stock documents" emptyDescription="Start with opening stock: what you have in each store today, at its cost."
       (retry)="reload()" (rowClicked)="open($event)">
       <div gridFilters class="contents">
@@ -82,6 +82,9 @@ export class StockDocumentsPage {
     { headerName: 'Voucher', field: 'voucherNo', minWidth: 130, maxWidth: 170, cellClass: 'bidi-ltr', valueFormatter: ({ value }) => value ?? '—' },
     { headerName: 'Notes', field: 'notes', minWidth: 140, tooltipField: 'notes' },
   ];
+
+  /** Resting on a row reads its document into the cache: the click opens it at once. */
+  protected readonly prefetch = (row: { id: string }) => this.api.document(row.id);
 
   constructor() {
     effect(() => {

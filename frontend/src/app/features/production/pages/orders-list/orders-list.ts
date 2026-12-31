@@ -31,7 +31,7 @@ import { PRODUCTION_STATUSES, ProductionApi, ProductionListItem, productionStatu
       <app-live-pulse [at]="updatedAt()" />
       <a hlmBtn routerLink="/app/production/orders/new" *hasPermission="Permissions.Production.Manage" data-testid="production-new">Start production</a>
     </app-page-header>
-    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
+    <app-data-grid [prefetch]="prefetch" [search]="false" [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
       emptyTitle="No production orders yet"
       emptyDescription="Start one for a product that has a BOM: the order shows the material it needs and what is in stock, then takes you through issue and finish."
       (retry)="reload()" (rowClicked)="open($event)">
@@ -99,6 +99,9 @@ export class ProductionOrdersPage {
     { headerName: 'Into', field: 'finishedStoreName', minWidth: 120 },
     { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, cellRenderer: ActionsCell },
   ];
+
+  /** Resting on a row reads its document into the cache: the click opens it at once. */
+  protected readonly prefetch = (row: { id: string }) => this.api.order(row.id);
 
   constructor() {
     effect(() => {

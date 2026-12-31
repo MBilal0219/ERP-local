@@ -5,8 +5,10 @@ import { AuthStore } from '../auth/data-access/auth.store';
 import { BranchStore } from '../company/branch.store';
 
 const MAX_ENTRIES = 200;
+/** An answer this young is used as is, without asking again (Next.js's staleTime): a prefetch then the click. */
+const FRESH_MS = 5_000;
 
-interface Entry { url: string; response: HttpResponse<unknown>; json: string }
+interface Entry { url: string; response: HttpResponse<unknown>; json: string; at: number }
 
 /**
  * The last answer of every API read, in memory, per user, company and branch (like Next.js's client cache).
@@ -48,7 +50,7 @@ export class HttpCache {
 
   put(key: string, url: string, response: HttpResponse<unknown>): void {
     this.entries.delete(key);   // re-insert at the end: the Map's order is the age order
-    this.entries.set(key, { url, response, json: JSON.stringify(response.body) });
+    this.entries.set(key, { url, response, json: JSON.stringify(response.body), at: Date.now() });
     if (this.entries.size > MAX_ENTRIES) this.entries.delete(this.entries.keys().next().value!);
   }
 
@@ -93,6 +95,9 @@ export const httpCacheInterceptor: HttpInterceptorFn = (req, next) => {
   }
   const key = cache.key(req);
   const hit = staleAllowed ? cache.get(key) : undefined;
+  // A parsed copy: a page that changes its rows in place must not change the cache.
+  const copy = () => hit!.response.clone({ body: JSON.parse(hit!.json) });
+  if (hit && Date.now() - hit.at < FRESH_MS) return of(copy());
   let fresh = cache.inflight.get(key);
   if (!fresh) {
     fresh = next(req).pipe(
@@ -104,6 +109,5 @@ export const httpCacheInterceptor: HttpInterceptorFn = (req, next) => {
     cache.inflight.set(key, fresh);
   }
   if (!hit) return fresh;
-  // A parsed copy: a page that changes its rows in place must not change the cache.
-  return concat(of(hit.response.clone({ body: JSON.parse(hit.json) })), fresh.pipe(filter((e) => !(e instanceof HttpResponse) || JSON.stringify(e.body) !== hit.json)));
+  return concat(of(copy()), fresh.pipe(filter((e) => !(e instanceof HttpResponse) || JSON.stringify(e.body) !== hit.json)));
 };

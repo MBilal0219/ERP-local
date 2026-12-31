@@ -41,7 +41,7 @@ import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
       }
       <a appShortcut="alt+n" hlmBtn [routerLink]="[meta().base, 'new']" *hasPermission="Permissions.Purchases.Manage">New {{ meta().noun }}</a>
     </app-page-header>
-    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns()" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
+    <app-data-grid [prefetch]="prefetch" [search]="false" [rows]="rows()" [columns]="columns()" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
       [emptyTitle]="text().emptyTitle" [emptyDescription]="text().emptyDescription"
       (retry)="reload()" (rowClicked)="open($event)" (selectionChange)="chosen.set($event)">
       <div gridFilters class="contents">
@@ -199,6 +199,9 @@ export class PurchasesListPage {
     this.billColumn('total'),
     this.billColumn('actions'),
   ];
+
+  /** Resting on a row reads its document into the cache: the click opens it at once. */
+  protected readonly prefetch = (row: { id: string }) => this.api.purchase(row.id);
 
   constructor() {
     effect(() => {

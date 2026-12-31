@@ -41,7 +41,7 @@ const amount = ({ value }: { value: number | null | undefined }) => (value === n
       <app-live-pulse [at]="updatedAt()" />
       <a appShortcut="alt+n" hlmBtn [routerLink]="[k().base, 'new']" *hasPermission="Permissions.Sales.Manage" data-testid="sales-new">{{ k().newTitle }}</a>
     </app-page-header>
-    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns()" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
+    <app-data-grid [prefetch]="prefetch" [search]="false" [rows]="rows()" [columns]="columns()" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
       [emptyTitle]="k().empty" [emptyDescription]="isReturn() ? 'Open a posted invoice and choose Return goods, or start a new return here.'
         : 'Make an invoice: the goods leave stock at their cost and the customer’s account shows what they owe.'"
       (retry)="reload()" (rowClicked)="open($event)" (selectionChange)="chosen.set($event)">
@@ -138,6 +138,9 @@ export class SalesListPage {
     { headerName: 'Due', field: 'dueDate', minWidth: 110, maxWidth: 140, valueFormatter: ({ value }) => (value ? formatAppDate(value) : '—') },
     { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, cellRenderer: ActionsCell },
   ];
+
+  /** Resting on a row reads its document into the cache: the click opens it at once. */
+  protected readonly prefetch = (row: { id: string }) => this.api.invoice(row.id);
 
   constructor() {
     effect(() => {

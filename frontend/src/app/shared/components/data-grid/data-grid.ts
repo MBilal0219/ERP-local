@@ -27,6 +27,7 @@ import { TableSkeleton } from '../table-skeleton/table-skeleton';
 import { CellParams, ColDef } from './grid-column';
 import { ListExportFormat, ListExportService } from './list-export';
 import { remembered } from '../../../core/layout/back-navigation';
+import type { Observable } from 'rxjs';
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -104,6 +105,11 @@ export class DataGrid<T extends object> {
   readonly exportSubtitle = input<string | null>(null);
   /** Server-paged lists: every row of the current filters (all pages), for Export. */
   readonly exportRows = input<(() => Promise<T[]>) | null>(null);
+  /**
+   * The row's detail read, started when the pointer rests on a row (like Next.js's link prefetch): it lands in the
+   * read cache, so the click opens the page with its data already there.
+   */
+  readonly prefetch = input<((row: T) => Observable<unknown>) | null>(null);
   readonly retry = output<void>();
   readonly rowClicked = output<T>();
   readonly selectionChange = output<T[]>();
@@ -122,6 +128,8 @@ export class DataGrid<T extends object> {
   protected readonly perPage = computed(() => this.prefs().pageSize ?? this.pageSize());
   protected readonly pageSizes = [10, 25, 50, 100];
   protected readonly exporting = signal<ListExportFormat | null>(null);
+  private hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly warmed = new Set<T>();
   private anchor: number | null = null;   // the last row checked, for Shift+click ranges
   protected shift = false;
   private readonly exporter = inject(ListExportService);
@@ -192,6 +200,21 @@ export class DataGrid<T extends object> {
         this.selectionChange.emit(rows.filter((data) => kept[rowId?.({ data }) ?? '']));
       });
     });
+  }
+
+  /** A short rest first, so a pointer passing over the list does not read every row. */
+  protected warm(row: T): void {
+    const read = this.prefetch();
+    clearTimeout(this.hoverTimer);
+    if (!read || this.warmed.has(row)) return;
+    this.hoverTimer = setTimeout(() => {
+      this.warmed.add(row);
+      read(row).subscribe({ error: () => undefined });
+    }, 120);
+  }
+
+  protected cool(): void {
+    clearTimeout(this.hoverTimer);
   }
 
   protected colOf(column: Column<Features, T, unknown>): ColDef<T> {
