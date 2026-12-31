@@ -101,6 +101,7 @@ export class SalesListPage {
 
   protected readonly rowId = ({ data }: { data: SaleListItem }) => data.id;
   // A few sales changed: fetch only those rows. A payment or party change moves the amounts owed: re-read the list.
+  // shortcut: posting also writes a voucher, so a post re-reads the whole list; only draft saves and deletes patch rows.
   protected readonly updatedAt = liveRefresh([LiveTopics.sales, LiveTopics.parties, LiveTopics.vouchers], (events) => {
     const ids = onlyRows(events, LiveTopics.sales);
     return ids ? this.list.patchRows(ids, this.query(ids), (s) => s.id) : this.list.refresh(this.query());

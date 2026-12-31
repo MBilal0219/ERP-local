@@ -124,6 +124,7 @@ export class PurchasesListPage {
 
   protected readonly rowId = ({ data }: { data: PurchaseListItem }) => data.id;
   // A few purchases changed: fetch only those rows. A payment or party change moves the amounts owed: re-read the list.
+  // shortcut: posting also writes a voucher, so a post re-reads the whole list; only draft saves and deletes patch rows.
   protected readonly updatedAt = liveRefresh([LiveTopics.purchases, LiveTopics.parties, LiveTopics.vouchers], (events) => {
     const ids = onlyRows(events, LiveTopics.purchases);
     return ids ? this.list.patchRows(ids, this.query(ids), (p) => p.id) : this.list.refresh(this.query());

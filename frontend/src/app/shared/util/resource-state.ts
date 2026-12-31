@@ -17,6 +17,7 @@ export class ResourceState<T> {
   /**
    * Shows the cached answer of the same read at once when there is one (no skeleton), then the real answer
    * when it differs. Resolves on the real answer. A failure after a cached answer keeps it on screen.
+   * shortcut: an edit form filled from the cache refills when a changed answer lands, so typing in that moment is lost; hold the second answer back on forms if users hit it.
    */
   load(source: Observable<T>): Promise<void> {
     this.stopRunning?.();

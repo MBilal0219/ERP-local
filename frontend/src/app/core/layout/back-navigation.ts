@@ -22,6 +22,7 @@ export const cameBack = () => back;
  * button, like the browser does on normal sites. Any other way in starts from `initial`. Memory only.
  * Call in an injection context: `protected readonly status = remembered('status', null as SaleStatus | null);`
  */
+// shortcut: keyed by URL + name, so two grids on one page share their state; add a grid id if a page ever has two lists.
 export function remembered<T>(name: string, initial: T): WritableSignal<T> {
   const router = inject(Router);
   const url = (untracked(router.currentNavigation)?.finalUrl ?? router.parseUrl(router.url)).toString().split('?')[0];

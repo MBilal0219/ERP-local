@@ -48,7 +48,10 @@ export class HttpCache {
     if (this.entries.size > MAX_ENTRIES) this.entries.delete(this.entries.keys().next().value!);
   }
 
-  /** A save in a module (/api/sales/...) makes that module's reads stale, like Next.js's revalidatePath. */
+  /**
+   * A save in a module (/api/sales/...) makes that module's reads stale, like Next.js's revalidatePath.
+   * shortcut: any POST counts, previews too (the sale form's live totals), so that module's lists reload after a form; skip read-only POSTs if that shows.
+   */
   dropModule(url: string): void {
     const module = moduleOf(url);
     for (const [key, entry] of this.entries) if (moduleOf(entry.url) === module) this.entries.delete(key);
