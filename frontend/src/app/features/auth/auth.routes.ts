@@ -2,7 +2,6 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { AuthStore } from '../../core/auth/data-access/auth.store';
 import { guestGuard } from '../../core/auth/guards/guest.guard';
-import { AuthLayout } from '../../core/layout/auth-layout/auth-layout';
 
 /** select-tenant only makes sense right after a multi-tenant login (pre-auth token in memory). */
 const pendingSelectionGuard: CanActivateFn = () =>
@@ -15,7 +14,7 @@ const pendingChangeGuard: CanActivateFn = () =>
 export const AUTH_ROUTES: Routes = [
   {
     path: '',
-    component: AuthLayout,
+    loadComponent: () => import('../../core/layout/auth-layout/auth-layout').then((m) => m.AuthLayout),
     children: [
       {
         path: 'login',
