@@ -4,8 +4,6 @@ import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
-import { HlmFieldImports } from '@spartan-ng/helm/field';
-import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTableImports } from '@spartan-ng/helm/table';
@@ -24,21 +22,28 @@ import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
 import { ResourceState } from '../../../../shared/util/resource-state';
 import { AccountsApi } from '../../data-access/accounts.api';
 import { Voucher } from '../../data-access/accounts.models';
-import { formatAmount, today, voucherLabel } from '../../util/accounts.util';
+import { formatAmount, voucherLabel } from '../../util/accounts.util';
 import { PrintActions } from '../../../../shared/components/print-actions/print-actions';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
-import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
 import { toastError } from '../../../../core/http/error-toast.interceptor';
 import { DocumentSkeleton } from '../../../../shared/components/document-skeleton/document-skeleton';
+import { DangerConfirm, DangerZoneImports } from '../../../../shared/components/document/danger-zone';
+import { DocImports } from '../../../../shared/components/document/doc-facts';
+import { DocRelated } from '../../../../shared/components/document/doc-related';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideArrowLeft } from '@ng-icons/lucide';
+import { HlmAlertImports } from '@spartan-ng/helm/alert';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 
 /** /app/accounts/transactions/vouchers/:id — a posted voucher and, with the right, its reversal. */
 @Component({
   selector: 'app-voucher-detail-page',
-  imports: [DocumentSkeleton, AppDatePicker, NgScrollbar, HlmScrollAreaImports, 
-    PrintActions, RouterLink, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
+  imports: [DocumentSkeleton, DangerZoneImports, DocImports, DocRelated, NgIcon, HlmAlertImports, HlmBadgeImports, NgScrollbar, HlmScrollAreaImports, 
+    PrintActions, RouterLink, HlmButtonImports, HlmCardImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
     AppDatePipe, EmptyState, FormErrorAlert, LivePulse, MoneyPipe, PageHeader, StatusBadge,
   ],
+  providers: [provideIcons({ lucideArrowLeft })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (voucher.error(); as message) {
@@ -47,67 +52,49 @@ import { DocumentSkeleton } from '../../../../shared/components/document-skeleto
       </app-empty-state>
     } @else if (voucher.data(); as v) {
       <app-page-header [title]="v.voucherNo" [description]="label(v.voucherType)">
+        <span status><app-status-badge [variant]="v.status === 'Reversed' ? 'warning' : 'success'" [text]="v.status" /></span>
         <app-live-pulse [at]="updatedAt()" />
-        <a hlmBtn variant="outline" routerLink="/app/accounts/transactions/vouchers">Back</a>
+        <a hlmBtn variant="outline" routerLink="/app/accounts/transactions/vouchers"><ng-icon name="lucideArrowLeft" />Back</a>
         <app-print-actions [target]="{ doc: 'vouchers', id: v.id }" [fileName]="v.voucherNo" />
-        @if (v.canReverse && canReverse() && !reversing()) {
-          <button hlmBtn variant="destructive" type="button" (click)="reversing.set(true)">Reverse</button>
-        }
       </app-page-header>
 
-      @if (reversing()) {
-        <section hlmCard>
-          <div hlmCardHeader>
-            <h2 hlmCardTitle>Reverse {{ v.voucherNo }}</h2>
-            <p hlmCardDescription>Posts the opposite entry. Both vouchers stay in the books.</p>
-          </div>
-          <div hlmCardContent class="flex flex-col gap-4">
-            <app-form-error-alert [message]="error()" title="Could not reverse" />
-            <div class="grid gap-4 md:grid-cols-3">
-              <div hlmField>
-                <label hlmFieldLabel for="reverse-date">Date</label>
-                <app-date-picker inputId="reverse-date" [value]="date()" [min]="v.date" (valueChange)="date.set($event)" />
-              </div>
-              <div hlmField class="md:col-span-2">
-                <label hlmFieldLabel for="reverse-reason">Reason</label>
-                <input hlmInput id="reverse-reason" maxlength="300" autocomplete="off" [value]="reason()" (input)="reason.set($any($event.target).value)" />
-              </div>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <button hlmBtn variant="destructive" type="button" [disabled]="pending() || !reason().trim() || !date()" (click)="reverse(v)">
-                @if (pending()) {
-                  <hlm-spinner />
-                }
-                Post reversal
-              </button>
-              <button hlmBtn variant="outline" type="button" (click)="reversing.set(false)">Cancel</button>
-            </div>
-          </div>
-        </section>
+      <app-form-error-alert [message]="error()" title="Could not reverse" />
+      @if (v.reversedBy; as r) {
+        <app-doc-cancelled label="Reversed" [reason]="v.reversalReason">
+          <div hlmAlertDescription>By <a class="bidi-ltr font-medium underline" [routerLink]="['/app/accounts/transactions/vouchers', r.id]">{{ r.voucherNo }}</a></div>
+        </app-doc-cancelled>
       }
 
       <section hlmCard>
-        <div hlmCardHeader>
-          <h2 hlmCardTitle class="flex flex-wrap items-center gap-2">
-            {{ v.amount | money }}
-            <app-status-badge [variant]="v.status === 'Reversed' ? 'warning' : 'success'" [text]="v.status" />
+        <div hlmCardHeader><h2 hlmCardTitle>Voucher information</h2></div>
+        <div hlmCardContent class="flex flex-col gap-4">
+          <dl appFacts>
+            <div appFact label="Date" icon="lucideCalendar">{{ v.date | appDate }}</div>
+            <div appFact label="Branch" icon="lucideBuilding2">{{ v.branchName }}</div>
+            <div appFact label="Amount" icon="lucideBanknote"><span class="tabular-nums">{{ v.amount | money }}</span></div>
+            @if (v.reference) {
+              <div appFact label="Reference" icon="lucideHash"><span class="bidi-ltr">{{ v.reference }}</span></div>
+            }
+            <div appFact label="Posted by" icon="lucideUser">{{ v.createdBy ?? 'System' }}</div>
             @if (v.reversalOf; as r) {
-              <a class="text-sm font-normal underline" [routerLink]="['/app/accounts/transactions/vouchers', r.id]">Reversal of {{ r.voucherNo }}</a>
+              <div appFact label="Reversal of" icon="lucideFileText">
+                <a class="text-primary bidi-ltr underline-offset-4 hover:underline" [routerLink]="['/app/accounts/transactions/vouchers', r.id]">{{ r.voucherNo }}</a>
+              </div>
             }
-            @if (v.reversedBy; as r) {
-              <a class="text-sm font-normal underline" [routerLink]="['/app/accounts/transactions/vouchers', r.id]">Reversed by {{ r.voucherNo }}</a>
-            }
-          </h2>
-          <p hlmCardDescription>
-            {{ v.date | appDate }} · {{ v.branchName }}{{ v.reference ? ' · Ref ' + v.reference : '' }} · posted by {{ v.createdBy ?? 'System' }} on
-            {{ v.createdAt | appDate: true }}
-          </p>
+          </dl>
           @if (v.narration) {
-            <p class="text-sm">{{ v.narration }}</p>
+            <p class="text-muted-foreground border-t pt-4 text-sm">{{ v.narration }}</p>
           }
-          @if (v.reversalReason) {
+          @if (v.reversalOf && v.reversalReason) {
             <p class="text-muted-foreground text-sm">Reversal reason: {{ v.reversalReason }}</p>
           }
+        </div>
+      </section>
+
+      <section hlmCard>
+        <div hlmCardHeader class="flex items-center justify-between gap-2">
+          <h2 hlmCardTitle>Entries</h2>
+          <span hlmBadge variant="secondary" class="tabular-nums">{{ v.lines.length }} lines</span>
         </div>
         <div hlmCardContent>
           <ng-scrollbar hlm orientation="horizontal">
@@ -120,29 +107,40 @@ import { DocumentSkeleton } from '../../../../shared/components/document-skeleto
                   <tr hlmTr>
                     <td hlmTd>
                       @if (canLedger()) {
-                        <a class="hover:underline" [routerLink]="['/app/accounts/transactions/ledger', l.accountId]">{{ l.accountName }}</a>
+                        <a class="font-medium hover:underline" [routerLink]="['/app/accounts/transactions/ledger', l.accountId]">{{ l.accountName }}</a>
                       } @else {
-                        {{ l.accountName }}
+                        <span class="font-medium">{{ l.accountName }}</span>
                       }
                       <span class="text-muted-foreground block text-xs">{{ l.accountCode }}</span>
                     </td>
                     <td hlmTd class="text-muted-foreground">{{ l.narration }}</td>
-                    <td hlmTd class="text-end tabular-nums">{{ amount(l.debit) }}</td>
-                    <td hlmTd class="text-end tabular-nums">{{ amount(l.credit) }}</td>
+                    <td hlmTd class="bidi-ltr text-end tabular-nums">{{ amount(l.debit) }}</td>
+                    <td hlmTd class="bidi-ltr text-end tabular-nums">{{ amount(l.credit) }}</td>
                   </tr>
                 }
               </tbody>
               <tfoot hlmTFoot>
                 <tr hlmTr>
                   <td hlmTd colspan="2" class="font-semibold">Total</td>
-                  <td hlmTd class="text-end font-semibold tabular-nums">{{ amount(v.amount) }}</td>
-                  <td hlmTd class="text-end font-semibold tabular-nums">{{ amount(v.amount) }}</td>
+                  <td hlmTd class="bidi-ltr text-end font-semibold tabular-nums">{{ amount(v.amount) }}</td>
+                  <td hlmTd class="bidi-ltr text-end font-semibold tabular-nums">{{ amount(v.amount) }}</td>
                 </tr>
               </tfoot>
             </table>
           </ng-scrollbar>
         </div>
       </section>
+
+      <app-doc-related [entityId]="v.id" [createdAt]="v.createdAt" [version]="v.status" />
+
+      @if (v.canReverse && canReverse()) {
+        <app-danger-zone>
+          <app-danger-action [title]="'Reverse ' + v.voucherNo" actionLabel="Post reversal" testId="voucher-reverse" [minDate]="v.date"
+            [busy]="pending()" [(open)]="reversing" (confirmed)="reverse(v, $event)">
+            Posts the opposite entry on the date you choose. Both vouchers stay in the books; balances go back to what they were before it.
+          </app-danger-action>
+        </app-danger-zone>
+      }
     } @else {
       <app-document-skeleton [headers]="['Account', 'Note', 'Debit', 'Credit']" [end]="['Debit', 'Credit']" />
     }
@@ -161,8 +159,6 @@ export class VoucherDetailPage {
   protected readonly canLedger = this.permissions.can(Permissions.AccountReports.View);
   protected readonly voucher = new ResourceState<Voucher>();
   protected readonly reversing = signal(false);
-  protected readonly date = signal(today());
-  protected readonly reason = signal('');
   protected readonly pending = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly updatedAt = liveRefresh([LiveTopics.vouchers], () => this.voucher.refresh(this.api.voucher(this.id())), { when: touches(() => this.id()) });
@@ -181,15 +177,15 @@ export class VoucherDetailPage {
       openReverse = false;
       if (!v.canReverse || !this.canReverse()) return;
       this.reversing.set(true);
-      setTimeout(() => document.getElementById('reverse-reason')?.focus());
     });
   }
 
-  protected async reverse(v: Voucher): Promise<void> {
+  /** The danger zone's second click is the confirmation. */
+  protected async reverse(v: Voucher, c: DangerConfirm): Promise<void> {
     this.pending.set(true);
     this.error.set(null);
     try {
-      const reversal = await firstValueFrom(this.api.reverseVoucher(v.id, this.date(), this.reason().trim()));
+      const reversal = await firstValueFrom(this.api.reverseVoucher(v.id, c.date, c.reason));
       toast.success(`${v.voucherNo} reversed by ${reversal.voucherNo}`);
       await this.router.navigate(['/app/accounts/transactions/vouchers', reversal.id]);
     } catch (error) {

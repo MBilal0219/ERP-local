@@ -33,6 +33,11 @@ import { hasVariants, variantOptions } from '../../../products/data-access/varia
 import { EntitySelect } from '../../../../shared/components/entity-select/entity-select';
 import { ProductionApi, ProductionOrder, productionStatus } from '../../data-access/production.api';
 import { DocumentSkeleton } from '../../../../shared/components/document-skeleton/document-skeleton';
+import { DangerConfirm, DangerZoneImports } from '../../../../shared/components/document/danger-zone';
+import { DocImports } from '../../../../shared/components/document/doc-facts';
+import { DocRelated } from '../../../../shared/components/document/doc-related';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideArrowLeft, lucidePencil } from '@ng-icons/lucide';
 
 const round = (v: number, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
 
@@ -42,10 +47,11 @@ const round = (v: number, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
  */
 @Component({
   selector: 'app-production-order-page',
-  imports: [DocumentSkeleton, 
+  imports: [DocumentSkeleton, DangerZoneImports, DocImports, DocRelated, NgIcon,
     RouterLink, NgScrollbar, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
     AppDatePicker, AppDatePipe, EmptyState, EntitySelect, FormErrorAlert, FormSection, LivePulse, MoneyPipe, PageHeader, StatusBadge,
   ],
+  providers: [provideIcons({ lucideArrowLeft, lucidePencil })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (doc.error(); as message) {
@@ -55,11 +61,11 @@ const round = (v: number, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
     } @else if (doc.data(); as o) {
       @let st = status(o);
       <app-page-header [title]="o.orderNo" [description]="o.productName + ' · ' + fmt(o.plannedQty) + ' ' + o.baseUnitCode + ' planned'">
+        <span status><app-status-badge [variant]="st.variant" [text]="st.label" /></span>
         <app-live-pulse [at]="updatedAt()" />
-        <a hlmBtn variant="outline" routerLink="/app/production/orders">Back</a>
+        <a hlmBtn variant="outline" routerLink="/app/production/orders"><ng-icon name="lucideArrowLeft" />Back</a>
         @if (o.status === 'Planned' && canManage()) {
-          <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="remove(o)" data-testid="production-delete">Delete</button>
-          <a hlmBtn variant="outline" [routerLink]="['/app/production/orders', o.id, 'edit']" data-testid="production-edit">Change plan</a>
+          <a hlmBtn variant="outline" [routerLink]="['/app/production/orders', o.id, 'edit']" data-testid="production-edit"><ng-icon name="lucidePencil" />Change plan</a>
         }
       </app-page-header>
 
@@ -80,24 +86,31 @@ const round = (v: number, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
       </ol>
 
       <app-form-error-alert [message]="error()" title="Could not do that" />
+      @if (o.status === 'Cancelled') {
+        <app-doc-cancelled [date]="o.cancelDate" [reason]="o.cancelReason" />
+      }
 
       <section hlmCard>
-        <div hlmCardHeader>
-          <h2 class="flex flex-wrap items-center gap-2 text-base font-semibold">
-            {{ o.productName }}
-            <app-status-badge [variant]="st.variant" [text]="st.label" />
-          </h2>
-          <p hlmCardDescription>
-            {{ o.date | appDate }} · BOM v{{ o.bomVersion }} · from {{ o.rawStoreName }} into {{ o.finishedStoreName }}
-            @if (o.contractorName) { · contractor {{ o.contractorName }} }
-          </p>
-          @if (o.status === 'Cancelled') {
-            <p class="text-destructive text-sm">Cancelled {{ o.cancelDate | appDate }}{{ o.cancelReason ? ': ' + o.cancelReason : '' }}</p>
-          }
+        <div hlmCardHeader><h2 hlmCardTitle>Order information</h2></div>
+        <div hlmCardContent class="flex flex-col gap-4">
+          <dl appFacts>
+            <div appFact label="Date" icon="lucideCalendar">{{ o.date | appDate }}</div>
+            <div appFact label="Product" icon="lucideTag">{{ o.productName }}</div>
+            <div appFact label="BOM" icon="lucideFileText">Version {{ o.bomVersion }}</div>
+            <div appFact label="Material from" icon="lucideWarehouse">{{ o.rawStoreName }}</div>
+            <div appFact label="Goods into" icon="lucideWarehouse">{{ o.finishedStoreName }}</div>
+            @if (o.contractorName) {
+              <div appFact label="Contractor" icon="lucideUser">{{ o.contractorName }}</div>
+            }
+          </dl>
           @if (o.notes) {
-            <p class="text-sm">{{ o.notes }}</p>
+            <p class="text-muted-foreground border-t pt-4 text-sm">{{ o.notes }}</p>
           }
         </div>
+      </section>
+
+      <section hlmCard>
+        <div hlmCardHeader><h2 hlmCardTitle>Materials</h2></div>
         <div hlmCardContent>
           <ng-scrollbar hlm orientation="horizontal">
             <table hlmTable data-testid="production-materials">
@@ -259,35 +272,23 @@ const round = (v: number, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
         </app-form-section>
       }
 
-      @if ((o.status === 'InProgress' || o.status === 'Completed') && canPost()) {
-        <section hlmCard>
-          <div hlmCardHeader>
-            <h2 class="text-base font-semibold">Cancel this order</h2>
-            <p hlmCardDescription>
+      <app-doc-related [entityId]="o.id" [createdAt]="o.createdAt" [version]="o.status" />
+
+      @if (((o.status === 'InProgress' || o.status === 'Completed') && canPost()) || (o.status === 'Planned' && canManage())) {
+        <app-danger-zone>
+          @if (o.status === 'Planned') {
+            <app-danger-action title="Delete this order" actionLabel="Delete order" testId="production-delete" withDate="false" withReason="false"
+              [busy]="busy()" (confirmed)="remove(o)">
+              Nothing was issued on it, so it is removed for good. Stock and accounts are not touched.
+            </app-danger-action>
+          } @else {
+            <app-danger-action title="Cancel this order" actionLabel="Cancel order" testId="production-cancel" [minDate]="o.date"
+              [busy]="busy()" [(open)]="cancelOpen" (confirmed)="cancel(o, $event)">
               {{ o.status === 'Completed' ? 'Takes the finished goods and scrap back out, returns the material to ' + o.rawStoreName + ' and reverses the vouchers. Not possible once any of the goods were sold or moved.'
                 : 'Returns the issued material to ' + o.rawStoreName + ' and reverses its vouchers.' }}
-            </p>
-          </div>
-          <div hlmCardContent class="grid items-end gap-3 md:grid-cols-12">
-            <div hlmField class="md:col-span-3">
-              <label hlmFieldLabel for="cancel-date">Date</label>
-              <app-date-picker inputId="cancel-date" [value]="cancelDate()" [min]="o.date" (valueChange)="cancelDate.set($event)" />
-            </div>
-            <div hlmField class="md:col-span-6">
-              <label hlmFieldLabel for="cancel-reason">Reason</label>
-              <input hlmInput id="cancel-reason" maxlength="300" autocomplete="off" [value]="cancelReason()" (input)="cancelReason.set($any($event.target).value)" />
-            </div>
-            <div class="md:col-span-3">
-              <button hlmBtn variant="destructive" type="button" class="w-full" [disabled]="busy() || !cancelReason().trim() || !cancelDate()"
-                (click)="cancel(o)" data-testid="production-cancel">
-                @if (busy()) {
-                  <hlm-spinner />
-                }
-                Cancel order
-              </button>
-            </div>
-          </div>
-        </section>
+            </app-danger-action>
+          }
+        </app-danger-zone>
       }
     } @else {
       <app-document-skeleton [headers]="['Material', 'Needed', 'Issued', 'Cost issued']" [end]="['Needed', 'Issued', 'Cost issued']" />
@@ -326,8 +327,7 @@ export class ProductionOrderPage {
   protected readonly needsVariant = computed(() => hasVariants(this.product()));
   protected readonly variants = computed(() => variantOptions(this.product()));
   protected readonly variantId = signal<string | null>(null);
-  protected readonly cancelDate = signal(today());
-  protected readonly cancelReason = signal('');
+  protected readonly cancelOpen = signal(false);
 
   protected readonly status = (o: ProductionOrder) => productionStatus(o.status);
   protected readonly open = (o: ProductionOrder) => o.status === 'Planned' || o.status === 'InProgress';
@@ -354,13 +354,13 @@ export class ProductionOrderPage {
       filledFor = key;
       untracked(() => this.prefill(o));
     });
-    // The list's "Cancel…" lands here with #cancel: put the cursor in the reason, once.
-    let focusCancel = inject(ActivatedRoute).snapshot.fragment === 'cancel';
+    // The list's "Cancel…" lands here with #cancel: open the danger zone's cancel, once.
+    let openCancel = inject(ActivatedRoute).snapshot.fragment === 'cancel';
     effect(() => {
       const s = this.doc.data()?.status;
-      if (!focusCancel || !(s === 'InProgress' || s === 'Completed')) return;
-      focusCancel = false;
-      setTimeout(() => document.getElementById('cancel-reason')?.focus());
+      if (!openCancel || !(s === 'InProgress' || s === 'Completed')) return;
+      openCancel = false;
+      this.cancelOpen.set(true);
     });
   }
 
@@ -446,24 +446,24 @@ export class ProductionOrderPage {
     );
   }
 
-  protected async cancel(o: ProductionOrder): Promise<void> {
-    const ok = await this.confirm.ask({
-      title: `Cancel ${o.orderNo}?`,
-      description: 'Stock goes back to where it was and the vouchers are reversed.',
-      confirmLabel: 'Cancel order',
-      cancelLabel: 'Keep it',
-      destructive: true,
-    });
-    if (ok) await this.run(this.api.cancel(o.id, this.cancelDate(), this.cancelReason().trim()), (r) => `${r.orderNo} cancelled`);
+  /** The danger zone's second click is the confirmation. */
+  protected cancel(o: ProductionOrder, c: DangerConfirm): Promise<void> {
+    return this.run(this.api.cancel(o.id, c.date, c.reason), (r) => `${r.orderNo} cancelled`);
   }
 
   protected async remove(o: ProductionOrder): Promise<void> {
-    const deleted = await this.confirm.remove({
-      what: `production order ${o.orderNo}`,
-      request: () => this.api.remove(o.id),
-      success: 'Production order deleted',
-    });
-    if (deleted) await this.router.navigate(['/app/production/orders']);
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await firstValueFrom(this.api.remove(o.id));
+      toast.success('Production order deleted');
+      await this.router.navigate(['/app/production/orders']);
+    } catch (error) {
+      this.error.set(problemMessage(error));
+      toast.error(problemMessage(error));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   private prefill(o: ProductionOrder): void {

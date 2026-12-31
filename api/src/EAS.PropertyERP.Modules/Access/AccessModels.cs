@@ -33,7 +33,7 @@ public sealed record SaveRoleCommand(string Name, string? Description, IReadOnly
 public sealed record PermissionItem(string Code, string Action, string Description);
 public sealed record PermissionGroup(string Module, IReadOnlyList<PermissionItem> Permissions);
 
-public sealed record AuditQuery(Guid? UserId, string? Action, DateTimeOffset? From, DateTimeOffset? To, int Page = 1, int PageSize = 50);
+public sealed record AuditQuery(Guid? UserId, string? Action, DateTimeOffset? From, DateTimeOffset? To, int Page = 1, int PageSize = 50, Guid? EntityId = null);
 
 public sealed record AuditItem(
     Guid Id,

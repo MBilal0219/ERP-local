@@ -27,13 +27,20 @@ import { orderProgress } from '../orders-list/orders-list';
 
 import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
 import { DocumentSkeleton } from '../../../../shared/components/document-skeleton/document-skeleton';
+import { DangerZoneImports } from '../../../../shared/components/document/danger-zone';
+import { DocImports } from '../../../../shared/components/document/doc-facts';
+import { DocRelated } from '../../../../shared/components/document/doc-related';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideArrowLeft, lucideLock, lucideLockOpen, lucidePackageCheck, lucidePencil } from '@ng-icons/lucide';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 /** /app/purchasing/orders/:id — an order: each line ordered, received and still to come, and the GRNs that received it. */
 @Component({
   selector: 'app-order-detail-page',
-  imports: [DocumentSkeleton, ShortcutKey, 
+  imports: [DocumentSkeleton, ShortcutKey, DangerZoneImports, DocImports, DocRelated, NgIcon, HlmBadgeImports, 
     RouterLink, NgScrollbar, HlmButtonImports, HlmCardImports, HlmSkeletonImports, HlmTableImports,
     AppDatePipe, EmptyState, FormErrorAlert, LivePulse, MoneyPipe, PageHeader, StatusBadge,
   ],
+  providers: [provideIcons({ lucideArrowLeft, lucideLock, lucideLockOpen, lucidePackageCheck, lucidePencil })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (doc.error(); as message) {
@@ -43,18 +50,18 @@ import { DocumentSkeleton } from '../../../../shared/components/document-skeleto
     } @else if (doc.data(); as o) {
       @let pr = progress(o);
       <app-page-header [title]="o.orderNo" [description]="o.vendorName">
+        <span status><app-status-badge [variant]="pr.variant" [text]="pr.text" /></span>
         <app-live-pulse [at]="updatedAt()" />
-        <a hlmBtn variant="outline" routerLink="/app/purchasing/orders">Back</a>
+        <a hlmBtn variant="outline" routerLink="/app/purchasing/orders"><ng-icon name="lucideArrowLeft" />Back</a>
         @if (canManage()) {
           @if (o.canChange) {
-            <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="remove(o)" data-testid="order-delete">Delete</button>
-            <a appShortcut="mod+e" hlmBtn variant="outline" [routerLink]="['/app/purchasing/orders', o.id, 'edit']" data-testid="order-edit">Edit</a>
+            <a appShortcut="mod+e" hlmBtn variant="outline" [routerLink]="['/app/purchasing/orders', o.id, 'edit']" data-testid="order-edit"><ng-icon name="lucidePencil" />Edit</a>
           }
           <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="setClosed(o, o.status === 'Open')" data-testid="order-close">
-            {{ o.status === 'Open' ? 'Close order' : 'Open again' }}
+            <ng-icon [name]="o.status === 'Open' ? 'lucideLock' : 'lucideLockOpen'" />{{ o.status === 'Open' ? 'Close order' : 'Open again' }}
           </button>
           @if (o.status === 'Open' && o.received < 1) {
-            <a hlmBtn [routerLink]="['/app/purchasing/grns/new']" [queryParams]="{ order: o.id }" data-testid="order-receive">Receive goods</a>
+            <a hlmBtn [routerLink]="['/app/purchasing/grns/new']" [queryParams]="{ order: o.id }" data-testid="order-receive"><ng-icon name="lucidePackageCheck" />Receive goods</a>
           }
         }
       </app-page-header>
@@ -62,78 +69,107 @@ import { DocumentSkeleton } from '../../../../shared/components/document-skeleto
       <app-form-error-alert [message]="error()" title="Could not do that" />
 
       <section hlmCard>
-        <div hlmCardHeader>
-          <h2 hlmCardTitle class="flex flex-wrap items-center gap-2">
-            <span class="tabular-nums">{{ o.total | money }}</span>
-            <app-status-badge [variant]="pr.variant" [text]="pr.text" />
-          </h2>
-          <p hlmCardDescription>
-            {{ o.date | appDate }} · {{ o.branchName }} · deliver to {{ o.storeName }}
-            @if (o.expectedDate) { · expected {{ o.expectedDate | appDate }} }
-          </p>
+        <div hlmCardHeader><h2 hlmCardTitle>Order information</h2></div>
+        <div hlmCardContent class="flex flex-col gap-4">
+          <dl appFacts>
+            <div appFact label="Order date" icon="lucideCalendar">{{ o.date | appDate }}</div>
+            <div appFact label="Branch" icon="lucideBuilding2">{{ o.branchName }}</div>
+            <div appFact label="Deliver to" icon="lucideWarehouse">{{ o.storeName }}</div>
+            @if (o.expectedDate) {
+              <div appFact label="Expected" icon="lucideCalendarClock">{{ o.expectedDate | appDate }}</div>
+            }
+          </dl>
           @if (o.notes) {
-            <p class="text-sm">{{ o.notes }}</p>
+            <p class="text-muted-foreground border-t pt-4 text-sm">{{ o.notes }}</p>
           }
           @if (!o.canChange && o.status === 'Open') {
             <p class="text-muted-foreground text-sm">Goods are received on it, so it is not edited any more. If the rest is not coming, close it.</p>
           }
         </div>
-        <div hlmCardContent>
-          <ng-scrollbar hlm orientation="horizontal">
-            <table hlmTable>
-              <thead hlmTHead>
-                <tr hlmTr>
-                  <th hlmTh>#</th>
-                  <th hlmTh>Product</th>
-                  <th hlmTh class="text-end">Ordered</th>
-                  <th hlmTh class="text-end">Received</th>
-                  <th hlmTh class="text-end">To come</th>
-                  <th hlmTh class="text-end">Rate</th>
-                  <th hlmTh class="text-end">Amount</th>
-                </tr>
-              </thead>
-              <tbody hlmTBody>
-                @for (l of o.lines; track l.id) {
-                  <tr hlmTr>
-                    <td hlmTd class="tabular-nums">{{ l.lineNo }}</td>
-                    <td hlmTd>
-                      <span class="font-medium">{{ l.productName }}</span>
-                      @if (l.variantName) {
-                        <span class="text-muted-foreground ms-1 text-sm">· {{ l.variantName }}</span>
-                      }
-                      <span class="text-muted-foreground block text-xs bidi-ltr">{{ l.variantName ? l.variantSku : l.sku }}{{ l.notes ? ' · ' + l.notes : '' }}</span>
-                    </td>
-                    <td hlmTd class="bidi-ltr text-end tabular-nums">{{ fmt(l.qty) }} {{ l.unitCode }}</td>
-                    <td hlmTd class="bidi-ltr text-end tabular-nums">{{ fmt(l.receivedQty) }}</td>
-                    <td hlmTd class="bidi-ltr text-end tabular-nums" [class.text-muted-foreground]="!l.remainingQty">{{ l.remainingQty ? fmt(l.remainingQty) : '—' }}</td>
-                    <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.rate | money: '' : false }}</td>
-                    <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.amount | money: '' : false }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </ng-scrollbar>
-        </div>
       </section>
 
-      <section hlmCard>
-        <div hlmCardHeader>
-          <h2 hlmCardTitle>Goods received on it</h2>
-          <p hlmCardDescription>GRNs and purchases that name this order. Drafts and cancelled ones are listed but not counted.</p>
-        </div>
-        <div hlmCardContent>
+      <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <section hlmCard>
+          <div hlmCardHeader class="flex items-center justify-between gap-2">
+            <h2 hlmCardTitle>Items</h2>
+            <span hlmBadge variant="secondary" class="tabular-nums">{{ o.lines.length }} {{ o.lines.length === 1 ? 'line' : 'lines' }}</span>
+          </div>
+          <div hlmCardContent>
+            <ng-scrollbar hlm orientation="horizontal">
+              <table hlmTable>
+                <thead hlmTHead>
+                  <tr hlmTr>
+                    <th hlmTh class="w-8">#</th>
+                    <th hlmTh>Product</th>
+                    <th hlmTh class="text-end">Ordered</th>
+                    <th hlmTh class="text-end">Received</th>
+                    <th hlmTh class="text-end">To come</th>
+                    <th hlmTh class="text-end">Rate</th>
+                    <th hlmTh class="text-end">Amount</th>
+                  </tr>
+                </thead>
+                <tbody hlmTBody>
+                  @for (l of o.lines; track l.id) {
+                    <tr hlmTr>
+                      <td hlmTd class="text-muted-foreground tabular-nums">{{ l.lineNo }}</td>
+                      <td hlmTd>
+                        <span class="font-medium">{{ l.productName }}</span>
+                        @if (l.variantName) {
+                          <span class="text-muted-foreground ms-1 text-sm">· {{ l.variantName }}</span>
+                        }
+                        <span class="text-muted-foreground block text-xs bidi-ltr">{{ l.variantName ? l.variantSku : l.sku }}{{ l.notes ? ' · ' + l.notes : '' }}</span>
+                      </td>
+                      <td hlmTd class="bidi-ltr text-end tabular-nums whitespace-nowrap">{{ fmt(l.qty) }} {{ l.unitCode }}</td>
+                      <td hlmTd class="bidi-ltr text-end tabular-nums" [class.text-success]="!l.remainingQty && l.receivedQty">{{ fmt(l.receivedQty) }}</td>
+                      <td hlmTd class="bidi-ltr text-end tabular-nums" [class.text-muted-foreground]="!l.remainingQty">{{ l.remainingQty ? fmt(l.remainingQty) : '—' }}</td>
+                      <td hlmTd class="bidi-ltr text-end tabular-nums">{{ l.rate | money: '' : false }}</td>
+                      <td hlmTd class="bidi-ltr text-end font-medium tabular-nums">{{ l.amount | money: '' : false }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </ng-scrollbar>
+          </div>
+        </section>
+
+        <section hlmCard>
+          <div hlmCardHeader><h2 hlmCardTitle>Summary</h2></div>
+          <dl appTotals hlmCardContent>
+            <div appTotal label="Order value" strong class="text-base">{{ o.total | money }}</div>
+            <div appTotal label="Received" rule>{{ percent(o.received) }}</div>
+            <div class="bg-muted h-1.5 overflow-hidden rounded-full" role="progressbar" aria-label="Received" [attr.aria-valuenow]="percent(o.received)"
+              aria-valuemin="0" aria-valuemax="100">
+              <div class="bg-primary h-full rounded-full" [style.width.%]="o.received * 100"></div>
+            </div>
+            <div appTotal label="Lines fully received">{{ doneLines(o) }} of {{ o.lines.length }}</div>
+          </dl>
+        </section>
+      </div>
+
+      <app-doc-related [entityId]="o.id" [createdAt]="o.createdAt" [version]="o.status + o.received">
+        <div class="flex w-full flex-col gap-2" data-testid="order-receipts">
+          <span class="text-muted-foreground text-xs">Goods received on it. Drafts and cancelled ones are listed but not counted.</span>
           @for (r of o.receipts; track r.id) {
-            @let s = receiptStatus(r.status);
-            <p class="flex flex-wrap items-center gap-2 py-1 text-sm">
-              <a class="bidi-ltr font-medium underline" [routerLink]="[kinds[r.kind].base, r.id]">{{ r.purchaseNo ?? 'Draft ' + kinds[r.kind].noun }}</a>
+            @let rs = receiptStatus(r.status);
+            <span class="flex flex-wrap items-center gap-2">
+              <a class="text-primary bidi-ltr font-medium underline-offset-4 hover:underline" [routerLink]="[kinds[r.kind].base, r.id]">{{ r.purchaseNo ?? 'Draft ' + kinds[r.kind].noun }}</a>
               <span class="text-muted-foreground">{{ r.date | appDate }}</span>
-              <app-status-badge [variant]="s.variant" [text]="s.label" />
-            </p>
+              <app-status-badge [variant]="rs.variant" [text]="rs.label" />
+            </span>
           } @empty {
-            <p class="text-muted-foreground text-sm">Nothing received yet.</p>
+            <span class="text-muted-foreground">Nothing received yet.</span>
           }
         </div>
-      </section>
+      </app-doc-related>
+
+      @if (canManage() && o.canChange) {
+        <app-danger-zone>
+          <app-danger-action title="Delete this order" actionLabel="Delete order" testId="order-delete" withDate="false" withReason="false"
+            [busy]="busy()" (confirmed)="remove(o)">
+            No goods were received on it, so it is removed for good. Stock and accounts are not touched. To stop it but keep it, close it instead.
+          </app-danger-action>
+        </app-danger-zone>
+      }
     } @else {
       <app-document-skeleton [headers]="['#', 'Product', 'Ordered', 'Received', 'To come', 'Rate', 'Amount']" [end]="['Ordered', 'Received', 'To come', 'Rate', 'Amount']" />
     }
@@ -155,6 +191,8 @@ export class OrderDetailPage {
   protected readonly progress = orderProgress;
   protected readonly receiptStatus = purchaseStatus;
   protected readonly fmt = (v: number) => formatQty(Math.round(v * 1000) / 1000);
+  protected readonly percent = (share: number) => `${Math.floor(share * 1000) / 10}%`;
+  protected readonly doneLines = (o: PurchaseOrder) => o.lines.filter((l) => !l.remainingQty).length;
 
   constructor() {
     effect(() => {
@@ -184,8 +222,19 @@ export class OrderDetailPage {
     }
   }
 
+  /** The danger zone's second click is the confirmation. */
   protected async remove(o: PurchaseOrder): Promise<void> {
-    const deleted = await this.confirm.remove({ what: o.orderNo, request: () => this.api.removeOrder(o.id), success: `${o.orderNo} deleted` });
-    if (deleted) await this.router.navigate(['/app/purchasing/orders']);
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await firstValueFrom(this.api.removeOrder(o.id));
+      toast.success(`${o.orderNo} deleted`);
+      await this.router.navigate(['/app/purchasing/orders']);
+    } catch (error) {
+      this.error.set(problemMessage(error));
+      toast.error(problemMessage(error));
+    } finally {
+      this.busy.set(false);
+    }
   }
 }
