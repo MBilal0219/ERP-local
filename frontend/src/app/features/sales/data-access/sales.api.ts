@@ -350,11 +350,11 @@ export class SalesApi {
   private readonly http = inject(HttpClient);
 
   /** `ids`: only these sales (a live change), still within the other filters. */
-  invoices(filter: { status?: SaleStatus | null; customerId?: string | null; from?: string | null; to?: string | null; kind?: SaleKind | null; ids?: readonly string[] } = {}): Observable<SaleListItem[]> {
+  invoices(filter: { status?: SaleStatus | null; customerId?: string | null; from?: string | null; to?: string | null; kind?: SaleKind | null; ids?: readonly string[]; search?: string; page?: number; pageSize?: number } = {}): Observable<{ items: SaleListItem[]; total: number }> {
     const { ids, ...rest } = filter;
     let params = new HttpParams().appendAll({ ids: [...(ids ?? [])] });
     for (const [k, v] of Object.entries(rest)) if (v) params = params.set(k, v);
-    return this.http.get<SaleListItem[]>(`${BASE}/invoices`, { params });
+    return this.http.get<{ items: SaleListItem[]; total: number }>(`${BASE}/invoices`, { params });
   }
 
   invoice(id: string): Observable<Sale> {

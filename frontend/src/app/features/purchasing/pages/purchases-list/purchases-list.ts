@@ -9,12 +9,17 @@ import { PermissionService } from '../../../../core/permissions/permission.servi
 import { toastError } from '../../../../core/http/error-toast.interceptor';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { liveRefresh, onlyRows } from '../../../../core/live/live-refresh';
+import { liveRefresh } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
 import { HasPermissionDirective } from '../../../../core/permissions/has-permission.directive';
 import { Permissions } from '../../../../core/permissions/permissions';
 import { BadgeCell } from '../../../../shared/components/data-grid/cells/badge-cell';
 import { SelectImports } from '../../../../shared/components/select/select';
+import { allPages } from '../../../../shared/components/data-grid/list-export';
+import { Pager } from '../../../../shared/components/pager/pager';
+import { debounced } from '../../../../shared/util/debounced';
+
+const PAGE_SIZE = 50;
 import { DataGrid } from '../../../../shared/components/data-grid/data-grid';
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
@@ -31,7 +36,7 @@ import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
  */
 @Component({
   selector: 'app-purchases-list-page',
-  imports: [ShortcutKey, SelectImports, RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, MoneyPipe, PageHeader],
+  imports: [ShortcutKey, SelectImports, RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, MoneyPipe, PageHeader, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header [title]="meta().title" [description]="text().description">
@@ -41,7 +46,7 @@ import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
       }
       <a appShortcut="alt+n" hlmBtn [routerLink]="[meta().base, 'new']" *hasPermission="Permissions.Purchases.Manage">New {{ meta().noun }}</a>
     </app-page-header>
-    <app-data-grid [prefetch]="prefetch" [search]="false" [rows]="rows()" [columns]="columns()" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
+    <app-data-grid [prefetch]="prefetch" serverPaged [search]="false" [exportRows]="allRows" [rows]="rows()" [columns]="columns()" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
       [emptyTitle]="text().emptyTitle" [emptyDescription]="text().emptyDescription"
       (retry)="reload()" (rowClicked)="open($event)" (selectionChange)="chosen.set($event)">
       <div gridFilters class="contents">
@@ -63,10 +68,13 @@ import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
         } @else if (kind() === 'Return') {
           <span>Sent back <b class="text-foreground">{{ returnedValue() | money }}</b></span>
         } @else {
-          <span>Owed on these <b class="text-foreground">{{ owed() | money }}</b></span>
+          <span>Owed <b class="text-foreground">{{ owed() | money }}</b></span>
         }
       </span>
     </app-data-grid>
+    @if (list.data(); as d) {
+      <app-pager [page]="page()" [pageSize]="pageSize" [total]="d.total" (pageChange)="page.set($event)" />
+    }
   `,
 })
 export class PurchasesListPage {
@@ -113,22 +121,18 @@ export class PurchasesListPage {
   protected readonly statuses = PURCHASE_STATUSES;
   protected readonly status = signal<PurchaseStatus | null>(null);
   protected readonly search = signal('');
-  protected readonly list = new ResourceState<PurchaseListItem[]>();
+  /** The server searches once typing pauses, not on every key. */
+  private readonly term = debounced(this.search, 300);
+  protected readonly pageSize = PAGE_SIZE;
+  protected readonly page = signal(1);
+  protected readonly list = new ResourceState<{ items: PurchaseListItem[]; total: number }>();
 
-  protected readonly rows = computed(() => {
-    const term = this.search().trim().toLowerCase();
-    return this.list.data()?.filter((p) =>
-      !term || `${p.purchaseNo ?? ''} ${p.vendorName} ${p.vendorBillNo ?? ''} ${p.storeName} ${p.voucherNo ?? ''}`.toLowerCase().includes(term)) ?? null;
-  });
+  protected readonly rows = computed(() => this.list.data()?.items ?? null);
   protected readonly owed = computed(() => (this.rows() ?? []).reduce((s, p) => s + (p.outstanding ?? 0), 0));
 
   protected readonly rowId = ({ data }: { data: PurchaseListItem }) => data.id;
-  // A few purchases changed: fetch only those rows. A payment or party change moves the amounts owed: re-read the list.
-  // shortcut: posting also writes a voucher, so a post re-reads the whole list; only draft saves and deletes patch rows.
-  protected readonly updatedAt = liveRefresh([LiveTopics.purchases, LiveTopics.parties, LiveTopics.vouchers], (events) => {
-    const ids = onlyRows(events, LiveTopics.purchases);
-    return ids ? this.list.patchRows(ids, this.query(ids), (p) => p.id) : this.list.refresh(this.query());
-  });
+  // A purchase, payment or party changed: re-read the page on screen (50 rows), so its order and totals stay right.
+  protected readonly updatedAt = liveRefresh([LiveTopics.purchases, LiveTopics.parties, LiveTopics.vouchers], () => this.list.refresh(this.query()));
   protected readonly columns = computed<ColDef<PurchaseListItem>[]>(() =>
     ({ Grn: this.grnColumns, Return: this.returnColumns })[this.kind() as string] ?? this.billColumns);
   private readonly grnColumns: ColDef<PurchaseListItem>[] = [
@@ -204,10 +208,15 @@ export class PurchasesListPage {
   protected readonly prefetch = (row: { id: string }) => this.api.purchase(row.id);
 
   constructor() {
-    effect(() => {
+    effect(() => {   // a changed filter starts on the first page
       this.status();
       this.kind();
-      untracked(() => void this.reload());
+      this.term();
+      untracked(() => this.page.set(1));
+    });
+    effect(() => {
+      const request = this.query();
+      untracked(() => void this.list.refresh(request));
     });
   }
 
@@ -270,7 +279,7 @@ export class PurchasesListPage {
     // Optimistic: the row leaves at once; a refused delete puts it back (no list re-read).
     await this.confirm.remove({
       what: `the draft for ${x.vendorName}`,
-      request: () => this.list.optimistic((rows) => rows.filter((r) => r.id !== x.id), this.api.remove(x.id)),
+      request: () => this.list.optimistic((d) => ({ items: d.items.filter((r) => r.id !== x.id), total: d.total - 1 }), this.api.remove(x.id)),
       success: 'Draft deleted',
     });
   }
@@ -297,7 +306,10 @@ export class PurchasesListPage {
     void this.reload();
   }
 
-  private query(ids?: readonly string[]) {
-    return this.api.purchases({ status: this.status(), kind: this.kind(), ids });
+  /** Export: every document of these filters, not only this page. */
+  protected readonly allRows = () => allPages((page, pageSize) => this.query(page, pageSize));
+
+  private query(page = this.page(), pageSize = PAGE_SIZE) {
+    return this.api.purchases({ status: this.status(), kind: this.kind(), search: this.term().trim(), page, pageSize });
   }
 }

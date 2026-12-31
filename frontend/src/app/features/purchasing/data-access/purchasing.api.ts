@@ -359,11 +359,11 @@ export class PurchasingApi {
   private readonly http = inject(HttpClient);
 
   /** `ids`: only these purchases (a live change), still within the other filters. */
-  purchases(filter: { status?: PurchaseStatus | null; vendorId?: string | null; from?: string | null; to?: string | null; kind?: PurchaseKind | null; ids?: readonly string[] } = {}): Observable<PurchaseListItem[]> {
+  purchases(filter: { status?: PurchaseStatus | null; vendorId?: string | null; from?: string | null; to?: string | null; kind?: PurchaseKind | null; ids?: readonly string[]; search?: string; page?: number; pageSize?: number } = {}): Observable<{ items: PurchaseListItem[]; total: number }> {
     const { ids, ...rest } = filter;
     let params = new HttpParams().appendAll({ ids: [...(ids ?? [])] });
     for (const [k, v] of Object.entries(rest)) if (v) params = params.set(k, v);
-    return this.http.get<PurchaseListItem[]>(`${BASE}/purchases`, { params });
+    return this.http.get<{ items: PurchaseListItem[]; total: number }>(`${BASE}/purchases`, { params });
   }
 
   purchase(id: string): Observable<Purchase> {

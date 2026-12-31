@@ -533,7 +533,8 @@ export class PosPage {
 
   private async loadHeld(): Promise<void> {
     try {
-      this.held.set(await firstValueFrom(this.api.invoices({ status: 'Draft', kind: 'Invoice' })));
+      // shortcut: the newest 100 held bills; a till never holds that many at once.
+      this.held.set((await firstValueFrom(this.api.invoices({ status: 'Draft', kind: 'Invoice', pageSize: 100 }))).items);
     } catch {
       this.held.set([]);
     }

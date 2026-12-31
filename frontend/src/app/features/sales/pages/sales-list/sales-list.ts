@@ -9,13 +9,16 @@ import { PermissionService } from '../../../../core/permissions/permission.servi
 import { toastError } from '../../../../core/http/error-toast.interceptor';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { liveRefresh, onlyRows } from '../../../../core/live/live-refresh';
+import { liveRefresh } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
 import { HasPermissionDirective } from '../../../../core/permissions/has-permission.directive';
 import { Permissions } from '../../../../core/permissions/permissions';
 import { BadgeCell } from '../../../../shared/components/data-grid/cells/badge-cell';
 import { SelectImports } from '../../../../shared/components/select/select';
 import { DataGrid } from '../../../../shared/components/data-grid/data-grid';
+import { allPages } from '../../../../shared/components/data-grid/list-export';
+import { Pager } from '../../../../shared/components/pager/pager';
+import { debounced } from '../../../../shared/util/debounced';
 import { LivePulse } from '../../../../shared/components/live-pulse/live-pulse';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { formatAppDate } from '../../../../shared/pipes/app-date.pipe';
@@ -25,6 +28,7 @@ import { today } from '../../../accounts/util/accounts.util';
 import { SALE_KINDS, SALE_STATUSES, SaleKind, SaleListItem, saleStatus, SaleStatus, SalesApi } from '../../data-access/sales.api';
 
 import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
+const PAGE_SIZE = 50;
 const amount = ({ value }: { value: number | null | undefined }) => (value === null || value === undefined ? '—' : formatMoney(value, '', false));
 
 /**
@@ -33,7 +37,7 @@ const amount = ({ value }: { value: number | null | undefined }) => (value === n
  */
 @Component({
   selector: 'app-sales-list-page',
-  imports: [ShortcutKey, SelectImports, RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, MoneyPipe, PageHeader],
+  imports: [ShortcutKey, SelectImports, RouterLink, HlmButtonImports, HlmInputImports, HasPermissionDirective, DataGrid, LivePulse, MoneyPipe, PageHeader, Pager],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header [title]="k().title" [description]="isReturn() ? 'Goods customers sent back: into the batches they were sold from, at their cost, and the customer credited.'
@@ -41,7 +45,7 @@ const amount = ({ value }: { value: number | null | undefined }) => (value === n
       <app-live-pulse [at]="updatedAt()" />
       <a appShortcut="alt+n" hlmBtn [routerLink]="[k().base, 'new']" *hasPermission="Permissions.Sales.Manage" data-testid="sales-new">{{ k().newTitle }}</a>
     </app-page-header>
-    <app-data-grid [prefetch]="prefetch" [search]="false" [rows]="rows()" [columns]="columns()" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
+    <app-data-grid [prefetch]="prefetch" serverPaged [search]="false" [exportRows]="allRows" [rows]="rows()" [columns]="columns()" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
       [emptyTitle]="k().empty" [emptyDescription]="isReturn() ? 'Open a posted invoice and choose Return goods, or start a new return here.'
         : 'Make an invoice: the goods leave stock at their cost and the customer’s account shows what they owe.'"
       (retry)="reload()" (rowClicked)="open($event)" (selectionChange)="chosen.set($event)">
@@ -67,6 +71,9 @@ const amount = ({ value }: { value: number | null | undefined }) => (value === n
         }
       </span>
     </app-data-grid>
+    @if (list.data(); as d) {
+      <app-pager [page]="page()" [pageSize]="pageSize" [total]="d.total" (pageChange)="page.set($event)" />
+    }
   `,
 })
 export class SalesListPage {
@@ -88,24 +95,20 @@ export class SalesListPage {
   protected readonly statuses = SALE_STATUSES;
   protected readonly status = signal<SaleStatus | null>(null);
   protected readonly search = signal('');
-  protected readonly list = new ResourceState<SaleListItem[]>();
+  /** The server searches once typing pauses, not on every key. */
+  private readonly term = debounced(this.search, 300);
+  protected readonly pageSize = PAGE_SIZE;
+  protected readonly page = signal(1);
+  protected readonly list = new ResourceState<{ items: SaleListItem[]; total: number }>();
 
-  protected readonly rows = computed(() => {
-    const term = this.search().trim().toLowerCase();
-    return this.list.data()?.filter((s) =>
-      !term || `${s.invoiceNo ?? ''} ${s.customerName} ${s.storeName} ${s.voucherNo ?? ''}`.toLowerCase().includes(term)) ?? null;
-  });
+  protected readonly rows = computed(() => this.list.data()?.items ?? null);
   protected readonly owed = computed(() => (this.rows() ?? []).reduce((s, x) => s + (x.outstanding ?? 0), 0));
   protected readonly profit = computed(() => (this.rows() ?? []).reduce((s, x) => s + (x.profit ?? 0), 0));
   protected readonly credited = computed(() => (this.rows() ?? []).filter((x) => x.status === 'Posted').reduce((s, x) => s - x.total, 0));
 
   protected readonly rowId = ({ data }: { data: SaleListItem }) => data.id;
-  // A few sales changed: fetch only those rows. A payment or party change moves the amounts owed: re-read the list.
-  // shortcut: posting also writes a voucher, so a post re-reads the whole list; only draft saves and deletes patch rows.
-  protected readonly updatedAt = liveRefresh([LiveTopics.sales, LiveTopics.parties, LiveTopics.vouchers], (events) => {
-    const ids = onlyRows(events, LiveTopics.sales);
-    return ids ? this.list.patchRows(ids, this.query(ids), (s) => s.id) : this.list.refresh(this.query());
-  });
+  // A sale, payment or party changed: re-read the page on screen (50 rows), so its order and totals stay right.
+  protected readonly updatedAt = liveRefresh([LiveTopics.sales, LiveTopics.parties, LiveTopics.vouchers], () => this.list.refresh(this.query()));
   /** A return list has no profit or receivable columns: it shows what each one credited. */
   protected readonly columns = computed<ColDef<SaleListItem>[]>(() => {
     if (!this.isReturn()) return this.allColumns;
@@ -143,10 +146,15 @@ export class SalesListPage {
   protected readonly prefetch = (row: { id: string }) => this.api.invoice(row.id);
 
   constructor() {
-    effect(() => {
+    effect(() => {   // a changed filter starts on the first page
       this.status();
       this.saleKind();
-      untracked(() => void this.reload());
+      this.term();
+      untracked(() => this.page.set(1));
+    });
+    effect(() => {
+      const request = this.query();
+      untracked(() => void this.list.refresh(request));
     });
 
   }
@@ -179,7 +187,7 @@ export class SalesListPage {
     // Optimistic: the row leaves at once; a refused delete puts it back (no list re-read).
     await this.confirm.remove({
       what: `the draft for ${x.customerName}`,
-      request: () => this.list.optimistic((rows) => rows.filter((r) => r.id !== x.id), this.api.remove(x.id)),
+      request: () => this.list.optimistic((d) => ({ items: d.items.filter((r) => r.id !== x.id), total: d.total - 1 }), this.api.remove(x.id)),
       success: 'Draft deleted',
     });
   }
@@ -206,7 +214,10 @@ export class SalesListPage {
     void this.reload();
   }
 
-  private query(ids?: readonly string[]) {
-    return this.api.invoices({ status: this.status(), kind: this.saleKind(), ids });
+  /** Export: every sale of these filters, not only this page. */
+  protected readonly allRows = () => allPages((page, pageSize) => this.query(page, pageSize));
+
+  private query(page = this.page(), pageSize = PAGE_SIZE) {
+    return this.api.invoices({ status: this.status(), kind: this.saleKind(), search: this.term().trim(), page, pageSize });
   }
 }
