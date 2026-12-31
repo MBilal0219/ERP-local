@@ -10,7 +10,8 @@ namespace EAS.PropertyERP.Infrastructure.Notifications;
 
 /// <summary>
 /// Every audited action becomes a notification (added to the audit's own unit of work):
-/// - for every other active member who may see that kind of record (its View permission), unread;
+/// - for every other active member who may see that kind of record (its View permission), unread; day-to-day work
+///   (bills, stock, vouchers, items) only when it is deleted, cancelled or reversed;
 /// - for a user the action is about (their roles, access, branches), unread, whatever their permissions.
 /// The one who did it gets nothing: the page already toasted it, and the audit log keeps the history.
 /// </summary>

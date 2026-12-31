@@ -9,23 +9,25 @@ public sealed record NotificationText(string Title, string? Body, string? Link, 
 
 /// <summary>
 /// Turns audit entries into notifications (who did what to which record). One table, by entity type: the noun, the
-/// permission a member needs to be told, and the page that shows it. An entity type not listed is told to its actor only.
+/// permission a member needs to be told, and the page that shows it. An entity type not listed, and daily work that is
+/// only added, changed or posted, is told to nobody but the user it is about (the audit log keeps it).
 /// </summary>
 public static class NotificationCatalog
 {
-    private sealed record Kind(string Noun, string? Permission, Func<Guid, string>? Link);
+    // Daily: day-to-day work (bills, stock, vouchers, items). Others hear only when it is deleted, cancelled or reversed.
+    private sealed record Kind(string Noun, string? Permission, Func<Guid, string>? Link, bool Daily = false);
 
     private static readonly Dictionary<string, Kind> Entities = new()
     {
-        ["SaleInvoice"] = new("sale", Permissions.Sales.View, id => $"/app/sales/invoices/{id}"),
+        ["SaleInvoice"] = new("sale", Permissions.Sales.View, id => $"/app/sales/invoices/{id}", Daily: true),
         ["SalesSettings"] = new("sales rules", Permissions.Sales.View, _ => "/app/sales/settings"),
         ["PricePolicyVersion"] = new("price policy", Permissions.Sales.View, _ => "/app/sales/price-policy"),
-        ["Purchase"] = new("purchase", Permissions.Purchases.View, id => $"/app/purchasing/purchases/{id}"),
-        ["PurchaseOrder"] = new("purchase order", Permissions.Purchases.View, id => $"/app/purchasing/orders/{id}"),
-        ["StockDocument"] = new("stock document", Permissions.Stock.View, id => $"/app/stock/documents/{id}"),
+        ["Purchase"] = new("purchase", Permissions.Purchases.View, id => $"/app/purchasing/purchases/{id}", Daily: true),
+        ["PurchaseOrder"] = new("purchase order", Permissions.Purchases.View, id => $"/app/purchasing/orders/{id}", Daily: true),
+        ["StockDocument"] = new("stock document", Permissions.Stock.View, id => $"/app/stock/documents/{id}", Daily: true),
         ["Store"] = new("store", Permissions.Stock.View, _ => "/app/stock/stores"),
-        ["Product"] = new("product", Permissions.Products.View, id => $"/app/products/items/{id}"),
-        ["ProductBom"] = new("bill of materials", Permissions.Products.View, null),
+        ["Product"] = new("product", Permissions.Products.View, id => $"/app/products/items/{id}", Daily: true),
+        ["ProductBom"] = new("bill of materials", Permissions.Products.View, null, Daily: true),
         ["ProductCategory"] = new("category", Permissions.Products.View, _ => "/app/products/catalog"),
         ["ProductFamily"] = new("family", Permissions.Products.View, _ => "/app/products/catalog"),
         ["VariantAttribute"] = new("colours & sizes list", Permissions.Products.View, _ => "/app/products/variants"),
@@ -33,19 +35,19 @@ public static class NotificationCatalog
         ["MeasureCombination"] = new("measurement combination", Permissions.Products.View, id => $"/app/products/measurements/{id}"),
         ["InventorySettings"] = new("inventory control", Permissions.Products.View, _ => "/app/products/settings"),
         ["FormDesign"] = new("form design", Permissions.Settings.Manage, _ => "/app/products/form-designer"),
-        ["Barcode"] = new("barcode", Permissions.Products.View, null),
+        ["Barcode"] = new("barcode", Permissions.Products.View, null, Daily: true),
         ["BarcodeSettings"] = new("barcode settings", Permissions.Products.View, _ => "/app/products/barcodes"),
         ["LabelTemplate"] = new("label template", Permissions.Products.View, id => $"/app/products/barcodes/templates/{id}"),
         ["CompanyProfile"] = new("letterhead", Permissions.Settings.Manage, _ => "/app/settings/print?tab=letterhead"),
         ["PrintDocumentSetting"] = new("print settings", Permissions.Settings.Manage, _ => "/app/settings/print"),
         ["PrintReport"] = new("report", Permissions.Settings.Manage, id => $"/app/settings/print/reports/{id}"),
         ["PrinterProfile"] = new("printer", Permissions.Barcodes.Manage, _ => "/app/products/barcodes?tab=printers"),
-        ["LabelPrintLog"] = new("labels", Permissions.Barcodes.Print, _ => "/app/products/print-labels"),
-        ["Party"] = new("party", Permissions.Parties.View, id => $"/app/accounts/chart/parties/{id}"),
+        ["LabelPrintLog"] = new("labels", Permissions.Barcodes.Print, _ => "/app/products/print-labels", Daily: true),
+        ["Party"] = new("party", Permissions.Parties.View, id => $"/app/accounts/chart/parties/{id}", Daily: true),
         ["AccountNode"] = new("account", Permissions.Accounts.View, _ => "/app/accounts/chart"),
         ["AccountMapping"] = new("account mapping", Permissions.Accounts.View, null),
-        ["JournalEntry"] = new("voucher", Permissions.Vouchers.View, id => $"/app/accounts/transactions/vouchers/{id}"),
-        ["Cheque"] = new("cheque", Permissions.Vouchers.View, null),
+        ["JournalEntry"] = new("voucher", Permissions.Vouchers.View, id => $"/app/accounts/transactions/vouchers/{id}", Daily: true),
+        ["Cheque"] = new("cheque", Permissions.Vouchers.View, null, Daily: true),
         ["FiscalYear"] = new("fiscal year", Permissions.Accounts.View, null),
         ["DocumentSeries"] = new("numbering series", Permissions.Settings.Manage, _ => "/app/settings/numbering"),
         ["User"] = new("user", Permissions.Users.View, id => $"/app/settings/users/{id}"),
@@ -88,7 +90,9 @@ public static class NotificationCatalog
         var body = total is null ? null : $"Total {total.Value.ToString("#,0.##", CultureInfo.InvariantCulture)}";
         // A deleted record has no page to open.
         var link = kind?.Link is { } make && entityId is { } id && last is not ("deleted" or "removed") ? make(id) : null;
-        return new NotificationText(title, body, link, kind?.Permission, Warnings.Contains(last) ? NotificationKind.Warning : NotificationKind.Info);
+        var warns = Warnings.Contains(last);
+        var permission = kind is { Daily: true } && !warns ? null : kind?.Permission;
+        return new NotificationText(title, body, link, permission, warns ? NotificationKind.Warning : NotificationKind.Info);
     }
 
     private static string? Humanize(string? name)
