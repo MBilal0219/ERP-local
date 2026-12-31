@@ -89,6 +89,12 @@ The production app login needs only data read/write + execute — not `db_owner`
 
 Migrations so far: `Initial` (tenancy, identity, audit + RLS 001) and `AccessControl` (roles/permissions + RLS 002).
 
+The `ReadCommittedSnapshot` migration switches the database to READ_COMMITTED_SNAPSHOT (readers never wait for a
+posting's locks). It runs `ALTER DATABASE` outside a transaction with `ROLLBACK IMMEDIATE`, which ends other
+sessions for a moment: run that script at deploy time, with the DBA login. Check: `SELECT is_read_committed_snapshot_on
+FROM sys.databases WHERE name = DB_NAME()` gives 1. Keep Query Store on (the default on new databases) to find slow
+queries later.
+
 ### 3.1 Hangfire (background jobs)
 
 Hangfire uses the same database, schema `[HangFire]`. With `Jobs:PrepareSchema = true` (default) it creates/upgrades
@@ -152,6 +158,19 @@ dotnet publish src/EAS.PropertyERP.Api -c Release -o ../publish
 ```
 
 Deploy `publish/` with Web Deploy (Plesk) or copy it. The server-only `appsettings.Production.json` stays in place.
+
+### 5.1 Speed settings in front of the app
+
+The app already compresses (Brotli/gzip) and sets caching: hashed files (`main-XXXXXXXX.js`) are cached for a year,
+`index.html` is re-checked on every visit. The proxy must not undo that:
+
+- **WebSockets** for the live hub `/api/hubs/live`, or SignalR falls back to slow polling.
+  Nginx: `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection $connection_upgrade;`
+  (with `map $http_upgrade $connection_upgrade { default upgrade; '' close; }`) and `proxy_read_timeout 1h;` on that location.
+  IIS: install the *WebSocket Protocol* feature.
+- **HTTP/2** on the TLS listener (`listen 443 ssl http2;`), and keep-alive to Kestrel (`keepalive 16;` in the upstream).
+- **No second compression and no caching of `/api`** by the proxy: the app's `Cache-Control` headers decide.
+- Database on the same machine (localhost): every query is a round trip.
 
 ## 6. Secret scanning (gitleaks pre-commit)
 

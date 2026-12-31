@@ -130,7 +130,8 @@
         </thead>
         <tbody hlmTBody>
           @for (row of table.getRowModel().rows; track row.id) {
-            <tr hlmTr [attr.data-state]="row.getIsSelected() ? 'selected' : null" (click)="rowClicked.emit(row.original)">
+            <tr hlmTr [attr.data-state]="row.getIsSelected() ? 'selected' : null" (click)="rowClicked.emit(row.original)"
+              (pointerenter)="warm(row.original)" (pointerleave)="cool()">
               @if (selectable()) {
                 <td hlmTd class="px-4" [class.py-1]="density() === 'compact'" (pointerdown)="shift = $event.shiftKey" (click)="$event.stopPropagation()">
                   <hlm-checkbox aria-label="Choose this row" [checked]="row.getIsSelected()" (checkedChange)="choose(row, $event)" />

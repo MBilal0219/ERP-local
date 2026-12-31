@@ -61,7 +61,7 @@ const PAGE_SIZE = 50;
         </ng-template>
       </ng-container>
     </app-page-header>
-    <app-data-grid serverPaged [search]="false" [exportRows]="allRows" [rows]="vouchers.data()?.items ?? null" [columns]="columns" [loading]="vouchers.loading()" [error]="vouchers.error()"
+    <app-data-grid [prefetch]="prefetch" serverPaged [search]="false" [exportRows]="allRows" [rows]="vouchers.data()?.items ?? null" [columns]="columns" [loading]="vouchers.loading()" [error]="vouchers.error()"
       [rowId]="rowId" [context]="gridContext" emptyTitle="No vouchers in this period" (retry)="load()" (rowClicked)="open($event)">
       <div gridFilters class="contents">
         <input hlmInput type="search" class="w-full sm:w-64" placeholder="Voucher no, narration…" aria-label="Search vouchers"
@@ -112,6 +112,9 @@ export class VouchersListPage {
     },
     { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, cellRenderer: ActionsCell },
   ];
+
+  /** Resting on a row reads its document into the cache: the click opens it at once. */
+  protected readonly prefetch = (row: { id: string }) => this.api.voucher(row.id);
 
   constructor() {
     effect(() => {   // a changed filter starts on the first page

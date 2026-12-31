@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
+import { vi } from 'vitest';
 import { ResourceState } from '../../shared/util/resource-state';
 import { AuthStore } from '../auth/data-access/auth.store';
 import { BranchStore } from '../company/branch.store';
@@ -27,13 +28,23 @@ describe('API read cache (stale while revalidate)', () => {
     server = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => server.verify());
+  afterEach(() => {
+    server.verify();
+    vi.restoreAllMocks();
+  });
+
+  /** Past the 5 s in which an answer is used without asking again. */
+  const later = () => {
+    const now = Date.now() + 6_000;
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+  };
 
   it('a page opened again shows the last rows at once, then the server answer when it differs', async () => {
     const first = new ResourceState<number[]>();
     const done = first.load(http.get<number[]>('/api/sales/invoices'));
     server.expectOne('/api/sales/invoices').flush([1, 2]);
     await done;
+    later();
 
     const again = new ResourceState<number[]>();
     const loading = again.load(http.get<number[]>('/api/sales/invoices'));
@@ -49,6 +60,7 @@ describe('API read cache (stale while revalidate)', () => {
     const done = first.load(http.get<{ id: number }>('/api/sales/invoices/7'));
     server.expectOne('/api/sales/invoices/7').flush({ id: 7 });
     await done;
+    later();
 
     const again = new ResourceState<{ id: number }>();
     const loading = again.load(http.get<{ id: number }>('/api/sales/invoices/7'));
@@ -62,6 +74,16 @@ describe('API read cache (stale while revalidate)', () => {
     void third.load(http.get<{ id: number }>('/api/sales/invoices/7'));
     expect(third.data()).toBeNull();
     server.expectOne('/api/sales/invoices/7').flush({}, { status: 404, statusText: 'Not Found' });
+  });
+
+  it('an answer under 5 s old (a hover prefetch, then the click) is used without asking again', async () => {
+    const warm = firstValueFrom(http.get('/api/sales/invoices/3'));
+    server.expectOne('/api/sales/invoices/3').flush({ id: 3 });
+    await warm;
+    const page = new ResourceState<{ id: number }>();
+    await page.load(http.get<{ id: number }>('/api/sales/invoices/3'));
+    expect(page.data()).toEqual({ id: 3 });
+    server.expectNone('/api/sales/invoices/3');
   });
 
   it('other callers get one fresh answer; two reads of one URL at once make one request', async () => {

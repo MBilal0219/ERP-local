@@ -43,7 +43,7 @@ export function orderProgress(o: { status: PurchaseOrderStatus; received: number
       <app-live-pulse [at]="updatedAt()" />
       <a appShortcut="alt+n" hlmBtn routerLink="/app/purchasing/orders/new" *hasPermission="Permissions.Purchases.Manage">New purchase order</a>
     </app-page-header>
-    <app-data-grid [search]="false" [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
+    <app-data-grid [prefetch]="prefetch" [search]="false" [rows]="rows()" [columns]="columns" [loading]="list.loading()" [error]="list.error()" [rowId]="rowId" [context]="gridContext"
       emptyTitle="No purchase orders yet" emptyDescription="Order from a vendor when you want to track what is still to come. A shop that buys over the counter can skip orders and enter a purchase."
       (retry)="reload()" (rowClicked)="open($event)">
       <div gridFilters class="contents">
@@ -94,6 +94,9 @@ export class OrdersListPage {
     },
     { headerName: '', colId: 'actions', minWidth: 56, maxWidth: 56, sortable: false, cellRenderer: ActionsCell },
   ];
+
+  /** Resting on a row reads its document into the cache: the click opens it at once. */
+  protected readonly prefetch = (row: { id: string }) => this.api.order(row.id);
 
   constructor() {
     effect(() => {
