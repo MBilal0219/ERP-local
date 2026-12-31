@@ -461,3 +461,9 @@
 [data-slot='tabs-trigger'] {
   border-radius: 9999px;
 }
+
+/* Sticky panels (form totals, previews, side rails) stop below the shell's sticky header (≈60px) and its 16px fade,
+   not under it. One value for every page: change it here if the header's height changes. */
+@utility top-below-header {
+  top: 4.75rem;
+}
