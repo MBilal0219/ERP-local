@@ -104,7 +104,7 @@ public sealed class PurchaseOrderGrnTests(ApiFactory factory)
         Assert.Equal("purchase_invalid", (await owner.PostAsync("/api/purchasing/purchases", Bill(1400m))).Code);
         Assert.Empty((await owner.GetAsync($"/api/purchasing/grns/unbilled?vendorId={vendor}")).Body.EnumerateArray());
         Assert.Equal("purchase_in_use", (await owner.PostAsync($"/api/purchasing/purchases/{grnId}/cancel", new { date = Today, reason = "Wrong" })).Code);
-        Assert.Equal(1, (await owner.GetAsync($"/api/purchasing/purchases?kind=Grn")).Body[0].GetProperty("billedLines").GetInt32());
+        Assert.Equal(1, (await owner.GetAsync($"/api/purchasing/purchases?kind=Grn")).Body.GetProperty("items")[0].GetProperty("billedLines").GetInt32());
         Assert.Equal("purchase_in_use", (await owner.PostAsync($"/api/purchasing/purchases/{grnId}/unpost", new { })).Code);
 
         // The bill unposted: the vendor owes nothing, the GRN waits again under the draft; posted again, the same number.

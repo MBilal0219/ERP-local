@@ -106,10 +106,10 @@ public sealed class PurchasesController(PurchaseService purchases, PayablesServi
 
     [HttpGet("purchases")]
     [HasPermission(Permissions.Purchases.View)]
-    public Task<IReadOnlyList<PurchaseListItem>> List(
+    public Task<PagedResult<PurchaseListItem>> List(
         [FromQuery] PurchaseStatus? status, [FromQuery] Guid? vendorId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] PurchaseKind? kind,
-        [FromQuery] Guid[]? ids, CancellationToken ct) =>
-        purchases.ListAsync(status, vendorId, from, to, kind, ct, ids);
+        [FromQuery] Guid[]? ids, [FromQuery] string? search, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 50) =>
+        purchases.ListAsync(status, vendorId, from, to, kind, ct, ids, search, new PageRequest(page, pageSize));
 
     /// <summary>Posted GRN lines of the vendor not on a bill yet: what a new bill can take.</summary>
     [HttpGet("grns/unbilled")]

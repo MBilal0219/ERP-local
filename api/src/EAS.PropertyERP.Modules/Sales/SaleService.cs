@@ -53,10 +53,11 @@ public sealed class SaleService(
 
     // ------------------------------------------------------------------ read
 
-    public async Task<IReadOnlyList<SaleListItem>> ListAsync(
+    public async Task<PagedResult<SaleListItem>> ListAsync(
         SaleStatus? status, Guid? customerPartyId, DateOnly? from, DateOnly? to, CancellationToken ct = default, SaleKind? kind = null,
-        IReadOnlyCollection<Guid>? ids = null)
+        IReadOnlyCollection<Guid>? ids = null, string? search = null, PageRequest? paging = null)
     {
+        var page = paging ?? new PageRequest();
         var visible = (await branches.GetAsync(ct)).VisibleIds;
         var query = db.SaleInvoices.AsNoTracking().Where(s => visible.Contains(s.BranchId));
         // A live change names a few sales: the list fetches only those rows, with its filters still applied.
@@ -66,27 +67,32 @@ public sealed class SaleService(
         if (customerPartyId is { } c) query = query.Where(s => s.CustomerPartyId == c);
         if (from is { } f) query = query.Where(s => s.Date >= f);
         if (to is { } t) query = query.Where(s => s.Date <= t);
+        if (search?.Trim() is { Length: > 0 } term)
+            query = query.Where(s => (s.InvoiceNo != null && s.InvoiceNo.Contains(term)) || (s.WalkInName != null && s.WalkInName.Contains(term))
+                || db.Parties.Any(p => p.Id == s.CustomerPartyId && p.Name.Contains(term)) || db.Stores.Any(x => x.Id == s.StoreId && x.Name.Contains(term))
+                || db.JournalEntries.Any(e => e.Id == s.JournalEntryId && e.VoucherNo.Contains(term)));
+        var total = await query.CountAsync(ct);
         var rows = await (from s in query
                           join party in db.Parties on s.CustomerPartyId equals party.Id into pj
                           from party in pj.DefaultIfEmpty()
                           join store in db.Stores on s.StoreId equals store.Id
                           join je in db.JournalEntries on s.JournalEntryId equals je.Id into jej
                           from je in jej.DefaultIfEmpty()
-                          orderby s.Date descending, s.CreatedAt descending
+                          orderby s.Date descending, s.CreatedAt descending, s.Id
                           select new
                           {
                               s, CustomerName = party != null ? party.Name : null, AccountId = party != null ? (Guid?)party.LedgerAccountId : null,
                               StoreName = store.Name, Lines = s.Lines.Count, VoucherNo = je != null ? je.VoucherNo : null,
                               Returned = s.Lines.Where(l => l.IsReturn).Sum(l => (decimal?)(l.Amount + l.TaxAmount)) ?? 0,
                           })
-            .Take(1000).ToListAsync(ct);
+            .Skip(page.Skip).Take(page.Size).ToListAsync(ct);
 
         var accounts = rows.Where(r => r.s.Status == SaleStatus.Posted && r.AccountId is not null).Select(r => r.AccountId!.Value).Distinct().ToList();
         var outstanding = accounts.Count > 0 ? await receivables.OutstandingBySaleAsync(accounts, ct) : new Dictionary<Guid, decimal>();
-        return rows.Select(r => new SaleListItem(r.s.Id, r.s.Status, r.s.InvoiceNo, r.s.Date, r.s.CustomerPartyId,
+        return new PagedResult<SaleListItem>(rows.Select(r => new SaleListItem(r.s.Id, r.s.Status, r.s.InvoiceNo, r.s.Date, r.s.CustomerPartyId,
             r.CustomerName ?? r.s.WalkInName ?? WalkInLabel, r.s.BranchId, r.StoreName, r.Lines, r.s.Total, r.s.ReceivedAmount,
             r.s.Status == SaleStatus.Posted ? (r.AccountId is null ? 0 : outstanding.GetValueOrDefault(r.s.Id)) : null,
-            Profit(r.s), r.s.DueDate, r.VoucherNo, r.s.Kind, r.Returned)).ToList();
+            Profit(r.s), r.s.DueDate, r.VoucherNo, r.s.Kind, r.Returned)).ToList(), total, page.Number, page.Size);
     }
 
     public async Task<SaleDetail> GetAsync(Guid id, CancellationToken ct = default)

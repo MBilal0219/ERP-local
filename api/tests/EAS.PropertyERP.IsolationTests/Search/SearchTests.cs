@@ -50,8 +50,8 @@ public sealed class SearchTests(ApiFactory factory)
 
         // The list's live patch: only the named sales, with the list's filters still applied.
         var only = (await owner.GetAsync($"/api/sales/invoices?ids={saleId}&ids={Guid.NewGuid()}")).Body;
-        Assert.Equal(saleId, Id(Assert.Single(only.EnumerateArray())));
-        Assert.Empty((await owner.GetAsync($"/api/sales/invoices?ids={saleId}&status=Draft")).Body.EnumerateArray());
+        Assert.Equal(saleId, Id(Assert.Single(only.GetProperty("items").EnumerateArray())));
+        Assert.Empty((await owner.GetAsync($"/api/sales/invoices?ids={saleId}&status=Draft")).Body.GetProperty("items").EnumerateArray());
 
         async Task<JsonElement> Search(AuthClient c, string q) => (await c.GetAsync($"/api/search?q={Uri.EscapeDataString(q)}")).Body;
         static string? Exact(JsonElement r) => r.GetProperty("exact").GetString();
@@ -87,5 +87,18 @@ public sealed class SearchTests(ApiFactory factory)
         var fromB = await Search(ownerB, "Findme");
         Assert.Null(Exact(fromB));
         Assert.Empty(fromB.GetProperty("groups").EnumerateArray());
+        // The sales list is paged on the server, and its search box looks at the number and the customer there.
+        var draft = await owner.PostAsync("/api/sales/invoices", new
+        {
+            customerPartyId = customer, storeId = fg, date = Today, priceList = "Wholesale", discount = 0m, freight = 0m, receivedAmount = 0m,
+            lines = new[] { new { productId = product, productUnitId = unit, qty = 1m, rate = 100m } },
+        });
+        Assert.True(draft.Status == 201, draft.Body.ToString());
+        var first = (await owner.GetAsync("/api/sales/invoices?pageSize=1")).Body;
+        Assert.Equal(2, first.GetProperty("total").GetInt32());
+        var second = (await owner.GetAsync("/api/sales/invoices?pageSize=1&page=2")).Body.GetProperty("items");
+        Assert.NotEqual(Id(first.GetProperty("items")[0]), Id(Assert.Single(second.EnumerateArray())));
+        Assert.Equal(saleId, Id(Assert.Single((await owner.GetAsync($"/api/sales/invoices?search={number}")).Body.GetProperty("items").EnumerateArray())));
+        Assert.Equal(2, (await owner.GetAsync("/api/sales/invoices?search=findme")).Body.GetProperty("total").GetInt32());
     }
 }

@@ -50,9 +50,10 @@ public sealed class PurchaseService(
 
     // ------------------------------------------------------------------ read
 
-    public async Task<IReadOnlyList<PurchaseListItem>> ListAsync(PurchaseStatus? status, Guid? vendorPartyId, DateOnly? from, DateOnly? to,
-        PurchaseKind? kind = null, CancellationToken ct = default, IReadOnlyCollection<Guid>? ids = null)
+    public async Task<PagedResult<PurchaseListItem>> ListAsync(PurchaseStatus? status, Guid? vendorPartyId, DateOnly? from, DateOnly? to,
+        PurchaseKind? kind = null, CancellationToken ct = default, IReadOnlyCollection<Guid>? ids = null, string? search = null, PageRequest? paging = null)
     {
+        var page = paging ?? new PageRequest();
         var visible = (await branches.GetAsync(ct)).VisibleIds;
         var query = db.Purchases.AsNoTracking().Where(p => visible.Contains(p.BranchId));
         // A live change names a few purchases: the list fetches only those rows, with its filters still applied.
@@ -62,23 +63,28 @@ public sealed class PurchaseService(
         if (vendorPartyId is { } v) query = query.Where(p => p.VendorPartyId == v);
         if (from is { } f) query = query.Where(p => p.Date >= f);
         if (to is { } t) query = query.Where(p => p.Date <= t);
+        if (search?.Trim() is { Length: > 0 } term)
+            query = query.Where(p => (p.PurchaseNo != null && p.PurchaseNo.Contains(term)) || (p.VendorBillNo != null && p.VendorBillNo.Contains(term))
+                || db.Parties.Any(x => x.Id == p.VendorPartyId && x.Name.Contains(term)) || db.Stores.Any(x => x.Id == p.StoreId && x.Name.Contains(term))
+                || db.JournalEntries.Any(e => e.Id == p.JournalEntryId && e.VoucherNo.Contains(term)));
+        var total = await query.CountAsync(ct);
         var rows = await (from p in query
                           join party in db.Parties on p.VendorPartyId equals party.Id
                           join st in db.Stores on p.StoreId equals st.Id
                           join je in db.JournalEntries on p.JournalEntryId equals je.Id into jej
                           from je in jej.DefaultIfEmpty()
-                          orderby p.Date descending, p.CreatedAt descending
+                          orderby p.Date descending, p.CreatedAt descending, p.Id
                           select new { p, VendorName = party.Name, party.LedgerAccountId, StoreName = st.Name, Lines = p.Lines.Count, VoucherNo = je != null ? je.VoucherNo : null })
-            .Take(1000).ToListAsync(ct);
+            .Skip(page.Skip).Take(page.Size).ToListAsync(ct);
 
         var accounts = rows.Where(r => r.p.Status == PurchaseStatus.Posted).Select(r => r.LedgerAccountId).Distinct().ToList();
         var outstanding = accounts.Count > 0 ? await payables.OutstandingByPurchaseAsync(accounts, ct) : new Dictionary<Guid, decimal>();
         var grnIds = rows.Where(r => r.p.Kind == PurchaseKind.Grn).Select(r => r.p.Id).ToList();
         var billed = grnIds.Count > 0 ? await BilledLinesAsync(grnIds, ct) : new Dictionary<Guid, int>();
-        return rows.Select(r => new PurchaseListItem(r.p.Id, r.p.Status, r.p.PurchaseNo, r.p.Date, r.p.VendorPartyId, r.VendorName, r.p.VendorBillNo,
+        return new PagedResult<PurchaseListItem>(rows.Select(r => new PurchaseListItem(r.p.Id, r.p.Status, r.p.PurchaseNo, r.p.Date, r.p.VendorPartyId, r.VendorName, r.p.VendorBillNo,
             r.p.BranchId, r.StoreName, r.Lines, r.p.Total, r.p.PaidAmount,
             r.p.Status == PurchaseStatus.Posted && r.p.Kind is PurchaseKind.Direct or PurchaseKind.Bill ? outstanding.GetValueOrDefault(r.p.Id) : null, r.p.DueDate, r.VoucherNo,
-            r.p.Kind, r.p.Kind == PurchaseKind.Grn ? billed.GetValueOrDefault(r.p.Id) : null)).ToList();
+            r.p.Kind, r.p.Kind == PurchaseKind.Grn ? billed.GetValueOrDefault(r.p.Id) : null)).ToList(), total, page.Number, page.Size);
     }
 
     /// <summary>Per GRN: how many of its lines a live (draft or posted) bill has taken.</summary>

@@ -166,6 +166,6 @@ public sealed class PurchasingTests(ApiFactory factory)
         await data.EnableModuleAsync(t.B.Id, ErpModules.Purchasing);
         var ownerB = await LoginAsync(t.OwnerB.Email!);
         Assert.Equal(404, (await ownerB.GetAsync($"/api/purchasing/purchases/{id}")).Status);
-        Assert.Equal(0, (await ownerB.GetAsync("/api/purchasing/purchases")).Body.GetArrayLength());
+        Assert.Equal(0, (await ownerB.GetAsync("/api/purchasing/purchases")).Body.GetProperty("items").GetArrayLength());
     }
 }
