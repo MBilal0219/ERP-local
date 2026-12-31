@@ -1,3 +1,4 @@
+using EAS.PropertyERP.Core.Tenancy;
 using EAS.PropertyERP.Core.Accounts;
 using EAS.PropertyERP.Core.Common;
 using EAS.PropertyERP.Core.Company;
@@ -13,10 +14,8 @@ namespace EAS.PropertyERP.Modules.Sales;
 /// receipt, a cheque, a return) pays bills off. Money received with an invoice pays that invoice first; everything else pays
 /// the oldest bill first. Reversed vouchers and their reversals cancel out and are left out. More credits than bills = an advance.
 /// </summary>
-public sealed class ReceivablesService(AppDbContext db, IBranchScope branches, IClock clock)
+public sealed class ReceivablesService(AppDbContext db, IBranchScope branches, IClock clock, LedgerCache ledger, ITenantContext tenant)
 {
-    private sealed record Movement(Guid EntryId, string VoucherNo, DateOnly Date, DateTimeOffset CreatedAt, string? SourceType, Guid? SourceId,
-        string? Reference, decimal Debit, decimal Credit);
 
     /// <summary>Open bills per customer account, oldest first.</summary>
     public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<ReceivableBill>>> OpenBillsAsync(
@@ -24,13 +23,8 @@ public sealed class ReceivablesService(AppDbContext db, IBranchScope branches, I
     {
         var day = asOf ?? BusinessDate.Of(clock.UtcNow);
         var allowed = (await branches.GetAsync(ct)).AllowedIds;
-        var rows = await (from l in db.JournalLines.AsNoTracking()
-                          join e in db.JournalEntries on l.JournalEntryId equals e.Id
-                          where accountIds.Contains(l.AccountId) && allowed.Contains(l.BranchId) && l.EntryDate <= day
-                                && e.Status == JournalStatus.Posted && e.ReversalOfId == null
-                          select new { l.AccountId, Move = new Movement(e.Id, e.VoucherNo, e.EntryDate, e.CreatedAt, e.SourceType, e.SourceId, e.Reference,
-                              l.Debit, l.Credit) })
-            .ToListAsync(ct);
+        var rows = (await ledger.MovesAsync(db, tenant.TenantId, accountIds, ct))
+            .Where(m => allowed.Contains(m.BranchId) && m.Date <= day).Select(m => new { m.AccountId, Move = m }).ToList();
 
         var saleIds = rows.Where(r => r.Move.SourceType == VoucherSources.Sale && r.Move.SourceId is not null).Select(r => r.Move.SourceId!.Value).Distinct().ToList();
         var dueDates = await db.SaleInvoices.AsNoTracking().Where(s => saleIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.DueDate, ct);
@@ -114,9 +108,9 @@ public sealed class ReceivablesService(AppDbContext db, IBranchScope branches, I
         return new ReceivablesReport(day, rows, rows.Where(r => r.Balance > 0).Sum(r => r.Balance), -rows.Where(r => r.Balance < 0).Sum(r => r.Balance));
     }
 
-    private sealed class Open(Movement move, decimal amount)
+    private sealed class Open(LedgerMove move, decimal amount)
     {
-        public Movement Move { get; } = move;
+        public LedgerMove Move { get; } = move;
         public decimal Left { get; private set; } = amount;
         public decimal Spare { get; init; }
 
