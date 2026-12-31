@@ -94,6 +94,7 @@ public static partial class LiveChangeMap
                 break;
             case JournalEntry e:
                 set.Tenant(e.TenantId, LiveTopics.VouchersChanged, e.Id);
+                if (entry.State != EntityState.Added) set.LedgerAll(e.TenantId);
                 break;
             case FiscalYear or FiscalPeriod:
                 set.Tenant(((ITenantOwned)entry.Entity).TenantId, LiveTopics.FiscalChanged);
@@ -166,7 +167,10 @@ public static partial class LiveChangeMap
                 break;
             case DocumentSeriesCounter:
                 break;   // changes with every document; that document's own topic is enough
-            case JournalLine or VoucherSequence:
+            case JournalLine l:
+                set.Ledger(l.TenantId, l.AccountId);   // its topic comes with its JournalEntry; lines are never updated
+                break;
+            case VoucherSequence:
                 break;   // always written together with their JournalEntry
             case AuditLog a:
                 set.Tenant(a.TenantId, LiveTopics.AuditChanged, a.Id);
@@ -214,6 +218,8 @@ public sealed class LiveChangeSet
     private enum Scope { Tenant, User, Platform }
 
     private readonly Dictionary<(Scope Scope, Guid Key, string Topic), HashSet<Guid>> topics = [];
+    private readonly HashSet<(Guid Tenant, Guid Account)> ledger = [];
+    private readonly HashSet<Guid> ledgerTenants = [];
 
     public bool IsEmpty => topics.Count == 0;
 
@@ -235,8 +241,21 @@ public sealed class LiveChangeSet
         Add(Scope.Platform, Guid.Empty, LiveTopics.DashboardChanged, null);
     }
 
+    public void Ledger(Guid tenantId, Guid accountId) => ledger.Add((tenantId, accountId));
+
+    public void LedgerAll(Guid tenantId) => ledgerTenants.Add(tenantId);
+
+    /// <summary>Drops the committed accounts from the ledger cache. Runs before publishing, so a client re-reading on the topic gets fresh numbers.</summary>
+    public void ForgetLedger(LedgerCache cache)
+    {
+        foreach (var tenant in ledgerTenants) cache.ChangedAll(tenant);
+        foreach (var group in ledger.GroupBy(k => k.Tenant)) cache.Changed(group.Key, group.Select(k => k.Account));
+    }
+
     public void Merge(LiveChangeSet other)
     {
+        ledger.UnionWith(other.ledger);
+        ledgerTenants.UnionWith(other.ledgerTenants);
         foreach (var (key, ids) in other.topics)
         {
             if (topics.TryGetValue(key, out var existing)) existing.UnionWith(ids);

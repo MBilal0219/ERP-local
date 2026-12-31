@@ -11,7 +11,7 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Interceptors;
 /// transaction, after the commit (nothing on rollback or failure). Mapping: <see cref="LiveChangeMap"/>.
 /// One instance per DbContext (scoped). Publishing never throws.
 /// </summary>
-public sealed class LiveChangesInterceptor(ILiveNotifier live) : SaveChangesInterceptor, IDbTransactionInterceptor
+public sealed class LiveChangesInterceptor(ILiveNotifier live, LedgerCache ledger) : SaveChangesInterceptor, IDbTransactionInterceptor
 {
     private LiveChangeSet current = new();   // the SaveChanges in progress
     private LiveChangeSet pending = new();   // saved inside a transaction that has not committed yet
@@ -85,6 +85,7 @@ public sealed class LiveChangesInterceptor(ILiveNotifier live) : SaveChangesInte
             pending.Merge(saved);   // wait for the commit
             return Task.CompletedTask;
         }
+        saved.ForgetLedger(ledger);
         return saved.PublishAsync(live);
     }
 
@@ -92,6 +93,7 @@ public sealed class LiveChangesInterceptor(ILiveNotifier live) : SaveChangesInte
     {
         var committed = pending;
         pending = new();
+        committed.ForgetLedger(ledger);
         return committed.PublishAsync(live);
     }
 }

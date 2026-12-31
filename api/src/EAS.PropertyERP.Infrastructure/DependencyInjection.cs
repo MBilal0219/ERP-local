@@ -55,6 +55,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantContextSetter>(sp => sp.GetRequiredService<TenantContext>());
         services.AddScoped<TenantSessionContextInterceptor>();
         services.TryAddSingleton<ILiveNotifier, NullLiveNotifier>();   // the API host replaces it with the SignalR notifier
+        services.AddSingleton<LedgerCache>();
         services.AddScoped<LiveChangesInterceptor>();
         services.AddDbContext<AppDbContext>((sp, o) =>
         {
