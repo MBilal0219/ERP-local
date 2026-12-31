@@ -55,7 +55,7 @@ const WORDS: Record<string, string> = { saved: 'Saved', posted: 'Posted', cancel
             @for (h of history(); track h.id; let i = $index) {
               <li class="relative flex flex-wrap items-baseline gap-x-3 text-sm">
                 <span class="bg-primary absolute -start-[1.3rem] top-1.5 size-2 rounded-full" aria-hidden="true"></span>
-                <span class="font-medium">{{ i === 0 ? 'Created' : word(h.action) }}</span>
+                <span class="font-medium">{{ i === 0 && complete() ? 'Created' : word(h.action) }}</span>
                 <span class="text-muted-foreground bidi-ltr">{{ h.at | appDate: true }}</span>
                 <span class="text-muted-foreground">{{ h.userName ?? h.userEmail ?? 'System' }}</span>
               </li>
@@ -77,7 +77,9 @@ export class DocRelated {
   /** Oldest first. */
   protected readonly history = signal<AuditRow[]>([]);
   protected readonly showHistory = signal(false);
-  protected readonly first = computed(() => this.history()[0] ?? null);
+  /** False when the document has more entries than the 50 loaded: the oldest shown is then not its creation. */
+  protected readonly complete = signal(true);
+  protected readonly first = computed(() => (this.complete() ? (this.history()[0] ?? null) : null));
   protected readonly last = computed(() => (this.history().length > 1 ? this.history().at(-1)! : null));
 
   constructor() {
@@ -97,6 +99,8 @@ export class DocRelated {
   private async load(id: string): Promise<void> {
     // shortcut: AuditLogs has no EntityId index, so this scans the tenant's log; add (TenantId, EntityId) when the log passes ~1M rows.
     const page = await firstValueFrom(this.api.audit({ entityId: id, page: 1, pageSize: 50 })).catch(() => null);
-    if (page && id === this.entityId()) this.history.set([...page.items].reverse());
+    if (!page || id !== this.entityId()) return;
+    this.complete.set(page.total <= page.items.length);
+    this.history.set([...page.items].reverse());
   }
 }
