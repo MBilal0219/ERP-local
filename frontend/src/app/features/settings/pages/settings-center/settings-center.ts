@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
-  lucideBarcode, lucideBoxes, lucideBuilding2, lucideCalendarRange, lucideHash, lucideLaptop, lucideLayers, lucideListChecks, lucideLock,
+  lucideBarcode, lucideBoxes, lucideBuilding2, lucideCalendarClock, lucideCalendarRange, lucideHash, lucideLaptop, lucideLayers, lucideListChecks, lucideLock,
   lucideMapPinned, lucideNetwork, lucidePalette, lucidePanelLeft, lucidePercent, lucidePrinter, lucideRuler, lucideShapes,
   lucideHandshake, lucideShieldCheck, lucideTags, lucideUsers, lucideWarehouse, lucideWaypoints,
 } from '@ng-icons/lucide';
@@ -52,6 +52,7 @@ const GROUPS: SettingGroup[] = [
   {
     title: 'Company', description: 'Who you are and how the company is organised.',
     items: [
+      { title: 'General', what: 'Date format, time zone and 12- or 24-hour time on every screen.', scope: 'company', route: '/app/settings/general', icon: 'lucideCalendarClock', permission: Permissions.Settings.Manage, keywords: 'date time format timezone clock 12 24 hour am pm' },
       { title: 'Company profile & prints', what: 'Name, logo and address on the letterhead, print templates, and the paper list exports print on.', scope: 'company', route: '/app/settings/print', icon: 'lucidePrinter', permission: Permissions.Settings.Manage, keywords: 'letterhead logo invoice template paper a4 a5 b5' },
       { title: 'Branches', what: 'Your branches, which one is the default, and each branch’s own cash account.', scope: 'branch', route: '/app/settings/branches', icon: 'lucideMapPinned', permission: Permissions.Branches.View, keywords: 'location shop factory cash' },
       { title: 'Document numbers', what: 'How invoices, purchases and vouchers are numbered: one series for all branches or one per branch. New numbers only.', scope: 'branch', route: '/app/settings/numbering', icon: 'lucideHash', permission: Permissions.Settings.Manage, keywords: 'series numbering prefix invoice no' },
@@ -106,7 +107,7 @@ const GROUPS: SettingGroup[] = [
   imports: [RouterLink, NgIcon, HlmBadgeImports, HlmInputImports, HlmItemImports, EmptyState, PageHeader],
   providers: [
     provideIcons({
-      lucideBarcode, lucideBoxes, lucideBuilding2, lucideCalendarRange, lucideHash, lucideLaptop, lucideLayers, lucideListChecks, lucideLock,
+      lucideBarcode, lucideBoxes, lucideBuilding2, lucideCalendarClock, lucideCalendarRange, lucideHash, lucideLaptop, lucideLayers, lucideListChecks, lucideLock,
       lucideMapPinned, lucideNetwork, lucidePalette, lucidePanelLeft, lucidePercent, lucidePrinter, lucideRuler, lucideShapes,
       lucideHandshake, lucideShieldCheck, lucideTags, lucideUsers, lucideWarehouse, lucideWaypoints,
     }),

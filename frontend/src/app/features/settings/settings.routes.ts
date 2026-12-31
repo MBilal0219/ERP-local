@@ -86,6 +86,13 @@ export const SETTINGS_ROUTES: Routes = [
     ],
   },
   {
+    path: 'general',
+    canActivate: [permissionGuard(Permissions.Settings.Manage)],
+    data: { breadcrumb: 'General settings' },
+    title: 'General settings · EAS ERP',
+    loadComponent: () => import('./pages/general-settings/general-settings').then((m) => m.GeneralSettingsPage),
+  },
+  {
     path: 'audit',
     canActivate: [permissionGuard(Permissions.Audit.View)],
     data: { breadcrumb: 'Audit log' },

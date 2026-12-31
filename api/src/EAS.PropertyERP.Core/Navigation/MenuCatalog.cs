@@ -109,6 +109,7 @@ public static class MenuCatalog
         P("admin.roles", "Roles", "lucideUserCog", "/app/settings/roles", Permissions.Roles.View, Permissions.Roles.Manage),
         P("admin.branches", "Branches", "lucideMapPinned", "/app/settings/branches", Permissions.Branches.View,
             Permissions.Branches.Manage, Permissions.Branches.ViewAll),
+        P("admin.general", "General settings", "lucideSettings", "/app/settings/general", Permissions.Settings.Manage),
         P("admin.numbering", "Series setup", "lucideListOrdered", "/app/settings/numbering", Permissions.Settings.Manage),
         P("admin.print", "Reports & print", "lucidePrinter", "/app/settings/print", Permissions.Settings.Manage),
         P("admin.audit", "Audit log", "lucideHistory", "/app/settings/audit", Permissions.Audit.View),
@@ -169,7 +170,7 @@ public static class MenuCatalog
         [
             Folder("admin-organization", "Organization", "lucideBuilding2", "admin.settings", "admin.branches"),
             Folder("admin-security", "Security & access", "lucideShieldCheck", "admin.users", "admin.roles"),
-            Folder("admin-system", "System configuration", "lucideServerCog", "admin.numbering", "admin.print", "admin.sidebar"),
+            Folder("admin-system", "System configuration", "lucideServerCog", "admin.general", "admin.numbering", "admin.print", "admin.sidebar"),
             Page("admin.audit"),
         ], "lucideSettings"),
     ], []);

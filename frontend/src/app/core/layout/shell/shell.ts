@@ -22,6 +22,8 @@ import { MenuGroup, MenuItem, TenantChoice } from '../menu.config';
 import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 import { AnimateIcon } from '../../../shared/components/animated-icon/animate-icon';
+import { applyDateSettings } from '../../../shared/pipes/app-date.pipe';
+import { GeneralSettingsApi } from '../../company/general-settings.api';
 
 /**
  * M00 §7 application shell on spartan's sidebar pattern (https://spartan.ng/components/sidebar):
@@ -74,6 +76,8 @@ export class Shell {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    // Dates show from this device's saved copy at once; the company's current settings replace it for what renders next.
+    inject(GeneralSettingsApi).get().pipe(takeUntilDestroyed(destroyRef)).subscribe({ next: applyDateSettings, error: () => undefined });
     // The menu grows (loaded, a folder opened) and the window resizes without a scroll event.
     afterNextRender(() => {
       const el = this.navContent().nativeElement;
