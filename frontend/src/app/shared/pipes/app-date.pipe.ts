@@ -12,7 +12,7 @@ export interface DateSettings {
   use12Hour: boolean;
 }
 
-export const DEFAULT_DATE_SETTINGS: DateSettings = { dateFormat: 'dd-MMM-yyyy', timeZone: APP_TIME_ZONE, use12Hour: false };
+export const DEFAULT_DATE_SETTINGS: DateSettings = { dateFormat: 'dd-MMM-yyyy', timeZone: APP_TIME_ZONE, use12Hour: true };
 
 let current: DateSettings = readSaved();
 
@@ -37,7 +37,7 @@ export function applyDateSettings(settings: DateSettings): void {
 
 /**
  * Dates in the company's format and time zone (General settings); `withTime` adds the time, 24- or 12-hour.
- * `{{ row.at | appDate }}` → 29-Sep-2026 · `{{ row.at | appDate: true }}` → 29-Sep-2026 14:05
+ * `{{ row.at | appDate }}` → 29-Sep-2026 · `{{ row.at | appDate: true }}` → 29-Sep-2026 02:05 PM
  * Pure pipe: a changed setting shows after a reload, which the settings page does on save.
  */
 @Pipe({ name: 'appDate' })

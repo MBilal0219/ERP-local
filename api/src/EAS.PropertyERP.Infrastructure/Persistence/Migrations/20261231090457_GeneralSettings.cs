@@ -29,7 +29,7 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                 table: "CompanyProfiles",
                 type: "bit",
                 nullable: false,
-                defaultValue: false);
+                defaultValue: true);
         }
 
         /// <inheritdoc />

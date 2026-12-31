@@ -19,7 +19,7 @@ describe('formatMoney (PKR default, 2 decimals, minus sign)', () => {
 describe('formatAppDate (dd-MMM-yyyy, Asia/Karachi)', () => {
   it('formats in Pakistan time, crossing midnight correctly', () => {
     expect(formatAppDate('2026-09-29T20:30:00Z')).toBe('30-Sep-2026');   // 01:30 PKT next day
-    expect(formatAppDate('2026-09-29T20:30:00Z', true)).toBe('30-Sep-2026 01:30');
+    expect(formatAppDate('2026-09-29T20:30:00Z', true)).toBe('30-Sep-2026 01:30 AM');
   });
 
   it('keeps a date-only value on its calendar day in any time zone', () => {

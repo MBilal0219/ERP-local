@@ -80,8 +80,8 @@ function timeZones(): { id: string; label: string }[] {
               <span hlmFieldLabel id="gs-clock">Time format</span>
               <hlm-toggle-group type="single" variant="outline" aria-labelledby="gs-clock" [value]="v.use12Hour ? '12' : '24'"
                 (valueChange)="setClock($event)" data-testid="gs-clock">
-                <button hlmToggleGroupItem type="button" value="24">24-hour · 14:05</button>
                 <button hlmToggleGroupItem type="button" value="12">12-hour · 02:05 PM</button>
+                <button hlmToggleGroupItem type="button" value="24">24-hour · 14:05</button>
               </hlm-toggle-group>
             </div>
             <div hlmField>

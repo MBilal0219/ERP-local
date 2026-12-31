@@ -23,7 +23,7 @@ public sealed class GeneralSettingsService(AppDbContext db, ITenantContext tenan
     public async Task<GeneralSettings> GetAsync(CancellationToken ct = default)
     {
         var p = await db.CompanyProfiles.AsNoTracking().Select(x => new { x.DateFormat, x.TimeZone, x.Use12Hour }).FirstOrDefaultAsync(ct);
-        return new GeneralSettings(p?.DateFormat ?? DefaultDateFormat, p?.TimeZone ?? DefaultTimeZone, p?.Use12Hour ?? false);
+        return new GeneralSettings(p?.DateFormat ?? DefaultDateFormat, p?.TimeZone ?? DefaultTimeZone, p?.Use12Hour ?? true);
     }
 
     public Task<GeneralSettings> SaveAsync(GeneralSettings input, CancellationToken ct = default) => db.InTransactionAsync(async () =>

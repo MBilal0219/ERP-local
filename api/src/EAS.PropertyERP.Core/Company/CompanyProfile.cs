@@ -39,6 +39,6 @@ public class CompanyProfile : ITenantOwned
     /// <summary>IANA id, e.g. Asia/Karachi. Shows times; the business day (what "today" is for a document) stays Pakistan time.</summary>
     public string? TimeZone { get; set; }
     /// <summary>2:05 PM instead of 14:05.</summary>
-    public bool Use12Hour { get; set; }
+    public bool Use12Hour { get; set; } = true;
     public Guid? UpdatedByUserId { get; set; }
 }

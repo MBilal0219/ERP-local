@@ -24,7 +24,7 @@ public sealed class GeneralSettingsTests(ApiFactory factory)
         var start = (await ownerA.GetAsync("/api/settings/general")).Body;
         Assert.Equal("dd-MMM-yyyy", start.GetProperty("dateFormat").GetString());
         Assert.Equal("Asia/Karachi", start.GetProperty("timeZone").GetString());
-        Assert.False(start.GetProperty("use12Hour").GetBoolean());
+        Assert.True(start.GetProperty("use12Hour").GetBoolean());
 
         var saved = await ownerA.PutAsync("/api/settings/general", new { dateFormat = "dd/MM/yyyy", timeZone = "Asia/Dubai", use12Hour = true });
         Assert.True(saved.Status == 200, saved.Status + " " + saved.Body);
