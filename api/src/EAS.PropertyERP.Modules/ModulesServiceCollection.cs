@@ -25,6 +25,7 @@ public static class ModulesServiceCollection
         services.AddScoped<RoleService>();
         services.AddScoped<AuditQueryService>();
         services.AddScoped<Notifications.NotificationService>();
+        services.AddScoped<Search.SearchService>();
         services.AddScoped<ProvisioningService>();
         services.AddScoped<TenantAdminService>();
         services.AddScoped<OrganizationService>();

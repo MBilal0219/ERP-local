@@ -66,6 +66,11 @@ export const routes: Routes = [
         loadChildren: () => import('./features/account/account.routes').then((m) => m.ACCOUNT_ROUTES),
       },
       {
+        path: 'search',
+        data: { breadcrumb: 'Search' },
+        loadChildren: () => import('./features/search/search.routes').then((m) => m.SEARCH_ROUTES),
+      },
+      {
         path: 'notifications',
         data: { breadcrumb: 'Notifications' },
         loadChildren: () => import('./features/notifications/notifications.routes').then((m) => m.NOTIFICATIONS_ROUTES),
