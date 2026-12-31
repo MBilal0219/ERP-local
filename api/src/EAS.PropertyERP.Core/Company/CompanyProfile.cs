@@ -33,5 +33,12 @@ public class CompanyProfile : ITenantOwned
     /// <summary>The sheet every list export prints on (A4 / A5 / B5, portrait, so the table stays inside the letterhead).</summary>
     public Printing.PaperSize ListPaper { get; set; } = Printing.PaperSize.A4;
     public DateTimeOffset? LetterheadUpdatedAt { get; set; }
+
+    // ---- General settings: how the app shows dates and times. Null = the defaults (dd-MMM-yyyy, Asia/Karachi). ----
+    public string? DateFormat { get; set; }
+    /// <summary>IANA id, e.g. Asia/Karachi. Shows times; the business day (what "today" is for a document) stays Pakistan time.</summary>
+    public string? TimeZone { get; set; }
+    /// <summary>2:05 PM instead of 14:05.</summary>
+    public bool Use12Hour { get; set; }
     public Guid? UpdatedByUserId { get; set; }
 }
