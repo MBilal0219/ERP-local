@@ -8,6 +8,8 @@ import { LiveService } from '../../../core/live/live.service';
 import { NotificationItem, NotificationPage, NotificationsApi } from './notifications.api';
 
 const LATEST = 8;
+/** Where notifications show: their own stack, away from the top-centre action messages. */
+const NOTICE = 'bottom-right' as const;
 
 /**
  * The bell (ERP notifications): the unread count and the latest lines for the current company session, kept fresh
@@ -122,6 +124,7 @@ export class NotificationsStore {
     const fresh = items.filter((n) => !this.seen.has(n.id) && !n.readAt && n.actorUserId !== me).slice(0, 3);
     for (const n of fresh.reverse()) {
       const options = {
+        position: NOTICE,
         description: n.body ?? undefined,
         action: n.link ? { label: 'Open', onClick: () => void this.open(n) } : undefined,
       };
@@ -154,7 +157,7 @@ export class NotificationsStore {
     const urgent = fresh.filter((n) => n.kind === 'Warning' || n.kind === 'Error');
     const title = page.unseen === 1 ? '1 new notification' : `${page.unseen} new notifications`;
     const description = urgent.length === 1 ? urgent[0].title : urgent.length > 1 ? `${urgent.length} need your attention` : fresh[0]?.title;
-    const options = { description, action: { label: 'View', onClick: () => void this.router.navigateByUrl('/app/notifications') } };
+    const options = { position: NOTICE, description, action: { label: 'View', onClick: () => void this.router.navigateByUrl('/app/notifications') } };
     if (urgent.length) toast.warning(title, options);
     else toast.info(title, options);
   }

@@ -413,6 +413,12 @@
   20%, 70% { transform: scale(1); }
 }
 /* Page changes: a short cross-fade (the router's view transition); none for reduced motion. */
+/* Notifications (bottom-right, see NOTICE) slide in from the side and stack; action messages stay top-centre. */
+[data-sonner-toast][data-x-position='right'][data-y-position='bottom'][data-mounted='false'],
+[data-sonner-toast][data-x-position='right'][data-y-position='bottom'][data-removed='true'][data-front='true'][data-swipe-out='false'] {
+  --y: translateX(calc(100% + 2rem));
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) { animation-duration: 120ms; }
 @media (prefers-reduced-motion: reduce) {
