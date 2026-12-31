@@ -14,7 +14,10 @@ using FluentValidation;
 using Hangfire;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using System.IO.Compression;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -94,6 +97,18 @@ builder.Services.AddAuthRateLimits(config);
 builder.Services.AddOpenApi();
 // Real-time updates (ERP module 01 §3): tenant/user/platform groups; LiveChangesInterceptor publishes after every commit.
 builder.Services.AddSignalR(o => o.EnableDetailedErrors = env.IsDevelopment());
+
+// Brotli / gzip for the app files and API answers: a 300 KB list goes as ~30 KB. Fastest level: the CPU cost of a
+// higher level is more than the bytes it saves on a LAN or VPS.
+builder.Services.AddResponseCompression(o =>
+{
+    o.EnableForHttps = true;
+    o.Providers.Add<BrotliCompressionProvider>();
+    o.Providers.Add<GzipCompressionProvider>();
+    o.MimeTypes = ResponseCompressionDefaults.MimeTypes.Append("application/problem+json");
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
 builder.Services.AddSingleton<ILiveNotifier, LiveNotifier>();
 builder.Services.AddAntiforgery();   // used by the Hangfire dashboard for its POST actions
 
@@ -120,14 +135,25 @@ if (env.IsProduction())
     app.UseHttpsRedirection();
 }
 
-// Single site: the Angular build lives in wwwroot (see docs/DEPLOYMENT.md).
+// Not /api/auth: its answers carry tokens next to what the user typed (BREACH, a size-based attack on compression).
+app.UseWhen(c => !c.Request.Path.StartsWithSegments("/api/auth"), b => b.UseResponseCompression());
+
+// Single site: the Angular build lives in wwwroot (see docs/DEPLOYMENT.md). Its file names carry a hash of their
+// content, so they are cached for a year and never asked again; index.html and unhashed files are re-checked
+// on every visit (a 304 when unchanged), so a deploy shows at once.
+var appFiles = new StaticFileOptions
+{
+    OnPrepareResponse = c => c.Context.Response.Headers.CacheControl =
+        HashedFileName().IsMatch(c.File.Name) ? "public, max-age=31536000, immutable" : "no-cache",
+};
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(appFiles);
 
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<TenantResolutionMiddleware>();
+app.UseMiddleware<OneConnectionMiddleware>();
 app.UseMiddleware<ModuleGateMiddleware>();   // module off → 403 module_disabled, before any permission check
 app.UseAuthorization();
 
@@ -148,8 +174,13 @@ app.MapHangfireDashboard("/jobs", new DashboardOptions
 
 // Unknown /api routes → JSON 404; everything else → the SPA.
 app.Map("/api/{**rest}", (HttpContext ctx) => Problems.WriteAsync(ctx, 404, "not_found", "Not found.")).AllowAnonymous();
-app.MapFallbackToFile("index.html").AllowAnonymous();
+app.MapFallbackToFile("index.html", appFiles).AllowAnonymous();
 
 app.Run();
 
-public partial class Program;
+public partial class Program
+{
+    /// <summary>"main-YVYKCADI.js", "chunk--ZxOvsyJ.js", "styles-X6TQRQPQ.css": Angular's content-hashed output (the hash may hold "-" or "_").</summary>
+    [GeneratedRegex(@"-[A-Za-z0-9_-]{8}\.(js|css|woff2?|ttf|svg|png|jpe?g|webp)$")]
+    private static partial Regex HashedFileName();
+}
