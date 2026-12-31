@@ -74,6 +74,7 @@ export interface AuditFilter {
   action?: string | null;
   from?: string | null;
   to?: string | null;
+  entityId?: string | null;
   page: number;
   pageSize: number;
 }

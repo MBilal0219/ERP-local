@@ -83,7 +83,7 @@ export class SettingsApi {
 
     audit(filter: AuditFilter): Observable<Paged<AuditRow>> {
     let params = new HttpParams().set('page', filter.page).set('pageSize', filter.pageSize);
-    for (const key of ['userId', 'action', 'from', 'to'] as const) {
+    for (const key of ['userId', 'action', 'from', 'to', 'entityId'] as const) {
       const value = filter[key];
       if (value) params = params.set(key, value);
     }

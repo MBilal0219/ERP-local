@@ -12,6 +12,7 @@ public sealed class AuditQueryService(AppDbContext db)
         var page = new PageRequest(filter.Page, filter.PageSize);
         var query = db.AuditLogs.AsNoTracking();
         if (filter.UserId is { } userId) query = query.Where(a => a.UserId == userId);
+        if (filter.EntityId is { } entityId) query = query.Where(a => a.EntityId == entityId);   // one document's history
         if (!string.IsNullOrWhiteSpace(filter.Action)) query = query.Where(a => a.Action.StartsWith(filter.Action.Trim()));
         if (filter.From is { } from) query = query.Where(a => a.At >= from);
         if (filter.To is { } to) query = query.Where(a => a.At < to);
