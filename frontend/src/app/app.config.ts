@@ -3,7 +3,8 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideHlmCardConfig } from '@spartan-ng/helm/card';
 import { provideHlmItemConfig } from '@spartan-ng/helm/item';
-import { provideHlmSidebarConfig } from '@spartan-ng/helm/sidebar';
+// The token file only: the sidebar's index would pull the whole sidebar, its tooltips and icons into the first load.
+import { provideHlmSidebarConfig } from './ui/sidebar/src/lib/hlm-sidebar.token';
 import { routes } from './app.routes';
 import { provideAuthInitializer } from './core/auth/app-init';
 import { branchInterceptor } from './core/company/branch.interceptor';
