@@ -48,6 +48,11 @@ public sealed class SearchTests(ApiFactory factory)
         Assert.True(sale.Status == 201, sale.Body.ToString());
         var (saleId, number) = (Id(sale.Body), sale.Body.GetProperty("invoiceNo").GetString()!);
 
+        // The list's live patch: only the named sales, with the list's filters still applied.
+        var only = (await owner.GetAsync($"/api/sales/invoices?ids={saleId}&ids={Guid.NewGuid()}")).Body;
+        Assert.Equal(saleId, Id(Assert.Single(only.EnumerateArray())));
+        Assert.Empty((await owner.GetAsync($"/api/sales/invoices?ids={saleId}&status=Draft")).Body.EnumerateArray());
+
         async Task<JsonElement> Search(AuthClient c, string q) => (await c.GetAsync($"/api/search?q={Uri.EscapeDataString(q)}")).Body;
         static string? Exact(JsonElement r) => r.GetProperty("exact").GetString();
         static Dictionary<string, int> Counts(JsonElement r) =>

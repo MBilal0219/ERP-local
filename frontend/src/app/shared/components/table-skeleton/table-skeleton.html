@@ -3,7 +3,7 @@
     <thead hlmTHead class="bg-muted/50">
       <tr hlmTr>
         @for (header of headers(); track $index) {
-          <th hlmTh class="px-4">{{ header }}</th>
+          <th hlmTh class="px-4" [class.text-end]="end().includes(header)">{{ header }}</th>
         }
       </tr>
     </thead>
@@ -12,7 +12,7 @@
         <tr hlmTr>
           @for (header of headers(); track $index) {
             <td hlmTd class="px-4 py-3">
-              <div hlmSkeleton [class]="width(row, $index)"></div>
+              <div hlmSkeleton [class]="width(row, $index)" [class.ms-auto]="end().includes(header)"></div>
             </td>
           }
         </tr>

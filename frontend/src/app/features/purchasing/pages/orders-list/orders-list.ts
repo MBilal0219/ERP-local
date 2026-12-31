@@ -132,8 +132,8 @@ export class OrdersListPage {
   }
 
   private async remove(o: PurchaseOrderListItem): Promise<void> {
-    const deleted = await this.confirm.remove({ what: o.orderNo, request: () => this.api.removeOrder(o.id), success: `${o.orderNo} deleted` });
-    if (deleted) void this.reload();
+    // Optimistic: the row leaves at once; a refused delete puts it back (no list re-read).
+    await this.confirm.remove({ what: o.orderNo, request: () => this.list.optimistic((rows) => rows.filter((r) => r.id !== o.id), this.api.removeOrder(o.id)), success: `${o.orderNo} deleted` });
   }
 
   private query() {

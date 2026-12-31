@@ -129,12 +129,12 @@ export class ProductionOrdersPage {
   }
 
   private async remove(x: ProductionListItem): Promise<void> {
-    const deleted = await this.confirm.remove({
+    // Optimistic: the row leaves at once; a refused delete puts it back (no list re-read).
+    await this.confirm.remove({
       what: `production order ${x.orderNo}`,
-      request: () => this.api.remove(x.id),
+      request: () => this.list.optimistic((rows) => rows.filter((r) => r.id !== x.id), this.api.remove(x.id)),
       success: 'Production order deleted',
     });
-    if (deleted) void this.reload();
   }
 
   private query() {

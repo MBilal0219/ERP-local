@@ -9,7 +9,7 @@ import { PermissionService } from '../../../../core/permissions/permission.servi
 import { toastError } from '../../../../core/http/error-toast.interceptor';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { liveRefresh } from '../../../../core/live/live-refresh';
+import { liveRefresh, onlyRows } from '../../../../core/live/live-refresh';
 import { LiveTopics } from '../../../../core/live/live.models';
 import { HasPermissionDirective } from '../../../../core/permissions/has-permission.directive';
 import { Permissions } from '../../../../core/permissions/permissions';
@@ -123,7 +123,11 @@ export class PurchasesListPage {
   protected readonly owed = computed(() => (this.rows() ?? []).reduce((s, p) => s + (p.outstanding ?? 0), 0));
 
   protected readonly rowId = ({ data }: { data: PurchaseListItem }) => data.id;
-  protected readonly updatedAt = liveRefresh([LiveTopics.purchases, LiveTopics.parties, LiveTopics.vouchers], () => this.list.refresh(this.query()));
+  // A few purchases changed: fetch only those rows. A payment or party change moves the amounts owed: re-read the list.
+  protected readonly updatedAt = liveRefresh([LiveTopics.purchases, LiveTopics.parties, LiveTopics.vouchers], (events) => {
+    const ids = onlyRows(events, LiveTopics.purchases);
+    return ids ? this.list.patchRows(ids, this.query(ids), (p) => p.id) : this.list.refresh(this.query());
+  });
   protected readonly columns = computed<ColDef<PurchaseListItem>[]>(() =>
     ({ Grn: this.grnColumns, Return: this.returnColumns })[this.kind() as string] ?? this.billColumns);
   private readonly grnColumns: ColDef<PurchaseListItem>[] = [
@@ -259,12 +263,12 @@ export class PurchasesListPage {
   }
 
   private async remove(x: PurchaseListItem): Promise<void> {
-    const deleted = await this.confirm.remove({
+    // Optimistic: the row leaves at once; a refused delete puts it back (no list re-read).
+    await this.confirm.remove({
       what: `the draft for ${x.vendorName}`,
-      request: () => this.api.remove(x.id),
+      request: () => this.list.optimistic((rows) => rows.filter((r) => r.id !== x.id), this.api.remove(x.id)),
       success: 'Draft deleted',
     });
-    if (deleted) void this.reload();
   }
 
   /** One confirm, then each draft in turn; a draft that fails (posted meanwhile) is reported and the rest still go. */
@@ -289,7 +293,7 @@ export class PurchasesListPage {
     void this.reload();
   }
 
-  private query() {
-    return this.api.purchases({ status: this.status(), kind: this.kind() });
+  private query(ids?: readonly string[]) {
+    return this.api.purchases({ status: this.status(), kind: this.kind(), ids });
   }
 }

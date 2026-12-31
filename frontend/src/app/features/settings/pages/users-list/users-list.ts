@@ -75,13 +75,13 @@ export class UsersListPage implements OnInit {
   }
 
   private async remove(user: UserRow): Promise<void> {
-    const deleted = await this.confirm.remove({
+    // Optimistic: the row leaves at once; a refused delete puts it back (no list re-read).
+    await this.confirm.remove({
       what: `user "${user.fullName}"`,
       description: 'They are signed out and removed from this organization with all their roles. You can invite them again later.',
-      request: () => this.api.removeUser(user.id),
+      request: () => this.users.optimistic((rows) => rows.filter((r) => r.id !== user.id), this.api.removeUser(user.id)),
       success: `${user.fullName} removed`,
     });
-    if (deleted) void this.reload();
   }
 
   private async act(request: Observable<unknown>, success: string): Promise<void> {

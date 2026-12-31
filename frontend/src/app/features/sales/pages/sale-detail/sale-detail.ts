@@ -31,10 +31,11 @@ import { formatQty } from '../../../products/data-access/units.api';
 import { SALE_KINDS, Sale, SaleLine, SalesApi, saleStatus } from '../../data-access/sales.api';
 
 import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
+import { DocumentSkeleton } from '../../../../shared/components/document-skeleton/document-skeleton';
 /** /app/sales/invoices/:id and /app/sales/returns/:id — a sale invoice or a sales return: its lines with cost and profit, the batches they took, its vouchers, and what is still to come in. */
 @Component({
   selector: 'app-sale-detail-page',
-  imports: [ShortcutKey, 
+  imports: [DocumentSkeleton, ShortcutKey, 
     RouterLink, NgScrollbar, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
     AppDatePicker, AppDatePipe, EmptyState, FormErrorAlert, LivePulse, MoneyPipe, PageHeader, PrintActions, StatusBadge,
   ],
@@ -245,7 +246,7 @@ import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
         </section>
       }
     } @else {
-      <hlm-skeleton class="h-48 w-full" />
+      <app-document-skeleton [headers]="['#', 'Product', 'Quantity', 'Rate', 'Discount', 'Amount', 'Cost', 'Profit', 'Batches']" [end]="['Quantity', 'Rate', 'Discount', 'Amount', 'Cost', 'Profit']" />
     }
   `,
 })

@@ -76,12 +76,12 @@ export class RolesListPage implements OnInit {
   }
 
   private async remove(role: Role): Promise<void> {
-    const deleted = await this.confirm.remove({
+    // Optimistic: the row leaves at once; a refused delete puts it back (no list re-read).
+    await this.confirm.remove({
       what: `role "${role.name}"`,
       description: 'A role that is still assigned to users cannot be deleted — reassign them first.',
-      request: () => this.api.deleteRole(role.id),
+      request: () => this.roles.optimistic((rows) => rows.filter((r) => r.id !== role.id), this.api.deleteRole(role.id)),
       success: `Role "${role.name}" deleted`,
     });
-    if (deleted) void this.reload();
   }
 }

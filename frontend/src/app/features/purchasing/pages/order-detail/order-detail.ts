@@ -26,10 +26,11 @@ import { PURCHASE_KINDS, PurchaseOrder, purchaseStatus, PurchasingApi } from '..
 import { orderProgress } from '../orders-list/orders-list';
 
 import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
+import { DocumentSkeleton } from '../../../../shared/components/document-skeleton/document-skeleton';
 /** /app/purchasing/orders/:id — an order: each line ordered, received and still to come, and the GRNs that received it. */
 @Component({
   selector: 'app-order-detail-page',
-  imports: [ShortcutKey, 
+  imports: [DocumentSkeleton, ShortcutKey, 
     RouterLink, NgScrollbar, HlmButtonImports, HlmCardImports, HlmSkeletonImports, HlmTableImports,
     AppDatePipe, EmptyState, FormErrorAlert, LivePulse, MoneyPipe, PageHeader, StatusBadge,
   ],
@@ -134,7 +135,7 @@ import { ShortcutKey } from '../../../../core/shortcuts/shortcuts';
         </div>
       </section>
     } @else {
-      <hlm-skeleton class="h-48 w-full" />
+      <app-document-skeleton [headers]="['#', 'Product', 'Ordered', 'Received', 'To come', 'Rate', 'Amount']" [end]="['Ordered', 'Received', 'To come', 'Rate', 'Amount']" />
     }
   `,
 })

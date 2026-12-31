@@ -30,11 +30,12 @@ import { NgScrollbar } from 'ngx-scrollbar';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 import { AppDatePicker } from '../../../../shared/components/date-picker/date-picker';
 import { toastError } from '../../../../core/http/error-toast.interceptor';
+import { DocumentSkeleton } from '../../../../shared/components/document-skeleton/document-skeleton';
 
 /** /app/accounts/transactions/vouchers/:id — a posted voucher and, with the right, its reversal. */
 @Component({
   selector: 'app-voucher-detail-page',
-  imports: [AppDatePicker, NgScrollbar, HlmScrollAreaImports, 
+  imports: [DocumentSkeleton, AppDatePicker, NgScrollbar, HlmScrollAreaImports, 
     PrintActions, RouterLink, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmTableImports,
     AppDatePipe, EmptyState, FormErrorAlert, LivePulse, MoneyPipe, PageHeader, StatusBadge,
   ],
@@ -143,7 +144,7 @@ import { toastError } from '../../../../core/http/error-toast.interceptor';
         </div>
       </section>
     } @else {
-      <div hlmSkeleton class="h-72 w-full" aria-busy="true"></div>
+      <app-document-skeleton [headers]="['Account', 'Note', 'Debit', 'Credit']" [end]="['Debit', 'Credit']" />
     }
   `,
 })

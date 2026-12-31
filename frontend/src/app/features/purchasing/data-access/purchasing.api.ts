@@ -358,9 +358,11 @@ const BASE = '/api/purchasing';
 export class PurchasingApi {
   private readonly http = inject(HttpClient);
 
-  purchases(filter: { status?: PurchaseStatus | null; vendorId?: string | null; from?: string | null; to?: string | null; kind?: PurchaseKind | null } = {}): Observable<PurchaseListItem[]> {
-    let params = new HttpParams();
-    for (const [k, v] of Object.entries(filter)) if (v) params = params.set(k, v);
+  /** `ids`: only these purchases (a live change), still within the other filters. */
+  purchases(filter: { status?: PurchaseStatus | null; vendorId?: string | null; from?: string | null; to?: string | null; kind?: PurchaseKind | null; ids?: readonly string[] } = {}): Observable<PurchaseListItem[]> {
+    const { ids, ...rest } = filter;
+    let params = new HttpParams().appendAll({ ids: [...(ids ?? [])] });
+    for (const [k, v] of Object.entries(rest)) if (v) params = params.set(k, v);
     return this.http.get<PurchaseListItem[]>(`${BASE}/purchases`, { params });
   }
 

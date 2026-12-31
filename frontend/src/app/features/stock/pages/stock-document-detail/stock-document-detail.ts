@@ -19,11 +19,12 @@ import { MoneyPipe } from '../../../../shared/pipes/money.pipe';
 import { ResourceState } from '../../../../shared/util/resource-state';
 import { formatQty } from '../../../products/data-access/units.api';
 import { StockApi, StockDocument, StockDocumentLine, stockDocumentLabel } from '../../data-access/stock.api';
+import { DocumentSkeleton } from '../../../../shared/components/document-skeleton/document-skeleton';
 
 /** /app/stock/documents/:id — a posted stock document: its lines, the batches each line took or made, and its voucher. */
 @Component({
   selector: 'app-stock-document-detail-page',
-  imports: [
+  imports: [DocumentSkeleton, 
     RouterLink, NgScrollbar, HlmButtonImports, HlmCardImports, HlmScrollAreaImports, HlmSkeletonImports, HlmTableImports,
     AppDatePipe, EmptyState, LivePulse, MoneyPipe, PageHeader, StatusBadge,
   ],
@@ -123,7 +124,7 @@ import { StockApi, StockDocument, StockDocumentLine, stockDocumentLabel } from '
         </div>
       </section>
     } @else {
-      <hlm-skeleton class="h-48 w-full" />
+      <app-document-skeleton [headers]="['#', 'Product', 'Quantity', 'Batches', 'Value']" [end]="['Quantity', 'Value']" />
     }
   `,
 })
