@@ -20,7 +20,7 @@ EAS platform admins can open this page.
 - **The password:** if you lose it, no one can open the backups, EAS included. Write it down and keep it somewhere
   safe.
 
-SQL Server must run on the same computer as the app. The app gives SQL Server write access to the `.work` subfolder
+SQL Server must run on the same computer as the app, and the app's database login needs the right to back up (`db_owner` or `db_backupoperator`). The app gives SQL Server write access to the `.work` subfolder
 of the backup folder by itself.
 
 ## Get a copy off the computer
