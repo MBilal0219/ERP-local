@@ -160,6 +160,8 @@ public static class AuditActions
     public const string BackupSettingsChanged = "platform.backup.settings_changed";
     public const string BackupStarted = "platform.backup.started";
     public const string BackupDeleted = "platform.backup.deleted";
+    public const string BackupDriveConnected = "platform.backup.drive_connected";
+    public const string BackupDriveDisconnected = "platform.backup.drive_disconnected";
 }
 
 /// <summary>Tenant-owned audit trail (RLS protected).</summary>

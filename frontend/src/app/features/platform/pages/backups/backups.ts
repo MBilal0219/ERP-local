@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormControl } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { toast } from '@spartan-ng/brain/sonner';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideDatabaseBackup } from '@ng-icons/lucide';
+import { lucideCloud, lucideDatabaseBackup } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -48,7 +49,7 @@ const TIMES = Array.from({ length: 48 }, (_, i) => {
     NgIcon, ShortcutKey, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmSkeletonImports, HlmSpinnerImports, HlmSwitchImports,
     DataGrid, FormErrorAlert, FormSection, PageHeader, PasswordField, SelectImports,
   ],
-  providers: [provideIcons({ lucideDatabaseBackup })],
+  providers: [provideIcons({ lucideCloud, lucideDatabaseBackup })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Backups" description="The whole database in a password zip: every company, every record.">
@@ -77,7 +78,10 @@ const TIMES = Array.from({ length: 48 }, (_, i) => {
             <label hlmFieldLabel for="bk-folder">Backup folder</label>
             <input hlmInput id="bk-folder" [value]="folder()" (input)="folder.set($any($event.target).value)" autocomplete="off"
               spellcheck="false" class="bidi-ltr" data-testid="bk-folder" />
-            <p hlmFieldDescription>A full path on the server computer. Choose a Google Drive folder to keep a copy online.</p>
+            <p hlmFieldDescription>
+              A full path on the server computer. With the Google Drive app installed, a folder inside it (for example
+              <span class="bidi-ltr">G:\\My Drive\\EAS Backups</span>) puts every backup online too.
+            </p>
           </div>
           <div hlmField>
             <span hlmFieldLabel id="bk-enabled">Daily backup</span>
@@ -99,6 +103,33 @@ const TIMES = Array.from({ length: 48 }, (_, i) => {
             [label]="s.passwordSet ? 'New password' : 'Zip password'"
             [hint]="s.passwordSet ? 'Leave empty to keep the saved password.' : '8 characters or more. Write it down: a lost password means the backups can\\'t be opened.'" />
           <app-password-field [control]="confirm" fieldId="bk-confirm" autocomplete="new-password" [errors]="{}" label="Confirm password" />
+        </app-form-section>
+
+        <app-form-section title="Google Drive" description="Upload every backup to your Google Drive, without the Drive app." [cols]="1">
+          @if (!s.driveConfigured) {
+            <p class="text-muted-foreground text-sm" data-testid="drive-not-configured">
+              The server has no Google sign-in set up yet. Add GoogleDrive:ClientId and GoogleDrive:ClientSecret to the
+              server settings (steps in docs/BACKUPS.md), restart the app, then connect here.
+            </p>
+          } @else if (s.driveEmail) {
+            <div class="flex flex-wrap items-center gap-3" data-testid="drive-connected">
+              <ng-icon name="lucideCloud" class="text-success" />
+              <span class="text-sm">Connected as <span class="font-medium">{{ s.driveEmail }}</span>. Backups go to its "EAS Backups" folder.</span>
+              <button hlmBtn variant="outline" size="sm" type="button" class="ms-auto" [disabled]="driveBusy()" (click)="disconnectDrive()">Disconnect</button>
+            </div>
+          } @else {
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="text-muted-foreground text-sm">Not connected. Sign in with the Google account whose Drive should keep the backups.</span>
+              <button hlmBtn size="sm" type="button" class="ms-auto" [disabled]="driveBusy()" (click)="connectDrive()" data-testid="drive-connect">
+                @if (driveBusy()) {
+                  <hlm-spinner />
+                } @else {
+                  <ng-icon name="lucideCloud" />
+                }
+                Connect Google Drive
+              </button>
+            </div>
+          }
         </app-form-section>
       } @else {
         <hlm-skeleton class="h-64 w-full" />
@@ -132,6 +163,9 @@ export class BackupsPage {
   protected readonly saving = signal(false);
   protected readonly starting = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly driveBusy = signal(false);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   protected readonly running = () => this.progress.progress() !== null;
   protected readonly runs = new ResourceState<BackupRun[]>();
 
@@ -139,19 +173,20 @@ export class BackupsPage {
   protected readonly columns: ColDef<BackupRun>[] = [
     { headerName: 'When', colId: 'at', minWidth: 190, cellClass: 'bidi-ltr', valueGetter: ({ data }) => formatAppDate(data?.startedAt, true) },
     {
-      headerName: 'Status', colId: 'status', minWidth: 150, sortable: false, cellRenderer: BadgeCell,
+      headerName: 'Status', colId: 'status', minWidth: 220, sortable: false, cellRenderer: BadgeCell,
       valueGetter: ({ data }) => (data ? this.badges(data) : null),
     },
     { headerName: 'Type', colId: 'trigger', maxWidth: 120, valueGetter: ({ data }) => (data?.trigger === 'manual' ? 'Manual' : 'Daily') },
     { headerName: 'Size', colId: 'size', maxWidth: 120, type: 'rightAligned', valueGetter: ({ data }) => formatBytes(data?.sizeBytes) },
     {
-      headerName: 'File', colId: 'file', minWidth: 260, tooltipValueGetter: ({ data }) => data?.error ?? data?.fileName ?? '',
+      headerName: 'File', colId: 'file', minWidth: 260, tooltipValueGetter: ({ data }) => data?.error ?? data?.driveError ?? data?.fileName ?? '',
       valueGetter: ({ data }) => (data?.status === 'failed' ? data.error : data?.fileExists === false && data.status === 'done' ? 'File no longer in the folder' : data?.fileName) ?? '—',
     },
     { headerName: '', colId: 'actions', maxWidth: 70, sortable: false, cellRenderer: ActionsCell },
   ];
 
   constructor() {
+    this.driveResult();
     void this.load();
     effect(() => {
       this.progress.changed();
@@ -200,6 +235,45 @@ export class BackupsPage {
     }
   }
 
+  protected async connectDrive(): Promise<void> {
+    this.driveBusy.set(true);
+    try {
+      location.href = (await firstValueFrom(this.api.connectDrive())).url;   // Google's page, then back here
+    } catch (error) {
+      toastError(error);
+      this.driveBusy.set(false);
+    }
+  }
+
+  protected async disconnectDrive(): Promise<void> {
+    const ok = await this.confirmService.ask({
+      title: 'Disconnect Google Drive?',
+      description: 'New backups stay on this computer only. Backups already in Drive stay there.',
+      confirmLabel: 'Disconnect',
+    });
+    if (!ok) return;
+    this.driveBusy.set(true);
+    try {
+      this.settings.set(await firstValueFrom(this.api.disconnectDrive()));
+      toast.success('Google Drive disconnected');
+    } catch (error) {
+      toastError(error);
+    } finally {
+      this.driveBusy.set(false);
+    }
+  }
+
+  /** Back from Google: ?drive=connected|error&detail=… → a toast, then a clean address. */
+  private driveResult(): void {
+    const q = this.route.snapshot.queryParamMap;
+    const result = q.get('drive');
+    if (!result) return;
+    const detail = q.get('detail') ?? undefined;
+    if (result === 'connected') toast.success('Google Drive connected', { description: detail });
+    else toast.error('Could not connect Google Drive', { description: detail });
+    void this.router.navigate([], { queryParams: {}, replaceUrl: true });
+  }
+
   private actionsFor(row: BackupRun): RowAction[] {
     if (row.status === 'running') return [];
     const actions: RowAction[] = [];
@@ -214,7 +288,11 @@ export class BackupsPage {
       row.status === 'done' ? { text: 'Done', variant: 'success' }
       : row.status === 'failed' ? { text: 'Failed', variant: 'danger' }
       : { text: 'Running', variant: 'info' };
-    return row.keep ? [main, { text: 'Kept', variant: 'neutral' }] : [main];
+    const badges = [main];
+    if (row.inDrive) badges.push({ text: 'In Drive', variant: 'info' });
+    else if (row.driveError) badges.push({ text: 'Drive failed', variant: 'warning' });
+    if (row.keep) badges.push({ text: 'Kept', variant: 'neutral' });
+    return badges;
   }
 
   private async download(row: BackupRun): Promise<void> {

@@ -32,6 +32,8 @@ public static class ModulesServiceCollection
         services.AddSingleton<Platform.Backups.BackupProgress>();
         services.AddScoped<Platform.Backups.BackupService>();
         services.AddScoped<Platform.Backups.BackupJob>();
+        services.AddOptions<Platform.Backups.GoogleDriveOptions>().BindConfiguration(Platform.Backups.GoogleDriveOptions.SectionName);
+        services.AddHttpClient<Platform.Backups.GoogleDrive>(c => c.Timeout = TimeSpan.FromMinutes(10));   // one 8 MB chunk on a slow line
         services.AddCompanyModule();
         services.AddAccountsModule();
         services.AddProductsModule();

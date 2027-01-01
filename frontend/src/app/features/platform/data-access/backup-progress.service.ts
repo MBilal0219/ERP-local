@@ -79,6 +79,7 @@ export class BackupProgressService {
     if (!run) return;
     this.finished.set(run);
     if (run.status === 'failed') toast.error('Backup failed', { description: run.error ?? undefined });
+    else if (run.driveError) toast.warning('Backup saved, but not in Google Drive', { description: run.driveError });
     else if (run.trigger === 'manual') toast.success('Backup finished', { description: run.fileName ?? undefined });
   }
 }

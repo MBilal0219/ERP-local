@@ -13,6 +13,9 @@ internal sealed class BackupSettingsConfiguration : IEntityTypeConfiguration<Bac
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Folder).HasMaxLength(400);
         b.Property(x => x.PasswordCipher).HasMaxLength(2000);
+        b.Property(x => x.DriveRefreshCipher).HasMaxLength(4000);
+        b.Property(x => x.DriveEmail).HasMaxLength(320);
+        b.Property(x => x.DriveFolderId).HasMaxLength(200);
     }
 }
 
@@ -28,6 +31,8 @@ internal sealed class BackupRunConfiguration : IEntityTypeConfiguration<BackupRu
         b.Property(x => x.Folder).HasMaxLength(400);
         b.Property(x => x.FileName).HasMaxLength(120);
         b.Property(x => x.Error).HasMaxLength(1000);
+        b.Property(x => x.DriveFileId).HasMaxLength(200);
+        b.Property(x => x.DriveError).HasMaxLength(1000);
         b.HasIndex(x => x.StartedAt);
     }
 }

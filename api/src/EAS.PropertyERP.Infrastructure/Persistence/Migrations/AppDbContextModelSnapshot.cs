@@ -1170,6 +1170,14 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
                     b.Property<long?>("DataBytes")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("DriveError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("DriveFileId")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("Error")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -1221,6 +1229,18 @@ namespace EAS.PropertyERP.Infrastructure.Persistence.Migrations
 
                     b.Property<TimeOnly>("DailyAt")
                         .HasColumnType("time");
+
+                    b.Property<string>("DriveEmail")
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
+
+                    b.Property<string>("DriveFolderId")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("DriveRefreshCipher")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
                     b.Property<bool>("Enabled")
                         .HasColumnType("bit");

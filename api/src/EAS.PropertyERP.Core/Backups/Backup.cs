@@ -14,6 +14,10 @@ public class BackupSettings
     public TimeOnly DailyAt { get; set; }
     /// <summary>The zip password, encrypted with ASP.NET Data Protection. Never sent back to a browser.</summary>
     public string? PasswordCipher { get; set; }
+    /// <summary>Google Drive: the OAuth refresh token (Data Protection encrypted), the account and the "EAS Backups" folder.</summary>
+    public string? DriveRefreshCipher { get; set; }
+    public string? DriveEmail { get; set; }
+    public string? DriveFolderId { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public Guid UpdatedBy { get; set; }
 }
@@ -48,5 +52,8 @@ public class BackupRun
     public string? Error { get; set; }
     /// <summary>Kept forever: retention never deletes it.</summary>
     public bool Keep { get; set; }
+    /// <summary>The copy in Google Drive; DriveError when the upload failed (the local zip is still good).</summary>
+    public string? DriveFileId { get; set; }
+    public string? DriveError { get; set; }
     public Guid? StartedBy { get; set; }
 }
