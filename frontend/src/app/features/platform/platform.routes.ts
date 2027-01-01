@@ -101,6 +101,12 @@ export const PLATFORM_ROUTES: Routes = [
     ],
   },
   {
+    path: 'backups',
+    data: { breadcrumb: 'Backups' },
+    title: 'Backups · EAS Platform',
+    loadComponent: () => import('./pages/backups/backups').then((m) => m.BackupsPage),
+  },
+  {
     path: 'audit',
     data: { breadcrumb: 'Platform audit' },
     title: 'Platform audit · EAS Platform',

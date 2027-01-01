@@ -7,12 +7,13 @@ import { AuthStore } from '../../auth/data-access/auth.store';
 import { DirectionService } from '../../theme/direction.service';
 import { MenuItem, PLATFORM_MENU } from '../menu.config';
 import { Shell } from '../shell/shell';
+import { BackupProgressWindow } from '../../../features/platform/components/backup-progress/backup-progress';
 import { toastError } from '../../http/error-toast.interceptor';
 
 /** EAS super-admin shell (M00 PlatformLayout): same shell, "EAS Platform" badge, platform menu. */
 @Component({
   selector: 'app-platform-layout',
-  imports: [RouterOutlet, Shell],
+  imports: [RouterOutlet, Shell, BackupProgressWindow],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './platform-layout.html',
 })

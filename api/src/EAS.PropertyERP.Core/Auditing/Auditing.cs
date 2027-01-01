@@ -157,6 +157,9 @@ public static class AuditActions
     public const string OwnerInviteResent = "tenant.owner.invite_resent";
     public const string OwnerAccessReset = "tenant.owner.access_reset";
     public const string PlatformAdminSeeded = "platform.admin.seeded";
+    public const string BackupSettingsChanged = "platform.backup.settings_changed";
+    public const string BackupStarted = "platform.backup.started";
+    public const string BackupDeleted = "platform.backup.deleted";
 }
 
 /// <summary>Tenant-owned audit trail (RLS protected).</summary>

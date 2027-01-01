@@ -52,6 +52,8 @@ export const LiveTopics = {
   // platform sessions
   organizations: 'organizations.changed',
   tenants: 'tenants.changed',
+  /** A database backup started, finished or failed, or one was deleted. */
+  backups: 'backups.changed',
   anyChange: '*.changed',
   /** Raised locally after a reconnect: events may have been missed, so every subscriber re-fetches. */
   reconnected: 'live.reconnected',

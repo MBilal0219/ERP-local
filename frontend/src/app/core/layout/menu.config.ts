@@ -40,6 +40,7 @@ export const PLATFORM_MENU: MenuGroup[] = [
       { label: 'Tenants', icon: 'lucideBuilding2', route: '/platform/tenants' },
       { label: 'Sidebar templates', icon: 'lucidePanelLeft', route: '/platform/sidebar-templates' },
       { label: 'Platform audit', icon: 'lucideScrollText', route: '/platform/audit' },
+      { label: 'Backups', icon: 'lucideDatabaseBackup', route: '/platform/backups' },
       { label: 'Background jobs', icon: 'lucideServerCog', action: 'open-jobs' },
     ],
   },
