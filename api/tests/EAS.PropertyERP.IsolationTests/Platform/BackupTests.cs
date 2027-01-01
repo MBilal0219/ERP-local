@@ -25,6 +25,13 @@ public sealed class BackupTests(ApiFactory factory)
         Assert.True(saved.Body.GetProperty("passwordSet").GetBoolean());
         Assert.False(saved.Body.TryGetProperty("password", out _));
 
+        var stale = new BackupRun { Id = Guid.NewGuid(), Trigger = BackupTrigger.Auto, Status = BackupStatus.Running, StartedAt = DateTimeOffset.UtcNow.AddHours(-1) };
+        await using (var db = TestDatabase.CreateContext(null, platform: true))
+        {
+            db.BackupRuns.Add(stale);   // a backup the app was stopped in the middle of
+            await db.SaveChangesAsync();
+        }
+
         Assert.Equal(202, (await platform.PostAsync("/api/platform/backups", new { })).Status);
         var deadline = DateTime.UtcNow.AddSeconds(90);
         while ((await platform.GetAsync("/api/platform/backups/status")).Body.GetProperty("progress").GetProperty("running").GetBoolean())
@@ -37,6 +44,8 @@ public sealed class BackupTests(ApiFactory factory)
         Assert.Equal("done", last.GetProperty("status").GetString());
         Assert.True(last.GetProperty("fileExists").GetBoolean());
         var zipPath = Path.Combine(folder, last.GetProperty("fileName").GetString()!);
+        await using (var db = TestDatabase.CreateContext(null, platform: true))
+            Assert.Equal(BackupStatus.Failed, (await db.BackupRuns.FindAsync(stale.Id))!.Status);
         Assert.Empty(Directory.GetFiles(Path.Combine(folder, BackupJob.WorkFolder)));   // the .bak is gone
 
         using (var zip = new ZipFile(zipPath) { Password = password })

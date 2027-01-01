@@ -52,11 +52,16 @@ public sealed partial class BackupJob(
                 ?? throw new BackupFailed("Backup settings are not saved yet.");
             var pw = ZipPassword(settings);
             run.Folder = settings.Folder;
+            // Only one backup runs at a time, so a "running" row now is one the app stopped in the middle of.
+            await db.BackupRuns.Where(r => r.Status == BackupStatus.Running).ExecuteUpdateAsync(u => u
+                .SetProperty(r => r.Status, BackupStatus.Failed).SetProperty(r => r.Error, "The app stopped during this backup."), ct);
             db.BackupRuns.Add(run);
             await db.SaveChangesAsync(ct);
             await live.PublishToPlatformAsync(LiveTopics.BackupsChanged, [run.Id], ct);
 
             var work = Directory.CreateDirectory(Path.Combine(settings.Folder, WorkFolder)).FullName;
+            foreach (var left in Directory.EnumerateFiles(work, "*.bak").Concat(Directory.EnumerateFiles(settings.Folder, "*.zip.partial")).ToList())
+                TryDelete(left);   // what a stopped backup left behind
             await using var sql = new SqlConnection(database.Value.ConnectionString);
             await sql.OpenAsync(ct);
             if (OperatingSystem.IsWindows()) await LetSqlServerWriteAsync(sql, work, ct);
