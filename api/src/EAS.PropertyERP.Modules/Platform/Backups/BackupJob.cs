@@ -19,17 +19,19 @@ namespace EAS.PropertyERP.Modules.Platform.Backups;
 
 /// <summary>
 /// Backs up the whole database into a password zip in the backup folder: SQL Server writes a .bak into the folder's
-/// ".work" subfolder, the app zips it (AES-256, opens in 7-Zip or WinRAR), deletes the .bak and applies retention.
+/// ".work" subfolder, the app zips it (AES-256, opens in 7-Zip or WinRAR), deletes the .bak, uploads the zip to Google
+/// Drive when it is connected, and applies retention (locally and in Drive).
 /// shortcut: SQL Server must run on this computer (it writes the .bak to a local path the app reads); for a separate
 /// database server, back up to a shared folder both can reach.
 /// </summary>
 public sealed partial class BackupJob(
     AppDbContext db, IOptions<DatabaseOptions> database, IDataProtectionProvider protection, BackupProgress progress,
-    IClock clock, ILiveNotifier live, ILogger<BackupJob> logger)
+    GoogleDrive drive, IClock clock, ILiveNotifier live, ILogger<BackupJob> logger)
 {
     public const string RecurringId = "database-backup";
     public const string WorkFolder = ".work";
     public const string PasswordPurpose = "EAS.Backups.Password";
+    public const string DrivePurpose = "EAS.Backups.GoogleDrive";
     private static readonly TimeSpan Pakistan = TimeSpan.FromHours(5);
 
     /// <summary>The daily run (Hangfire recurring job). Does nothing when automatic backups are off.</summary>
@@ -51,6 +53,8 @@ public sealed partial class BackupJob(
             var settings = await db.BackupSettings.AsNoTracking().FirstOrDefaultAsync(ct)
                 ?? throw new BackupFailed("Backup settings are not saved yet.");
             var pw = ZipPassword(settings);
+            var toDrive = drive.Configured && settings.DriveRefreshCipher is not null;
+            if (toDrive) progress.SetSteps(4);
             run.Folder = settings.Folder;
             // Only one backup runs at a time, so a "running" row now is one the app stopped in the middle of.
             await db.BackupRuns.Where(r => r.Status == BackupStatus.Running).ExecuteUpdateAsync(u => u
@@ -71,22 +75,34 @@ public sealed partial class BackupJob(
             var name = $"EAS-backup-{run.StartedAt.ToOffset(Pakistan):yyyy-MM-dd_HH-mm-ss}";
             bak = Path.Combine(work, name + ".bak");
 
-            progress.Step(1, run.DataBytes.Value, run.DataBytes.Value * 2);
+            progress.Step(1, run.DataBytes.Value, run.DataBytes.Value * (toDrive ? 3 : 2));
             await BackupDatabaseAsync(sql, bak, run.DataBytes.Value, ct);
 
             var bakBytes = new FileInfo(bak).Length;
-            progress.Step(2, bakBytes, run.DataBytes.Value + bakBytes);
+            progress.Step(2, bakBytes, run.DataBytes.Value + bakBytes * (toDrive ? 2 : 1));
             partial = Path.Combine(settings.Folder, name + ".zip.partial");
             await ZipAsync(bak, partial, pw, ct);
 
-            progress.Step(3, 0, run.DataBytes.Value + bakBytes);
+            var zipBytes = new FileInfo(partial).Length;
+            progress.Step(3, 0, run.DataBytes.Value + bakBytes + (toDrive ? zipBytes : 0));
             run.FileName = name + ".zip";
-            File.Move(partial, Path.Combine(settings.Folder, run.FileName));
+            var zip = Path.Combine(settings.Folder, run.FileName);
+            File.Move(partial, zip);
             partial = null;
-            run.SizeBytes = new FileInfo(Path.Combine(settings.Folder, run.FileName)).Length;
+            run.SizeBytes = zipBytes;
             (run.Status, run.FinishedAt) = (BackupStatus.Done, clock.UtcNow);
             await db.SaveChangesAsync(ct);
-            await PruneAsync(ct);
+
+            string? access = null;
+            if (toDrive)
+            {
+                progress.Step(4, zipBytes, run.DataBytes.Value + bakBytes + zipBytes);
+                access = await UploadAsync(run, settings, zip, ct);
+                run.FinishedAt = clock.UtcNow;
+                await db.SaveChangesAsync(ct);
+            }
+            try { await PruneAsync(toDrive, access, ct); }
+            catch (Exception ex) { logger.LogWarning(ex, "Backup {RunId} is saved; removing old backups failed", run.Id); }   // the new backup stays good
         }
         catch (Exception ex)
         {
@@ -174,12 +190,53 @@ public sealed partial class BackupJob(
         }
     }
 
-    private async Task PruneAsync(CancellationToken ct)
+    /// <summary>
+    /// The zip into Drive's "EAS Backups" folder. A failure is written on the run (DriveError), never fails the backup:
+    /// the local zip is good. Returns the access token for the Drive part of retention, or null.
+    /// </summary>
+    private async Task<string?> UploadAsync(BackupRun run, BackupSettings settings, string zip, CancellationToken ct)
+    {
+        try
+        {
+            var refresh = protection.CreateProtector(DrivePurpose).Unprotect(settings.DriveRefreshCipher!);
+            var access = await drive.AccessTokenAsync(refresh, ct);
+            var folderId = await drive.EnsureFolderAsync(access, settings.DriveFolderId, ct);
+            if (folderId != settings.DriveFolderId)
+            {
+                await db.BackupSettings.Where(s => s.Id == settings.Id).ExecuteUpdateAsync(u => u.SetProperty(s => s.DriveFolderId, folderId), ct);
+                settings.DriveFolderId = folderId;
+            }
+            run.DriveFileId = await drive.UploadAsync(access, folderId, zip, progress.Advance, ct);
+            return access;
+        }
+        catch (Exception ex) when (ex is GoogleDriveException or HttpRequestException or TaskCanceledException or System.Security.Cryptography.CryptographicException)
+        {
+            logger.LogWarning(ex, "Backup {RunId}: the Google Drive upload failed", run.Id);
+            run.DriveError = Truncate(ex switch
+            {
+                GoogleDriveException => ex.Message,
+                System.Security.Cryptography.CryptographicException => "The saved Google Drive sign-in can't be read on this computer. Connect Google Drive again.",
+                _ => "Could not reach Google Drive (no internet?).",
+            }, 1000);
+            return null;
+        }
+    }
+
+    private async Task PruneAsync(bool driveOn, string? driveAccess, CancellationToken ct)
     {
         var runs = await db.BackupRuns.Where(r => r.Status != BackupStatus.Running).ToListAsync(ct);
-        var expired = BackupRetention.Expired(runs, clock.UtcNow);
+        var expired = BackupRetention.Expired(runs, clock.UtcNow)
+            .Where(r => !(driveOn && driveAccess is null && r.DriveFileId is not null))   // Drive unreachable now: prune its copies next time
+            .ToList();
         foreach (var r in expired)
+        {
             if (r.Folder is not null && r.FileName is not null) TryDelete(Path.Combine(r.Folder, r.FileName));
+            if (driveAccess is not null && r.DriveFileId is not null)
+            {
+                try { await drive.DeleteAsync(driveAccess, r.DriveFileId, ct); }
+                catch (Exception ex) when (ex is GoogleDriveException or HttpRequestException) { logger.LogWarning(ex, "Could not delete {File} from Google Drive", r.DriveFileId); }
+            }
+        }
         db.BackupRuns.RemoveRange(expired);
         await db.SaveChangesAsync(ct);
     }

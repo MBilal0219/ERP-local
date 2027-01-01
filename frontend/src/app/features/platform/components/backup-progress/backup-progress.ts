@@ -77,6 +77,11 @@ import { BackupsApi, formatBytes, formatSeconds } from '../../data-access/backup
         </header>
         @if (run.status === 'done') {
           <p class="text-muted-foreground text-xs break-all">{{ run.fileName }} · {{ bytes(run.sizeBytes) }}</p>
+          @if (run.inDrive) {
+            <p class="text-success text-xs">Copied to Google Drive</p>
+          } @else if (run.driveError) {
+            <p class="text-warning text-xs">Not in Google Drive: {{ run.driveError }}</p>
+          }
           <div class="flex gap-2">
             <button hlmBtn size="sm" type="button" [disabled]="downloading()" (click)="download(run.id, run.fileName!)">
               <ng-icon name="lucideDownload" />

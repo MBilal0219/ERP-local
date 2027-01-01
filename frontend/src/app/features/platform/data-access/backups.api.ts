@@ -9,6 +9,10 @@ export interface BackupSettings {
   dailyAt: string;
   passwordSet: boolean;
   updatedAt: string | null;
+  /** The server has a Google OAuth client (GoogleDrive:ClientId / ClientSecret). */
+  driveConfigured: boolean;
+  /** The connected Google account, or null. */
+  driveEmail: string | null;
 }
 
 export interface SaveBackupSettings {
@@ -31,6 +35,9 @@ export interface BackupRun {
   error: string | null;
   keep: boolean;
   fileExists: boolean;
+  inDrive: boolean;
+  /** The Google Drive upload failed (the local zip is fine). */
+  driveError: string | null;
 }
 
 export interface BackupProgress {
@@ -85,6 +92,15 @@ export class BackupsApi {
 
   remove(id: string): Observable<unknown> {
     return this.http.delete(`${BASE}/${id}`);
+  }
+
+  /** The Google sign-in address to send the browser to. */
+  connectDrive(): Observable<{ url: string }> {
+    return this.http.post<{ url: string }>(`${BASE}/google/connect`, {});
+  }
+
+  disconnectDrive(): Observable<BackupSettings> {
+    return this.http.post<BackupSettings>(`${BASE}/google/disconnect`, {});
   }
 
   file(id: string): Observable<Blob> {
