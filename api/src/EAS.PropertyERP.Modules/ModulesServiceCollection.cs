@@ -29,6 +29,9 @@ public static class ModulesServiceCollection
         services.AddScoped<ProvisioningService>();
         services.AddScoped<TenantAdminService>();
         services.AddScoped<OrganizationService>();
+        services.AddSingleton<Platform.Backups.BackupProgress>();
+        services.AddScoped<Platform.Backups.BackupService>();
+        services.AddScoped<Platform.Backups.BackupJob>();
         services.AddCompanyModule();
         services.AddAccountsModule();
         services.AddProductsModule();

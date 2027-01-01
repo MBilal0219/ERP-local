@@ -66,6 +66,8 @@ public static class LiveTopics
     // Platform group
     public const string OrganizationsChanged = "organizations.changed";
     public const string TenantsChanged = "tenants.changed";
+    /// <summary>A database backup started, finished or failed, or one was deleted; ids = backup run ids.</summary>
+    public const string BackupsChanged = "backups.changed";
 }
 
 /// <summary>What a client receives (hub method "live").</summary>
